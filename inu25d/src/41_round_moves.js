@@ -243,7 +243,7 @@ function shoot(e,ev,target){
   const a=angle+offset;
   H.shoot(e,{kind:ev.projectile,x,y:ev.height??.75,z,vx:face*Math.cos(a)*ev.speed,vz:Math.sin(a)*ev.speed,
    vy:ev.vy||0,grav:ev.grav||0,returnAt:ev.returnAt,life:ev.life||(ev.returnAt?59:88),r:ev.radius||.28,dmg:ev.damage,status:ev.status,
-   boom:ev.boom,pierce:ev.pierce||0,onGround:ev.bounce?'bounce':'die'});
+   boom:ev.boom,homing:ev.homing||0,pierce:ev.pierce||0,onGround:ev.bounce?'bounce':'die'});
  }
 }
 function compile(card,id,color,signature){

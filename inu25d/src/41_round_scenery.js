@@ -2,6 +2,17 @@
 (function(){'use strict';
 const G=window.G,T=window.THREE,PI=Math.PI,TAU=PI*2;
 const routes={
+ island:[
+  ['shore','meadow','#79cbd5','#b6e5da','#fff0cf','#9dcbb1',[18,43,69,94]],
+  ['coco','meadow','#77c9d0','#a4d8bc','#f4dfba','#b8c48c',[19,46,72,99]],
+  ['stargrove','forest','#8ba8c8','#9bbdb6','#dfd6c5','#d5b0cc',[17,43,70,96]],
+  ['shellgate','cobble','#84c7d9','#b1d9d4','#f1d5bf','#d7b5aa',[20,47,74,101]],
+  ['moonbay','meadow','#514c83','#8b94b2','#cfc9d2','#b8acd4',[18,45,73,98]],
+  ['bridge','cobble','#8e729b','#c2a3b2','#efd2bb','#e0a8b6',[19,47,75,101]],
+  ['harbor','cobble','#8bb1c5','#b3d1cc','#eed9bf','#abbbc4',[20,48,76,103]],
+  ['cape','meadow','#b9b4c9','#dfbec2','#f9ddba','#d2abb4',[20,47,75,102]],
+  ['coralring','crystal','#473d68','#9e657b','#edb7a7','#f08d91',[22,50,79,108]]
+ ],
  mecha:[
   ['ruins','scrap','#101a2a','#485563','#a6a6ae','#c1a399',[19,46,72,99]],
   ['foundry','alloy','#18202e','#596a76','#ac9b93','#e6aa6c',[17,45,73,101]],
@@ -60,6 +71,51 @@ function theme(base,style,index){
 }
 function build(c,p,kit){
  const {journey:id,journeyAccent:a}=c.th,R=c.R;
+ if(c.def.journeyStyle==='island'){
+  const red=id==='coralring',night=red||id==='moonbay';
+  const palm=(x,z,s)=>{
+   c.at(x);const y=c.h(x,z);
+   for(let i=0;i<5;i++)c.S(p.cyl6,'#bba084',[x+i*i*.025*s,y+(.3+i*.52)*s,z],[0,0,-i*.07],[.15*s,.59*s,.15*s]);
+   for(let i=0;i<7;i++){
+    const angle=i*Math.PI*2/7;
+    c.W(p.lo,i%2?'#77aa89':'#98bf94',[x+.4*s+Math.cos(angle)*.75*s,y+2.76*s,z+Math.sin(angle)*.75*s],[Math.sin(angle)*.25,-angle,Math.cos(angle)*.35],[1.15*s,.12*s,.35*s]);
+   }
+   for(let i=0;i<3;i++)c.S(p.sph,'#9b7969',[x+.35*s,y+2.43*s,z+(i-1)*.2*s],null,.19*s);
+  };
+  const coral=(x,z,s)=>{
+   c.at(x);const y=c.h(x,z),col=red?'#ee8e98':'#dfa9b3';
+   c.S(p.cyl6,col,[x,y+.7*s,z],[0,0,.09],[.12*s,1.4*s,.12*s]);
+   for(const side of [-1,1]){
+    c.S(p.cyl6,col,[x+side*.33*s,y+.7*s,z],[0,0,-side*.72],[.09*s,.8*s,.09*s]);
+    c.S(p.sph,col,[x+side*.56*s,y+.99*s,z],null,.13*s);
+   }
+   c.S(p.sph,col,[x,y+1.4*s,z],null,.14*s);
+  };
+  // Ocean lies behind the playable sand belt; paths stay walkable.
+  c.F(p.box,night?'#507b99':'#76c7cc',[c.L*.2,-2.0,-34],null,[c.L*2+100,1,48]);
+  for(let x=-20;x<c.L+18;x+=8){
+   palm(x,-7.7,1+R()*.45);if(x%16===12||red)coral(x+3,-6.6,.8+R()*.5);
+   c.at(x);const y=c.h(x,5.5);
+   c.S(p.hemi,'#f4d8c1',[x+2,y,5.5],[0,0,.2],[.48,.28,.42]);
+   c.D(p.star,'#edb5b9',[x,y+.05,5.1],[-Math.PI/2,0,R()],[.40,.40,.2]);
+   if(id==='stargrove'||id==='bridge')kit.tree(c,x+4,-10,1.2,'#b2b3cb','#b29ba8');
+  }
+  for(let x=-36;x<c.L*.4+50;x+=13){
+   c.F(p.sph,night?'#697c9b':'#97c7b1',[x,-6,-43-R()*14],null,[12,8+R()*6,7]);
+   c.FG(p.ring,night?'#94b8cd':'#c8e9de',[x,-1.45,-25],[Math.PI/2,0,0],[5,.9,1]);
+  }
+  const x=c.def.boss.at;
+  c.at(x);
+  if(id==='coralring'||id==='shellgate'){
+   c.S(p.ring,red?'#c38f9d':'#cbb8ba',[x,2.7,-8],[0,0,0],[3.3,3.3,.55]);
+   for(let i=0;i<9;i++){coral(x-5+i*1.25,-8.8,.65+R()*.7);if(red)c.GL(p.oct,'#ff8a92',[x-3+i*.75,2+(i%3)*.6,-7.6],null,[.12,.27,.12]);}
+  }else if(id==='harbor'||id==='shore'){
+   for(const dx of [-4,0,4]){c.S(p.cyl6,'#b69985',[x+dx,1.1,-8],null,[.12,2.3,.12]);c.S(p.rbox2,'#d9bc9a',[x+dx,1.9,-8],null,[4,.16,2.4]);}
+  }else if(id==='bridge'){
+   for(let i=-5;i<=5;i++)c.S(p.rbox2,'#d7b89c',[x+i*.7,1.9+Math.abs(i)*.13,-9],null,[.63,.12,2.0]);
+  }else if(id==='moonbay')c.FG(p.sph,'#f3e0b6',[x*.35,14,-40],null,2.1);
+  return;
+ }
  const at=(x,z)=>{c.at(x);return c.h(x,z);};
  const mass=(col,x,y,z,s)=>c.S(p.sph,col,[x,y,z],null,s);
  const metal=(col,x,y,z,s,rot)=>c.S(p.rbox2,col,[x,y,z],rot,s);
