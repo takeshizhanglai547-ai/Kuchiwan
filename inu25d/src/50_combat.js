@@ -67,7 +67,7 @@ G.combat = {
   publishedBlock(t,info){
     if(!hurtable(t,0))return true;
     if(t.onBeforeHit&&t.onBeforeHit(info)===false)return true;
-    if(t.def?.block?.(t,info)){t.flashT=2;G.hitStop=Math.max(G.hitStop,3);
+    if(t.def?.block?.(t,info)){t.flashT=2;if(!G.bossDefense?.ranged(t,info))G.hitStop=Math.max(G.hitStop,3);
       G.bus.emit('hit',{src:info.src,target:t,x:t.x,y:t.y+t.height*.55,z:t.z,dmg:0,kind:'block',power:1,dir:info.dir,blocked:true});return true;}
     return false;
   },
@@ -83,7 +83,11 @@ G.combat = {
     G.cam?.shake?.(Math.min(6,1+amount*.1),10);
     if(t.hp<=0&&!t.dead)ko(t,info.dir,d);
   },
-  absorbStagger(t,power,grab){
+  absorbStagger(t,power,grab,info){
+    if(G.bossDefense?.steady(t,{...info,power,grab})){
+      if((t._armorSparkAt??-99)+9<=G.time.tick){t._armorSparkAt=G.time.tick;G.fx?.burst?.('guard',t.x,t.y+t.height*.5,t.z,{color:'#f2bf9c',scale:.55});}
+      return true;
+    }
     if(!t.armorHitsLeft||(!t.atk&&!t.pending))return false;
     if(grab||power>=3){t.armorHitsLeft=0;return false;}
     t.armorHitsLeft--;
@@ -208,7 +212,7 @@ function damage(t, amount, info){
   if(t.onBeforeHit){ try { if(t.onBeforeHit(info)===false) return false; } catch(err){ G.logError('onBeforeHit', err); } }
   if(t.def && t.def.block){ let r=false; try { r = t.def.block(t, info); } catch(err){ G.logError('block', err); }
     if(r){ t.vx += dir*0.05; t.flashT = 2; G.bus.emit('hit', { src, target:t, x:t.x - dir*t.radius*0.6, y:t.y+t.height*0.55, z:t.z+0.3, dmg:0, kind:'block', power:1, dir, blocked:true });
-      G.hitStop = Math.max(G.hitStop, 3); return false; } }
+      if(!G.bossDefense?.ranged(t,info))G.hitStop = Math.max(G.hitStop, 3); return false; } }
 
   // props: count hits, not damage
   if(t.kind==='prop'){
@@ -233,7 +237,7 @@ function damage(t, amount, info){
   t.flashT = (t.def && t.def.boss) ? 2 : 6; t.hpShowT = 180; t.hurtDir = dir; t.lastHitBy = src;
   const x = t.x - dir*t.radius*0.4, y = t.y + t.height*0.55, z = t.z + 0.35;
   const stop = info.stop!=null ? info.stop : hitstopFor(dmg, launchReq);
-  G.hitStop = Math.max(G.hitStop, stop + (t.hp<=0 ? 3 : 0));
+  if(t.hp<=0||!G.bossDefense?.ranged(t,info))G.hitStop = Math.max(G.hitStop, stop + (t.hp<=0 ? 3 : 0));
   const power = info.power || 1;
   if(G.cam){ G.cam.shake(Math.min(6, 0.8 + dmg*0.12 + (power-1)*1.2), 8 + power*3); if(dmg>=22 || power>=3) G.cam.kick(0.6, 10); }
   G.bus.emit('hit', { src, target:t, x, y, z, dmg, kind:info.kind||'blunt', power, dir, crit:!!info.crit });
@@ -245,7 +249,7 @@ function damage(t, amount, info){
   if(t.hp<=0){ t.hp = 0; ko(t, dir, info); return true; }
 
   if(shifted)return true;
-  if(t.team===1&&G.combat.absorbStagger(t,info.power||1,info.grab))return true;
+  if(t.team===1&&G.combat.absorbStagger(t,info.power||1,info.grab,info))return true;
   // bosses: poise instead of flinching on every hit
   const def = t.def;
   if(t.team===1 && def && def.boss){
@@ -312,7 +316,7 @@ function killProj(p, silent){
   if(p.dead) return; p.dead = true;
   if(p.vis){ if(p.vis.obj && p.vis.obj.parent) p.vis.obj.parent.remove(p.vis.obj); try{ p.vis.dispose && p.vis.dispose(); }catch(err){ G.logError('proj.dispose', err); } }
   if(!silent){
-    if(p.boom){ const ar = G.combat.area(Object.assign({ owner:p.owner, team:p.team, x:p.x, y:0, z:p.z, delay:0, dur:3 }, p.boom));
+    if(p.boom){ const ar = G.combat.area(Object.assign({ owner:p.owner, team:p.team, x:p.x, y:0, z:p.z, delay:0, dur:3, fromProjectile:true }, p.boom));
       if(p.owner && p.owner.team===0 && p.owner.atkMul) ar.dmg *= p.owner.atkMul; }
     if(p.onEnd) try { p.onEnd(p); } catch(err){ G.logError('proj.onEnd', err); }
     if(G.fx && G.fx.burst) G.fx.burst(p.boom ? 'hitBig' : 'sparkle', p.x, p.y, p.z, { scale: p.boom ? 1.2 : 0.6 });
@@ -369,11 +373,12 @@ function stepAreas(){
     const zr = a.zr!=null ? a.zr : a.r*0.6;
     eachTarget(a.team, (t)=>{
       if(a.sets.has(t.id)) return;
+      if(a.airOnly&&(t.onGround||t.y<.55))return;
       const dx = (t.x - a.x)/(a.r + t.radius), dz = (t.z - a.z)/(zr + t.radius*0.5);
       if(a.box?Math.max(Math.abs(dx),Math.abs(dz))>1:dx*dx + dz*dz > 1) return;
       if(t.y + t.height < a.y + a.y0 || t.y > a.y + a.y1) return;
       a.sets.add(t.id);
-      damage(t, a.dmg, { src:a.owner, kind:a.kind, power:a.power, kb:a.kb, up:a.up, stun:a.stun, dir: a.dir || U.sign(t.x - a.x), dizzy:a.dizzy, coins:a.coins,status:a.status });
+      damage(t, a.dmg, { src:a.owner, kind:a.kind, power:a.power, kb:a.kb, up:a.up, stun:a.stun, dir: a.dir || U.sign(t.x - a.x), dizzy:a.dizzy, coins:a.coins,status:a.status,ranged:!!a.fromProjectile });
     });
     a.dur--;
     if(a.dur<=0) areas.splice(i,1);

@@ -6,6 +6,7 @@ const names=['ビターイッヌ','ビターシマダックス','ビターヌコ
 const accents=['#d99ae9','#f0a1a8','#ca9ff8','#e0b381','#c19cec','#f5a8cc','#f7b080','#d99eb9','#ff786c'];
 const pose=['atk1','atk2','special','specialUp','ult'];
 function build(hero,scale=1.7){
+ if(hero==='621'&&G.coral621)return G.coral621.build(scale);
  const coral=hero==='621',rig=G.heroes.build(coral?'kuro':hero),update=rig.update.bind(rig),dispose=rig.dispose.bind(rig);
  const owned=[],materials=[],source=new T.Color(),cocoa=new T.Color('#5a342b'),cream=new T.Color('#e7d3c1'),red=new T.Color(coral?'#ff6863':'#dc9bad');
  const body=rig.root,root=new T.Group();body.scale.setScalar(scale);root.add(body);rig.root=root;

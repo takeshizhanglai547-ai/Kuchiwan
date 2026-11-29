@@ -156,7 +156,7 @@ G.foes = {
       state:'spawn', cool: 20 + Math.floor(G.rng()*30), phase:0, minion:!!opts.minion,
       entrance: opts.entrance || def.entrance || 'walk', boss: !!(def.boss || opts.boss),
     });
-    e.superArmor=def.elite?2:D.frenzy&&(def.boss||def.armor||e.id%3===0)?2:0;
+    e.superArmor=def.boss?3:def.elite?2:D.frenzy&&(def.armor||e.id%3===0)?2:0;
     e.rig = G.foes.build(type, e);
     if(e.rig){ if(e.rig.height) e.height = def.height || e.rig.height; }
     // entrance setup
@@ -171,6 +171,7 @@ G.foes = {
   // framework per tick: reactions + AI
   tick(e){
     if(e._frenzyShift)return;
+    G.bossDefense?.tick(e);
     if(e.giveUpT>0 && !e.dead && --e.giveUpT===0){ e.dead = true; e.deadT = 0; e.gaveUp = true; e.atk = null; e.pending = null; G.setState(e, 'ko'); e.vy = 0.12; e.onGround = false; h.release(e); }
     if(e.flashT>0) e.flashT--;
     if(e.inv>0) e.inv--;
@@ -225,6 +226,7 @@ G.foes = {
       return;
     }
     const def = e.def;
+    if(G.bossDefense?.respond(e))return;
     if(G.frenzy?.attack(e))return;
     if(e.scared){ e.vx *= 0.8; e.vz *= 0.8; const t = h.target(e); if(t) h.face(e, t); if(e.anim!=='hurt') G.setAnim(e, 'hurt'); if(e.state==='move') G.setState(e, 'idle'); return; }
     if(diff().frenzy&&!def.boss&&!def.flightAI&&def.squad!=='ranged'&&!e.crew&&!['mikoshiCrew','horseCrew','vampire'].includes(e.type)){

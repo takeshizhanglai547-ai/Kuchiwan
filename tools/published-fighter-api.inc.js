@@ -2,13 +2,27 @@
 sndOn=false;gimOn=false;attractOn=false;state='play';hardMode=false;lap=1;
 const _pubDamage=damageEnemy, _pubUlt=beginUlt, _pubSteal=bossSteal, _pubSourceTypes=new Map();
 let _pubGrabDepth=0;
+let _pubBossRangedHit=false,_pubOtherDamage=false;
+const _pubLaunch=launchEnemy;
+launchEnemy=function(e,...args){
+  if(e.target&&(e.protected||e.target._frenzyShift||e._pubArmoredFrame===gf))return;
+  return _pubLaunch(e,...args);
+};
 // Shima's grab rune detonates long after release; retain its grab provenance
 // without changing the reference detonation, splash damage or visual clock.
 const _pubZankai=zankaiBoom;
 zankaiBoom=function(...args){_pubGrabDepth++;try{return _pubZankai.apply(this,args);}finally{_pubGrabDepth--;}};
 bossSteal=function(type){return _pubSteal(_pubSourceTypes.get(type)||type);};
 damageEnemy=function(e,...args){const scale=_pubHooks.damageScale?.()??1;if(scale!==1)args[0]=Math.round(args[0]*scale);
-  const before=e.hp,context={grab:_pubGrabDepth>0||!!_pubActiveProjectile?._pubGrab,projectile:!!_pubActiveProjectile};if(_pubHooks.beforeHit?.(e,args,context)===false)return;_pubDamage(e,...args);
+  const before=e.hp,context={grab:_pubGrabDepth>0||!!_pubActiveProjectile?._pubGrab,projectile:!!_pubActiveProjectile};if(_pubHooks.beforeHit?.(e,args,context)===false)return;
+  if(context.armor&&Math.round(args[0])<e.hp){
+    e.hp-=Math.max(1,Math.round(args[0]));
+    e.hitFace=10;hitFx(e.x,e.y-e.h*.5,args[0],false,'#ffe09b');
+    if(context.bossArmor)addCombo(Math.max(1,Math.round(args[0])));
+    e._pubArmoredFrame=gf;noHitStopOnce=false;
+    if(context.bossArmor&&!context.noStop)freeze(2);
+  }else{context.armor=false;e._pubArmoredFrame=-1;_pubDamage(e,...args);}
+  if(before>e.hp){if(context.noStop&&e.hp>0)_pubBossRangedHit=true;else _pubOtherDamage=true;}
   if(_pubHooks.hit)_pubHooks.hit(e,before-e.hp,args,context);};
 beginUlt=function(p,name){_pubUlt(p,name);if(_pubHooks.ult)_pubHooks.ult(p,name||ULT_NAME[p.kind]);};
 const _pubCarryKeys=['level','xp','xpNext','maxHp','atkMul','defMul','spdMul','dim','dimMax','weapon','heldWeapon','stolen','ammo','armory','permWeapon','coinMul'];
@@ -21,9 +35,11 @@ function _pubObserve(id,fn){return function(...args){const prior=new Set(project
   try{const result=fn.apply(this,args);_pubDisplay={id,at:gf,serial:++_pubDisplaySerial,target:args[0]||null};return result;}
   finally{for(const pr of projectiles)if(!prior.has(pr))pr._pubGrab=true;_pubGrabDepth--;_pubHooks.grabEnd?.(id);}};}
 /*@@DISPLAY_WRAPPERS@@*/
+G.kuroCombat?.install({ATK,WEAPONS,WEAPON_COMBO,SPECIAL_BASE,SPECIAL_UP,AIR_SPECIAL,WEAPON_SPECIAL,AIR_ULT});
 return {
   reset(kind,seed,carry){
     _pubSeedTo(seed||1);gf=0;setupRoster(kind);player=players[0];resetPlayer(player,true);player.invuln=0;
+    if(kind==='kuro'&&!carry){player.maxHp=Math.round(player.maxHp*1.18);player.hp=player.maxHp;}
     player.x=240;player.y=LANE;player.z=0;player.vz=0;players[1].active=false;state='play';
     enemies=[];projectiles=[];particles=[];hazards=[];items=[];vehicles=[];npcs=[];hitStop=0;slowmo=0;resetCombo();_pubDisplay=null;
     if(carry)for(const k of _pubCarryKeys)if(carry[k]!=null)player[k]=Array.isArray(carry[k])?carry[k].slice():carry[k];player.hp=player.maxHp;
@@ -53,9 +69,13 @@ return {
     return false;
   },
   step(){gf++;const before={state:player.state,id:player.atk?.type,dim:player.dim},previousProjectiles=new Set(projectiles),grabbing=player.state==='grab'||!!player.grabEnemy;
-    updatePlayer();saveInput(player.in);_pubReactions();
+    const stopBefore=hitStop,slowBefore=slowmo,strBefore=slowStr,maxBefore=slowMax,hpBefore=player.hp;
+    _pubBossRangedHit=_pubOtherDamage=false;
+    const handled=G.kuroCombat?.step({p:player,enemies,damage:damageEnemy,launch:launchEnemy,left:camX+30,right:Math.min(WORLD_END-30,camX+W-30)});
+    if(!handled)updatePlayer();saveInput(player.in);_pubReactions();
     for(const pr of projectiles)if(!previousProjectiles.has(pr)){if(grabbing)pr._pubGrab=true;_pubHooks.projectile?.(pr);}
     try{updateProjectiles();}finally{_pubActiveProjectile=null;}updateHazards();updateCombo();
+    if(_pubBossRangedHit&&!_pubOtherDamage&&player.hp===hpBefore){hitStop=stopBefore;slowmo=slowBefore;slowStr=strBefore;slowMax=maxBefore;}
     const after={state:player.state,id:player.atk?.type,dim:player.dim};
     if((before.state!==after.state||before.id!==after.id)&&_pubHooks.action)_pubHooks.action(after,before);
     return after;
@@ -63,6 +83,18 @@ return {
   revive(){resetPlayer(player,false);player.active=true;state='play';},
   gainXp(amount){gainXp(amount*10);},
   incomingProjectile(pr){return projVsPlayer(pr,player);},
+  holdByEnemy(owner){
+    if(!canGrabPlayer(player))return false;
+    startEnemyGrab({owner},player);
+    return true;
+  },
+  releaseEnemyHold(owner){
+    const grip=player.grabbedByEnemy;
+    if(grip?.owner!==owner)return false;
+    const held=grip.escapeMash<5;
+    releaseEnemyGrab(grip);
+    return held;
+  },
   receive(e,dmg,info){
     if(info?.direct){hurtPlayer(player,dmg,info.dir||1,!!info.knock, null,info.inv,info.launch);}
     else {const mult=foeAtkMul(e)*(ETYPE[e.type].boss?2:1);hitOnePlayer(player,e,dmg/mult,!!info?.knock,-100000,100000,!!info?.unblock,info?.zmax??100000,info?.inv,info?.launch);}

@@ -1,0 +1,10 @@
+{
+  "tool": "Built-in image_gen.imagegen",
+  "asset": "inu25d/assets/story/coral-621-v2.png",
+  "replaces": "coral-621-v1.png",
+  "references": [
+    "User attachment 写真1.jpg: round white bandaged body, floppy ears, spiral eyes and antenna",
+    "User attachment 写真4.jpg: face and expression reference"
+  ],
+  "prompt": "Use case: illustration-story. Create a NEW game character portrait of 621 using the attached images ONLY as CHARACTER DESIGN references. Match the distinctive creature faithfully: a VERY ROUND, almost spherical, squishy WHITE puppy wrapped in softly overlapping horizontal white bandage layers; huge head integrated with round body, tiny stubby white arms and feet; tan floppy dog ears, the right ear has a small readable '621' marking; RED SPIRAL EYES, thick curved black eyebrows, a tiny shiny black nose, a cute small split cream muzzle and a tiny pink tongue; peach cheek blush; one slender short antenna on the top of the head with a tiny red round tip. A small tan tail. Preserve this plush, gentle, funny, lovable round silhouette. NOT a black wolf, NOT a humanoid, NO pointed ears, NO armored swordfighter, NO clothing or cape, NO backpack, NO giant weapon. It is a mysterious coral-powered puppy: a few floating tiny red coral crystal fragments and faint red glow ribbons around it without changing its soft round body. Full body centered, ample margins, three quarter front view, standing with both little paws near its chest. Adapt the rendering into beautifully finished hand-drawn colored-pencil and watercolor on warm ivory paper, fine organic warm gray outlines, tactile bandage folds, soft shadow, coherent with a pastel puppy adventure storybook. Portrait square canvas, warm ivory background, no extra characters, no other letters or dialogue, no copied surrounding objects from references."
+}

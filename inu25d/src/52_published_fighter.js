@@ -26541,6 +26541,12 @@ function _pubReactions(){
 sndOn=false;gimOn=false;attractOn=false;state='play';hardMode=false;lap=1;
 const _pubDamage=damageEnemy, _pubUlt=beginUlt, _pubSteal=bossSteal, _pubSourceTypes=new Map();
 let _pubGrabDepth=0;
+let _pubBossRangedHit=false,_pubOtherDamage=false;
+const _pubLaunch=launchEnemy;
+launchEnemy=function(e,...args){
+  if(e.target&&(e.protected||e.target._frenzyShift||e._pubArmoredFrame===gf))return;
+  return _pubLaunch(e,...args);
+};
 // Shima's grab rune detonates long after release; retain its grab provenance
 // without changing the reference detonation, splash damage or visual clock.
 const _pubZankai=zankaiBoom;
@@ -26551,7 +26557,11 @@ damageEnemy=function(e,...args){const scale=_pubHooks.damageScale?.()??1;if(scal
   if(context.armor&&Math.round(args[0])<e.hp){
     e.hp-=Math.max(1,Math.round(args[0]));
     e.hitFace=10;hitFx(e.x,e.y-e.h*.5,args[0],false,'#ffe09b');
-  }else{context.armor=false;_pubDamage(e,...args);}
+    if(context.bossArmor)addCombo(Math.max(1,Math.round(args[0])));
+    e._pubArmoredFrame=gf;noHitStopOnce=false;
+    if(context.bossArmor&&!context.noStop)freeze(2);
+  }else{context.armor=false;e._pubArmoredFrame=-1;_pubDamage(e,...args);}
+  if(before>e.hp){if(context.noStop&&e.hp>0)_pubBossRangedHit=true;else _pubOtherDamage=true;}
   if(_pubHooks.hit)_pubHooks.hit(e,before-e.hp,args,context);};
 beginUlt=function(p,name){_pubUlt(p,name);if(_pubHooks.ult)_pubHooks.ult(p,name||ULT_NAME[p.kind]);};
 const _pubCarryKeys=['level','xp','xpNext','maxHp','atkMul','defMul','spdMul','dim','dimMax','weapon','heldWeapon','stolen','ammo','armory','permWeapon','coinMul'];
@@ -26622,10 +26632,13 @@ return {
     return false;
   },
   step(){gf++;const before={state:player.state,id:player.atk?.type,dim:player.dim},previousProjectiles=new Set(projectiles),grabbing=player.state==='grab'||!!player.grabEnemy;
+    const stopBefore=hitStop,slowBefore=slowmo,strBefore=slowStr,maxBefore=slowMax,hpBefore=player.hp;
+    _pubBossRangedHit=_pubOtherDamage=false;
     const handled=G.kuroCombat?.step({p:player,enemies,damage:damageEnemy,launch:launchEnemy,left:camX+30,right:Math.min(WORLD_END-30,camX+W-30)});
     if(!handled)updatePlayer();saveInput(player.in);_pubReactions();
     for(const pr of projectiles)if(!previousProjectiles.has(pr)){if(grabbing)pr._pubGrab=true;_pubHooks.projectile?.(pr);}
     try{updateProjectiles();}finally{_pubActiveProjectile=null;}updateHazards();updateCombo();
+    if(_pubBossRangedHit&&!_pubOtherDamage&&player.hp===hpBefore){hitStop=stopBefore;slowmo=slowBefore;slowStr=strBefore;slowMax=maxBefore;}
     const after={state:player.state,id:player.atk?.type,dim:player.dim};
     if((before.state!==after.state||before.id!==after.id)&&_pubHooks.action)_pubHooks.action(after,before);
     return after;

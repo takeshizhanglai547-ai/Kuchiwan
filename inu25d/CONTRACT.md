@@ -1,5 +1,18 @@
 # もふもふ聖犬士イッヌ — 2.5D remake: module contract
 
+## Boss defense extension (2026-11-29)
+
+`44_boss_defense` owns `G.bossDefense.steady(ent, hitInfo)`, `ranged(ent, hitInfo)`,
+`tick(ent)`, `respond(ent)`, and `release(ent)`. The foe loop observes aerial
+pressure and attempts a response only after existing commitments and recovery.
+`combat.absorbStagger` accepts optional fourth-argument hit provenance;
+projectile explosions preserve it through `area.fromProjectile`. `area.airOnly`
+excludes grounded targets. The native bridge passes ranged/grab provenance before
+damage and preserves boss commitments without granting damage immunity. Heavy
+melee during recovery, grabs, lethal hits and form transitions retain their routes.
+The generated published fighter is rebuilt from the adapter include plus the
+versioned gameplay patches; do not edit its generated output directly.
+
 This file is the single source of truth that every module author codes against.
 If something you need is missing, add it to YOUR module under your own namespace and
 note it in your final report — never silently change another module's API.

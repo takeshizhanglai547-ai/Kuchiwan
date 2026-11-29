@@ -15,6 +15,11 @@ for(const [from,to] of [
  ['pr.y=clamp(pr.y+pr.vy,GROUND_TOP-4,GROUND_BOT+4);', 'pr.y=_pubHooks.laneClamp?.(pr.y+pr.vy)??clamp(pr.y+pr.vy,GROUND_TOP-4,GROUND_BOT+4);'],
  ['for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i];', 'for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i]; _pubActiveProjectile=pr;']
 ]){if(body.split(from).length!==2)throw Error('locomotion boundary changed: '+from);body=body.replace(from,to);}
+// Preserve the authored black-swordsman, equipment and visual hooks when regenerating.
+for(const patch of JSON.parse(fs.readFileSync(path.join(root,'tools/published-fighter-patches.json'),'utf8'))){
+ if(body.split(patch.from).length!==2)throw Error('gameplay patch boundary changed: '+patch.from.slice(0,90));
+ body=body.replace(patch.from,()=>patch.to);
+}
 const at=body.indexOf('function updateEnemies(){'),end=body.indexOf('    if(t.boss){ bossTick',at);
 if(at<0||end<0)throw Error('reaction boundary not found');
 const separationStart=body.indexOf('  // separation',end),separationEnd=body.indexOf('  updateGait();',separationStart);

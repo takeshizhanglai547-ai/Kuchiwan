@@ -6,7 +6,7 @@ function fixture(){
  G.camera=new env.c.THREE.PerspectiveCamera(40,16/9,.1,200);
  Object.assign(G.game.diff,{foeHp:1,foeSpeed:1,think:1,attackers:3});
  for(const name of ['30_foes','31_zako','32_expansion_foes','33_regional_critters','35_bosses_a','36_bosses_b','40_stage',
-  '41_round_animation','41_round_forms','41_round_models','41_round_moves','41_round_scenery','41_rounds','42_mecha_campaign','43_bitter_campaign','93_frenzy','95_ailments'])
+  '41_round_animation','41_round_forms','41_round_models','41_round_moves','41_round_scenery','41_rounds','42_mecha_campaign','43_bitter_campaign','44_coral621','93_frenzy','95_ailments'])
   vm.runInContext(readModule(name+'.js'),env.c,{filename:name});
  G.foes.init();return f;
 }
@@ -41,7 +41,7 @@ function fixture(){
  const original=G.heroes.build('inu');const before=Array.from(original.n.head.geometry.getAttribute('color').array);
  for(const id of G.bitterCampaign.bosses){
   const boss=G.foes.spawn(id,8,0,{entrance:'ready'});boss.state='idle';assert(boss.rig.root.name.includes(id==='lap7Boss9'?'621':'bitter'));
-  assert.equal(boss.rig.heroId,boss.def.bitterHero==='621'?'kuro':boss.def.bitterHero);
+  assert.equal(boss.rig.heroId,boss.def.bitterHero);
   for(const move of boss.def.roundMoves){
    names.add(move.name);signatures.add(JSON.stringify(move.motion));p.inv=9999;boss.x=8;boss.y=boss.z=0;boss.face=-1;
    G.combat.start(boss,move);

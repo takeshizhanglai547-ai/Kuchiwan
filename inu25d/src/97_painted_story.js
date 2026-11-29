@@ -4,7 +4,7 @@ const G=window.G,T=window.THREE;
 const heroes='@@STORY_ASSET:heroes-watercolor-v2.png@@';
 const journeys='@@STORY_ASSET:journey-watercolor-v2.png@@';
 const kingdom='@@STORY_ASSET:kingdom-watercolor-v2.png@@';
-const coral='@@STORY_ASSET:coral-621-v1.png@@';
+const coral='@@STORY_ASSET:coral-621-v2.png@@';
 const ids=['inu','shima','nuko','guard8','watch','wanden','mack','kuro'];
 let clipId=0;
 function crop(src,x,y,w,h,iw,ih,label,fit='xMidYMid slice'){
