@@ -27,10 +27,7 @@ concurrency:
   cancel-in-progress: false   # 取り消し合うと両方が公開されないので待たせる
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,5 +68,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+  # アップロード完了直後は artifact の検索結果へ反映されないことがある。
+  # 別ジョブで確定済みの成果物を受け取り、公開する。
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
