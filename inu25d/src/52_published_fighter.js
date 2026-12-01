@@ -7723,14 +7723,16 @@ function doPlayerHit(a){
     if(e.dead) return;
     if(def.multi){ if(a.lastHit[e.id] && gf-a.lastHit[e.id]<(def.multiGap||8)) return; }
     else if(a.hitSet.has(e.id)) return;
-    if(Math.abs(e.y-p.y)>hh) return;
+    if(_pubHooks.meleeOverlap?.(e,p,reach,hh,def)===false) return;
+    if(!_pubHooks.meleeOverlap&&Math.abs(e.y-p.y)>hh) return;
     const canHigh = def.rise||def.special||def.launch;
     if(!canHigh && e.z>175) return;                                          // 高く浮いた敵は打上げ/空中技で拾う
     // 積み重なった床：別の階に居る相手には届かない。
     // z だけを見ると、頭上の床に立つ敵（z=0）が地上から殴れてしまう
     if(PLATS.length && Math.abs(zAbs(e)-zAbs(p))>120) return;
     let dir=p.facing;
-    if(def.omni){ if(Math.abs(e.x-p.x)>reach) return; dir=e.x<p.x?-1:1; }   // 全方位
+    if(_pubHooks.meleeOverlap){if(def.omni)dir=e.x<p.x?-1:1;}
+    else if(def.omni){ if(Math.abs(e.x-p.x)>reach) return; dir=e.x<p.x?-1:1; }   // 全方位
     else { const dx=e.x-hx, back=Math.max(16, reach*(def.shoulder?0.95:0.32));   // 近接マージン（鉄山靠は体当たりなので通過中も当たる）
       if(p.facing>0 && (dx<-back || dx>reach)) return;
       if(p.facing<0 && (dx>back || dx<-reach)) return; }
@@ -7887,7 +7889,7 @@ function kabutoLand(){ const p=player;
 //  Grab / throw system  (掴み → 腹パンチ / 投げ / 地獄グルマ)
 //======================================================================
 function grabbableTarget(){ const p=player; let best=null,bd=1e9;
-  for(const e of enemies){ if(e.dead||e.grabbedBy) continue; const t=ETYPE[e.type];
+  for(const e of enemies){ if(e.dead||e.grabbedBy||_pubHooks.canGrab?.(e)===false) continue; const t=ETYPE[e.type];
     if(e.z>8||e.state==='air'||e.state==='pounce') continue;
     const dx=e.x-p.x; if(Math.sign(dx)!==p.facing && Math.abs(dx)>8) continue;
     if(Math.abs(dx)>54+(t.boss?t.w*0.25:0) || Math.abs(e.y-p.y)>26) continue;   // ボスも掴める（体格ぶん範囲拡大）
@@ -13498,11 +13500,11 @@ function projExplode(x,y,R,dmg,color){ color=color||'#ffae42';
   sfx.blast(x, clamp(R/150,0.7,1.5));
   enemies.forEach(e=>{ if(e.dead||e.grabbedBy)return; if(Math.abs(e.x-x)<R && Math.abs(e.y-y)<96){ damageEnemy(e,dmg,(e.x<x?-1:1)*11,true); if(!e.dead)launchEnemy(e,(e.x<x?-1:1)*14,-10,3); } }); }
 // returns 'reflect' | 'gone' | null
-function projVsPlayer(pr,p){
+function projVsPlayer(pr,p,worldHit=false){
   if(!p.active||p.state==='dead') return null;
   const near = Math.abs(p.x-pr.x)<pr.r+14 && Math.abs(p.y-pr.y)<30 && pr.zz<64 && pr.zz>-8;
   const overIt = p.z > pr.zz+18;
-  if(!near||overIt) return null;
+  if(!worldHit&&(!near||overIt)) return null;
   const dir=pr.vx>0?1:-1, fromFront=Math.sign(pr.x-p.x)===-p.facing;
   if(jdodgeReady(p)){ beginJustDodge(p, null, pr.x); return 'gone'; }   // 弾も見切れる（飛んできた側へ回り込む）
   if(p.state==='slide'||p.invuln>0) return null;          // dodged
@@ -26645,7 +26647,9 @@ return {
   },
   revive(){resetPlayer(player,false);player.active=true;state='play';},
   gainXp(amount){gainXp(amount*10);},
-  incomingProjectile(pr){return projVsPlayer(pr,player);},
+  // The caller already resolved the 3D projectile/body overlap. Keep native
+  // dodge/parry/guard/damage, without reapplying the old flat 64px height gate.
+  incomingProjectile(pr){return projVsPlayer(pr,player,true);},
   holdByEnemy(owner){
     if(!canGrabPlayer(player))return false;
     startEnemyGrab({owner},player);

@@ -335,6 +335,7 @@ function stepProjectiles(){
       p.vx*=-1.1;p.vz*=-.7;p.sets.clear();
       G.fx?.burst?.('ring',p.x,p.y,p.z,{scale:.65,color:'#ffdea0'});
     }
+    const previous={x:p.x,y:p.y,z:p.z};
     p.vy += p.grav; p.vx *= p.drag; p.vz *= p.drag;
     p.x += p.vx; p.y += p.vy; p.z += p.vz; p.age++;
     if(p.vis){ p.vis.obj.position.set(p.x, p.y, p.z); try { p.vis.update && p.vis.update(p); } catch(err){ G.logError('proj.update', err); } }
@@ -349,9 +350,7 @@ function stepProjectiles(){
       if(p.rehit && p.age % p.rehit === 0) p.sets.clear();
       eachTarget(p.team, (t)=>{
         if(p.dead || p.sets.has(t.id)) return;
-        if(Math.abs(t.z - p.z) > p.r + t.radius*0.6) return;
-        if(Math.abs(t.x - p.x) > p.r + t.radius) return;
-        if(p.y < t.y - p.r || p.y > t.y + t.height + p.r) return;
+        if(!projectileOverlap(previous,p,t))return;
         p.sets.add(t.id);
         const landed = damage(t, p.dmg, { src:p.owner, kind:p.hitKind, power:p.power, kb:p.kb, up:p.up, stun:p.stun, dir:U.sign(p.vx||t.x-p.x),projectile:p,status:p.status });
         if(p.onHit) try { p.onHit(p, t, landed); } catch(err){ G.logError('proj.onHit', err); }
@@ -362,6 +361,20 @@ function stepProjectiles(){
     if(end && !p.dead) killProj(p);
     if(p.dead) projectiles.splice(i,1);
   }
+}
+
+// A fast beam must not jump from one side of a body to the other between ticks.
+// Intersect the travelled segment with the same expanded 3D body as slow shots.
+function projectileOverlap(from,p,t){
+ let enter=0,exit=1;
+ for(const [axis,lo,hi]of [['x',t.x-t.radius-p.r,t.x+t.radius+p.r],
+  ['z',t.z-t.radius*.6-p.r,t.z+t.radius*.6+p.r],['y',t.y-p.r,t.y+t.height+p.r]]){
+  const delta=p[axis]-from[axis];
+  if(Math.abs(delta)<1e-10){if(from[axis]<lo||from[axis]>hi)return false;continue;}
+  const a=(lo-from[axis])/delta,b=(hi-from[axis])/delta;
+  enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));if(enter>exit)return false;
+ }
+ return true;
 }
 
 // ---------------------------------------------------------------- areas

@@ -243,6 +243,7 @@ function buildCSS(){
 #iu .bbc{background:#fff08a}
 #iu .bbf{background:linear-gradient(180deg,#f0d0ff 0%,#bd84f2 58%,#9a5ee0 100%)}
 #iu .bb .hpgl{top:.15em}
+#iu .bb .bhp{position:absolute;inset:0;display:grid;place-items:center;font-size:.78em;line-height:1;font-weight:900;color:#4b285f;text-shadow:0 1px 1px #fff;font-variant-numeric:tabular-nums}
 
 /* ---- banner / go / hint ---- */
 #iu .ban{position:absolute;left:0;right:0;top:36%;z-index:45;text-align:center;will-change:transform,opacity;white-space:nowrap}
@@ -1087,6 +1088,7 @@ function buildBoss(){
   el('i', 'cr_', nm, SVG.crown); boss.nm = el('span', '', nm);
   const bb = el('div', 'bb', e);
   boss.c = el('div', 'bbc', bb); boss.f_ = el('div', 'bbf', bb); el('div', 'hpgl', bb);
+  boss.value = el('span', 'bhp', bb);
   boss.tl = el('div', 'btl', e);                  // the title gets its own line: name + title never fit one line on a phone
 }
 // any overflow at all draws the "…" (a 1 px overflow used to slip through a +1 tolerance)
@@ -1129,6 +1131,7 @@ function bossFrame(dt){
     while(over(boss.tl) && t.indexOf(' ') > 0){ t = t.slice(t.indexOf(' ') + 1); txt(boss.tl, t); }
   }
   const f = U.clamp((e.hp||0)/Math.max(1, e.maxHp||1), 0, 1);
+  txt(boss.value, Math.max(0,Math.ceil(e.hp||0))+' / '+Math.ceil(e.maxHp||1));
   if(boss.f<0){ boss.f = f; boss.chip = f; clipR(boss.f_, f); clipR(boss.c, f); }
   else if(f!==boss.f){ if(f<boss.f) boss.wait = 0.45; else { boss.chip = Math.max(boss.chip, f); clipR(boss.c, boss.chip); } boss.f = f; clipR(boss.f_, f); }
   if(boss.wait>0) boss.wait -= dt;

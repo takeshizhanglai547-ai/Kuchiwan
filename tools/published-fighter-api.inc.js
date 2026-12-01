@@ -82,7 +82,9 @@ return {
   },
   revive(){resetPlayer(player,false);player.active=true;state='play';},
   gainXp(amount){gainXp(amount*10);},
-  incomingProjectile(pr){return projVsPlayer(pr,player);},
+  // The caller already resolved the 3D projectile/body overlap. Keep native
+  // dodge/parry/guard/damage, without reapplying the old flat 64px height gate.
+  incomingProjectile(pr){return projVsPlayer(pr,player,true);},
   holdByEnemy(owner){
     if(!canGrabPlayer(player))return false;
     startEnemyGrab({owner},player);

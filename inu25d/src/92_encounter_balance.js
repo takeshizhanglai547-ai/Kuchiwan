@@ -5,7 +5,7 @@
 const spawn=F.spawn,tick=F.tick;
 function profile(e){
  const coop=!!G.coop?.enabled,boss=!!e.def?.boss;
- return {hp:(boss?1.23:1.33)*(coop?(boss?1.4:1.35):1),
+ return {hp:(boss?1.72:1.33)*(coop?(boss?1.4:1.35):1),
    cool:coop?(boss?.72:.70):(boss?.78:.74),floor:boss?15:10,recovery:boss?.91:.86};
 }
 function recovery(e,frames){

@@ -127,6 +127,16 @@ if(G.publishedFactory){
           if(delta){for(const e of ctx.foes.values())e.y-=delta;for(const q of ctx.ref.projectiles)q.y-=delta;for(const h of ctx.ref.hazards)if(Number.isFinite(h.y))h.y-=delta;}
         },
         damageScale(){return G.game?.diff?.heroDmg||1;},
+        meleeOverlap(e,r,reach,hh,d){
+          if(ctx.referenceMovement)return Math.abs(e.y-r.y)<=hh&&(d.omni?Math.abs(e.x-r.x)<=reach:
+            (e.x-r.x)*r.facing>=reach*.45-Math.max(16,reach*(d.shoulder?.95:.32))&&(e.x-r.x)*r.facing<=reach*1.45);
+          // The original test used the enemy centre only. In 3D a sword can
+          // visibly cross the near side of a large body without reaching it.
+          const radius=(e.target?.radius||0)*S,dx=(e.x-r.x)*r.facing;
+          return Math.abs(e.y-r.y)<=hh+radius*.5&&(d.omni?Math.abs(dx)<=reach+radius:
+            dx>=Math.min(-p.radius*S,reach*.45-Math.max(16,reach*(d.shoulder?.95:.32))-radius)&&dx<=reach*1.45+radius);
+        },
+        canGrab(e){return !G.bossGrapples?.resists(e.target);},
         grabStart(id){ctx.grabAction=id;},grabEnd(){ctx.grabAction=null;},
         armoryFinish(weapon,x,y,span,color){
           const family=G.equipmentVisual?.family?.(weapon);
@@ -182,6 +192,7 @@ if(G.publishedFactory){
         if(!e.protected&&e.grabbedBy>0)e.controlled=true;
         if(!ctx.ref.enemies.includes(e)){if(!t.dead)G.combat.publishedDefeat(t,{src:p,dir:Math.sign(e.vx)||p.face});ctx.foes.delete(t);continue;}
         syncFoe(p,e);}
+      G.bossGrapples?.afterPlayer(p,ctx);
       G.hitStop=Math.max(G.hitStop,ctx.ref.freeze);const slow=ctx.ref.takeSlow();if(slow.frames>0)G.slowmo(slow.frames,slow.scale);effects(p,ctx);G.commandInputs?.after(p,ctx);
     },
     queue(p){const ctx=engines.get(p);if(ctx)input(p,ctx);},

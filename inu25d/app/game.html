@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,35_bosses_a,36_bosses_b,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,44_boss_defense,44_coral621,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,60_fx,61_published_swords,70_audio,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,35_bosses_a,36_bosses_b,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,44_boss_defense,44_coral621,45_boss_grapples,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,60_fx,61_published_swords,70_audio,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story -->
 
 
 
@@ -34,7 +34,7 @@
   @keyframes bootdot { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
   @media (prefers-reduced-motion: reduce){ #boot .dots span { animation:none; } }
 </style>
-<meta name="innu-app-build" content="d3cbea1eddb8e380b3eb436b58e57c1ecf8c074f20034c3cecddf9d6cf98c1e7"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
+<meta name="innu-app-build" content="2d833e4066a78a4c180642b405d4db781adf113658d8aadcdb8cfde815a4c6c3"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
@@ -2958,6 +2958,7 @@ G.foes = {
   },
   // framework per tick: reactions + AI
   tick(e){
+    G.bossGrapples?.tick(e);
     if(e._frenzyShift)return;
     G.bossDefense?.tick(e);
     if(e.giveUpT>0 && !e.dead && --e.giveUpT===0){ e.dead = true; e.deadT = 0; e.gaveUp = true; e.atk = null; e.pending = null; G.setState(e, 'ko'); e.vy = 0.12; e.onGround = false; h.release(e); }
@@ -3015,6 +3016,7 @@ G.foes = {
     }
     const def = e.def;
     if(G.bossDefense?.respond(e))return;
+    if(G.bossGrapples?.respond(e))return;
     if(G.frenzy?.attack(e))return;
     if(e.scared){ e.vx *= 0.8; e.vz *= 0.8; const t = h.target(e); if(t) h.face(e, t); if(e.anim!=='hurt') G.setAnim(e, 'hurt'); if(e.state==='move') G.setState(e, 'idle'); return; }
     if(diff().frenzy&&!def.boss&&!def.flightAI&&def.squad!=='ranged'&&!e.crew&&!['mikoshiCrew','horseCrew','vampire'].includes(e.type)){
@@ -12924,6 +12926,102 @@ G.coral621={build};
 })();
 
 
+// ===== 45_boss_grapples.js =====
+// Boss wrestling: throws remain useful, but holding a boss forever is unsafe.
+// All timing uses combat ticks, so pause, hitstop and story events freeze it.
+(function(){'use strict';
+const G=window.G,H=G.foes.h,active=new Set();
+const players=()=>G.coop?.enabled?G.coop.players:[G.player];
+const rage=()=>!!G.game?.diff?.frenzy;
+function resists(e){return !!e?.def?.boss&&(e._gripResistUntil||0)>G.time.tick;}
+function release(e,escaped=false){
+ const p=e?._bossVictim;if(!p)return false;
+ const held=G.published?.releaseEnemyHold(p,e)||false;
+ delete e._bossVictim;active.delete(e);
+ if(escaped&&!p.dead){
+  const r=G.published.native(p)?.player;if(r){r.invuln=Math.max(r.invuln,22);p.inv=r.invuln;}
+  G.fx?.text?.('ぬけた！',p.x,p.y+1.6,p.z,'say',{life:65});
+  G.bus.emit('bossGrabEscape',{boss:e,player:p});
+ }
+ return held;
+}
+function tick(e){
+ if(e._bossVictim&&(e.dead||e.removed||e.scared||e._frenzyShift||e._bossVictim.dead||e._bossVictim.removed||!e.atk&&!e.pending))release(e,true);
+}
+function breakGrip(p,ctx,e,native){
+ ctx.ref.gripControl('release');
+ native.controlled=false;native.grabbedBy=0;native.state='walk';native.stun=0;native.vx=native.vz=0;native.z=0;
+ e.grabbedBy=0;e.publishedReactive=false;e._gripHold=0;e._gripResistUntil=G.time.tick+90;e._gripOwner=null;
+ e.vx=e.vz=e.vy=0;e.y=0;e.onGround=true;e.stun=0;G.combat.cancel(e);e.pending=null;
+ G.setState(e,'idle');G.setAnim(e,'roar',24);e.cool=32;
+ const r=ctx.ref.player,away=p.x<e.x?-1:1;r.vx=away*6;
+ G.fx?.burst?.('shock',e.x,.65,e.z,{color:'#ffd6a6',scale:1.25});H.say(e,'つかみを 振りほどいた！');
+ G.bus.emit('bossGripBreak',{boss:e,player:p});
+}
+function afterPlayer(p,ctx){
+ const r=ctx.ref.player;
+ for(const [e,native]of ctx.foes){
+  if(!e.def?.boss)continue;
+  if(r.state!=='grab'||r.grabEnemy!==native||e.dead||e._frenzyShift){if(e._gripOwner===p){e._gripHold=0;e._gripOwner=null;}continue;}
+  if(e._gripOwner!==p){e._gripOwner=p;e._gripHold=0;}
+  const limit=rage()?56:76;e._gripHold++;
+  if(e._gripHold===limit-26)H.say(e,'ぐぐっ… 振りほどくぞ！');
+  if(e._gripHold>=limit)breakGrip(p,ctx,e,native);
+ }
+ for(const e of [...active]){
+  if(e._bossVictim!==p)continue;
+  const grip=r.grabbedByEnemy;
+  if(e.dead||e.removed||e.scared||e._frenzyShift||p.dead||p.removed||!e.atk&&!e.pending){release(e,true);continue;}
+  if(grip?.owner!==e){release(e,true);continue;}
+  const bounds=G.stage?.bounds?.()||{};
+  p.x=G.U.clamp(e.x+e.face*(e.radius+p.radius*.6),bounds.xmin??0,bounds.xmax??10000);p.z=e.z;p.y=0;
+  r.x=p.x*60;r.z=0;r.vx=r.vz=0;p.vx=p.vy=p.vz=0;
+ }
+}
+function profile(e){
+ const hero=e.def.bitterHero;
+ if(hero==='621')return {name:'コーラル・キャッチ',color:'#ff8a91',fx:'magic'};
+ if(hero==='nuko'||/ghost|lap4/.test(e.type))return {name:'魔力のわっか・つかみ',color:'#c8adf5',fx:'magic'};
+ if(e.def.frenzyStyle==='mecha'||hero==='mack')return {name:'メカアーム・ホールド',color:'#a8e5f0',fx:'shock'};
+ if(hero==='kuro'||hero==='guard8'||/emperor|garm/.test(e.type))return {name:'剛腕・つかみ投げ',color:'#ffd5a2',fx:'shock'};
+ return {name:'肉球キャッチ・投げ',color:e.def.frenzyColor||'#f4bbd0',fx:'ring'};
+}
+function moveFor(e){const theme=profile(e);return {
+ id:'bossGrab-'+e.type,name:theme.name,len:66,recover:64,armor:true,anim:'throw',heroAnim:'grab',pose:'rush',bossGrab:true,
+ fn(b,t){
+  if(t===8){
+   const p=b._grabAim;b._grabAim=null;
+   if(p&&!p.dead&&!p.removed&&p.y<.4&&Math.abs(p.z-b.z)<.72&&H.dist(b,p)<1.65&&G.published?.holdByEnemy(p,b)){
+    b._bossVictim=p;b._gripRescue=0;active.add(b);H.say(b,'つかまえた！ 連打で脱出！');
+    G.fx?.burst?.(theme.fx,p.x,.8,p.z,{color:theme.color,scale:1.2});G.bus.emit('bossGrabStart',{boss:b,player:p});
+   }
+  }
+  if(t>8&&t<46&&b._bossVictim&&t%12===0)G.fx?.burst?.('ring',b.x+b.face*.5,.8,b.z,{color:theme.color,scale:.65});
+  if(t===46){const p=b._bossVictim;if(p&&release(b)){
+   G.combat.damage(p,26,{src:b,dir:b.face,kind:'blunt',power:3,unblockable:true});
+   G.fx?.burst?.(theme.fx,p.x,.15,p.z,{color:theme.color,scale:1.6});G.cam?.shake?.(4,16);
+   G.bus.emit('bossGrabThrow',{boss:b,player:p});
+  }}
+ },onEnd(b){release(b,true);delete b._grabAim;}
+};}
+function respond(e){
+ if(!e.def?.boss||!e.entered||e.dead||e.scared||e.intangible||e._frenzyShift||e.grabbedBy||e.cool>0||e.atk||e.pending)return false;
+ e._bossGrabNext??=G.time.tick+110;
+ if(G.time.tick<e._bossGrabNext)return false;
+ const p=H.target(e);if(!p||p.dead||p.y>.35||Math.abs(p.z-e.z)>.6||H.dist(e,p)>1.5||G.published?.native(p)?.player.grabbedByEnemy)return false;
+ H.face(e,p);e._bossGrabMove||=moveFor(e);
+ if(!H.attack(e,e._bossGrabMove,rage()?28:36))return false;
+ e._grabAim=p;e._bossGrabNext=G.time.tick+(rage()?310:400);
+ H.say(e,e._bossGrabMove.name+'！ よけて！');return true;
+}
+G.bossGrapples={tick,afterPlayer,respond,resists,release,profile};
+G.bus.on('hit',d=>{const e=d.target;if(e?._bossVictim&&d.src?.team===0&&d.dmg>0){e._gripRescue=(e._gripRescue||0)+d.dmg;if(e._gripRescue>=35||e.dead)release(e,true);}});
+for(const event of ['bossFrenzyStart','bossForm','bossDown'])G.bus.on(event,({boss})=>{if(boss)release(boss,true);});
+G.bus.on('scene',()=>{for(const e of [...active])release(e);for(const p of players()){if(!p)continue;const r=G.published?.native(p)?.player;if(r?.grabbedByEnemy?.owner?.def?.boss)G.published.releaseEnemyHold(p,r.grabbedByEnemy.owner);}});
+const remove=G.world.remove;G.world.remove=function(e){release(e,true);return remove.call(this,e);};
+})();
+
+
 // ===== 50_combat.js =====
 // 50_combat.js — 攻撃の進行・当たり判定・ダメージと反応・飛び道具・範囲攻撃・拾い物・壊せる小物。
 // 仕様は CONTRACT.md §6。攻撃は「定義(def)」と、実体に載る「進行中(ent.atk)」の二層。
@@ -13262,6 +13360,7 @@ function stepProjectiles(){
       p.vx*=-1.1;p.vz*=-.7;p.sets.clear();
       G.fx?.burst?.('ring',p.x,p.y,p.z,{scale:.65,color:'#ffdea0'});
     }
+    const previous={x:p.x,y:p.y,z:p.z};
     p.vy += p.grav; p.vx *= p.drag; p.vz *= p.drag;
     p.x += p.vx; p.y += p.vy; p.z += p.vz; p.age++;
     if(p.vis){ p.vis.obj.position.set(p.x, p.y, p.z); try { p.vis.update && p.vis.update(p); } catch(err){ G.logError('proj.update', err); } }
@@ -13276,9 +13375,7 @@ function stepProjectiles(){
       if(p.rehit && p.age % p.rehit === 0) p.sets.clear();
       eachTarget(p.team, (t)=>{
         if(p.dead || p.sets.has(t.id)) return;
-        if(Math.abs(t.z - p.z) > p.r + t.radius*0.6) return;
-        if(Math.abs(t.x - p.x) > p.r + t.radius) return;
-        if(p.y < t.y - p.r || p.y > t.y + t.height + p.r) return;
+        if(!projectileOverlap(previous,p,t))return;
         p.sets.add(t.id);
         const landed = damage(t, p.dmg, { src:p.owner, kind:p.hitKind, power:p.power, kb:p.kb, up:p.up, stun:p.stun, dir:U.sign(p.vx||t.x-p.x),projectile:p,status:p.status });
         if(p.onHit) try { p.onHit(p, t, landed); } catch(err){ G.logError('proj.onHit', err); }
@@ -13289,6 +13386,20 @@ function stepProjectiles(){
     if(end && !p.dead) killProj(p);
     if(p.dead) projectiles.splice(i,1);
   }
+}
+
+// A fast beam must not jump from one side of a body to the other between ticks.
+// Intersect the travelled segment with the same expanded 3D body as slow shots.
+function projectileOverlap(from,p,t){
+ let enter=0,exit=1;
+ for(const [axis,lo,hi]of [['x',t.x-t.radius-p.r,t.x+t.radius+p.r],
+  ['z',t.z-t.radius*.6-p.r,t.z+t.radius*.6+p.r],['y',t.y-p.r,t.y+t.height+p.r]]){
+  const delta=p[axis]-from[axis];
+  if(Math.abs(delta)<1e-10){if(from[axis]<lo||from[axis]>hi)return false;continue;}
+  const a=(lo-from[axis])/delta,b=(hi-from[axis])/delta;
+  enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));if(enter>exit)return false;
+ }
+ return true;
 }
 
 // ---------------------------------------------------------------- areas
@@ -21123,14 +21234,16 @@ function doPlayerHit(a){
     if(e.dead) return;
     if(def.multi){ if(a.lastHit[e.id] && gf-a.lastHit[e.id]<(def.multiGap||8)) return; }
     else if(a.hitSet.has(e.id)) return;
-    if(Math.abs(e.y-p.y)>hh) return;
+    if(_pubHooks.meleeOverlap?.(e,p,reach,hh,def)===false) return;
+    if(!_pubHooks.meleeOverlap&&Math.abs(e.y-p.y)>hh) return;
     const canHigh = def.rise||def.special||def.launch;
     if(!canHigh && e.z>175) return;                                          // 高く浮いた敵は打上げ/空中技で拾う
     // 積み重なった床：別の階に居る相手には届かない。
     // z だけを見ると、頭上の床に立つ敵（z=0）が地上から殴れてしまう
     if(PLATS.length && Math.abs(zAbs(e)-zAbs(p))>120) return;
     let dir=p.facing;
-    if(def.omni){ if(Math.abs(e.x-p.x)>reach) return; dir=e.x<p.x?-1:1; }   // 全方位
+    if(_pubHooks.meleeOverlap){if(def.omni)dir=e.x<p.x?-1:1;}
+    else if(def.omni){ if(Math.abs(e.x-p.x)>reach) return; dir=e.x<p.x?-1:1; }   // 全方位
     else { const dx=e.x-hx, back=Math.max(16, reach*(def.shoulder?0.95:0.32));   // 近接マージン（鉄山靠は体当たりなので通過中も当たる）
       if(p.facing>0 && (dx<-back || dx>reach)) return;
       if(p.facing<0 && (dx>back || dx<-reach)) return; }
@@ -21287,7 +21400,7 @@ function kabutoLand(){ const p=player;
 //  Grab / throw system  (掴み → 腹パンチ / 投げ / 地獄グルマ)
 //======================================================================
 function grabbableTarget(){ const p=player; let best=null,bd=1e9;
-  for(const e of enemies){ if(e.dead||e.grabbedBy) continue; const t=ETYPE[e.type];
+  for(const e of enemies){ if(e.dead||e.grabbedBy||_pubHooks.canGrab?.(e)===false) continue; const t=ETYPE[e.type];
     if(e.z>8||e.state==='air'||e.state==='pounce') continue;
     const dx=e.x-p.x; if(Math.sign(dx)!==p.facing && Math.abs(dx)>8) continue;
     if(Math.abs(dx)>54+(t.boss?t.w*0.25:0) || Math.abs(e.y-p.y)>26) continue;   // ボスも掴める（体格ぶん範囲拡大）
@@ -26898,11 +27011,11 @@ function projExplode(x,y,R,dmg,color){ color=color||'#ffae42';
   sfx.blast(x, clamp(R/150,0.7,1.5));
   enemies.forEach(e=>{ if(e.dead||e.grabbedBy)return; if(Math.abs(e.x-x)<R && Math.abs(e.y-y)<96){ damageEnemy(e,dmg,(e.x<x?-1:1)*11,true); if(!e.dead)launchEnemy(e,(e.x<x?-1:1)*14,-10,3); } }); }
 // returns 'reflect' | 'gone' | null
-function projVsPlayer(pr,p){
+function projVsPlayer(pr,p,worldHit=false){
   if(!p.active||p.state==='dead') return null;
   const near = Math.abs(p.x-pr.x)<pr.r+14 && Math.abs(p.y-pr.y)<30 && pr.zz<64 && pr.zz>-8;
   const overIt = p.z > pr.zz+18;
-  if(!near||overIt) return null;
+  if(!worldHit&&(!near||overIt)) return null;
   const dir=pr.vx>0?1:-1, fromFront=Math.sign(pr.x-p.x)===-p.facing;
   if(jdodgeReady(p)){ beginJustDodge(p, null, pr.x); return 'gone'; }   // 弾も見切れる（飛んできた側へ回り込む）
   if(p.state==='slide'||p.invuln>0) return null;          // dodged
@@ -40045,7 +40158,9 @@ return {
   },
   revive(){resetPlayer(player,false);player.active=true;state='play';},
   gainXp(amount){gainXp(amount*10);},
-  incomingProjectile(pr){return projVsPlayer(pr,player);},
+  // The caller already resolved the 3D projectile/body overlap. Keep native
+  // dodge/parry/guard/damage, without reapplying the old flat 64px height gate.
+  incomingProjectile(pr){return projVsPlayer(pr,player,true);},
   holdByEnemy(owner){
     if(!canGrabPlayer(player))return false;
     startEnemyGrab({owner},player);
@@ -41912,6 +42027,16 @@ if(G.publishedFactory){
           if(delta){for(const e of ctx.foes.values())e.y-=delta;for(const q of ctx.ref.projectiles)q.y-=delta;for(const h of ctx.ref.hazards)if(Number.isFinite(h.y))h.y-=delta;}
         },
         damageScale(){return G.game?.diff?.heroDmg||1;},
+        meleeOverlap(e,r,reach,hh,d){
+          if(ctx.referenceMovement)return Math.abs(e.y-r.y)<=hh&&(d.omni?Math.abs(e.x-r.x)<=reach:
+            (e.x-r.x)*r.facing>=reach*.45-Math.max(16,reach*(d.shoulder?.95:.32))&&(e.x-r.x)*r.facing<=reach*1.45);
+          // The original test used the enemy centre only. In 3D a sword can
+          // visibly cross the near side of a large body without reaching it.
+          const radius=(e.target?.radius||0)*S,dx=(e.x-r.x)*r.facing;
+          return Math.abs(e.y-r.y)<=hh+radius*.5&&(d.omni?Math.abs(dx)<=reach+radius:
+            dx>=Math.min(-p.radius*S,reach*.45-Math.max(16,reach*(d.shoulder?.95:.32))-radius)&&dx<=reach*1.45+radius);
+        },
+        canGrab(e){return !G.bossGrapples?.resists(e.target);},
         grabStart(id){ctx.grabAction=id;},grabEnd(){ctx.grabAction=null;},
         armoryFinish(weapon,x,y,span,color){
           const family=G.equipmentVisual?.family?.(weapon);
@@ -41967,6 +42092,7 @@ if(G.publishedFactory){
         if(!e.protected&&e.grabbedBy>0)e.controlled=true;
         if(!ctx.ref.enemies.includes(e)){if(!t.dead)G.combat.publishedDefeat(t,{src:p,dir:Math.sign(e.vx)||p.face});ctx.foes.delete(t);continue;}
         syncFoe(p,e);}
+      G.bossGrapples?.afterPlayer(p,ctx);
       G.hitStop=Math.max(G.hitStop,ctx.ref.freeze);const slow=ctx.ref.takeSlow();if(slow.frames>0)G.slowmo(slow.frames,slow.scale);effects(p,ctx);G.commandInputs?.after(p,ctx);
     },
     queue(p){const ctx=engines.get(p);if(ctx)input(p,ctx);},
@@ -46652,6 +46778,7 @@ function buildCSS(){
 #iu .bbc{background:#fff08a}
 #iu .bbf{background:linear-gradient(180deg,#f0d0ff 0%,#bd84f2 58%,#9a5ee0 100%)}
 #iu .bb .hpgl{top:.15em}
+#iu .bb .bhp{position:absolute;inset:0;display:grid;place-items:center;font-size:.78em;line-height:1;font-weight:900;color:#4b285f;text-shadow:0 1px 1px #fff;font-variant-numeric:tabular-nums}
 
 /* ---- banner / go / hint ---- */
 #iu .ban{position:absolute;left:0;right:0;top:36%;z-index:45;text-align:center;will-change:transform,opacity;white-space:nowrap}
@@ -47496,6 +47623,7 @@ function buildBoss(){
   el('i', 'cr_', nm, SVG.crown); boss.nm = el('span', '', nm);
   const bb = el('div', 'bb', e);
   boss.c = el('div', 'bbc', bb); boss.f_ = el('div', 'bbf', bb); el('div', 'hpgl', bb);
+  boss.value = el('span', 'bhp', bb);
   boss.tl = el('div', 'btl', e);                  // the title gets its own line: name + title never fit one line on a phone
 }
 // any overflow at all draws the "…" (a 1 px overflow used to slip through a +1 tolerance)
@@ -47538,6 +47666,7 @@ function bossFrame(dt){
     while(over(boss.tl) && t.indexOf(' ') > 0){ t = t.slice(t.indexOf(' ') + 1); txt(boss.tl, t); }
   }
   const f = U.clamp((e.hp||0)/Math.max(1, e.maxHp||1), 0, 1);
+  txt(boss.value, Math.max(0,Math.ceil(e.hp||0))+' / '+Math.ceil(e.maxHp||1));
   if(boss.f<0){ boss.f = f; boss.chip = f; clipR(boss.f_, f); clipR(boss.c, f); }
   else if(f!==boss.f){ if(f<boss.f) boss.wait = 0.45; else { boss.chip = Math.max(boss.chip, f); clipR(boss.c, boss.chip); } boss.f = f; clipR(boss.f_, f); }
   if(boss.wait>0) boss.wait -= dt;
@@ -49457,7 +49586,7 @@ const uiFrame=G.ui.frame.bind(G.ui);G.ui.frame=(...args)=>{const r=uiFrame(...ar
 const spawn=F.spawn,tick=F.tick;
 function profile(e){
  const coop=!!G.coop?.enabled,boss=!!e.def?.boss;
- return {hp:(boss?1.23:1.33)*(coop?(boss?1.4:1.35):1),
+ return {hp:(boss?1.72:1.33)*(coop?(boss?1.4:1.35):1),
    cool:coop?(boss?.72:.70):(boss?.78:.74),floor:boss?15:10,recovery:boss?.91:.86};
 }
 function recovery(e,frames){
@@ -50163,7 +50292,7 @@ G.bus.on('scene',()=>G.roundMoves&&G.world.ents.filter(e=>e.def?.bitterHero).for
 
 }
 </script>
-<script>(function(){'use strict';const BUILD="d3cbea1eddb8e380b3eb436b58e57c1ecf8c074f20034c3cecddf9d6cf98c1e7",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
+<script>(function(){'use strict';const BUILD="2d833e4066a78a4c180642b405d4db781adf113658d8aadcdb8cfde815a4c6c3",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
 let status='保存状態を確認しています。';const short=v=>v.slice(0,8),node=(tag,parent,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;};
 function say(text){status=text;if(panel?.status)panel.status.textContent=text;sync();}
 function sync(){if(!button)return;const hide=!!G&&(G.cham?.isOpen||G.sceneName==='play'&&!G.paused&&!G.scenes.play?.over);if(button.hidden!==hide)button.hidden=hide;button.textContent=(latest&&latest!==BUILD||waitingVersion&&waitingVersion!==BUILD||savedVersion&&savedVersion!==BUILD)?'アプリ・更新あり':'アプリ';}

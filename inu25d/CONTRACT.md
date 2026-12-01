@@ -1,5 +1,18 @@
 # もふもふ聖犬士イッヌ — 2.5D remake: module contract
 
+## Boss grapples and 3D hit volumes (2026-12-01)
+
+`45_boss_grapples` owns `G.bossGrapples.tick`, `respond`, `afterPlayer`,
+`resists`, `release`, and `profile`. The foe loop attempts a telegraphed grab
+after normal recovery. The native bridge calls `afterPlayer` even when a held
+boss has `publishedReactive`, allowing timed breakouts without ticking its AI.
+Enemy holds release on escape, rescue, removal, transformation and scene exit.
+Native `canGrab` observes only the short re-grab resistance; damage still lands.
+The bridge supplies `meleeOverlap` for 3D enemy body radii. Reference movement
+keeps the pinned centre geometry. `incomingProjectile` receives an already
+resolved 3D hit and retains native dodge/guard/reflection without applying the
+flat 2D height gate again. Projectile travel is swept through the same 3D body.
+
 ## Boss defense extension (2026-11-29)
 
 `44_boss_defense` owns `G.bossDefense.steady(ent, hitInfo)`, `ranged(ent, hitInfo)`,

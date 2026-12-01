@@ -13,7 +13,12 @@ for(const [from,to] of [
  ['p.x+=mx*SPEED*slow*gmul*(p.spdMul||1);', 'p.x+=_pubHooks.walkX?_pubHooks.walkX(p,mx,slow,gmul):mx*SPEED*slow*gmul*(p.spdMul||1); _pubHooks.laneMove?.(p,false);'],
  ['p.x+=mx*SPEED*(p.jDown?0.3:1.0);', 'p.x+=_pubHooks.airX?_pubHooks.airX(p,mx):mx*SPEED*(p.jDown?0.3:1.0); _pubHooks.laneMove?.(p,true);'],
  ['pr.y=clamp(pr.y+pr.vy,GROUND_TOP-4,GROUND_BOT+4);', 'pr.y=_pubHooks.laneClamp?.(pr.y+pr.vy)??clamp(pr.y+pr.vy,GROUND_TOP-4,GROUND_BOT+4);'],
- ['for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i];', 'for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i]; _pubActiveProjectile=pr;']
+ ['for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i];', 'for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i]; _pubActiveProjectile=pr;'],
+ ['function projVsPlayer(pr,p){', 'function projVsPlayer(pr,p,worldHit=false){'],
+ ['if(!near||overIt) return null;', 'if(!worldHit&&(!near||overIt)) return null;'],
+ ['if(Math.abs(e.y-p.y)>hh) return;', 'if(_pubHooks.meleeOverlap?.(e,p,reach,hh,def)===false) return;\n    if(!_pubHooks.meleeOverlap&&Math.abs(e.y-p.y)>hh) return;'],
+ ['if(def.omni){ if(Math.abs(e.x-p.x)>reach) return; dir=e.x<p.x?-1:1; }', 'if(_pubHooks.meleeOverlap){if(def.omni)dir=e.x<p.x?-1:1;}\n    else if(def.omni){ if(Math.abs(e.x-p.x)>reach) return; dir=e.x<p.x?-1:1; }'],
+ ['for(const e of enemies){ if(e.dead||e.grabbedBy) continue; const t=ETYPE[e.type];', 'for(const e of enemies){ if(e.dead||e.grabbedBy||_pubHooks.canGrab?.(e)===false) continue; const t=ETYPE[e.type];']
 ]){if(body.split(from).length!==2)throw Error('locomotion boundary changed: '+from);body=body.replace(from,to);}
 // Preserve the authored black-swordsman, equipment and visual hooks when regenerating.
 for(const patch of JSON.parse(fs.readFileSync(path.join(root,'tools/published-fighter-patches.json'),'utf8'))){

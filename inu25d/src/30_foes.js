@@ -170,6 +170,7 @@ G.foes = {
   },
   // framework per tick: reactions + AI
   tick(e){
+    G.bossGrapples?.tick(e);
     if(e._frenzyShift)return;
     G.bossDefense?.tick(e);
     if(e.giveUpT>0 && !e.dead && --e.giveUpT===0){ e.dead = true; e.deadT = 0; e.gaveUp = true; e.atk = null; e.pending = null; G.setState(e, 'ko'); e.vy = 0.12; e.onGround = false; h.release(e); }
@@ -227,6 +228,7 @@ G.foes = {
     }
     const def = e.def;
     if(G.bossDefense?.respond(e))return;
+    if(G.bossGrapples?.respond(e))return;
     if(G.frenzy?.attack(e))return;
     if(e.scared){ e.vx *= 0.8; e.vz *= 0.8; const t = h.target(e); if(t) h.face(e, t); if(e.anim!=='hurt') G.setAnim(e, 'hurt'); if(e.state==='move') G.setState(e, 'idle'); return; }
     if(diff().frenzy&&!def.boss&&!def.flightAI&&def.squad!=='ranged'&&!e.crew&&!['mikoshiCrew','horseCrew','vampire'].includes(e.type)){
