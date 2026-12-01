@@ -18,8 +18,12 @@ for(const [from,to] of [
  ['if(!near||overIt) return null;', 'if(!worldHit&&(!near||overIt)) return null;'],
  ['if(Math.abs(e.y-p.y)>hh) return;', 'if(_pubHooks.meleeOverlap?.(e,p,reach,hh,def)===false) return;\n    if(!_pubHooks.meleeOverlap&&Math.abs(e.y-p.y)>hh) return;'],
  ['if(def.omni){ if(Math.abs(e.x-p.x)>reach) return; dir=e.x<p.x?-1:1; }', 'if(_pubHooks.meleeOverlap){if(def.omni)dir=e.x<p.x?-1:1;}\n    else if(def.omni){ if(Math.abs(e.x-p.x)>reach) return; dir=e.x<p.x?-1:1; }'],
- ['for(const e of enemies){ if(e.dead||e.grabbedBy) continue; const t=ETYPE[e.type];', 'for(const e of enemies){ if(e.dead||e.grabbedBy||_pubHooks.canGrab?.(e)===false) continue; const t=ETYPE[e.type];']
-]){if(body.split(from).length!==2)throw Error('locomotion boundary changed: '+from);body=body.replace(from,to);}
+ ['for(const e of enemies){ if(e.dead||e.grabbedBy) continue; const t=ETYPE[e.type];', 'for(const e of enemies){ if(e.dead||e.grabbedBy||_pubHooks.canGrab?.(e)===false) continue; const t=ETYPE[e.type];'],
+ ['function updateHazards(){ for(let i=hazards.length-1;i>=0;i--){ const h=hazards[i]; h.t++;', 'function updateHazards(){ for(let i=hazards.length-1;i>=0;i--){ const h=hazards[i]; _pubActiveHazard=h; h.t++;'],
+ ['noHitStopOnce=true; damageEnemy(e, e.burnDmg||2, 0, false);', 'noHitStopOnce=true; _pubBurnDamage(e);'],
+ ['e.burnDmg=Math.max(e.burnDmg||0, Math.round(pr.blastDmg*0.10));', 'e.burnDmg=Math.max(e.burnDmg||0, Math.round(pr.blastDmg*0.10)); e._pubBurnOrigin=pr._pubOrigin;'],
+ ['e.burnDmg=Math.round(2*mul);', 'e.burnDmg=Math.round(2*mul); e._pubBurnOrigin=_pubOrigin();']
+]){if(body.split(from).length!==2)throw Error('native adapter boundary changed: '+from);body=body.replace(from,to);}
 // Preserve the authored black-swordsman, equipment and visual hooks when regenerating.
 for(const patch of JSON.parse(fs.readFileSync(path.join(root,'tools/published-fighter-patches.json'),'utf8'))){
  if(body.split(patch.from).length!==2)throw Error('gameplay patch boundary changed: '+patch.from.slice(0,90));
@@ -34,7 +38,7 @@ const pre=`// Published fighter: generated from main b5c01428, blob ${hash}.
 // Regenerate with node tools/published-fighter.cjs. Never edit this generated module.
 (function(){'use strict'; const G=window.G;
 G.publishedFactory=function(_pubHooks={}){
-  let _pubActiveProjectile=null;
+  let _pubActiveProjectile=null,_pubActiveHazard=null,_pubActiveBurn=null;
   let _pubSeed=1; const Math=Object.create(globalThis.Math);
   const _pubSeedTo=n=>{_pubSeed=(n>>>0)||1;};
   Math.random=()=>{_pubSeed=(_pubSeed+0x6D2B79F5)|0;let t=Math.imul(_pubSeed^(_pubSeed>>>15),1|_pubSeed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};

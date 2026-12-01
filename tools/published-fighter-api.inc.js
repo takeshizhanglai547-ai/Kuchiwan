@@ -2,7 +2,14 @@
 sndOn=false;gimOn=false;attractOn=false;state='play';hardMode=false;lap=1;
 const _pubDamage=damageEnemy, _pubUlt=beginUlt, _pubSteal=bossSteal, _pubSourceTypes=new Map();
 let _pubGrabDepth=0;
-let _pubBossRangedHit=false,_pubOtherDamage=false;
+let _pubBossRangedHit=false,_pubAnyRangedHit=false,_pubOtherDamage=false;
+function _pubOrigin(){return {hero:player.kind,state:player.state,move:player.atk?.type,air:player.z>30,
+ down:!!(player.jMkDown||player.jFire||player.jDown||player.atk?.air&&K.down)};}
+const _pubSpawn=spawnProj;
+spawnProj=function(...args){const result=_pubSpawn(...args),q=projectiles[projectiles.length-1];
+ if(q?.owner==='player')q._pubOrigin=_pubActiveProjectile?._pubOrigin||_pubActiveHazard?._pubOrigin||_pubOrigin();return result;};
+function _pubBurnDamage(e){_pubActiveBurn=e._pubBurnOrigin||{hero:player.kind,state:'burn'};
+ try{return damageEnemy(e,e.burnDmg||2,0,false);}finally{_pubActiveBurn=null;}}
 const _pubLaunch=launchEnemy;
 launchEnemy=function(e,...args){
   if(e.target&&(e.protected||e.target._frenzyShift||e._pubArmoredFrame===gf))return;
@@ -14,15 +21,20 @@ const _pubZankai=zankaiBoom;
 zankaiBoom=function(...args){_pubGrabDepth++;try{return _pubZankai.apply(this,args);}finally{_pubGrabDepth--;}};
 bossSteal=function(type){return _pubSteal(_pubSourceTypes.get(type)||type);};
 damageEnemy=function(e,...args){const scale=_pubHooks.damageScale?.()??1;if(scale!==1)args[0]=Math.round(args[0]*scale);
-  const before=e.hp,context={grab:_pubGrabDepth>0||!!_pubActiveProjectile?._pubGrab,projectile:!!_pubActiveProjectile};if(_pubHooks.beforeHit?.(e,args,context)===false)return;
+  const before=e.hp,context={grab:_pubGrabDepth>0||!!_pubActiveProjectile?._pubGrab,projectile:!!_pubActiveProjectile||!!_pubActiveBurn,
+    shot:_pubActiveProjectile,hazard:_pubActiveHazard,origin:_pubActiveProjectile?._pubOrigin||_pubActiveHazard?._pubOrigin||_pubActiveBurn||_pubOrigin()};
+  const accepted=_pubHooks.beforeHit?.(e,args,context);
+  if(context.ranged)_pubAnyRangedHit=true;
+  if(context.noStop&&e.hp>0)_pubBossRangedHit=true;
+  if(accepted===false){if(context.noStop)e._pubArmoredFrame=gf;return;}
   if(context.armor&&Math.round(args[0])<e.hp){
     e.hp-=Math.max(1,Math.round(args[0]));
     e.hitFace=10;hitFx(e.x,e.y-e.h*.5,args[0],false,'#ffe09b');
-    if(context.bossArmor)addCombo(Math.max(1,Math.round(args[0])));
+    addCombo(Math.max(1,Math.round(args[0])));
     e._pubArmoredFrame=gf;noHitStopOnce=false;
     if(context.bossArmor&&!context.noStop)freeze(2);
   }else{context.armor=false;e._pubArmoredFrame=-1;_pubDamage(e,...args);}
-  if(before>e.hp){if(context.noStop&&e.hp>0)_pubBossRangedHit=true;else _pubOtherDamage=true;}
+  if(before>e.hp&&(!context.ranged||e.target?.def?.boss&&e.hp<=0))_pubOtherDamage=true;
   if(_pubHooks.hit)_pubHooks.hit(e,before-e.hp,args,context);};
 beginUlt=function(p,name){_pubUlt(p,name);if(_pubHooks.ult)_pubHooks.ult(p,name||ULT_NAME[p.kind]);};
 const _pubCarryKeys=['level','xp','xpNext','maxHp','atkMul','defMul','spdMul','dim','dimMax','weapon','heldWeapon','stolen','ammo','armory','permWeapon','coinMul'];
@@ -68,14 +80,16 @@ return {
       player.grabSub='punch';player.grabAnim=0;_pubDisplay={id:'grabStrike',at:gf,serial:++_pubDisplaySerial,target:player.grabEnemy};return true;}
     return false;
   },
-  step(){gf++;const before={state:player.state,id:player.atk?.type,dim:player.dim},previousProjectiles=new Set(projectiles),grabbing=player.state==='grab'||!!player.grabEnemy;
+  step(){gf++;const before={state:player.state,id:player.atk?.type,dim:player.dim},previousProjectiles=new Set(projectiles),previousHazards=new Set(hazards),grabbing=player.state==='grab'||!!player.grabEnemy;
     const stopBefore=hitStop,slowBefore=slowmo,strBefore=slowStr,maxBefore=slowMax,hpBefore=player.hp;
-    _pubBossRangedHit=_pubOtherDamage=false;
+    _pubBossRangedHit=_pubAnyRangedHit=_pubOtherDamage=false;
     const handled=G.kuroCombat?.step({p:player,enemies,damage:damageEnemy,launch:launchEnemy,left:camX+30,right:Math.min(WORLD_END-30,camX+W-30)});
     if(!handled)updatePlayer();saveInput(player.in);_pubReactions();
     for(const pr of projectiles)if(!previousProjectiles.has(pr)){if(grabbing)pr._pubGrab=true;_pubHooks.projectile?.(pr);}
-    try{updateProjectiles();}finally{_pubActiveProjectile=null;}updateHazards();updateCombo();
-    if(_pubBossRangedHit&&!_pubOtherDamage&&player.hp===hpBefore){hitStop=stopBefore;slowmo=slowBefore;slowStr=strBefore;slowMax=maxBefore;}
+    try{updateProjectiles();}finally{_pubActiveProjectile=null;}
+    for(const h of hazards)if(!previousHazards.has(h)&&!h._pubOrigin)h._pubOrigin=_pubOrigin();
+    try{updateHazards();}finally{_pubActiveHazard=null;}updateCombo();
+    if((_pubBossRangedHit||_pubAnyRangedHit&&_pubHooks.keepBossMoving?.())&&!_pubOtherDamage&&player.hp===hpBefore){hitStop=stopBefore;slowmo=slowBefore;slowStr=strBefore;slowMax=maxBefore;}
     const after={state:player.state,id:player.atk?.type,dim:player.dim};
     if((before.state!==after.state||before.id!==after.id)&&_pubHooks.action)_pubHooks.action(after,before);
     return after;

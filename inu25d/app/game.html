@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,35_bosses_a,36_bosses_b,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,44_boss_defense,44_coral621,45_boss_grapples,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,60_fx,61_published_swords,70_audio,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,35_bosses_a,36_bosses_b,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,60_fx,61_published_swords,70_audio,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story -->
 
 
 
@@ -34,7 +34,7 @@
   @keyframes bootdot { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
   @media (prefers-reduced-motion: reduce){ #boot .dots span { animation:none; } }
 </style>
-<meta name="innu-app-build" content="2d833e4066a78a4c180642b405d4db781adf113658d8aadcdb8cfde815a4c6c3"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
+<meta name="innu-app-build" content="7a62818fac57a50c501a05ea687d28c65c9f06f69960873d338caa0267a01b2c"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
@@ -3016,6 +3016,7 @@ G.foes = {
     }
     const def = e.def;
     if(G.bossDefense?.respond(e))return;
+    if(G.bossDefense?.anticipate?.(e))return;
     if(G.bossGrapples?.respond(e))return;
     if(G.frenzy?.attack(e))return;
     if(e.scared){ e.vx *= 0.8; e.vz *= 0.8; const t = h.target(e); if(t) h.face(e, t); if(e.anim!=='hurt') G.setAnim(e, 'hurt'); if(e.state==='move') G.setState(e, 'idle'); return; }
@@ -12728,9 +12729,14 @@ G.bitterCampaign={ids,bosses:ids.map((_,i)=>'lap7Boss'+(i+1)),build,places};
 (function(){'use strict';
 const G=window.G,T=window.THREE,H=G.foes.h;
 const vulnerable=e=>e.dead||e.grabbedBy>0||e.transforming||e._frenzyShift||['ko','down','getup','grabbed','dizzy'].includes(e.state);
-const ranged=(e,info)=>!!e?.def?.boss&&!info?.grab&&!!(info?.projectile||info?.ranged);
+const threshold=e=>e.def?.boss?18:30+(e.id%3)*6;
+const scripted=e=>!!(e.def?.flightAI&&e.skyPhase);
+const armed=e=>!scripted(e)&&(e.pending?.def.antiAir||e.atk?.def.antiAir||
+ (e._antiPressure||0)>=threshold(e)&&G.time.tick>=(e._antiNext||0)&&!!target(e));
+const ranged=(e,info)=>!!e&&!e.dead&&!info?.grab&&!!(info?.projectile||info?.ranged)&&!!(e.def?.boss||armed(e));
 function steady(e,info){
- if(!e?.def?.boss||e.dead||e.grabbedBy>0||e.transforming||e._frenzyShift||info?.grab)return false;
+ if(!e||e.dead||e.grabbedBy>0||e.transforming||e._frenzyShift||info?.grab)return false;
+ if(!e.def?.boss)return ranged(e,info);
  if(ranged(e,info))return true;
  if(vulnerable(e))return false;
  return ranged(e,info)||(info?.power||1)<3||!!(e.pending||e.atk);
@@ -12741,7 +12747,7 @@ const bound=(value,lo,hi)=>G.U.clamp(value,lo??-10000,hi??10000);
 function target(e){
  const list=G.coop?.enabled?G.coop.players:[G.player];let best=null,value=-Infinity;
  for(const p of list){
-  if(!p||p.dead||p.grabbedBy>0||p.y<.55||Math.abs(p.x-e.x)>8.5||Math.abs(p.z-e.z)>2.6)continue;
+  if(!p||p.dead||p.grabbedBy>0||p.y<.55||Math.abs(p.x-e.x)>(e.def?.boss?11:5.8)||Math.abs(p.z-e.z)>2.6)continue;
   const firing=(p._airFireUntil||0)>=G.time.tick||p.refAttack?.air||p.publishedMotion?.air||p._publishedCtx?.ref.player.jAtk>0;
   const score=(firing?10:0)-Math.abs(p.x-e.x)*.2;if(score>value){best=p;value=score;}
  }
@@ -12749,6 +12755,7 @@ function target(e){
 }
 function profile(e){
  const hero=e.def.bitterHero,id=e.type,shape=e.rig?.shape;
+ if(!e.def.boss&&(['sniper','mecha','thrower'].includes(id)||e.def.squad==='ranged'))return {kind:'flak',name:'上向き・迎撃ショット',color:e.def.frenzyColor||'#f5bf95'};
  if(hero==='621')return {kind:'coral',name:'コーラル・対空パルス',color:'#ff8a91'};
  if(hero==='nuko'||hero==='watch'||/ghost|slime|lap4/.test(id)||['mothQueen','arachne','queenBee','bioCore','greyKing'].includes(shape))
   return {kind:'seal',name:hero==='nuko'?'黒星・空縛りの術':'天空を包む封印陣',color:'#c6a0ec'};
@@ -12766,63 +12773,79 @@ function telegraph(e,aim,p){
  root.position.set(aim.x,.045,aim.z);G.scene.add(root);e._antiMark={root,mat};owners.add(e);
 }
 function area(e,aim,p,atBoss=false){
- const boss=!!e.def.boss,r=atBoss?2.0:p.kind==='coral'?1.45:1.18;
+ const boss=!!e.def.boss,r=atBoss?2.1:p.kind==='coral'?1.55:1.3;
  const x=atBoss?e.x+e.face*.65:aim.x,z=atBoss?e.z:aim.z;
  G.fx?.burst?.(p.kind==='upper'||p.kind==='pounce'?'slash':p.kind==='coral'?'shock':'magic',x,Math.min(3,aim.y),z,{color:p.color,scale:1.5,dir:e.face});
  // Grounded heroes are safe from the air seal; uppercuts cover nearby space.
  G.combat.area({owner:e,x,y:0,z,r,zr:atBoss?.85:.72,y0:p.kind==='seal'||p.kind==='coral'?.65:.25,y1:7.1,
-  airOnly:p.kind==='seal'||p.kind==='coral',dmg:boss?(p.kind==='upper'?23:20):10,power:2,up:.13,kb:.10,dur:5,fx:'ring',color:p.color});
+  airOnly:true,dmg:boss?(p.kind==='upper'?29:26):14,power:3,up:.13,kb:.10,dur:6,fx:'ring',color:p.color});
 }
 function fire(e,aim,p,offset=0){
  const x=e.x+e.face*.62,y=e.y+Math.min(1.2,e.height*.5),z=e.z;
- const frames=18,dx=aim.x-x,dz=aim.z-z,dy=aim.y+.45-y;
+ const frames=G.game?.diff?.frenzy?10:12,dx=aim.x-x,dz=aim.z-z,dy=aim.y+.45-y;
  const kind=p.kind==='coral'?'coral':e.type==='dragon'?'fire':e.def.frenzyStyle==='mecha'?'bolt':'star';
  G.combat.shoot({owner:e,kind,x,y,z,vx:dx/frames,vz:dz/frames+offset,vy:dy/frames,grav:0,
-  r:.25,dmg:e.def.boss?18:9,power:2,life:45});
+  r:e.def.boss?.34:.27,dmg:e.def.boss?23:12,power:3,life:45});
  G.fx?.burst?.('stars',x,y,z,{color:p.color,count:4,scale:.6});
 }
 function moveFor(e,p){
  const upper=p.kind==='upper'||p.kind==='pounce';
  return {id:'antiAir-'+e.type,name:p.name,antiAir:true,pose:p.kind==='seal'||p.kind==='flak'?'cast':upper?'rush':'spin',
-  anim:upper?'jump':'throw',heroAnim:upper?'specialUp':'special',len:upper?39:47,recover:e.def.boss?45:52,armor:true,
+  anim:upper?'jump':'throw',heroAnim:upper?'specialUp':'special',len:upper?39:43,recover:e.def.boss?42:48,armor:true,
   fn(actor,t){
    const aim=actor._antiAim;if(!aim)return;
-   if(t===0&&upper){actor.vy=.19;actor.onGround=false;}
-   if(t===8){
+   if(t===0&&upper){actor.vy=.29;actor.onGround=false;actor.vx=G.U.clamp((aim.x-actor.x)/12,-.2,.2);}
+   if(t===7){
     if(p.kind==='flak'){fire(actor,aim,p,-.035);fire(actor,aim,p,.035);}
     else if(p.kind==='coral'){fire(actor,aim,p);area(actor,aim,p);}
     else area(actor,aim,p,upper);
    }
-   if(t===21&&p.kind==='flak')fire(actor,aim,p);
+   if(t===18&&p.kind==='flak')fire(actor,aim,p);
    if(t===22&&p.kind==='upper')area(actor,aim,p,true);
+   if(t===24&&upper)actor.vx=0;
   },onEnd:release};
 }
-function tick(e){
- if(e._antiMark&&(!e.pending?.def.antiAir&&!e.atk?.def.antiAir||e.dead||e.removed))release(e);
+function observe(e){
  const p=target(e),firing=p&&((p._airFireUntil||0)>=G.time.tick||p.refAttack?.air||p.publishedMotion?.air||p._publishedCtx?.ref.player.jAtk>0);
- if(!e.def?.boss&&!e.def?.elite&&e.def?.squad!=='ranged')return;
- if(p){if(e._antiTarget!==p.id)e._antiPressure=0;e._antiTarget=p.id;e._antiPressure=Math.min(90,(e._antiPressure||0)+(firing?2:1));}
+ if(e.team!==1||e.dead||e.scared||scripted(e))return;
+ const down=p&&(p._airDownUntil||0)>G.time.tick;
+ if(p){if(e._antiTarget!==p.id)e._antiPressure=0;e._antiTarget=p.id;e._antiPressure=Math.min(90,(e._antiPressure||0)+(down?3:firing?2:1));}
  else e._antiPressure=Math.max(0,(e._antiPressure||0)-4);
 }
+function prepare(e){if(e._antiObservedTick===G.time.tick)return;e._antiObservedTick=G.time.tick;observe(e);}
+function tick(e){
+ if(e._antiMark&&(!e.pending?.def.antiAir&&!e.atk?.def.antiAir||e.dead||e.removed))release(e);
+ if(e._antiObservedTick!==G.time.tick)observe(e);
+}
 function respond(e){
- if(vulnerable(e)||e.scared||e.intangible||!e.entered||e.cool>0||e.atk||e.pending||G.time.tick<(e._antiNext||0))return false;
- const boss=!!e.def.boss;if(!boss&&!e.def.elite&&e.def.squad!=='ranged')return false;
- const t=target(e);if(!t||(e._antiPressure||0)<(boss?30:48))return false;
- const p=profile(e),upper=p.kind==='upper'||p.kind==='pounce',dx=Math.abs(t.x-e.x);
+ if(vulnerable(e)||scripted(e)||e.scared||e.intangible||!e.entered||e.cool>0||e.atk||e.pending||G.time.tick<(e._antiNext||0))return false;
+ const boss=!!e.def.boss;
+ const t=target(e);if(!t||(e._antiPressure||0)<threshold(e))return false;
+ let p=profile(e);const dx=Math.abs(t.x-e.x);
+ if(boss&&(p.kind==='upper'||p.kind==='pounce')&&dx>3.1)p={kind:'flak',name:'上空へ・迎撃弾',color:p.color};
+ const upper=p.kind==='upper'||p.kind==='pounce';
  // Close-range uppercuts require an approach, rather than hitting across the map.
- if(upper&&(dx>2.45||Math.abs(t.z-e.z)>.85)){H.walkTo(e,t.x-e.face*1.25,t.z);return true;}
+ if(upper&&(dx>3.1||Math.abs(t.z-e.z)>.85)){H.walkTo(e,t.x-e.face*1.5,t.z);return true;}
  if(!boss&&!H.token(e))return false;
  H.face(e,t);const bounds=G.stage?.bounds?.()||{};
  const aim={x:bound(t.x,bounds.xmin,bounds.xmax),y:Math.min(6.2,t.y),z:bound(t.z,bounds.zmin??G.cfg.ZMIN,bounds.zmax??G.cfg.ZMAX)};
- e._antiMove||=moveFor(e,p);
- const windup=G.game?.diff?.frenzy?27:34;
+ if(e._antiKind!==p.kind){e._antiMove=moveFor(e,p);e._antiKind=p.kind;}
+ const windup=G.game?.diff?.frenzy?20:24;
  if(!H.attack(e,e._antiMove,windup))return false;
  release(e);e._antiAim=aim;telegraph(e,aim,p);
- e._antiNext=G.time.tick+(boss?(G.game?.diff?.frenzy?142:185):245);e._antiPressure=0;
+ e._antiNext=G.time.tick+(boss?(G.game?.diff?.frenzy?105:130):(G.game?.diff?.frenzy?150:180));e._antiPressure=0;
  H.say(e,p.name+'！');G.bus.emit('antiAir',{boss:e,target:t,aim:{...aim},kind:p.kind});return true;
 }
-G.bossDefense={steady,ranged,tick,respond,release,profile};
-G.bus.on('shoot',({ent})=>{if(ent?.team===0&&ent.y>.45)ent._airFireUntil=G.time.tick+70;});
+// Briefly read an airborne target instead of committing a ground-only swipe
+// one tick before the counter becomes ready. Existing moves are never cut off.
+function anticipate(e){
+ if(vulnerable(e)||scripted(e)||e.scared||e.intangible||!e.entered||e.cool>0||e.atk||e.pending||G.time.tick<(e._antiNext||0))return false;
+ const p=target(e);if(!p)return false;
+ H.face(e,p);if(!e.def.boss&&Math.abs(p.x-e.x)>2.8)H.walkTo(e,p.x-e.face*1.5,p.z);else H.stop(e);
+ return true;
+}
+G.bossDefense={steady,ranged,tick,prepare,respond,anticipate,release,profile};
+G.bus.on('shoot',({ent,airborne,downward})=>{if(ent?.team===0&&(ent.y>.45||airborne)){ent._airFireUntil=G.time.tick+70;if(downward)ent._airDownUntil=G.time.tick+85;}});
 for(const event of ['bossFrenzyStart','bossForm'])G.bus.on(event,({boss})=>release(boss));
 G.bus.on('scene',()=>{for(const e of [...owners])release(e);});
 const remove=G.world.remove;G.world.remove=function(e){release(e);return remove.call(this,e);};
@@ -13019,6 +13042,30 @@ G.bus.on('hit',d=>{const e=d.target;if(e?._bossVictim&&d.src?.team===0&&d.dmg>0)
 for(const event of ['bossFrenzyStart','bossForm','bossDown'])G.bus.on(event,({boss})=>{if(boss)release(boss,true);});
 G.bus.on('scene',()=>{for(const e of [...active])release(e);for(const p of players()){if(!p)continue;const r=G.published?.native(p)?.player;if(r?.grabbedByEnemy?.owner?.def?.boss)G.published.releaseEnemyHold(p,r.grabbedByEnemy.owner);}});
 const remove=G.world.remove;G.world.remove=function(e){release(e,true);return remove.call(this,e);};
+})();
+
+
+// ===== 46_ranged_balance.js =====
+// Scale applied damage once; never rescale a parent shell and its children.
+// Origin tags survive splitting, explosions, weapon changes and lingering fire.
+(function(){'use strict';const G=window.G;
+function profile(source,r){
+ const o=source.origin||{hero:r.kind,state:r.state,move:r.atk?.type},move=o.move||'',shot=source.shot;
+ if(source.grab||!source.ranged)return {id:'unchanged',scale:1};
+ if(o.hero==='mack'){
+  if(o.state==='fworks')return {id:'milk-fireworks',scale:.5};
+  if(/^mkShotgun/.test(move))return {id:'shotgun',scale:.65};
+  if(/^mkBazooka/.test(move))return {id:'bazooka',scale:.72};
+  if(/^mkGL/.test(move)||shot?.glKind)return {id:'grenade-launcher',scale:.65};
+  if(/^mkGrenade/.test(move))return {id:'grenade',scale:.75};
+  if(o.air&&o.down)return {id:'mack-air-rain',scale:.65};
+  if(o.state==='mkflame'||/^mkFlame/.test(move))return {id:'flame',scale:.8};
+  if(o.state==='mkraid')return {id:'air-raid',scale:.8};
+ }
+ if(o.hero==='nuko'&&o.air&&o.down)return {id:'nuko-down-fire',scale:.75};
+ return {id:'unchanged',scale:1};
+}
+G.rangedBalance={profile,scale:(source,r)=>profile(source,r).scale};
 })();
 
 
@@ -13513,7 +13560,7 @@ G.props = {
 // Regenerate with node tools/published-fighter.cjs. Never edit this generated module.
 (function(){'use strict'; const G=window.G;
 G.publishedFactory=function(_pubHooks={}){
-  let _pubActiveProjectile=null;
+  let _pubActiveProjectile=null,_pubActiveHazard=null,_pubActiveBurn=null;
   let _pubSeed=1; const Math=Object.create(globalThis.Math);
   const _pubSeedTo=n=>{_pubSeed=(n>>>0)||1;};
   Math.random=()=>{_pubSeed=(_pubSeed+0x6D2B79F5)|0;let t=Math.imul(_pubSeed^(_pubSeed>>>15),1|_pubSeed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};
@@ -18136,7 +18183,7 @@ function updateMackFlame(){
       noHitStopOnce=true;
       damageEnemy(e, Math.round(D.flDmg*mul*(1-0.35*u)), dir*1.5, false);
       p.flHit++;
-      if(!e.dead){ e.burnT=Math.max(e.burnT||0, 30+30*tier); e.burnDmg=Math.round(2*mul); }
+      if(!e.dead){ e.burnT=Math.max(e.burnT||0, 30+30*tier); e.burnDmg=Math.round(2*mul); e._pubBurnOrigin=_pubOrigin(); }
       if(gf%2===0) spark(e.x, e.y-e.h*0.5, (gf%4)?'#ff8a3a':'#ffd24d', 3, 6); });
     shake=Math.max(shake,2); }
   // 燃料切れ／ボタンを離す
@@ -19076,7 +19123,7 @@ function gimHit(h, dmg, kn, zTop){
     if(zTop!=null && e.z>zTop) continue;
     h.hitE[e.id]=1; damageEnemy(e, Math.round(dmg*1.6), (e.x<h.x?-1:1)*8, true); }
 }
-function updateHazards(){ for(let i=hazards.length-1;i>=0;i--){ const h=hazards[i]; h.t++;
+function updateHazards(){ for(let i=hazards.length-1;i>=0;i--){ const h=hazards[i]; _pubActiveHazard=h; h.t++;
   // ── 隕石：予兆の輪のあと、空から落ちてきて着弾で爆ぜる ──
   if(h.kind==='meteor'){
     if(h.t<h.warn){ /* まだ空の上。予兆だけ */ }
@@ -23912,7 +23959,7 @@ function updateEnemies(){
     if(e.frozen>0)e.frozen--;     // 氷結（ヌコの掴み下）
     // 延焼（マックの火炎放射器）。吹き付けたあとも少しの間だけ焼け続ける
     if(e.burnT>0){ e.burnT--;
-      if(e.burnT%12===0 && !e.dead){ noHitStopOnce=true; damageEnemy(e, e.burnDmg||2, 0, false); }
+      if(e.burnT%12===0 && !e.dead){ noHitStopOnce=true; _pubBurnDamage(e); }
       if(perfTier<2 && e.burnT%4===0) ember(e.x+rnd(-10,10), e.y-e.z-rnd(6,e.h*0.7), rnd(-0.4,0.4), -rnd(0.8,2.0), (e.burnT%8)?'#ff8a3a':'#ffd24d'); }
     // ☆ スターKO：画面外へ飛び去り、星になって消える
     if(e.state==='blastoff'){ e.bo++; e.x+=e.vx; e.z+=e.boVz; e.vx*=0.992; e.boVz*=0.99; e.spin+=0.6;
@@ -26969,7 +27016,7 @@ function mackGLBurst(pr){
   } else if(K==='fire'){
     enemies.forEach(e=>{ if(e.dead||e.grabbedBy)return;
       if(Math.abs(e.x-x)<R*1.15 && Math.abs(e.y-y)<96){
-        e.burnT=Math.max(e.burnT||0, 120); e.burnDmg=Math.max(e.burnDmg||0, Math.round(pr.blastDmg*0.10)); } });
+        e.burnT=Math.max(e.burnT||0, 120); e.burnDmg=Math.max(e.burnDmg||0, Math.round(pr.blastDmg*0.10)); e._pubBurnOrigin=pr._pubOrigin; } });
     if(perfTier<2) for(let k=0;k<14;k++)                      // 地面に残る火
       ember(x+rnd(-R*0.7,R*0.7), LANE-rnd(0,26), rnd(-0.6,0.6), -rnd(1.0,2.6), (k%2)?'#ff8a3a':'#ffd24d');
     for(let k=0;k<2;k++) ring(x,y-14-k*22,'#ff8a3a');
@@ -39982,7 +40029,7 @@ function _pubReactions(){
     if(e.frozen>0)e.frozen--;     // 氷結（ヌコの掴み下）
     // 延焼（マックの火炎放射器）。吹き付けたあとも少しの間だけ焼け続ける
     if(e.burnT>0){ e.burnT--;
-      if(e.burnT%12===0 && !e.dead){ noHitStopOnce=true; damageEnemy(e, e.burnDmg||2, 0, false); }
+      if(e.burnT%12===0 && !e.dead){ noHitStopOnce=true; _pubBurnDamage(e); }
       if(perfTier<2 && e.burnT%4===0) ember(e.x+rnd(-10,10), e.y-e.z-rnd(6,e.h*0.7), rnd(-0.4,0.4), -rnd(0.8,2.0), (e.burnT%8)?'#ff8a3a':'#ffd24d'); }
     // ☆ スターKO：画面外へ飛び去り、星になって消える
     if(e.state==='blastoff'){ e.bo++; e.x+=e.vx; e.z+=e.boVz; e.vx*=0.992; e.boVz*=0.99; e.spin+=0.6;
@@ -40054,7 +40101,14 @@ function _pubReactions(){
 sndOn=false;gimOn=false;attractOn=false;state='play';hardMode=false;lap=1;
 const _pubDamage=damageEnemy, _pubUlt=beginUlt, _pubSteal=bossSteal, _pubSourceTypes=new Map();
 let _pubGrabDepth=0;
-let _pubBossRangedHit=false,_pubOtherDamage=false;
+let _pubBossRangedHit=false,_pubAnyRangedHit=false,_pubOtherDamage=false;
+function _pubOrigin(){return {hero:player.kind,state:player.state,move:player.atk?.type,air:player.z>30,
+ down:!!(player.jMkDown||player.jFire||player.jDown||player.atk?.air&&K.down)};}
+const _pubSpawn=spawnProj;
+spawnProj=function(...args){const result=_pubSpawn(...args),q=projectiles[projectiles.length-1];
+ if(q?.owner==='player')q._pubOrigin=_pubActiveProjectile?._pubOrigin||_pubActiveHazard?._pubOrigin||_pubOrigin();return result;};
+function _pubBurnDamage(e){_pubActiveBurn=e._pubBurnOrigin||{hero:player.kind,state:'burn'};
+ try{return damageEnemy(e,e.burnDmg||2,0,false);}finally{_pubActiveBurn=null;}}
 const _pubLaunch=launchEnemy;
 launchEnemy=function(e,...args){
   if(e.target&&(e.protected||e.target._frenzyShift||e._pubArmoredFrame===gf))return;
@@ -40066,15 +40120,20 @@ const _pubZankai=zankaiBoom;
 zankaiBoom=function(...args){_pubGrabDepth++;try{return _pubZankai.apply(this,args);}finally{_pubGrabDepth--;}};
 bossSteal=function(type){return _pubSteal(_pubSourceTypes.get(type)||type);};
 damageEnemy=function(e,...args){const scale=_pubHooks.damageScale?.()??1;if(scale!==1)args[0]=Math.round(args[0]*scale);
-  const before=e.hp,context={grab:_pubGrabDepth>0||!!_pubActiveProjectile?._pubGrab,projectile:!!_pubActiveProjectile};if(_pubHooks.beforeHit?.(e,args,context)===false)return;
+  const before=e.hp,context={grab:_pubGrabDepth>0||!!_pubActiveProjectile?._pubGrab,projectile:!!_pubActiveProjectile||!!_pubActiveBurn,
+    shot:_pubActiveProjectile,hazard:_pubActiveHazard,origin:_pubActiveProjectile?._pubOrigin||_pubActiveHazard?._pubOrigin||_pubActiveBurn||_pubOrigin()};
+  const accepted=_pubHooks.beforeHit?.(e,args,context);
+  if(context.ranged)_pubAnyRangedHit=true;
+  if(context.noStop&&e.hp>0)_pubBossRangedHit=true;
+  if(accepted===false){if(context.noStop)e._pubArmoredFrame=gf;return;}
   if(context.armor&&Math.round(args[0])<e.hp){
     e.hp-=Math.max(1,Math.round(args[0]));
     e.hitFace=10;hitFx(e.x,e.y-e.h*.5,args[0],false,'#ffe09b');
-    if(context.bossArmor)addCombo(Math.max(1,Math.round(args[0])));
+    addCombo(Math.max(1,Math.round(args[0])));
     e._pubArmoredFrame=gf;noHitStopOnce=false;
     if(context.bossArmor&&!context.noStop)freeze(2);
   }else{context.armor=false;e._pubArmoredFrame=-1;_pubDamage(e,...args);}
-  if(before>e.hp){if(context.noStop&&e.hp>0)_pubBossRangedHit=true;else _pubOtherDamage=true;}
+  if(before>e.hp&&(!context.ranged||e.target?.def?.boss&&e.hp<=0))_pubOtherDamage=true;
   if(_pubHooks.hit)_pubHooks.hit(e,before-e.hp,args,context);};
 beginUlt=function(p,name){_pubUlt(p,name);if(_pubHooks.ult)_pubHooks.ult(p,name||ULT_NAME[p.kind]);};
 const _pubCarryKeys=['level','xp','xpNext','maxHp','atkMul','defMul','spdMul','dim','dimMax','weapon','heldWeapon','stolen','ammo','armory','permWeapon','coinMul'];
@@ -40144,14 +40203,16 @@ return {
       player.grabSub='punch';player.grabAnim=0;_pubDisplay={id:'grabStrike',at:gf,serial:++_pubDisplaySerial,target:player.grabEnemy};return true;}
     return false;
   },
-  step(){gf++;const before={state:player.state,id:player.atk?.type,dim:player.dim},previousProjectiles=new Set(projectiles),grabbing=player.state==='grab'||!!player.grabEnemy;
+  step(){gf++;const before={state:player.state,id:player.atk?.type,dim:player.dim},previousProjectiles=new Set(projectiles),previousHazards=new Set(hazards),grabbing=player.state==='grab'||!!player.grabEnemy;
     const stopBefore=hitStop,slowBefore=slowmo,strBefore=slowStr,maxBefore=slowMax,hpBefore=player.hp;
-    _pubBossRangedHit=_pubOtherDamage=false;
+    _pubBossRangedHit=_pubAnyRangedHit=_pubOtherDamage=false;
     const handled=G.kuroCombat?.step({p:player,enemies,damage:damageEnemy,launch:launchEnemy,left:camX+30,right:Math.min(WORLD_END-30,camX+W-30)});
     if(!handled)updatePlayer();saveInput(player.in);_pubReactions();
     for(const pr of projectiles)if(!previousProjectiles.has(pr)){if(grabbing)pr._pubGrab=true;_pubHooks.projectile?.(pr);}
-    try{updateProjectiles();}finally{_pubActiveProjectile=null;}updateHazards();updateCombo();
-    if(_pubBossRangedHit&&!_pubOtherDamage&&player.hp===hpBefore){hitStop=stopBefore;slowmo=slowBefore;slowStr=strBefore;slowMax=maxBefore;}
+    try{updateProjectiles();}finally{_pubActiveProjectile=null;}
+    for(const h of hazards)if(!previousHazards.has(h)&&!h._pubOrigin)h._pubOrigin=_pubOrigin();
+    try{updateHazards();}finally{_pubActiveHazard=null;}updateCombo();
+    if((_pubBossRangedHit||_pubAnyRangedHit&&_pubHooks.keepBossMoving?.())&&!_pubOtherDamage&&player.hp===hpBefore){hitStop=stopBefore;slowmo=slowBefore;slowStr=strBefore;slowMax=maxBefore;}
     const after={state:player.state,id:player.atk?.type,dim:player.dim};
     if((before.state!==after.state||before.id!==after.id)&&_pubHooks.action)_pubHooks.action(after,before);
     return after;
@@ -42027,6 +42088,7 @@ if(G.publishedFactory){
           if(delta){for(const e of ctx.foes.values())e.y-=delta;for(const q of ctx.ref.projectiles)q.y-=delta;for(const h of ctx.ref.hazards)if(Number.isFinite(h.y))h.y-=delta;}
         },
         damageScale(){return G.game?.diff?.heroDmg||1;},
+        keepBossMoving(){return !ctx.referenceMovement&&G.world.ents.some(e=>e.team===1&&e.def?.boss&&!e.dead&&!e.removed&&!e._frenzyShift&&!e.transforming);},
         meleeOverlap(e,r,reach,hh,d){
           if(ctx.referenceMovement)return Math.abs(e.y-r.y)<=hh&&(d.omni?Math.abs(e.x-r.x)<=reach:
             (e.x-r.x)*r.facing>=reach*.45-Math.max(16,reach*(d.shoulder?.95:.32))&&(e.x-r.x)*r.facing<=reach*1.45);
@@ -42046,12 +42108,15 @@ if(G.publishedFactory){
         },
         bomb(x,y){G.heroCombatFx?.firePillar(x/S,p.z+(y-ctx.lane)/S);},
         explosion(x,y,r,color,pr){G.heroCombatFx?.explosion(x/S,p.z+(y-ctx.lane)/S,r/S,color,pr?.glKind);},
-        projectile(pr){G.bus.emit('shoot',{ent:p,kind:pr.wave?'wave':pr.spike?'star':pr.blast?'firework':'ball',x:pr.x/S,y:pr.zz/S,z:p.z+(pr.y-ctx.lane)/S});},
+        projectile(pr){const r=ctx.ref.player;G.bus.emit('shoot',{ent:p,kind:pr.wave?'wave':pr.spike?'star':pr.blast?'firework':'ball',x:pr.x/S,y:pr.zz/S,z:p.z+(pr.y-ctx.lane)/S,
+          airborne:r.z>S*.45,downward:r.z>S*.45&&(pr.vzz<-.5||pr._pubOrigin?.down)});},
         beforeHit(e,args,source){if(!e.target)return true;const d=ctx.ref.player.atk?.def;
-          source.ranged=!!source.projectile||!damageIsGrab(ctx,e,source)&&!!(d?.cast||d?.pshot||d?.nbeam||d?.flame||d?.mkBazooka||d?.mkGL||d?.mkSnipe||d?.mkShotgun);
+          source.ranged=!!source.projectile||!!source.hazard?._pubOrigin||!damageIsGrab(ctx,e,source)&&!!(d?.cast||d?.pshot||d?.nbeam||d?.flame||d?.mkBazooka||d?.mkGL||d?.mkSnipe||d?.mkShot||d?.mkGrenade||['fworks','nrailfire','mkflame','mkraid'].includes(ctx.ref.player.state));
+          source.noStop=G.bossDefense?.ranged(e.target,{projectile:source.ranged,grab:damageIsGrab(ctx,e,source)});
           if(G.coop?.enabled&&e.target._publishedOwner&&e.target._publishedOwner!==p&&e.target.grabbedBy>0)return false;
           if(G.combat.publishedBlock(e.target,{src:p,dir:Math.sign(args[1]||p.face),power:args[2]||d?.special||d?.finisher||d?.knock?2:1,projectile:source.ranged,grab:damageIsGrab(ctx,e,source)}))return false;
           const scale=G.combat.publishedDamageScale?.(e.target,p,{native:e,attack:ctx.ref.player,grab:damageIsGrab(ctx,e,source)})??1;if(scale!==1)args[0]*=scale;
+          if(!ctx.referenceMovement)args[0]*=G.rangedBalance?.scale(source,ctx.ref.player)??1;
           args[0]=G.frenzy?.limit(e.target,args[0])??args[0];
           const power=d?.ultMove||d?.finisher||args[3]?3:args[2]||d?.special?2:1;
           source.armor=G.combat.absorbStagger(e.target,power,damageIsGrab(ctx,e,source),{projectile:source.ranged});
@@ -42080,7 +42145,7 @@ if(G.publishedFactory){
       r.invuln=Math.max(r.invuln,p.inv||0);ctx.ref.freeze=0;
       const bounds=G.stage?.bounds?.();ctx.ref.setBounds(Math.max(0,(G.cam?.viewRange?.()[0]||0)*S),bounds?(bounds.xmax-p.radius)*S:undefined);input(p,ctx);
       const living=new Set(G.world.ents.filter(t=>t.team===1&&!t.removed&&!t.dead));
-      for(const t of living)sourceEnemy(p,ctx,t);for(const [t,e]of ctx.foes)if(!living.has(t)){ctx.ref.forget(e);ctx.foes.delete(t);}
+      for(const t of living){G.bossDefense?.prepare?.(t);sourceEnemy(p,ctx,t);}for(const [t,e]of ctx.foes)if(!living.has(t)){ctx.ref.forget(e);ctx.foes.delete(t);}
       if(!G.ailments?.asleep(p))G.commandInputs?.before(p,ctx);ctx.ref.step();G.commands.stickRot=ctx.ref.player.in.stickRot;
       const grip=r.grabbedByEnemy;
       if(grip?.owner&&grip.escapeMash>=5)ctx.ref.releaseEnemyHold(grip.owner);
@@ -50292,7 +50357,7 @@ G.bus.on('scene',()=>G.roundMoves&&G.world.ents.filter(e=>e.def?.bitterHero).for
 
 }
 </script>
-<script>(function(){'use strict';const BUILD="2d833e4066a78a4c180642b405d4db781adf113658d8aadcdb8cfde815a4c6c3",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
+<script>(function(){'use strict';const BUILD="7a62818fac57a50c501a05ea687d28c65c9f06f69960873d338caa0267a01b2c",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
 let status='保存状態を確認しています。';const short=v=>v.slice(0,8),node=(tag,parent,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;};
 function say(text){status=text;if(panel?.status)panel.status.textContent=text;sync();}
 function sync(){if(!button)return;const hide=!!G&&(G.cham?.isOpen||G.sceneName==='play'&&!G.paused&&!G.scenes.play?.over);if(button.hidden!==hide)button.hidden=hide;button.textContent=(latest&&latest!==BUILD||waitingVersion&&waitingVersion!==BUILD||savedVersion&&savedVersion!==BUILD)?'アプリ・更新あり':'アプリ';}

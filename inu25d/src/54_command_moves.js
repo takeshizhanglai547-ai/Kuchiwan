@@ -127,6 +127,7 @@ if(G.publishedFactory){
           if(delta){for(const e of ctx.foes.values())e.y-=delta;for(const q of ctx.ref.projectiles)q.y-=delta;for(const h of ctx.ref.hazards)if(Number.isFinite(h.y))h.y-=delta;}
         },
         damageScale(){return G.game?.diff?.heroDmg||1;},
+        keepBossMoving(){return !ctx.referenceMovement&&G.world.ents.some(e=>e.team===1&&e.def?.boss&&!e.dead&&!e.removed&&!e._frenzyShift&&!e.transforming);},
         meleeOverlap(e,r,reach,hh,d){
           if(ctx.referenceMovement)return Math.abs(e.y-r.y)<=hh&&(d.omni?Math.abs(e.x-r.x)<=reach:
             (e.x-r.x)*r.facing>=reach*.45-Math.max(16,reach*(d.shoulder?.95:.32))&&(e.x-r.x)*r.facing<=reach*1.45);
@@ -146,12 +147,15 @@ if(G.publishedFactory){
         },
         bomb(x,y){G.heroCombatFx?.firePillar(x/S,p.z+(y-ctx.lane)/S);},
         explosion(x,y,r,color,pr){G.heroCombatFx?.explosion(x/S,p.z+(y-ctx.lane)/S,r/S,color,pr?.glKind);},
-        projectile(pr){G.bus.emit('shoot',{ent:p,kind:pr.wave?'wave':pr.spike?'star':pr.blast?'firework':'ball',x:pr.x/S,y:pr.zz/S,z:p.z+(pr.y-ctx.lane)/S});},
+        projectile(pr){const r=ctx.ref.player;G.bus.emit('shoot',{ent:p,kind:pr.wave?'wave':pr.spike?'star':pr.blast?'firework':'ball',x:pr.x/S,y:pr.zz/S,z:p.z+(pr.y-ctx.lane)/S,
+          airborne:r.z>S*.45,downward:r.z>S*.45&&(pr.vzz<-.5||pr._pubOrigin?.down)});},
         beforeHit(e,args,source){if(!e.target)return true;const d=ctx.ref.player.atk?.def;
-          source.ranged=!!source.projectile||!damageIsGrab(ctx,e,source)&&!!(d?.cast||d?.pshot||d?.nbeam||d?.flame||d?.mkBazooka||d?.mkGL||d?.mkSnipe||d?.mkShotgun);
+          source.ranged=!!source.projectile||!!source.hazard?._pubOrigin||!damageIsGrab(ctx,e,source)&&!!(d?.cast||d?.pshot||d?.nbeam||d?.flame||d?.mkBazooka||d?.mkGL||d?.mkSnipe||d?.mkShot||d?.mkGrenade||['fworks','nrailfire','mkflame','mkraid'].includes(ctx.ref.player.state));
+          source.noStop=G.bossDefense?.ranged(e.target,{projectile:source.ranged,grab:damageIsGrab(ctx,e,source)});
           if(G.coop?.enabled&&e.target._publishedOwner&&e.target._publishedOwner!==p&&e.target.grabbedBy>0)return false;
           if(G.combat.publishedBlock(e.target,{src:p,dir:Math.sign(args[1]||p.face),power:args[2]||d?.special||d?.finisher||d?.knock?2:1,projectile:source.ranged,grab:damageIsGrab(ctx,e,source)}))return false;
           const scale=G.combat.publishedDamageScale?.(e.target,p,{native:e,attack:ctx.ref.player,grab:damageIsGrab(ctx,e,source)})??1;if(scale!==1)args[0]*=scale;
+          if(!ctx.referenceMovement)args[0]*=G.rangedBalance?.scale(source,ctx.ref.player)??1;
           args[0]=G.frenzy?.limit(e.target,args[0])??args[0];
           const power=d?.ultMove||d?.finisher||args[3]?3:args[2]||d?.special?2:1;
           source.armor=G.combat.absorbStagger(e.target,power,damageIsGrab(ctx,e,source),{projectile:source.ranged});
@@ -180,7 +184,7 @@ if(G.publishedFactory){
       r.invuln=Math.max(r.invuln,p.inv||0);ctx.ref.freeze=0;
       const bounds=G.stage?.bounds?.();ctx.ref.setBounds(Math.max(0,(G.cam?.viewRange?.()[0]||0)*S),bounds?(bounds.xmax-p.radius)*S:undefined);input(p,ctx);
       const living=new Set(G.world.ents.filter(t=>t.team===1&&!t.removed&&!t.dead));
-      for(const t of living)sourceEnemy(p,ctx,t);for(const [t,e]of ctx.foes)if(!living.has(t)){ctx.ref.forget(e);ctx.foes.delete(t);}
+      for(const t of living){G.bossDefense?.prepare?.(t);sourceEnemy(p,ctx,t);}for(const [t,e]of ctx.foes)if(!living.has(t)){ctx.ref.forget(e);ctx.foes.delete(t);}
       if(!G.ailments?.asleep(p))G.commandInputs?.before(p,ctx);ctx.ref.step();G.commands.stickRot=ctx.ref.player.in.stickRot;
       const grip=r.grabbedByEnemy;
       if(grip?.owner&&grip.escapeMash>=5)ctx.ref.releaseEnemyHold(grip.owner);

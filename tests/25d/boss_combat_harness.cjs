@@ -14,8 +14,14 @@ function fixture(hero='inu'){
  Object.assign(G.game.diff,{foeHp:1,foeSpeed:1,think:1,attackers:3});
  for(const name of ['30_foes','31_zako','32_expansion_foes','33_regional_critters','35_bosses_a','36_bosses_b','40_stage',
   '41_round_animation','41_round_forms','41_round_models','41_round_moves','41_round_scenery','41_rounds','42_mecha_campaign','43_bitter_campaign',
-  '44_boss_defense','44_coral621','45_boss_grapples','92_encounter_balance','93_frenzy','95_ailments'])vm.runInContext(readModule(name+'.js'),env.c,{filename:name});
+  '44_boss_defense','44_coral621','45_boss_grapples','46_ranged_balance','92_encounter_balance','93_frenzy','95_ailments'])vm.runInContext(readModule(name+'.js'),env.c,{filename:name});
  if(process.env.BOSS_COMBAT_MUTATION==='no-breakout')G.bossGrapples.afterPlayer=()=>{};
+ if(process.env.RANGED_MUTATION==='damage')G.rangedBalance.scale=()=>1;
+ if(process.env.RANGED_MUTATION==='mixed-freeze'){
+  const source=readModule('52_published_fighter.js').replace('if(before>e.hp&&(!context.ranged||e.target?.def?.boss&&e.hp<=0))','if(before>e.hp&&!context.noStop)');
+  vm.runInContext(source,env.c);G.published.attach(p);f.n=G.published.native(p);
+ }
+ if(process.env.RANGED_MUTATION==='counter-armour'){const steady=G.bossDefense.steady;G.bossDefense.steady=(e,info)=>e.def?.boss&&steady(e,info);}
  G.foes.init();G.fx.burst=()=>{};G.fx.text=()=>{};G.stage.bounds=()=>({xmin:0,xmax:200,zmin:-2.4,zmax:2});
  G.scenes.play.tick=()=>{
   if(G.hitStop>0){G.playerCtl.queue(p);G.hitStop--;return;}

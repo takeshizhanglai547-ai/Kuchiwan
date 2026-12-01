@@ -1,5 +1,22 @@
 # もふもふ聖犬士イッヌ — 2.5D remake: module contract
 
+## Ranged damage and aerial pressure (2026-12-01)
+
+`46_ranged_balance` owns `G.rangedBalance.profile(source, nativePlayer)` and
+`scale`. The native adapter records immutable projectile launch provenance in
+`_pubOrigin`; split shells, their explosions and burning damage retain it.
+The bridge scales each applied hit once, including direct shotgun bursts, and
+keeps the pinned oracle movement profile for reference comparisons.
+`bossDefense.prepare` observes aerial pressure before native reactions, once per
+world tick across both players. Regular foes may brace against further shots
+while preparing a counter; damage, grabs and heavy melee retain their routes.
+`anticipate` lets free foes read the air target before committing a ground move.
+Counters keep a fixed warning aim and at least 18 ticks of warning. Landing or
+leaving its lane avoids the air-only area; distant bosses use upward volleys.
+Nonlethal ranged impacts do not add a global freeze/slow while an armoured foe
+is acting, even if the same explosion hits or defeats another foe. Player hurt,
+melee impacts, boss defeat and form transitions keep their own feedback.
+
 ## Boss grapples and 3D hit volumes (2026-12-01)
 
 `45_boss_grapples` owns `G.bossGrapples.tick`, `respond`, `afterPlayer`,

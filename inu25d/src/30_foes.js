@@ -228,6 +228,7 @@ G.foes = {
     }
     const def = e.def;
     if(G.bossDefense?.respond(e))return;
+    if(G.bossDefense?.anticipate?.(e))return;
     if(G.bossGrapples?.respond(e))return;
     if(G.frenzy?.attack(e))return;
     if(e.scared){ e.vx *= 0.8; e.vz *= 0.8; const t = h.target(e); if(t) h.face(e, t); if(e.anim!=='hurt') G.setAnim(e, 'hurt'); if(e.state==='move') G.setState(e, 'idle'); return; }
