@@ -393,6 +393,24 @@ L/Shift dodge, I/X special, U/C ult, P/Esc pause, Enter confirm.
 
 See `inu25d/CONCEPT.md` (heroes, moves, stages, foes, bosses, story, look & feel).
 
+### Mounted cavalry
+
+- `47_cavalry.js` registers `mechaCavalry` / `warCavalry` under category
+  `cavalry`. The vehicle and gunner share one HP pool and resolve damage through
+  ordinary enemy/native combat. Every lap-5/lap-6 stage gets one in wave two.
+- A 40-tick base warning locks the vehicle's charge lane. A single moving melee
+  hit window prevents repeated collision damage to one hero, while the gunner
+  fires actual projectiles during the drive (24 machine-gun shots / 10 arrows).
+  Direction stays committed; the gunner rotates independently. Recovery is
+  stationary and strong melee can interrupt. Committed ranged hits reduce HP
+  without native/global hitstop; normal post-charge reactions remain available.
+- Cached chassis/wheel/pony geometry is shared. Rider rigs and materials are
+  private. Interrupt, KO, removal and scene changes release warning resources;
+  the usual rescued puppy transition owns eventual vehicle disposal.
+- Checks: `node tests/25d/cavalry_cpu.cjs` and
+  `node tests/25d/cavalry_mutations.cjs`; real P2 targeting uses
+  `cavalry_coop_cpu.cjs`, sixteen stage wave sequences use `cavalry_stages_cpu.cjs`.
+
 ### Eighth journey and campaign presentation
 
 - `43_snail_models.js` owns shared geometry and private materials for shell-island
