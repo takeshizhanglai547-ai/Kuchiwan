@@ -10,7 +10,7 @@ const volley={id:'frenzyVolley',len:34,recover:22,anim:'slam',
 
 const SHIFT_FRAMES=80;
 const shade={bug:'#ffd271',space:'#86edff',sea:'#8af4de',war:'#ff9486'};
-const eligible=e=>e?.def?.boss&&(G.game?.diff?.frenzy||e.def.roundMoves);
+const eligible=e=>!!e?.def?.boss;
 const belowHalf=e=>e.hp>0&&e.hp<e.maxHp*.5;
 const formOf=e=>e.form||1;
 const glow=(e)=>e.def.frenzyColor||shade[G.stage?.info?.journeyStyle]||'#ffc073';
@@ -52,10 +52,14 @@ function pulse(e,color,charge,t){
 G.frenzy={
   duration:SHIFT_FRAMES,
   limit(e,damage){
+    if(e?.def?.thirdPhase&&!e._thirdUnlocked&&e._frenzyForm===formOf(e)&&e.hp>=e.maxHp*.22)return Math.min(damage,e.hp-Math.max(1,Math.ceil(e.maxHp*.22)-1));
     if(!eligible(e)||e.dead||e.transforming||e._frenzyShift||e._frenzyForm===formOf(e)||e.hp<e.maxHp*.5)return damage;
     return Math.min(damage,e.hp-Math.max(1,Math.ceil(e.maxHp*.5)-1));
   },
   observe(e){
+    if(eligible(e)&&e.def.thirdPhase&&!e._thirdUnlocked&&!e._frenzyShift&&!e.dead&&e.hp>0&&e.hp<e.maxHp*.22&&e._frenzyForm===formOf(e)){
+      e._thirdUnlocked=true;e.phaseLevel=3;e.form=formOf(e)+1;
+    }
     if(!eligible(e)||e.dead||e.transforming||e._frenzyShift||e._frenzyForm===formOf(e)||!belowHalf(e))return false;
     const form=formOf(e),color=glow(e);
     const shift=e._frenzyShift={form,color,age:0,intangible:!!e.intangible,shadowAlpha:e.shadowAlpha};
@@ -64,8 +68,8 @@ G.frenzy={
     e.vx=e.vz=e.vy=0;e.y=0;e.onGround=true;e.gravScale=1;e.shadowAlpha=.36;
     G.setState(e,'frenzyShift');G.setAnim(e,'roar',SHIFT_FRAMES);
     shift.halo=chargeHalo(e,color);pulse(e,color,shift.halo,0);
-    H.say(e,e.def.frenzyLine||'さあ、ここからが本番だ！');
-    G.ui?.banner?.('第二形態へ変身！','狂乱 · '+e.def.name,SHIFT_FRAMES);
+    H.say(e,G.chapterDialogues?.phase(e,e.phaseLevel===3?3:2)||e.def.frenzyLine||'さあ、ここからが本番だ！');
+    G.ui?.banner?.(e.phaseLevel===3?'第三形態・力を解放！':'第二形態へ変身！','狂乱 · '+e.def.name,SHIFT_FRAMES);
     G.cam?.focus?.(e.x,e.height*.67,e.z,44,1.3);
     G.fx?.flash?.(color,.18,13);
     G.fx?.burst?.('ring',e.x,.10,e.z,{scale:2.8,color});
@@ -77,7 +81,7 @@ G.frenzy={
     e._frenzyForm=form;e._frenzyNext=G.time.tick+23;
     e.intangible=false;e.shadowAlpha=shift.shadowAlpha;e.cool=12;
     e.rageDue=false;e.plan=null;e.noStagger=false;
-    if(e.def.roundMoves){e.phase=1;e.spdMul=1.15;}
+    if(e.def.roundMoves)e.phase=1;e.spdMul=e.phaseLevel===3?1.28:1.18;
     G.setState(e,'idle');G.setAnim(e,'idle');
     G.bossPhaseVisual?.(e);
     G.fx?.flash?.(color,.25,16);

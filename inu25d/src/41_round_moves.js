@@ -296,7 +296,7 @@ function compile(card,id,color,signature){
     }else if(ev.kind==='call'){
      let summoned=G.world.ents.filter(a=>a.roundSummoner===e&&!a.dead&&!a.removed).length;
      for(const x of ev.offsets){
-      if(summoned>=3)break;
+      if(summoned>=Math.min(6,e.def.summonLimit||3))break;
       const [sx,sz]=within(e.x+x,e.z+(x<0?-.9:.9));
       const minion=H.spawnMinion(ev.type,sx,sz,{y:2.4,hpMul:.65});
       if(minion){minion.roundSummoner=e;summoned++;}

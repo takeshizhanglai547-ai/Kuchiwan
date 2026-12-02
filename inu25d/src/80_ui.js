@@ -909,7 +909,7 @@ function buildStages(s){
     const trail=s.list.map((_,i)=>extraPins[i].map((v,j)=>v*(j===0?8:4.8)).join(',')).join(' ');
     row.innerHTML=group.lap===1?route:`<svg class="world-path" viewBox="0 0 800 480" preserveAspectRatio="none" aria-hidden="true"><path d="M22 250Q28 86 176 91Q310 26 430 88Q566 25 706 92Q784 103 773 248Q812 345 710 388Q604 450 475 393Q320 455 220 399Q48 426 22 250Z" fill="${paper}" stroke="${edge}" stroke-width="8"/><g stroke="#887387" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${art}</g><polyline points="${trail}" fill="none" stroke="#a6907a" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${trail}" fill="none" stroke="#fff0c5" stroke-width="6" stroke-dasharray="6 9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     const plate=G.mapArt?.[page];
-    const pins=plate?paintedPins[page]:(group.lap===1?positions:extraPins);
+    const pins=G.mapPins?.[group.lap]||(plate?paintedPins[page]:(group.lap===1?positions:extraPins));
     row.classList.toggle('world-painted',!!plate);
     if(plate){
       const path=s.list.map((_,i)=>{const [x,y]=pins[i];return (i?'L':'M')+(x*8)+' '+(y*4.8);}).join(' ');

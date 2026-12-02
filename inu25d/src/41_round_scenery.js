@@ -2,6 +2,13 @@
 (function(){'use strict';
 const G=window.G,T=window.THREE,PI=Math.PI,TAU=PI*2;
 const routes={
+ snail:[
+  ['thornwood','forest','#8fb7bd','#c1d6b5','#f0e1b9','#b7bd87',[20,49,78,107]],
+  ['birdcliff','cobble','#9acbdd','#c5dfe1','#f6ead2','#b0bfdc',[21,51,82,112]],
+  ['sporemarsh','forest','#9088b1','#a7c4af','#d8d2b3','#d6a5c4',[22,53,84,115]],
+  ['spiralcastle','cobble','#494260','#9282ad','#d6bbcc','#be9fdb',[23,55,87,118]],
+  ['mooncrystal','crystal','#444c78','#9499c4','#e7dfe9','#d6c8ff',[24,57,90,121]]
+ ],
  island:[
   ['shore','meadow','#79cbd5','#b6e5da','#fff0cf','#9dcbb1',[18,43,69,94]],
   ['coco','meadow','#77c9d0','#a4d8bc','#f4dfba','#b8c48c',[19,46,72,99]],
@@ -71,6 +78,21 @@ function theme(base,style,index){
 }
 function build(c,p,kit){
  const {journey:id,journeyAccent:a}=c.th,R=c.R;
+ if(c.def.journeyStyle==='snail'){
+  const mushroom=(x,z,s)=>{c.at(x);const y=c.h(x,z);c.S(p.cyl6,'#eadbc3',[x,y+.65*s,z],null,[.16*s,1.3*s,.16*s]);c.S(p.sph,id==='sporemarsh'?'#bb8eaf':'#bdaba3',[x,y+1.27*s,z],null,[.75*s,.31*s,.73*s]);for(let j=0;j<4;j++)c.S(p.sph,'#fff1d8',[x+Math.cos(j*PI/2)*.40*s,y+1.49*s,z+Math.sin(j*PI/2)*.40*s],null,.095*s);};
+  const shell=(x,z,s)=>{c.at(x);const y=c.h(x,z);c.S(p.sph,id==='spiralcastle'?'#a28bb7':'#c3b3ac',[x,y+s,z],null,[1.0*s,1.04*s,.62*s]);for(let j=0;j<3;j++)c.S(p.ring,'#e3ccaa',[x,y+s,z+.62*s],null,[(.28+j*.24)*s,(.28+j*.24)*s,.45*s]);};
+  for(let x=-5;x<c.L+6;x+=7+R()*4){
+   if(id==='thornwood'){c.at(x);const y=c.h(x,-6);for(const d of [-1,1]){c.W(p.cyl6,'#7c9a79',[x+d*.4,y+1.8,-6.2],[0,0,d*.4],[.15,4,.15]);c.W(p.lo,'#9eba8c',[x+d*1.1,y+3,-6.2],[.2,0,d*.5],[2.3,.20,.85]);c.S(p.cone,'#b8a188',[x+d*.75,y+1.2,-5.8],[0,0,-d*1.0],[.13,.60,.13]);}}
+   else if(id==='birdcliff'){c.at(x);c.S(p.sph,'#b9b4bd',[x,1.6,-8],null,[2,2.7,2]);for(let j=0;j<5;j++)c.S(p.rbox2,'#ddc3a7',[x-1.6+j*.7,3.4,-7.5],null,[.60,.12,2]);c.W(p.lo,'#b5cbd6',[x,3.8,-7.3],[.3,0,-.5],[1.4,.10,.35]);}
+   else if(id==='sporemarsh'){mushroom(x,-6.5,1.3+R());mushroom(x+2,-4.8,.5);c.GL(p.sph,'#d8b4e9',[x+.8,1.8,-5.8],null,.10);}
+   else if(id==='spiralcastle'){shell(x,-8,1.5);c.at(x);for(const d of [-1,1]){c.S(p.cyl6,'#8d80a6',[x+d*1.8,1.8,-8],null,[.35,3.6,.35]);c.S(p.cone,'#c5aac3',[x+d*1.8,4,-8],null,[.70,1.4,.70]);c.GL(p.oct,'#d1b2f0',[x+d*1.8,2.5,-7.6],null,[.14,.3,.14]);}}
+   else{c.at(x);for(const d of [-1,1]){c.S(p.oct,'#d0cbe8',[x+d*.7,1.2,-6],null,[.5,2.5,.6]);c.GL(p.oct,'#f0d9ff',[x+d*.7,1.4,-5.8],null,[.15,1.7,.17]);}}
+   if(id!=='sporemarsh')mushroom(x+3,-5.6,.65);
+  }
+  for(let x=-35;x<c.L*.4+45;x+=12){c.FG(p.sph,'#a0b2b1',[x,-2,-35],null,[10,7,7]);if(id==='mooncrystal')c.FG(p.oct,'#a2a5cb',[x,5,-30],null,[3,8,3]);}
+  if(id==='mooncrystal')c.FG(p.sph,'#fff1d6',[26,16,-48],null,3);
+  shell(c.def.boss.at,-10,2.4);return;
+ }
  if(c.def.journeyStyle==='island'){
   const red=id==='coralring',night=red||id==='moonbay';
   const palm=(x,z,s)=>{

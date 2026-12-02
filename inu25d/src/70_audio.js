@@ -328,7 +328,7 @@ function play(E, dest, c, inst, m, t, dur, v, P){
 //   メロディ：音階の度数。1..7（8=1', 9=2'）、' で1オクターブ上、, で下、b/# で半音。 - = のばす、. = 休み
 //   コード：ローマ数字（大文字=長三和音、小文字=短三和音、o=減、7/M7/sus/add9、b で半音下げ）。1小節に "IV/V" で2つ
 // =====================================================================================
-const MODES = { major:[0,2,4,5,7,9,11], lydian:[0,2,4,6,7,9,11], mixo:[0,2,4,5,7,9,10], minor:[0,2,3,5,7,8,10] };
+const MODES = { major:[0,2,4,5,7,9,11], lydian:[0,2,4,6,7,9,11], mixo:[0,2,4,5,7,9,10], minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10] };
 const ROMAN = ['i','ii','iii','iv','v','vi','vii'];
 function parseDeg(tok){
   let i=0, acc=0;
@@ -704,7 +704,12 @@ const journeyScores=[
  [126,62,'minor',"5, . 1 3 2 1 . 5 | 6 . 4 2 3 - 1 .","2 4 6 . 5 3 2 . | 7, 2 5 - 1 - - ."],
  [134,65,'minor',"1 1 . 3 5 3 2 . | 6, 1 4 . 6 5 3 .","4 6 1' . 7 5 3 . | 2 4 5 - 1 - - ."],
  [118,59,'minor',"1 - 5, . 3 2 1 . | 6, 3 6 . 5 - 4 .","2 5 7 2' 1' . 7 5 | 3 2 1 . 5, - 1 ."],
- [144,61,'minor',"1 5, 1 . 3 7 2' . | 6 4 1' 6 5 . 3 .","2 5 7 . 1' 3' 2' 7 | 6 4 2 5 1' - - ."]
+ [144,61,'minor',"1 5, 1 . 3 7 2' . | 6 4 1' 6 5 . 3 .","2 5 7 . 1' 3' 2' 7 | 6 4 2 5 1' - - ."],
+ [124,64,'dorian',"1 . 3 4 5 . 6 5 | 4 2 1 . 3 - 2 .","6 5 4 . 2 3 5 . | 4 2 7, . 1 - - ."],
+ [138,67,'lydian',"1 3 5 . 7 6 5 . | 4 6 5 3 2 - 1 .","5 7 1' . 6 4 2 . | 3 5 7 2' 1' - - ."],
+ [132,62,'minor',"1 1 . 3 2 4 5 . | 6, 1 3 . 2 - 1 .","4 6 5 . 3 1 2 . | 5, 7, 2 . 1 - - ."],
+ [146,59,'minor',"1 . 5, 7, 2 3 4 . | 6, 1 3 2 7, - 1 .","5 7 2' . 1' 7 5 . | 4 6 2 5 1 - - ."],
+ [154,64,'minor',"1 5 1' . 7 5 3 . | 6 4 2 5 7 - 1' .","3' 2' 1' 7 5 . 4 2 | 6 4 2 5 1' - - ."]
 
 ];
 const ensemble=[
@@ -717,7 +722,7 @@ const ensemble=[
 ];
 journeyScores.forEach(([bpm,key,mode,a,b],index)=>{
  const n=index+10,[lead,m2,comp,bass,drum,battleLead,battleDrum]=ensemble[index<5?0:index<9?1:index<12?2:index<23?3:index<28?4:5];
- const minor=mode==='minor',ch=minor?'i VI iv V':'I IV ii V';
+ const minor=mode==='minor'||mode==='dorian',ch=minor?'i VI iv V':'I IV ii V';
  const song={bpm,key,mode,room:{beats:.75,fb:.22,wet:.23},ph:{a,b},
    sec:{A:{ch,mel:'a b',lead,m2,comp,bass,drum},B:{from:'A',ch:minor?'VI i iv i':'vi I V I',mel:'b a'},A2:{from:'A',comp:'off:pizz'},B2:{from:'B',gl:'up'}},
    order:['A','B','A2','B2']};
@@ -733,6 +738,7 @@ journeyScores.forEach(([bpm,key,mode,a,b],index)=>{
   if(rage)score.order=['B','A','B2','A2'];
   SONGS['boss'+n+(rage?'_phase2':'')]=score;
  }
+ if(n>=50){const third=battleArrangement(song,index,true);third.bpm=bpm+50;third.order=['B2','B','A2','A'];SONGS['boss'+n+'_phase3']=third;}
 });
 SONGS.final_phase2=battleArrangement(SONGS.final,6,true);
 SONGS.final2=battleArrangement(SONGS.final,6,false);SONGS.final2.bpm=164;SONGS.final2.key=65;
@@ -745,6 +751,7 @@ SONGS.final3.ph.a4="4 - 6 - 7 - 2' - | 1' - - - . . 5, -";
 SONGS.final3_phase2=battleArrangement(SONGS.final3,8,true);SONGS.final3_phase2.bpm=184;
 function bossTrack(stageIndex,bossType,form,rage){
  const candidate=(stageIndex|0)+1,n=SONGS['boss'+candidate]?candidate:clamp(candidate,1,9),base=bossType==='emperor'?(form>=3?'final3':form===2?'final2':'final'):'boss'+n;
+ if(form>=2&&G.foes?.types?.[bossType]?.thirdPhase&&SONGS['boss'+n+'_phase3'])return 'boss'+n+'_phase3';
  return base+(rage?'_phase2':'');
 }
 

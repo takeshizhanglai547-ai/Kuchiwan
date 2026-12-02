@@ -243,6 +243,7 @@ G.story={heroes:HEROES,bosses:BOSSES,history,
  frenzyPhase(boss){return G.frenzy?.observe(boss)||false;},
  bossPhase(boss,phase){
   if(phase===2||!boss||boss.hp<=0||boss.dead||boss.transforming||boss.hp>=boss.maxHp*.5)return false;
+  if(boss._frenzyShift||boss._frenzyForm===(boss.form||1))return false;
   if(G.game?.diff?.frenzy)return this.frenzyPhase(boss);
   const form=boss.form||1;
   if(boss._spokenPhase===form)return false;
