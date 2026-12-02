@@ -396,12 +396,12 @@ See `inu25d/CONCEPT.md` (heroes, moves, stages, foes, bosses, story, look & feel
 ### Eighth journey and campaign presentation
 
 - `43_snail_models.js` owns shared geometry and private materials for shell-island
-  creatures. Shinru uses Inu's articulated rig with cloned white vertex colors.
+  creatures. Shinnu uses Inu's articulated rig with cloned white vertex colors.
   `43_snail_campaign.js` registers stages 47–51, six minion types and five bosses
   with seven reachable techniques each. Army/Snail summons are bounded at 6/5.
 - All bosses transform below half HP in normal difficulty too. `93_frenzy.js`
   protects only the transforming boss for 80 ticks; player clocks continue.
-  Snail/Shinru have a separate 22% HP gate and third form. Lethal hits cannot skip
+  Snail/Shinnu have a separate 22% HP gate and third form. Lethal hits cannot skip
   either gate. Existing boss form transitions keep their own state machines.
 - `98_campaign_presentation.js` owns live 90-tick arrivals, map page 8 and its
   lap-8 pins, story atlas crops, and silhouette/eye changes by boss theme. Never
