@@ -15,6 +15,7 @@ for(const [from,to] of [
  ['pr.y=clamp(pr.y+pr.vy,GROUND_TOP-4,GROUND_BOT+4);', 'pr.y=_pubHooks.laneClamp?.(pr.y+pr.vy)??clamp(pr.y+pr.vy,GROUND_TOP-4,GROUND_BOT+4);'],
  ['for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i];', 'for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i]; _pubActiveProjectile=pr;'],
  ['function projVsPlayer(pr,p){', 'function projVsPlayer(pr,p,worldHit=false){'],
+ ['if(pr.explode && pr.zz<=2){ ring(pr.x,LANE,pr.color);', 'if(pr.explode && pr.zz<=2){ _pubHooks.explosion?.(pr.x,pr.glKind?LANE:pr.y,pr.blastR||90,pr.color,pr); ring(pr.x,LANE,pr.color);'],
  ['if(!near||overIt) return null;', 'if(!worldHit&&(!near||overIt)) return null;'],
  ['if(Math.abs(e.y-p.y)>hh) return;', 'if(_pubHooks.meleeOverlap?.(e,p,reach,hh,def)===false) return;\n    if(!_pubHooks.meleeOverlap&&Math.abs(e.y-p.y)>hh) return;'],
  ['if(def.omni){ if(Math.abs(e.x-p.x)>reach) return; dir=e.x<p.x?-1:1; }', 'if(_pubHooks.meleeOverlap){if(def.omni)dir=e.x<p.x?-1:1;}\n    else if(def.omni){ if(Math.abs(e.x-p.x)>reach) return; dir=e.x<p.x?-1:1; }'],

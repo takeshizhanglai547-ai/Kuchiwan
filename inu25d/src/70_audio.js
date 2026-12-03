@@ -749,6 +749,64 @@ SONGS.final3.ph.a2="6 . 3 6 1' - 7 6 | 5 . 2 5 7 - 5 2";
 SONGS.final3.ph.a3="1' - 3' 5' 3' - 1' 7 | 6 - 1' 4' 2' - 7 5";
 SONGS.final3.ph.a4="4 - 6 - 7 - 2' - | 1' - - - . . 5, -";
 SONGS.final3_phase2=battleArrangement(SONGS.final3,8,true);SONGS.final3_phase2.bpm=184;
+// Scene palettes: lead, answering voice, accompaniment, bass, percussion.
+// Keep each stage's authored melody; change its ensemble and add a bridge so
+// adjacent stages differ in more than tonic/tempo. No downloaded audio needed.
+DRUMS.shore={k:'X.......x.......',sh:'o.ooo.ooo.ooo.oo',wb:'..x...x...x...x.',fill:{wb:'..x.x...x.x.x.xx',sh:'o.o.ooooo.o.oooo'}};
+DRUMS.machine={k:'X..x....X.x...x.',sn:'....X.......X...',h:'x.x.xx..x.x.xx..',cb:'..x.......x.....',fill:{tm:'X...x...X.x.x.XX',sn:'....X...X.ooXXXX'}};
+DRUMS.orbit={k:'X.....x...X.....',c:'....x.......X...',h:'..x.x...x.x...x.',tb:'.......x.......x',fill:{tm:'x...x.x...x.x.XX'}};
+DRUMS.spores={k:'X.........x.....',wb:'..o...x...o...x.',sh:'o...o.o.o...o.o.',fill:{wb:'..x.o.x...x.o.xx',tm:'............x.x.'}};
+const stagePalettes=[
+ ['marimba','flute','strum:uke','bounce','march'],['xylo','marimba','off:pizz','two','fest'],['flute','celesta','pizz8:pizz','slow','night'],['celesta','glock','arp8:marimba','slow','cave'],['pulse','flute','jig:uke','jig','jig'],['glock','celesta','arp8:pizz','bounce','snow'],['brass','koto','stab:pizz','boss','castle'],['koto','flute','pizz8:koto','two','sengoku'],['brass','xylo','push:koto','boss','oni'],
+ // Insects: leaf garden, buzzing hive, night webs, tunnels, queen's canopy.
+ ['marimba','flute','pizz8:uke','bounce','shore'],['xylo','pulse','arp8:pizz','drive','fest2'],['celesta','flute','off:pizz','slow','spores'],['pizz','marimba','march:xylo','two','cave'],['flute','glock','strum:uke','fest','pop2'],
+ // Space: drifting signal, orbital port, alien machinery, reactor.
+ ['celesta','pulse','arp8:glock','slow','orbit'],['pulse','xylo','push:celesta','drive','pop2'],['sq','glock','stab:marimba','boss','machine'],['brass','pulse','arp8:celesta','drive','final'],
+ // Sea: sunlit reef, submerged ruins, Poseidon's palace.
+ ['flute','marimba','strum:uke','bounce','shore'],['celesta','flute','arp8:pizz','slow','night'],['koto','glock','off:celesta','two','cave2'],
+ // Sengoku provinces retain koto/flute but use local, contrasting grooves.
+ ['koto','flute','march:pizz','two','sengoku'],['flute','koto','off:marimba','bounce','fest'],['xylo','koto','pizz8:pizz','drive','march'],['koto','celesta','off:pizz','slow','night'],['brass','koto','stab:xylo','boss','oni'],['flute','glock','pizz8:koto','slow','snow'],['koto','marimba','strum:uke','fest','fest2'],['pizz','flute','march:koto','two','cave2'],['glock','koto','arp8:pizz','bounce','snow2'],['pulse','koto','push:brass','drive','castle'],['brass','flute','stab:koto','boss','final2'],
+ // Ruined mechanical world: metal ticks, low pulses, marching machinery.
+ ['pulse','xylo','march:marimba','drive','machine'],['sq','celesta','arp8:glock','boss','orbit'],['brass','pulse','push:xylo','drive','boss2'],['celesta','sq','off:pizz','slow','machine'],['brass','xylo','stab:pulse','boss','final2'],
+ // Tropical island -> the bitter heroes -> coral energy.
+ ['marimba','flute','strum:uke','bounce','shore'],['xylo','marimba','off:uke','fest','fest2'],['flute','glock','pizz8:uke','bounce','pop'],['koto','celesta','off:pizz','slow','night'],['celesta','flute','arp8:marimba','two','spores'],['pizz','xylo','march:koto','drive','cave'],['brass','koto','stab:pizz','boss','castle'],['sq','flute','push:celesta','drive','orbit'],['pulse','brass','arp8:glock','boss','machine'],
+ // Snail island: thorns, bird cliffs, mushroom army, Snail, Shinnu.
+ ['koto','marimba','pizz8:uke','bounce','spores'],['flute','glock','arp8:uke','fest','shore'],['xylo','pizz','march:marimba','two','march'],['celesta','sq','off:koto','boss','cave2'],['brass','flute','push:koto','drive','final2']
+];
+const bridgePhrases=[
+ "6 . 5 3 4 - 2 . | 3 5 6 . 2' 1' 5 .", "4 6 . 5 3 2 4 . | 5 . 7 2' 1' - 5 .",
+ "6, 1 3 . 4 3 2 . | 5, . 2 4 3 - 1 .", "2 5 . 7 6 4 2 . | 3 . 6 5 1' - 7 .",
+ "1' 6 5 . 3 4 2 . | 6 4 2 . 5 - 3 .", "4 . 2 5 7 5 2 . | 6 1' 7 . 5 - 2 .",
+ "5, 1 2 3 5 . 3 . | 4 6 4 . 2 5 7 .", "3 6 . 5 2 4 . 7 | 1' - 6 5 3 - 2 ."
+];
+stagePalettes.forEach(([lead,answer,comp,bass,drum],i)=>{
+ const s=SONGS['stage'+(i+1)],original=cloneScore(s),compound=s.spb===3;
+ for(const name of Object.keys(s.sec))s.sec[name]={...resolveSec(original,name)};
+ for(const [j,name]of Object.keys(s.sec).entries()){
+  const q=s.sec[name];q.lead=j%2?answer:lead;q.m2=(j%2?'third:':'fill:')+(j%2?lead:answer);
+  q.comp=compound?'jig:uke':comp;q.bass=compound?'jig':bass;q.drum=compound?'jig':drum;
+  if(j>=2){q.lead=answer;q.m2='arp:'+lead;q.gl='up';}
+ }
+ const minor=s.mode==='minor'||s.mode==='dorian';
+ s.ph.sceneBridge=compound?"6 . 5 3 . 2 4 . 2 5 - . | 4 . 6 5 . 3 2 . 3 1 - .":bridgePhrases[i%bridgePhrases.length];
+ s.ph.sceneReply=compound?"4 . 2 5 . 7 1' . 6 5 - . | 3 . 5 2 . 4 1 - - . . .":bridgePhrases[(i+3)%bridgePhrases.length];
+ s.sec.C={ch:minor?'iv VI i V':'IV ii vi V',mel:'sceneBridge sceneReply',lead:answer,m2:'fill:'+lead,comp:compound?'jig:pizz':i%2?'off:pizz':'pizz8:uke',bass:compound?'jig':'slow',drum:compound?'jig':i>=32&&i<37?'orbit':'night',gl:'up'};
+ s.order=['A','B','C','A2','B2'];s.room={beats:compound?.5:.75,fb:.20,wet:drum==='night'||drum==='orbit'?.26:.18};
+ for(const rage of [false,true]){
+  const b=battleArrangement(s,i,rage);b.bpm=Math.min(218,s.bpm+(rage?44:20));b.order=rage?['B2','C','A2','B','A']:['A','B','C','A2','B2'];
+  for(const [name,q]of Object.entries(b.sec)){
+   q.lead=rage?(i>=21&&i<32?'koto':'brass'):name==='C'?answer:lead;
+   q.m2=compound?'third:xylo':rage?'arp:'+answer+':16':'third:'+answer;
+   q.drum=compound?'jig2':rage?(i>=21&&i<32?'oni':'final2'):i>=32&&i<37?'machine':'boss2';
+  }
+  SONGS['boss'+(i+1)+(rage?'_phase2':'')]=b;
+ }
+ if(i>=49){const b=cloneScore(SONGS['boss'+(i+1)+'_phase2']);b.bpm=Math.min(226,s.bpm+62);b.order=['C','B2','A2','B','A'];for(const q of Object.values(b.sec))q.m2='arp:glock:16';SONGS['boss'+(i+1)+'_phase3']=b;}
+});
+// The emperor's three bodies each keep their own motif and accelerate at half HP.
+for(const [name,bpm]of [['final',168],['final2',178],['final3',190]]){
+ SONGS[name].bpm=bpm;const b=battleArrangement(SONGS[name],6,true);b.bpm=bpm+24;b.order=['B2','A2','B','A'].filter(n=>b.sec[n]);SONGS[name+'_phase2']=b;
+}
 function bossTrack(stageIndex,bossType,form,rage){
  const candidate=(stageIndex|0)+1,n=SONGS['boss'+candidate]?candidate:clamp(candidate,1,9),base=bossType==='emperor'?(form>=3?'final3':form===2?'final2':'final'):'boss'+n;
  if(form>=2&&G.foes?.types?.[bossType]?.thirdPhase&&SONGS['boss'+n+'_phase3'])return 'boss'+n+'_phase3';
@@ -1077,6 +1135,22 @@ function chargeStart(E, d, t, p, vol, stopAt){
   if(stopAt!=null) chargeStop(stopAt);
 }
 const SFX = {
+  // Layered noise and pitched energy distinguish each material/weapon.
+  fireIgnite(E,d,t,p,v){sNoise(E,d,t,.36,.7*v,'bandpass',500*p,2600*p,.8,.015);sNoise(E,d,t+.04,.56,.38*v,'lowpass',1100,180,.7,.07);sOsc(E,d,'sine',140,52,t,.28,.3*v);},
+  fireRoar(E,d,t,p,v){sNoise(E,d,t,.34,.66*v,'lowpass',1500,480,.8,.05);sNoise(E,d,t+.06,.20,.22*v,'bandpass',3100,1200,1,.015);},
+  windVortex(E,d,t,p,v){sNoise(E,d,t,.5,.65*v,'bandpass',350*p,2400*p,2.2,.13);sNoise(E,d,t+.17,.42,.38*v,'bandpass',2000*p,420*p,2.8,.09);sOsc(E,d,'sine',115*p,175*p,t,.5,.1*v,.13);},
+  lightningStrike(E,d,t,p,v){sNoise(E,d,t,.08,.8*v,'highpass',4800,1700,.8,.001);sOsc(E,d,'sawtooth',1800*p,90*p,t,.16,.18*v);sNoise(E,d,t+.055,.55,.58*v,'lowpass',1400,100,.8,.012);sOsc(E,d,'sine',82,28,t+.08,.65,.35*v);sNoise(E,d,t+.19,.22,.2*v,'bandpass',3300,550,1.4,.002);},
+  beamCharge(E,d,t,p,v){sOsc(E,d,'sine',180*p,1250*p,t,.48,.35*v,.20);sOsc(E,d,'triangle',270*p,1875*p,t,.48,.13*v,.18);sNoise(E,d,t,.44,.16*v,'bandpass',600,4000,2,.22);},
+  beamFire(E,d,t,p,v){sNoise(E,d,t,.12,.48*v,'bandpass',3900,900,1.2,.004);sOsc(E,d,'sawtooth',760*p,210*p,t,.38,.18*v,.008);sOsc(E,d,'sine',1500*p,420*p,t,.42,.26*v);sNoise(E,d,t+.04,.45,.28*v,'bandpass',2100,750,2,.06);},
+  beamHum(E,d,t,p,v){sOsc(E,d,'sawtooth',220*p,195*p,t,.36,.16*v,.035);sOsc(E,d,'sine',443*p,390*p,t,.36,.24*v,.04);sNoise(E,d,t,.35,.22*v,'bandpass',1400,900,2,.05);},
+  beamShot(E,d,t,p,v){sOsc(E,d,'sawtooth',1650*p,230*p,t,.17,.18*v);sOsc(E,d,'sine',2400*p,460*p,t,.20,.24*v);sNoise(E,d,t,.09,.25*v,'bandpass',3000,950,1.3,.002);},
+  gunshot(E,d,t,p,v){sNoise(E,d,t,.065,.65*v,'highpass',2600,900,.8,.001);sOsc(E,d,'triangle',180*p,65*p,t,.085,.38*v);sNoise(E,d,t+.018,.10,.2*v,'bandpass',1000,380,1,.002);},
+  machinegun(E,d,t,p,v){sNoise(E,d,t,.05,.56*v,'highpass',3200,1100,.8,.001);sOsc(E,d,'sine',135*p,48*p,t,.07,.38*v);},
+  shotgun(E,d,t,p,v){sNoise(E,d,t,.14,.75*v,'bandpass',2300,340,.8,.001);sOsc(E,d,'sine',125*p,38*p,t,.19,.5*v);sNoise(E,d,t+.035,.18,.28*v,'lowpass',780,180,.7,.003);},
+  bazookaLaunch(E,d,t,p,v){sOsc(E,d,'sine',135*p,42*p,t,.28,.6*v);sNoise(E,d,t,.25,.6*v,'lowpass',2200,300,.8,.003);sNoise(E,d,t+.06,.38,.4*v,'bandpass',650,2400,1.2,.025);},
+  bazookaBlast(E,d,t,p,v){sOsc(E,d,'sine',105*p,26*p,t,.65,.65*v);sNoise(E,d,t,.65,.68*v,'lowpass',3400,130,.8,.002);sNoise(E,d,t+.07,.44,.28*v,'bandpass',1600,400,.8,.015);},
+  grenadeLaunch(E,d,t,p,v){sOsc(E,d,'triangle',290*p,92*p,t,.14,.5*v);sNoise(E,d,t,.09,.45*v,'bandpass',1600,480,.8,.002);sOsc(E,d,'sine',75,45,t,.16,.28*v);},
+  grenadeBlast(E,d,t,p,v){sNoise(E,d,t,.06,.7*v,'highpass',4100,1200,.8,.001);sOsc(E,d,'sine',160*p,34*p,t,.42,.58*v);sNoise(E,d,t+.02,.48,.6*v,'lowpass',2900,200,.7,.003);sNoise(E,d,t+.10,.25,.23*v,'bandpass',2800,500,1.5,.002);},
   hit(E,d,t,p,v,o){
     sOsc(E,d,'sine',620*p,190*p,t,0.1,0.6*v); sOsc(E,d,'triangle',1300*p,650*p,t,0.04,0.2*v);
     sNoise(E,d,t,0.035,0.28*v,'bandpass',2600*p,1400*p,1.2,0.002);
@@ -1367,7 +1441,7 @@ function subscribe(){
     const e = d.ent, hero = isHero(e);
     sfx(d.kind==='slash' ? 'slash' : 'swing', { pan: panX(e && e.x), vol: hero ? 0.8 : 0.5, pitch: (d.power>=2 ? 0.85 : 1)*(hero ? 1 : 0.88) });
   });
-  on('shoot', (d)=>{ const e = d.ent; sfx('shoot', { pan: panX(d.x!=null ? d.x : e && e.x), vol: isHero(e) ? 0.8 : 0.55, pitch: d.kind==='note' ? 1.3 : d.kind==='rock' ? 0.7 : 1 }); });
+  on('shoot', (d)=>{ if(G.actionSound?.shot(d))return;const e = d.ent; sfx('shoot', { pan: panX(d.x!=null ? d.x : e && e.x), vol: isHero(e) ? 0.8 : 0.55, pitch: d.kind==='note' ? 1.3 : d.kind==='rock' ? 0.7 : 1 }); });
   on('jump', (d)=>{ if(isHero(d.ent)) sfx('jump', { pitch: d.double ? 1.3 : 1 }); else sfx('jump', { vol:0.35, pitch:0.8, pan: panX(d.ent && d.ent.x) }); });
   on('land', (d)=>{
     const e = d.ent; if(!e || !d.hard) return;
@@ -1498,7 +1572,7 @@ async function renderOffline(name, seconds, opts){
     minWinRms: +Math.min.apply(null, winsNoTail.length ? winsNoTail : [0]).toFixed(4), maxWinRms: +Math.max.apply(null, A.wins.length ? A.wins : [0]).toFixed(4),
     quietWins: winsNoTail.filter((w)=> w < 0.01).length,
     notes: { count: E2.log.length, leadCount: E2.log.filter((x)=> x.c==='lead').length, leadPc: lead.pct, allPc: all.pct, detectedAll: keyFind(all.h), detectedLead: keyFind(lead.h) },
-    nodesMade: made, warnings: song.warn, renderMs: Math.round(nowMs()-t0) };
+    nodesMade: made, warnings: song.warn, renderMs: Math.round(nowMs()-t0), ...(opts?.buffer?{buffer:buf}:{}) };
 }
 async function renderSfxOffline(name, opts){
   if(!OAC) return { name, error:'no OfflineAudioContext' };
@@ -1515,7 +1589,7 @@ async function renderSfxOffline(name, opts){
   } finally { chargeV = saved; }
   const buf = await oc.startRendering();
   const A = analyze(buf, 0.05);
-  return { name: o.voice ? o.voice+':'+name : name, peak:A.peak, prePeak:A.prePeak, rms:A.rms, soundSec:A.soundSec, nodes:E2.made };
+  return { name: o.voice ? o.voice+':'+name : name, peak:A.peak, prePeak:A.prePeak, rms:A.rms, soundSec:A.soundSec, nodes:E2.made, ...(o.buffer?{buffer:buf}:{}) };
 }
 function stats(){
   return { ctx: ctx ? ctx.state : (AC ? 'none' : 'unsupported'), time: ctx ? +ctx.currentTime.toFixed(3) : 0,

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'../..'),code=fs.readFileSync(path.join(root,'inu25d/src/70_audio.js'),'utf8'),results=[];
 for(const [name,from,to]of [
- ['same transposed melody in two stages','const cloneScore=s=>','SONGS.stage9=JSON.parse(JSON.stringify(SONGS.stage8));SONGS.stage9.key+=12;const cloneScore=s=>'],
+ ['same transposed melody in two stages','function bossTrack(','SONGS.stage9=JSON.parse(JSON.stringify(SONGS.stage8));SONGS.stage9.key+=12;function bossTrack('],
  ['retained silent graphs on theme churn','for(const P of E.players.slice()) if(P.stopping) disposePlayer(P);',''],
  ['music voice budget removed','if(!E.offline && P && E.liveMusic>=MAX_MUSIC_VOICES) return;',''],
  ['third emperor form routes to old music',"form>=3?'final3'","form>=3?'final2'"],

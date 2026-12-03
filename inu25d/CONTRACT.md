@@ -1,5 +1,21 @@
 # もふもふ聖犬士イッヌ — 2.5D remake: module contract
 
+## Action sound and local arrangements (2026-12-03)
+
+`71_action_sound` owns `G.actionSound.shot(event)` and `native(hero, raw)`.
+The audio shoot subscriber calls `shot` before its generic fallback; a true
+result consumes the sound event. Native projectile provenance distinguishes
+Mack's gun, shotgun, bazooka and grenade launcher. `weaponExplosion` is emitted
+at an actual native detonation / combat projectile explosion, never on cleanup.
+`62_elemental_fx` emits `elementStart`, `elementPulse`, `elementStop` with
+`{effect}`. Short sound envelopes renew from effect age and stop when its
+owner/effect expires; projectile beam visuals are silent and use the shot event.
+The router respects play/pause/visibility and uses no interval or persistent
+AudioNode. `70_audio` supplies distinct bounded synthesis voices, 51 local
+stage arrangements with bridges, and faster/denser boss phase arrangements.
+Optional `{buffer:true}` in offline render helpers returns the rendered
+AudioBuffer for local PCM QA; default metrics and live behavior are unchanged.
+
 ## Ranged damage and aerial pressure (2026-12-01)
 
 `46_ranged_balance` owns `G.rangedBalance.profile(source, nativePlayer)` and

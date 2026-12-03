@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,35_bosses_a,36_bosses_b,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,60_fx,61_published_swords,62_elemental_fx,70_audio,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,35_bosses_a,36_bosses_b,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,60_fx,61_published_swords,62_elemental_fx,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue -->
 
 
 
@@ -34,7 +34,7 @@
   @keyframes bootdot { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
   @media (prefers-reduced-motion: reduce){ #boot .dots span { animation:none; } }
 </style>
-<meta name="innu-app-build" content="7c957c76dcf07d21284eaee646f05ea07b177100c15e0ff3ef6ff93775a6b473"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
+<meta name="innu-app-build" content="d259725d71b2189882671e39b475931f61016c6700775722b0235054f05b4258"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
@@ -13734,7 +13734,8 @@ function killProj(p, silent){
   if(p.vis){ if(p.vis.obj && p.vis.obj.parent) p.vis.obj.parent.remove(p.vis.obj); try{ p.vis.dispose && p.vis.dispose(); }catch(err){ G.logError('proj.dispose', err); } }
   if(!silent){
     if(p.boom){ const ar = G.combat.area(Object.assign({ owner:p.owner, team:p.team, x:p.x, y:0, z:p.z, delay:0, dur:3, fromProjectile:true }, p.boom));
-      if(p.owner && p.owner.team===0 && p.owner.atkMul) ar.dmg *= p.owner.atkMul; }
+      if(p.owner && p.owner.team===0 && p.owner.atkMul) ar.dmg *= p.owner.atkMul;
+      G.bus.emit('weaponExplosion',{ent:p.owner,x:p.x,z:p.z,grenade:/grenade/i.test(p.kind),kind:p.kind,element:p.boom.kind}); }
     if(p.onEnd) try { p.onEnd(p); } catch(err){ G.logError('proj.onEnd', err); }
     if(G.fx && G.fx.burst) G.fx.burst(p.boom ? 'hitBig' : 'sparkle', p.x, p.y, p.z, { scale: p.boom ? 1.2 : 0.6 });
   }
@@ -27438,7 +27439,7 @@ function updateProjectiles(){
     pr.trail.push({x:pr.x,y:pr.y-pr.zz}); if(pr.trail.length>13)pr.trail.shift();   // 尾を長く取ってリボン化する
     if(pr.owner==='player'){
       // 下方向エネルギー弾：地面で爆発（範囲ダメージ）
-      if(pr.explode && pr.zz<=2){ ring(pr.x,LANE,pr.color); ring(pr.x,LANE,'#fff'); spark(pr.x,LANE,pr.color,20,11); dust(pr.x,LANE,12); shake=Math.max(shake,7); flash=Math.max(flash,3); sfx.blast(pr.x, 0.85);
+      if(pr.explode && pr.zz<=2){ _pubHooks.explosion?.(pr.x,pr.glKind?LANE:pr.y,pr.blastR||90,pr.color,pr); ring(pr.x,LANE,pr.color); ring(pr.x,LANE,'#fff'); spark(pr.x,LANE,pr.color,20,11); dust(pr.x,LANE,12); shake=Math.max(shake,7); flash=Math.max(flash,3); sfx.blast(pr.x, 0.85);
         if(pr.glKind){ pr.y=LANE; mackGLBurst(pr); }
         enemies.forEach(e=>{ if(e.dead||e.grabbedBy)return; if(Math.abs(e.x-pr.x)<90){ damageEnemy(e,pr.dmg+4,(e.x<pr.x?-1:1)*10,true); if(!e.dead)launchEnemy(e,(e.x<pr.x?-1:1)*14,-9,3); } });
         projectiles.splice(i,1); continue; }
@@ -42386,6 +42387,7 @@ if(G.publishedFactory){
       cards:C.cardSeq,taps:C.dirTaps,downs:C.downTaps,rotation:C.stickRot});
   }
   function effects(p,ctx){const active=new Set(ctx.ref.projectiles);
+    G.actionSound?.native(p,ctx.ref.player);
     G.publishedSwords?.tick(ctx.ref.clock);
     for(const [pr,v]of visuals)if(v._owner===ctx&&!active.has(pr)){v.obj.parent?.remove(v.obj);v.dispose?.();visuals.delete(pr);}
     for(const pr of active){let v=visuals.get(pr);if(!v){v=G.fx?.makeProjectile?.(pr.glKind?'grenade':pr.wave?'wave':pr.spike?'star':pr.blast?'firework':'ball');
@@ -42453,9 +42455,9 @@ if(G.publishedFactory){
           G.fx?.burst?.('ring',x/S,.3,p.z+(y-ctx.lane)/S,{scale:1.25,color});
         },
         bomb(x,y){G.heroCombatFx?.firePillar(x/S,p.z+(y-ctx.lane)/S);},
-        explosion(x,y,r,color,pr){G.heroCombatFx?.explosion(x/S,p.z+(y-ctx.lane)/S,r/S,color,pr?.glKind);},
+        explosion(x,y,r,color,pr){const z=p.z+(y-ctx.lane)/S;G.bus.emit('weaponExplosion',{ent:p,x:x/S,z,grenade:!!pr?.glKind||/^mkGrenade/.test(pr?._pubOrigin?.move||''),origin:pr?._pubOrigin});G.heroCombatFx?.explosion(x/S,z,r/S,color,pr?.glKind);},
         projectile(pr){const r=ctx.ref.player;G.bus.emit('shoot',{ent:p,kind:pr.wave?'wave':pr.spike?'star':pr.blast?'firework':'ball',x:pr.x/S,y:pr.zz/S,z:p.z+(pr.y-ctx.lane)/S,
-          airborne:r.z>S*.45,downward:r.z>S*.45&&(pr.vzz<-.5||pr._pubOrigin?.down)});},
+          origin:pr._pubOrigin,grenade:pr.glKind,airborne:r.z>S*.45,downward:r.z>S*.45&&(pr.vzz<-.5||pr._pubOrigin?.down)});},
         beforeHit(e,args,source){if(!e.target)return true;const d=ctx.ref.player.atk?.def;
           source.ranged=!!source.projectile||!!source.hazard?._pubOrigin||!damageIsGrab(ctx,e,source)&&!!(d?.cast||d?.pshot||d?.nbeam||d?.flame||d?.mkBazooka||d?.mkGL||d?.mkSnipe||d?.mkShot||d?.mkGrenade||['fworks','nrailfire','mkflame','mkraid'].includes(ctx.ref.player.state));
           source.noStop=G.bossDefense?.ranged(e.target,{projectile:source.ranged,grab:damageIsGrab(ctx,e,source)});
@@ -45196,14 +45198,14 @@ function create(kind,x,y,z,options={}){const root=new T.Group();root.name='eleme
  else if(kind==='lightning'){const blue=material(basic(options.color||'#649bff',.90)),white=material(basic('#fffef4')),ink=material(basic('#4d5e9c',.50));const variant=lightningGeo[Math.abs(Math.round(x*3))%3];
   white.transparent=true;for(const layers of variant){add(layers[0],ink);add(layers[1],blue).renderOrder=19;add(layers[2],white).renderOrder=21;}const ground=add(discGeo,blue);ground.rotation.x=-PI/2;ground.name='lightning-ground-impact';ground.position.y=.08;e.ground=ground;}
  else if(kind==='beam'){const glow=material(basic(options.color||'#75dbff',.38)),rim=material(basic(options.color||'#75dbff',.83)),core=material(basic('#fffef2',.98));for(const [m,r]of [[glow,1],[rim,.66],[core,.30]]){const beam=add(rayGeo,m);beam.scale.set(1,r,r);}root.scale.set(options.length||8,options.radius||.32,options.radius||.32);root.rotation.y=options.dir<0?PI:0;}
- return e;
+ G.bus.emit('elementStart',{effect:e});return e;
 }
-function dispose(e){if(!e||e.disposed)return;e.disposed=true;e.root.removeFromParent();for(const m of e.materials)m.dispose();}
+function dispose(e){if(!e||e.disposed)return;e.disposed=true;G.bus.emit('elementStop',{effect:e});e.root.removeFromParent();for(const m of e.materials)m.dispose();}
 function emit(kind,x,y,z,options={}){const cell=kind+':'+Math.round(x*4)+':'+Math.round(z*4),tick=G.time.tick;if((recent.get(cell)??-100)+4>tick)return null;recent.set(cell,tick);if(recent.size>128)for(const [k,v]of recent)if(v<tick-8)recent.delete(k);
  const e=create(kind,x,y,z,options);while(timed.length>=24)dispose(timed.shift());timed.push(e);return e;}
 function firePillar(x,y,z,o){const e=emit('fire',x,y,z,{height:4.2,radius:1.15,life:34,...o});if(e)for(let i=0;i<3;i++)burst.call(G.fx,'flame',x,y+.4+i*.85,z,{scale:1.3-i*.22,count:9,color:i?'#ffbd37':'#ff6523'});return e;}
 function lightning(x,y,z,o){return emit('lightning',x,y,z,{life:19,...o});}
-function animate(e,ticks){e.age+=ticks;const k=e.age/e.life,fade=G.U.clamp((1-k)*4,0,1),rise=G.U.clamp(e.age/4,0,1);
+function animate(e,ticks){e.age+=ticks;if(e.age<e.life)G.bus.emit('elementPulse',{effect:e});const k=e.age/e.life,fade=G.U.clamp((1-k)*4,0,1),rise=G.U.clamp(e.age/4,0,1);
  if(e.kind==='fire'){for(const [i,m]of e.materials.entries()){m.uniforms.time.value=e.age/60;m.uniforms.alpha.value=(i?.96:.68)*fade;}e.root.scale.y=(e.options.height||4.2)*(.65+.35*rise)*(1-(1-fade)*.3);}
  else if(e.kind==='tornado'){e.root.rotation.y=e.age*.16;for(const m of e.materials)m.opacity=(m.color.getHex()===0x399b9c?.12:.86)*fade;for(const [j,mesh]of e.meshes.entries()){if(j>=1&&j<=3){mesh.rotation.y=e.age*(j%2?.15:-.13)+j*2.1;mesh.rotation.z=Math.sin(e.age*.10+j)*.045;}
    const i=mesh.userData.debris;if(i!=null){const a=e.age*.23+i*2.3,y=((i*.13+e.age*.013)%1),r=.22+y*.75;mesh.position.set(Math.cos(a)*r,y,Math.sin(a)*r);mesh.rotation.set(a,i,a*.5);mesh.scale.setScalar(.35);}}
@@ -45230,7 +45232,7 @@ function zone(actor,ev,loc,color,signature){if(!loc)return false;const {x,z}=loc
  if(ev.fx==='flame'||signature==='fire'){firePillar(x,.04,z,{height:Math.max(3,ev.y1||3),radius:Math.min(1.5,ev.r||1),color});return true;}
  if(ev.fx==='windRibbon'&&(ev.y1||0)>1.8){emit('tornado',x,.05,z,{radius:Math.min(1.6,ev.r||1),life:30});return true;}return false;
 }
-function projectile(){const e=create('beam',0,0,0,{length:1,radius:.25,color:'#ff6578'});e.root.removeFromParent();const ray=new T.Group();while(e.root.children.length)ray.add(e.root.children[0]);e.root.add(ray);const v=new T.Vector3(),axis=new T.Vector3(1,0,0);let dead=false;
+function projectile(){const e=create('beam',0,0,0,{length:1,radius:.25,color:'#ff6578',silent:true});e.root.removeFromParent();const ray=new T.Group();while(e.root.children.length)ray.add(e.root.children[0]);e.root.add(ray);const v=new T.Vector3(),axis=new T.Vector3(1,0,0);let dead=false;
  const handle={obj:e.root,update(p){if(dead)return;e.root.position.set(p.x||0,p.y||0,p.z||0);v.set(p.vx??.3,p.vy||0,p.vz||0);const speed=v.length(),length=Math.min(3.7,.2+(p.age||0)*speed);e.root.scale.setScalar(1);e.root.quaternion.setFromUnitVectors(axis,v.normalize());ray.position.x=-length;ray.scale.set(length,(p.r||.3)*1.4,(p.r||.3)*1.4);},dispose(){if(dead)return;dead=true;dispose(e);rays.delete(handle);}};rays.add(handle);return handle;
 }
 const burst=G.fx.burst,makeProjectile=G.fx.makeProjectile,frame=G.fx.frame,clear=G.fx.clear;
@@ -45995,6 +45997,64 @@ SONGS.final3.ph.a2="6 . 3 6 1' - 7 6 | 5 . 2 5 7 - 5 2";
 SONGS.final3.ph.a3="1' - 3' 5' 3' - 1' 7 | 6 - 1' 4' 2' - 7 5";
 SONGS.final3.ph.a4="4 - 6 - 7 - 2' - | 1' - - - . . 5, -";
 SONGS.final3_phase2=battleArrangement(SONGS.final3,8,true);SONGS.final3_phase2.bpm=184;
+// Scene palettes: lead, answering voice, accompaniment, bass, percussion.
+// Keep each stage's authored melody; change its ensemble and add a bridge so
+// adjacent stages differ in more than tonic/tempo. No downloaded audio needed.
+DRUMS.shore={k:'X.......x.......',sh:'o.ooo.ooo.ooo.oo',wb:'..x...x...x...x.',fill:{wb:'..x.x...x.x.x.xx',sh:'o.o.ooooo.o.oooo'}};
+DRUMS.machine={k:'X..x....X.x...x.',sn:'....X.......X...',h:'x.x.xx..x.x.xx..',cb:'..x.......x.....',fill:{tm:'X...x...X.x.x.XX',sn:'....X...X.ooXXXX'}};
+DRUMS.orbit={k:'X.....x...X.....',c:'....x.......X...',h:'..x.x...x.x...x.',tb:'.......x.......x',fill:{tm:'x...x.x...x.x.XX'}};
+DRUMS.spores={k:'X.........x.....',wb:'..o...x...o...x.',sh:'o...o.o.o...o.o.',fill:{wb:'..x.o.x...x.o.xx',tm:'............x.x.'}};
+const stagePalettes=[
+ ['marimba','flute','strum:uke','bounce','march'],['xylo','marimba','off:pizz','two','fest'],['flute','celesta','pizz8:pizz','slow','night'],['celesta','glock','arp8:marimba','slow','cave'],['pulse','flute','jig:uke','jig','jig'],['glock','celesta','arp8:pizz','bounce','snow'],['brass','koto','stab:pizz','boss','castle'],['koto','flute','pizz8:koto','two','sengoku'],['brass','xylo','push:koto','boss','oni'],
+ // Insects: leaf garden, buzzing hive, night webs, tunnels, queen's canopy.
+ ['marimba','flute','pizz8:uke','bounce','shore'],['xylo','pulse','arp8:pizz','drive','fest2'],['celesta','flute','off:pizz','slow','spores'],['pizz','marimba','march:xylo','two','cave'],['flute','glock','strum:uke','fest','pop2'],
+ // Space: drifting signal, orbital port, alien machinery, reactor.
+ ['celesta','pulse','arp8:glock','slow','orbit'],['pulse','xylo','push:celesta','drive','pop2'],['sq','glock','stab:marimba','boss','machine'],['brass','pulse','arp8:celesta','drive','final'],
+ // Sea: sunlit reef, submerged ruins, Poseidon's palace.
+ ['flute','marimba','strum:uke','bounce','shore'],['celesta','flute','arp8:pizz','slow','night'],['koto','glock','off:celesta','two','cave2'],
+ // Sengoku provinces retain koto/flute but use local, contrasting grooves.
+ ['koto','flute','march:pizz','two','sengoku'],['flute','koto','off:marimba','bounce','fest'],['xylo','koto','pizz8:pizz','drive','march'],['koto','celesta','off:pizz','slow','night'],['brass','koto','stab:xylo','boss','oni'],['flute','glock','pizz8:koto','slow','snow'],['koto','marimba','strum:uke','fest','fest2'],['pizz','flute','march:koto','two','cave2'],['glock','koto','arp8:pizz','bounce','snow2'],['pulse','koto','push:brass','drive','castle'],['brass','flute','stab:koto','boss','final2'],
+ // Ruined mechanical world: metal ticks, low pulses, marching machinery.
+ ['pulse','xylo','march:marimba','drive','machine'],['sq','celesta','arp8:glock','boss','orbit'],['brass','pulse','push:xylo','drive','boss2'],['celesta','sq','off:pizz','slow','machine'],['brass','xylo','stab:pulse','boss','final2'],
+ // Tropical island -> the bitter heroes -> coral energy.
+ ['marimba','flute','strum:uke','bounce','shore'],['xylo','marimba','off:uke','fest','fest2'],['flute','glock','pizz8:uke','bounce','pop'],['koto','celesta','off:pizz','slow','night'],['celesta','flute','arp8:marimba','two','spores'],['pizz','xylo','march:koto','drive','cave'],['brass','koto','stab:pizz','boss','castle'],['sq','flute','push:celesta','drive','orbit'],['pulse','brass','arp8:glock','boss','machine'],
+ // Snail island: thorns, bird cliffs, mushroom army, Snail, Shinnu.
+ ['koto','marimba','pizz8:uke','bounce','spores'],['flute','glock','arp8:uke','fest','shore'],['xylo','pizz','march:marimba','two','march'],['celesta','sq','off:koto','boss','cave2'],['brass','flute','push:koto','drive','final2']
+];
+const bridgePhrases=[
+ "6 . 5 3 4 - 2 . | 3 5 6 . 2' 1' 5 .", "4 6 . 5 3 2 4 . | 5 . 7 2' 1' - 5 .",
+ "6, 1 3 . 4 3 2 . | 5, . 2 4 3 - 1 .", "2 5 . 7 6 4 2 . | 3 . 6 5 1' - 7 .",
+ "1' 6 5 . 3 4 2 . | 6 4 2 . 5 - 3 .", "4 . 2 5 7 5 2 . | 6 1' 7 . 5 - 2 .",
+ "5, 1 2 3 5 . 3 . | 4 6 4 . 2 5 7 .", "3 6 . 5 2 4 . 7 | 1' - 6 5 3 - 2 ."
+];
+stagePalettes.forEach(([lead,answer,comp,bass,drum],i)=>{
+ const s=SONGS['stage'+(i+1)],original=cloneScore(s),compound=s.spb===3;
+ for(const name of Object.keys(s.sec))s.sec[name]={...resolveSec(original,name)};
+ for(const [j,name]of Object.keys(s.sec).entries()){
+  const q=s.sec[name];q.lead=j%2?answer:lead;q.m2=(j%2?'third:':'fill:')+(j%2?lead:answer);
+  q.comp=compound?'jig:uke':comp;q.bass=compound?'jig':bass;q.drum=compound?'jig':drum;
+  if(j>=2){q.lead=answer;q.m2='arp:'+lead;q.gl='up';}
+ }
+ const minor=s.mode==='minor'||s.mode==='dorian';
+ s.ph.sceneBridge=compound?"6 . 5 3 . 2 4 . 2 5 - . | 4 . 6 5 . 3 2 . 3 1 - .":bridgePhrases[i%bridgePhrases.length];
+ s.ph.sceneReply=compound?"4 . 2 5 . 7 1' . 6 5 - . | 3 . 5 2 . 4 1 - - . . .":bridgePhrases[(i+3)%bridgePhrases.length];
+ s.sec.C={ch:minor?'iv VI i V':'IV ii vi V',mel:'sceneBridge sceneReply',lead:answer,m2:'fill:'+lead,comp:compound?'jig:pizz':i%2?'off:pizz':'pizz8:uke',bass:compound?'jig':'slow',drum:compound?'jig':i>=32&&i<37?'orbit':'night',gl:'up'};
+ s.order=['A','B','C','A2','B2'];s.room={beats:compound?.5:.75,fb:.20,wet:drum==='night'||drum==='orbit'?.26:.18};
+ for(const rage of [false,true]){
+  const b=battleArrangement(s,i,rage);b.bpm=Math.min(218,s.bpm+(rage?44:20));b.order=rage?['B2','C','A2','B','A']:['A','B','C','A2','B2'];
+  for(const [name,q]of Object.entries(b.sec)){
+   q.lead=rage?(i>=21&&i<32?'koto':'brass'):name==='C'?answer:lead;
+   q.m2=compound?'third:xylo':rage?'arp:'+answer+':16':'third:'+answer;
+   q.drum=compound?'jig2':rage?(i>=21&&i<32?'oni':'final2'):i>=32&&i<37?'machine':'boss2';
+  }
+  SONGS['boss'+(i+1)+(rage?'_phase2':'')]=b;
+ }
+ if(i>=49){const b=cloneScore(SONGS['boss'+(i+1)+'_phase2']);b.bpm=Math.min(226,s.bpm+62);b.order=['C','B2','A2','B','A'];for(const q of Object.values(b.sec))q.m2='arp:glock:16';SONGS['boss'+(i+1)+'_phase3']=b;}
+});
+// The emperor's three bodies each keep their own motif and accelerate at half HP.
+for(const [name,bpm]of [['final',168],['final2',178],['final3',190]]){
+ SONGS[name].bpm=bpm;const b=battleArrangement(SONGS[name],6,true);b.bpm=bpm+24;b.order=['B2','A2','B','A'].filter(n=>b.sec[n]);SONGS[name+'_phase2']=b;
+}
 function bossTrack(stageIndex,bossType,form,rage){
  const candidate=(stageIndex|0)+1,n=SONGS['boss'+candidate]?candidate:clamp(candidate,1,9),base=bossType==='emperor'?(form>=3?'final3':form===2?'final2':'final'):'boss'+n;
  if(form>=2&&G.foes?.types?.[bossType]?.thirdPhase&&SONGS['boss'+n+'_phase3'])return 'boss'+n+'_phase3';
@@ -46323,6 +46383,22 @@ function chargeStart(E, d, t, p, vol, stopAt){
   if(stopAt!=null) chargeStop(stopAt);
 }
 const SFX = {
+  // Layered noise and pitched energy distinguish each material/weapon.
+  fireIgnite(E,d,t,p,v){sNoise(E,d,t,.36,.7*v,'bandpass',500*p,2600*p,.8,.015);sNoise(E,d,t+.04,.56,.38*v,'lowpass',1100,180,.7,.07);sOsc(E,d,'sine',140,52,t,.28,.3*v);},
+  fireRoar(E,d,t,p,v){sNoise(E,d,t,.34,.66*v,'lowpass',1500,480,.8,.05);sNoise(E,d,t+.06,.20,.22*v,'bandpass',3100,1200,1,.015);},
+  windVortex(E,d,t,p,v){sNoise(E,d,t,.5,.65*v,'bandpass',350*p,2400*p,2.2,.13);sNoise(E,d,t+.17,.42,.38*v,'bandpass',2000*p,420*p,2.8,.09);sOsc(E,d,'sine',115*p,175*p,t,.5,.1*v,.13);},
+  lightningStrike(E,d,t,p,v){sNoise(E,d,t,.08,.8*v,'highpass',4800,1700,.8,.001);sOsc(E,d,'sawtooth',1800*p,90*p,t,.16,.18*v);sNoise(E,d,t+.055,.55,.58*v,'lowpass',1400,100,.8,.012);sOsc(E,d,'sine',82,28,t+.08,.65,.35*v);sNoise(E,d,t+.19,.22,.2*v,'bandpass',3300,550,1.4,.002);},
+  beamCharge(E,d,t,p,v){sOsc(E,d,'sine',180*p,1250*p,t,.48,.35*v,.20);sOsc(E,d,'triangle',270*p,1875*p,t,.48,.13*v,.18);sNoise(E,d,t,.44,.16*v,'bandpass',600,4000,2,.22);},
+  beamFire(E,d,t,p,v){sNoise(E,d,t,.12,.48*v,'bandpass',3900,900,1.2,.004);sOsc(E,d,'sawtooth',760*p,210*p,t,.38,.18*v,.008);sOsc(E,d,'sine',1500*p,420*p,t,.42,.26*v);sNoise(E,d,t+.04,.45,.28*v,'bandpass',2100,750,2,.06);},
+  beamHum(E,d,t,p,v){sOsc(E,d,'sawtooth',220*p,195*p,t,.36,.16*v,.035);sOsc(E,d,'sine',443*p,390*p,t,.36,.24*v,.04);sNoise(E,d,t,.35,.22*v,'bandpass',1400,900,2,.05);},
+  beamShot(E,d,t,p,v){sOsc(E,d,'sawtooth',1650*p,230*p,t,.17,.18*v);sOsc(E,d,'sine',2400*p,460*p,t,.20,.24*v);sNoise(E,d,t,.09,.25*v,'bandpass',3000,950,1.3,.002);},
+  gunshot(E,d,t,p,v){sNoise(E,d,t,.065,.65*v,'highpass',2600,900,.8,.001);sOsc(E,d,'triangle',180*p,65*p,t,.085,.38*v);sNoise(E,d,t+.018,.10,.2*v,'bandpass',1000,380,1,.002);},
+  machinegun(E,d,t,p,v){sNoise(E,d,t,.05,.56*v,'highpass',3200,1100,.8,.001);sOsc(E,d,'sine',135*p,48*p,t,.07,.38*v);},
+  shotgun(E,d,t,p,v){sNoise(E,d,t,.14,.75*v,'bandpass',2300,340,.8,.001);sOsc(E,d,'sine',125*p,38*p,t,.19,.5*v);sNoise(E,d,t+.035,.18,.28*v,'lowpass',780,180,.7,.003);},
+  bazookaLaunch(E,d,t,p,v){sOsc(E,d,'sine',135*p,42*p,t,.28,.6*v);sNoise(E,d,t,.25,.6*v,'lowpass',2200,300,.8,.003);sNoise(E,d,t+.06,.38,.4*v,'bandpass',650,2400,1.2,.025);},
+  bazookaBlast(E,d,t,p,v){sOsc(E,d,'sine',105*p,26*p,t,.65,.65*v);sNoise(E,d,t,.65,.68*v,'lowpass',3400,130,.8,.002);sNoise(E,d,t+.07,.44,.28*v,'bandpass',1600,400,.8,.015);},
+  grenadeLaunch(E,d,t,p,v){sOsc(E,d,'triangle',290*p,92*p,t,.14,.5*v);sNoise(E,d,t,.09,.45*v,'bandpass',1600,480,.8,.002);sOsc(E,d,'sine',75,45,t,.16,.28*v);},
+  grenadeBlast(E,d,t,p,v){sNoise(E,d,t,.06,.7*v,'highpass',4100,1200,.8,.001);sOsc(E,d,'sine',160*p,34*p,t,.42,.58*v);sNoise(E,d,t+.02,.48,.6*v,'lowpass',2900,200,.7,.003);sNoise(E,d,t+.10,.25,.23*v,'bandpass',2800,500,1.5,.002);},
   hit(E,d,t,p,v,o){
     sOsc(E,d,'sine',620*p,190*p,t,0.1,0.6*v); sOsc(E,d,'triangle',1300*p,650*p,t,0.04,0.2*v);
     sNoise(E,d,t,0.035,0.28*v,'bandpass',2600*p,1400*p,1.2,0.002);
@@ -46613,7 +46689,7 @@ function subscribe(){
     const e = d.ent, hero = isHero(e);
     sfx(d.kind==='slash' ? 'slash' : 'swing', { pan: panX(e && e.x), vol: hero ? 0.8 : 0.5, pitch: (d.power>=2 ? 0.85 : 1)*(hero ? 1 : 0.88) });
   });
-  on('shoot', (d)=>{ const e = d.ent; sfx('shoot', { pan: panX(d.x!=null ? d.x : e && e.x), vol: isHero(e) ? 0.8 : 0.55, pitch: d.kind==='note' ? 1.3 : d.kind==='rock' ? 0.7 : 1 }); });
+  on('shoot', (d)=>{ if(G.actionSound?.shot(d))return;const e = d.ent; sfx('shoot', { pan: panX(d.x!=null ? d.x : e && e.x), vol: isHero(e) ? 0.8 : 0.55, pitch: d.kind==='note' ? 1.3 : d.kind==='rock' ? 0.7 : 1 }); });
   on('jump', (d)=>{ if(isHero(d.ent)) sfx('jump', { pitch: d.double ? 1.3 : 1 }); else sfx('jump', { vol:0.35, pitch:0.8, pan: panX(d.ent && d.ent.x) }); });
   on('land', (d)=>{
     const e = d.ent; if(!e || !d.hard) return;
@@ -46744,7 +46820,7 @@ async function renderOffline(name, seconds, opts){
     minWinRms: +Math.min.apply(null, winsNoTail.length ? winsNoTail : [0]).toFixed(4), maxWinRms: +Math.max.apply(null, A.wins.length ? A.wins : [0]).toFixed(4),
     quietWins: winsNoTail.filter((w)=> w < 0.01).length,
     notes: { count: E2.log.length, leadCount: E2.log.filter((x)=> x.c==='lead').length, leadPc: lead.pct, allPc: all.pct, detectedAll: keyFind(all.h), detectedLead: keyFind(lead.h) },
-    nodesMade: made, warnings: song.warn, renderMs: Math.round(nowMs()-t0) };
+    nodesMade: made, warnings: song.warn, renderMs: Math.round(nowMs()-t0), ...(opts?.buffer?{buffer:buf}:{}) };
 }
 async function renderSfxOffline(name, opts){
   if(!OAC) return { name, error:'no OfflineAudioContext' };
@@ -46761,7 +46837,7 @@ async function renderSfxOffline(name, opts){
   } finally { chargeV = saved; }
   const buf = await oc.startRendering();
   const A = analyze(buf, 0.05);
-  return { name: o.voice ? o.voice+':'+name : name, peak:A.peak, prePeak:A.prePeak, rms:A.rms, soundSec:A.soundSec, nodes:E2.made };
+  return { name: o.voice ? o.voice+':'+name : name, peak:A.peak, prePeak:A.prePeak, rms:A.rms, soundSec:A.soundSec, nodes:E2.made, ...(o.buffer?{buffer:buf}:{}) };
 }
 function stats(){
   return { ctx: ctx ? ctx.state : (AC ? 'none' : 'unsupported'), time: ctx ? +ctx.currentTime.toFixed(3) : 0,
@@ -46792,6 +46868,49 @@ G.audio = {
     bankProfile: ()=>{ const W = bankJobs(), out = []; for(const j of W.jobs){ const t = nowMs(); j(); out.push(+(nowMs()-t).toFixed(1)); } return out; },
   },
 };
+})();
+
+
+// ===== 71_action_sound.js =====
+// Sound follows actual native actions / visible hazards, never input guesses.
+// Sustains are short, expiring envelopes driven by game ticks, not new timers.
+(function(){'use strict';const G=window.G;let pulses=new WeakMap(),states=new WeakMap();const gates=new Map();
+function active(){return G.sceneName==='play'&&!G.paused&&!G.fx?.worldFrozen&&!document.hidden&&!G.audio?.paused;}
+function play(name,x,vol=1,gap=0){
+ if(!active())return;const now=G.time.tick,previous=gates.get(name)??-1e9;
+ if(now-previous<gap)return;gates.set(name,now);
+ const cam=G.cam,pan=cam?.halfW?G.U.clamp(((x??cam.x)-cam.x)/(cam.halfW*1.2),-1,1):0;
+ G.audio?.sfx(name,{vol,pan});
+}
+const start={fire:'fireIgnite',tornado:'windVortex',lightning:'lightningStrike',beam:'beamFire'};
+const sustain={fire:['fireRoar',16,.48],tornado:['windVortex',24,.5],beam:['beamHum',18,.42]};
+G.bus.on('elementStart',({effect:e})=>{if(!e||e.options.silent)return;pulses.set(e,0);play(start[e.kind],e.root.position.x,e.kind==='lightning'?.78:.7,3);});
+G.bus.on('elementPulse',({effect:e})=>{const s=sustain[e.kind];if(!s||e.disposed||!pulses.has(e))return;const last=pulses.get(e);if(e.age-last>=s[1]){pulses.set(e,e.age);play(s[0],e.root.position.x,s[2],s[1]-2);}});
+G.bus.on('elementStop',({effect:e})=>pulses.delete(e));
+G.bus.on('weaponExplosion',d=>{const mack=d.origin?.hero==='mack'||d.ent?.type==='mack';
+ const name=d.grenade?'grenadeBlast':mack?'bazookaBlast':d.element==='fire'||d.origin?.hero==='nuko'?'fireIgnite':d.element==='slash'?'slash':d.element==='star'||d.element==='pop'?'pop':'hitBig';
+ play(name,d.x,d.ent?.team===0?.85:.65,3);});
+G.bus.on('scene',()=>{pulses=new WeakMap();states=new WeakMap();gates.clear();});
+function shot(d){
+ const o=d.origin||{},hero=o.hero||d.ent?.type,move=o.move||'',kind=d.kind;
+ let sound=null;
+ if(hero==='mack')sound=d.grenade||/^mkG(?:L|renade)/.test(move)?'grenadeLaunch':/^mkBazooka/.test(move)?'bazookaLaunch':o.state==='fworks'?'beamShot':/^mkShotgun/.test(move)?'shotgun':'gunshot';
+ else if(kind==='beam'||kind==='laser')sound='beamShot';
+ else if(/grenade/i.test(kind||''))sound='grenadeLaunch';
+ else if(hero==='nuko'&&o.air&&o.down)sound='fireIgnite';
+ else if(kind==='bolt'&&(/mecha|mech|machine/i.test(d.ent?.type||'')))sound='machinegun';
+ else if(kind==='flame'||kind==='fire')sound='fireIgnite';
+ else if(kind==='thunder'||kind==='lightning')sound='lightningStrike';
+ if(!sound)return false;
+ play(sound,d.x??d.ent?.x,d.ent?.team===0?.8:.55,sound==='shotgun'?3:1);return true;
+}
+function native(p,r){
+ const prev=states.get(p),charge=r.state==='nrailchg';
+ if(charge&&(!prev||prev.state!==r.state||G.time.tick-prev.tick>=28)){
+  play('beamCharge',p.x,.38,12);states.set(p,{state:r.state,tick:G.time.tick});
+ }else if(!charge&&prev?.state!==r.state)states.set(p,{state:r.state,tick:G.time.tick});
+}
+G.actionSound={shot,native};
 })();
 
 
@@ -50938,7 +51057,7 @@ G.chapterDialogues={rows:stageRows,at:index=>stageRows[index],phase(boss,level){
 
 }
 </script>
-<script>(function(){'use strict';const BUILD="7c957c76dcf07d21284eaee646f05ea07b177100c15e0ff3ef6ff93775a6b473",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
+<script>(function(){'use strict';const BUILD="d259725d71b2189882671e39b475931f61016c6700775722b0235054f05b4258",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
 let status='保存状態を確認しています。';const short=v=>v.slice(0,8),node=(tag,parent,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;};
 function say(text){status=text;if(panel?.status)panel.status.textContent=text;sync();}
 function sync(){if(!button)return;const hide=!!G&&(G.cham?.isOpen||G.sceneName==='play'&&!G.paused&&!G.scenes.play?.over);if(button.hidden!==hide)button.hidden=hide;button.textContent=(latest&&latest!==BUILD||waitingVersion&&waitingVersion!==BUILD||savedVersion&&savedVersion!==BUILD)?'アプリ・更新あり':'アプリ';}
