@@ -1,5 +1,5 @@
-// Boss commitments survive light hits. Ranged hits deal damage without freezing
-// the boss; sustained aerial pressure provokes a readable, avoidable response.
+// Boss armour absorbs stagger, never HP damage. Ordinary combo finishers and
+// critical hits must not take over the boss's AI or freeze its retaliation.
 (function(){'use strict';
 const G=window.G,T=window.THREE,H=G.foes.h;
 const vulnerable=e=>e.dead||e.grabbedBy>0||e.transforming||e._frenzyShift||['ko','down','getup','grabbed','dizzy'].includes(e.state);
@@ -12,8 +12,22 @@ function steady(e,info){
  if(!e||e.dead||e.grabbedBy>0||e.transforming||e._frenzyShift||info?.grab)return false;
  if(!e.def?.boss)return ranged(e,info);
  if(ranged(e,info))return true;
- if(vulnerable(e))return false;
- return ranged(e,info)||(info?.power||1)<3||!!(e.pending||e.atk);
+ // A deliberate close ultimate may break an idle boss's stance. Its ordinary
+ // button-chain finisher is not an armour break; thrown bosses still react.
+ if(info?.armorBreak&&!e.pending&&!e.atk)return false;
+ return true;
+}
+const meleeLimit=()=>G.game?.diff?.frenzy?3:4;
+function absorb(e,info){
+ if(!e?.def?.boss||info?.grab||info?.projectile||info?.ranged||e.dead||e._frenzyShift)return;
+ if(e._meleeHitTick===G.time.tick)return;e._meleeHitTick=G.time.tick;
+ if(G.time.tick-(e._meleeLast??-999)>150)e._meleePressure=0;
+ e._meleeLast=G.time.tick;e._meleePressure=Math.min(8,(e._meleePressure||0)+1);
+}
+function commit(e,def){
+ if(!e.def?.boss||(e._meleePressure||0)<meleeLimit()||G.time.tick-(e._meleeLast??-999)>150||G.time.tick<(e._meleeNext||0))return;
+ e._meleePressure=0;e._meleeNext=G.time.tick+(G.game?.diff?.frenzy?120:160);
+ H.say(e,'その連打、見切ったワン！');G.bus.emit('bossRetaliation',{boss:e,move:def.id||def.name});
 }
 const markerGeo=new T.RingGeometry(.88,1,36),owners=new Set();
 function release(e){const mark=e?._antiMark;if(mark){mark.root.removeFromParent();mark.mat.dispose();delete e._antiMark;owners.delete(e);}if(e){delete e._antiAim;if(e._antiMotion){e.gravScale=e._antiMotion.gravity;e.vx=e.vz=0;delete e._antiMotion;}}}
@@ -86,6 +100,13 @@ function prepare(e){if(e._antiObservedTick===G.time.tick)return;e._antiObservedT
 function tick(e){
  if(e._antiMark&&(!e.pending?.def.antiAir&&!e.atk?.def.antiAir||e.dead||e.removed))release(e);
  if(e._antiObservedTick!==G.time.tick)observe(e);
+ if(e.def?.boss&&!vulnerable(e)&&!scripted(e)&&!e.scared&&!e.intangible&&e.entered&&!e.pending&&!e.atk&&
+   (e.state==='idle'||e.state==='move')&&(e._meleePressure||0)>=meleeLimit()&&
+   G.time.tick-(e._meleeLast??-999)<=150&&G.time.tick>=(e._meleeNext||0)&&G.time.tick>=(e._bossRecoveryUntil||0)){
+  // Retaliate with the boss's own authored move. Preserve its warning and a
+  // real recovery interval; never replace an attack already in progress.
+  e.cool=Math.min(e.cool,6);
+ }
 }
 function respond(e){
  if(vulnerable(e)||scripted(e)||e.scared||e.intangible||!e.entered||e.cool>0||e.atk||e.pending||G.time.tick<(e._antiNext||0))return false;
@@ -114,9 +135,9 @@ function anticipate(e){
  H.face(e,p);if(!e.def.boss&&Math.abs(p.x-e.x)>2.8)H.walkTo(e,p.x-e.face*1.5,p.z);else H.stop(e);
  return true;
 }
-G.bossDefense={steady,ranged,tick,prepare,respond,anticipate,release,profile};
+G.bossDefense={steady,ranged,absorb,commit,tick,prepare,respond,anticipate,release,profile};
 G.bus.on('shoot',({ent,airborne,downward})=>{if(ent?.team===0&&(ent.y>.45||airborne)){ent._airFireUntil=G.time.tick+70;if(downward)ent._airDownUntil=G.time.tick+85;}});
-for(const event of ['bossFrenzyStart','bossForm'])G.bus.on(event,({boss})=>release(boss));
+for(const event of ['bossFrenzyStart','bossForm'])G.bus.on(event,({boss})=>{release(boss);if(boss){boss._meleePressure=0;boss._meleeLast=-999;}});
 G.bus.on('scene',()=>{for(const e of [...owners])release(e);});
 const remove=G.world.remove;G.world.remove=function(e){release(e);return remove.call(this,e);};
 })();

@@ -18,7 +18,7 @@ function fixture(hero='inu'){
  if(process.env.BOSS_COMBAT_MUTATION==='no-breakout')G.bossGrapples.afterPlayer=()=>{};
  if(process.env.RANGED_MUTATION==='damage')G.rangedBalance.scale=()=>1;
  if(process.env.RANGED_MUTATION==='mixed-freeze'){
-  const source=readModule('52_published_fighter.js').replace('if(before>e.hp&&(!context.ranged||e.target?.def?.boss&&e.hp<=0))','if(before>e.hp&&!context.noStop)');
+  const source=readModule('52_published_fighter.js').replace('if(before>e.hp&&(!context.ranged&&!context.noStop||e.target?.def?.boss&&e.hp<=0))','if(before>e.hp&&!context.noStop)');
   vm.runInContext(source,env.c);G.published.attach(p);f.n=G.published.native(p);
  }
  if(process.env.RANGED_MUTATION==='counter-armour'){const steady=G.bossDefense.steady;G.bossDefense.steady=(e,info)=>e.def?.boss&&steady(e,info);}

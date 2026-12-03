@@ -1,5 +1,19 @@
 # もふもふ聖犬士イッヌ — 2.5D remake: module contract
 
+## Boss armour and melee retaliation (2026-12-03)
+
+All boss normal-chain finishers and critical hits retain damage but cannot
+take over native enemy reactions, launch an armoured boss or freeze its AI.
+`bossDefense.steady` owns this stance; `absorb` observes accepted melee hits,
+once per world tick. After four hits (three in frenzy), the next discretionary
+idle cooldown is shortened and the boss uses its own authored attack. Pending
+attacks, warning floors and the reserved post-attack recovery remain intact.
+`commit` consumes this pressure and emits `bossRetaliation` with `{boss, move}`;
+phase changes clear it. Grabs and deliberate idle melee ultimates keep tactical
+openings. Player damage, mixed non-armoured melee and actual boss defeat keep
+their own impact freezes. Spawn durability is scaled once by encounter balance,
+including co-op, frenzy and the emperor's subsequent bodies via `hpMul`.
+
 ## Action sound and local arrangements (2026-12-03)
 
 `71_action_sound` owns `G.actionSound.shot(event)` and `native(hero, raw)`.
@@ -25,7 +39,8 @@ The bridge scales each applied hit once, including direct shotgun bursts, and
 keeps the pinned oracle movement profile for reference comparisons.
 `bossDefense.prepare` observes aerial pressure before native reactions, once per
 world tick across both players. Regular foes may brace against further shots
-while preparing a counter; damage, grabs and heavy melee retain their routes.
+while preparing a counter; damage and grabs retain their routes. Heavy melee
+can interrupt minor foes; boss stance uses the armour rules above.
 `anticipate` lets free foes read the air target before committing a ground move.
 Counters keep a fixed warning aim and at least 18 ticks of warning. Landing or
 leaving its lane avoids the air-only area; distant bosses use upward volleys.
@@ -54,8 +69,8 @@ pressure and attempts a response only after existing commitments and recovery.
 `combat.absorbStagger` accepts optional fourth-argument hit provenance;
 projectile explosions preserve it through `area.fromProjectile`. `area.airOnly`
 excludes grounded targets. The native bridge passes ranged/grab provenance before
-damage and preserves boss commitments without granting damage immunity. Heavy
-melee during recovery, grabs, lethal hits and form transitions retain their routes.
+damage and preserves boss commitments without granting damage immunity. Grabs,
+deliberate idle close ultimates, lethal hits and form transitions retain their routes.
 The generated published fighter is rebuilt from the adapter include plus the
 versioned gameplay patches; do not edit its generated output directly.
 

@@ -26575,7 +26575,7 @@ damageEnemy=function(e,...args){const scale=_pubHooks.damageScale?.()??1;if(scal
     e._pubArmoredFrame=gf;noHitStopOnce=false;
     if(context.bossArmor&&!context.noStop)freeze(2);
   }else{context.armor=false;e._pubArmoredFrame=-1;_pubDamage(e,...args);}
-  if(before>e.hp&&(!context.ranged||e.target?.def?.boss&&e.hp<=0))_pubOtherDamage=true;
+  if(before>e.hp&&(!context.ranged&&!context.noStop||e.target?.def?.boss&&e.hp<=0))_pubOtherDamage=true;
   if(_pubHooks.hit)_pubHooks.hit(e,before-e.hp,args,context);};
 beginUlt=function(p,name){_pubUlt(p,name);if(_pubHooks.ult)_pubHooks.ult(p,name||ULT_NAME[p.kind]);};
 const _pubCarryKeys=['level','xp','xpNext','maxHp','atkMul','defMul','spdMul','dim','dimMax','weapon','heldWeapon','stolen','ammo','armory','permWeapon','coinMul'];

@@ -2847,6 +2847,7 @@ const h = {
     e.committedFace=e.face;
     e.punishUntil=0;
     e.pending = { def, t:w };
+    G.bossDefense?.commit?.(e,def);
     e.armorHitsLeft=e.superArmor||0;
     if(e.armorHitsLeft)G.fx?.burst?.('ring',e.x,e.y+.12,e.z,{color:'#ffe09b',scale:.75});
     if(w>0){
@@ -2996,6 +2997,7 @@ G.foes = {
     if(e.atk){ return; }
     if(e.state==='act'){ G.setState(e, 'idle'); G.setAnim(e, 'idle');
       const recovery=e.lastAtk?.recover||e.def.recover||16;
+      if(e.def.boss)e._bossRecoveryUntil=G.time.tick+Math.min(28,recovery);
       e.cool=Math.max(e.cool,G.encounterBalance?.recovery?.(e,recovery)??recovery);
       if(diff().tactics&&!e.def.boss){e.punishUntil=G.time.tick+diff().punishWindow;e.cool=Math.max(e.cool,diff().punishWindow);}}
     // A committed attack leaves a guaranteed stationary punish opportunity.
@@ -12927,8 +12929,8 @@ G.snailModels={build,shapes:['pangolin','dogbird','army','snail','shinru','thorn
 
 
 // ===== 44_boss_defense.js =====
-// Boss commitments survive light hits. Ranged hits deal damage without freezing
-// the boss; sustained aerial pressure provokes a readable, avoidable response.
+// Boss armour absorbs stagger, never HP damage. Ordinary combo finishers and
+// critical hits must not take over the boss's AI or freeze its retaliation.
 (function(){'use strict';
 const G=window.G,T=window.THREE,H=G.foes.h;
 const vulnerable=e=>e.dead||e.grabbedBy>0||e.transforming||e._frenzyShift||['ko','down','getup','grabbed','dizzy'].includes(e.state);
@@ -12941,8 +12943,22 @@ function steady(e,info){
  if(!e||e.dead||e.grabbedBy>0||e.transforming||e._frenzyShift||info?.grab)return false;
  if(!e.def?.boss)return ranged(e,info);
  if(ranged(e,info))return true;
- if(vulnerable(e))return false;
- return ranged(e,info)||(info?.power||1)<3||!!(e.pending||e.atk);
+ // A deliberate close ultimate may break an idle boss's stance. Its ordinary
+ // button-chain finisher is not an armour break; thrown bosses still react.
+ if(info?.armorBreak&&!e.pending&&!e.atk)return false;
+ return true;
+}
+const meleeLimit=()=>G.game?.diff?.frenzy?3:4;
+function absorb(e,info){
+ if(!e?.def?.boss||info?.grab||info?.projectile||info?.ranged||e.dead||e._frenzyShift)return;
+ if(e._meleeHitTick===G.time.tick)return;e._meleeHitTick=G.time.tick;
+ if(G.time.tick-(e._meleeLast??-999)>150)e._meleePressure=0;
+ e._meleeLast=G.time.tick;e._meleePressure=Math.min(8,(e._meleePressure||0)+1);
+}
+function commit(e,def){
+ if(!e.def?.boss||(e._meleePressure||0)<meleeLimit()||G.time.tick-(e._meleeLast??-999)>150||G.time.tick<(e._meleeNext||0))return;
+ e._meleePressure=0;e._meleeNext=G.time.tick+(G.game?.diff?.frenzy?120:160);
+ H.say(e,'その連打、見切ったワン！');G.bus.emit('bossRetaliation',{boss:e,move:def.id||def.name});
 }
 const markerGeo=new T.RingGeometry(.88,1,36),owners=new Set();
 function release(e){const mark=e?._antiMark;if(mark){mark.root.removeFromParent();mark.mat.dispose();delete e._antiMark;owners.delete(e);}if(e){delete e._antiAim;if(e._antiMotion){e.gravScale=e._antiMotion.gravity;e.vx=e.vz=0;delete e._antiMotion;}}}
@@ -13015,6 +13031,13 @@ function prepare(e){if(e._antiObservedTick===G.time.tick)return;e._antiObservedT
 function tick(e){
  if(e._antiMark&&(!e.pending?.def.antiAir&&!e.atk?.def.antiAir||e.dead||e.removed))release(e);
  if(e._antiObservedTick!==G.time.tick)observe(e);
+ if(e.def?.boss&&!vulnerable(e)&&!scripted(e)&&!e.scared&&!e.intangible&&e.entered&&!e.pending&&!e.atk&&
+   (e.state==='idle'||e.state==='move')&&(e._meleePressure||0)>=meleeLimit()&&
+   G.time.tick-(e._meleeLast??-999)<=150&&G.time.tick>=(e._meleeNext||0)&&G.time.tick>=(e._bossRecoveryUntil||0)){
+  // Retaliate with the boss's own authored move. Preserve its warning and a
+  // real recovery interval; never replace an attack already in progress.
+  e.cool=Math.min(e.cool,6);
+ }
 }
 function respond(e){
  if(vulnerable(e)||scripted(e)||e.scared||e.intangible||!e.entered||e.cool>0||e.atk||e.pending||G.time.tick<(e._antiNext||0))return false;
@@ -13043,9 +13066,9 @@ function anticipate(e){
  H.face(e,p);if(!e.def.boss&&Math.abs(p.x-e.x)>2.8)H.walkTo(e,p.x-e.face*1.5,p.z);else H.stop(e);
  return true;
 }
-G.bossDefense={steady,ranged,tick,prepare,respond,anticipate,release,profile};
+G.bossDefense={steady,ranged,absorb,commit,tick,prepare,respond,anticipate,release,profile};
 G.bus.on('shoot',({ent,airborne,downward})=>{if(ent?.team===0&&(ent.y>.45||airborne)){ent._airFireUntil=G.time.tick+70;if(downward)ent._airDownUntil=G.time.tick+85;}});
-for(const event of ['bossFrenzyStart','bossForm'])G.bus.on(event,({boss})=>release(boss));
+for(const event of ['bossFrenzyStart','bossForm'])G.bus.on(event,({boss})=>{release(boss);if(boss){boss._meleePressure=0;boss._meleeLast=-999;}});
 G.bus.on('scene',()=>{for(const e of [...owners])release(e);});
 const remove=G.world.remove;G.world.remove=function(e){release(e);return remove.call(this,e);};
 })();
@@ -13477,7 +13500,7 @@ G.combat = {
   publishedBlock(t,info){
     if(!hurtable(t,0))return true;
     if(t.onBeforeHit&&t.onBeforeHit(info)===false)return true;
-    if(t.def?.block?.(t,info)){t.flashT=2;if(!G.bossDefense?.ranged(t,info))G.hitStop=Math.max(G.hitStop,3);
+    if(t.def?.block?.(t,info)){t.flashT=2;if(!G.bossDefense?.steady(t,info))G.hitStop=Math.max(G.hitStop,3);
       G.bus.emit('hit',{src:info.src,target:t,x:t.x,y:t.y+t.height*.55,z:t.z,dmg:0,kind:'block',power:1,dir:info.dir,blocked:true});return true;}
     return false;
   },
@@ -13495,7 +13518,9 @@ G.combat = {
   },
   absorbStagger(t,power,grab,info){
     if(G.bossDefense?.steady(t,{...info,power,grab})){
-      if((t._armorSparkAt??-99)+9<=G.time.tick){t._armorSparkAt=G.time.tick;G.fx?.burst?.('guard',t.x,t.y+t.height*.5,t.z,{color:'#f2bf9c',scale:.55});}
+      G.bossDefense.absorb?.(t,{...info,power,grab});
+      if((t._armorSparkAt??-99)+9<=G.time.tick){t._armorSparkAt=G.time.tick;G.fx?.burst?.('guard',t.x,t.y+t.height*.5,t.z,{color:'#f2bf9c',scale:t.def?.boss?Math.min(1.3,t.radius*1.1):.55});}
+      if(t.def?.boss&&(t._armorLabelAt??-180)+180<=G.time.tick){t._armorLabelAt=G.time.tick;G.fx?.text?.('アーマー！',t.x,t.y+t.height+.25,t.z,'onoma',{life:35});}
       return true;
     }
     if(!t.armorHitsLeft||(!t.atk&&!t.pending))return false;
@@ -13622,7 +13647,7 @@ function damage(t, amount, info){
   if(t.onBeforeHit){ try { if(t.onBeforeHit(info)===false) return false; } catch(err){ G.logError('onBeforeHit', err); } }
   if(t.def && t.def.block){ let r=false; try { r = t.def.block(t, info); } catch(err){ G.logError('block', err); }
     if(r){ t.vx += dir*0.05; t.flashT = 2; G.bus.emit('hit', { src, target:t, x:t.x - dir*t.radius*0.6, y:t.y+t.height*0.55, z:t.z+0.3, dmg:0, kind:'block', power:1, dir, blocked:true });
-      if(!G.bossDefense?.ranged(t,info))G.hitStop = Math.max(G.hitStop, 3); return false; } }
+      if(!G.bossDefense?.steady(t,info))G.hitStop = Math.max(G.hitStop, 3); return false; } }
 
   // props: count hits, not damage
   if(t.kind==='prop'){
@@ -13647,7 +13672,8 @@ function damage(t, amount, info){
   t.flashT = (t.def && t.def.boss) ? 2 : 6; t.hpShowT = 180; t.hurtDir = dir; t.lastHitBy = src;
   const x = t.x - dir*t.radius*0.4, y = t.y + t.height*0.55, z = t.z + 0.35;
   const stop = info.stop!=null ? info.stop : hitstopFor(dmg, launchReq);
-  if(t.hp<=0||!G.bossDefense?.ranged(t,info))G.hitStop = Math.max(G.hitStop, stop + (t.hp<=0 ? 3 : 0));
+  const armored=t.hp>0&&!shifted&&t.team===1&&t.def?.boss&&G.combat.absorbStagger(t,info.power||1,info.grab,info);
+  if(t.hp<=0||!(armored&&t.def?.boss)&&!G.bossDefense?.ranged(t,info))G.hitStop = Math.max(G.hitStop, stop + (t.hp<=0 ? 3 : 0));
   const power = info.power || 1;
   if(G.cam){ G.cam.shake(Math.min(6, 0.8 + dmg*0.12 + (power-1)*1.2), 8 + power*3); if(dmg>=22 || power>=3) G.cam.kick(0.6, 10); }
   G.bus.emit('hit', { src, target:t, x, y, z, dmg, kind:info.kind||'blunt', power, dir, crit:!!info.crit });
@@ -13659,7 +13685,7 @@ function damage(t, amount, info){
   if(t.hp<=0){ t.hp = 0; ko(t, dir, info); return true; }
 
   if(shifted)return true;
-  if(t.team===1&&G.combat.absorbStagger(t,info.power||1,info.grab,info))return true;
+  if(armored||t.team===1&&!t.def?.boss&&G.combat.absorbStagger(t,info.power||1,info.grab,info))return true;
   // bosses: poise instead of flinching on every hit
   const def = t.def;
   if(t.team===1 && def && def.boss){
@@ -40472,7 +40498,7 @@ damageEnemy=function(e,...args){const scale=_pubHooks.damageScale?.()??1;if(scal
     e._pubArmoredFrame=gf;noHitStopOnce=false;
     if(context.bossArmor&&!context.noStop)freeze(2);
   }else{context.armor=false;e._pubArmoredFrame=-1;_pubDamage(e,...args);}
-  if(before>e.hp&&(!context.ranged||e.target?.def?.boss&&e.hp<=0))_pubOtherDamage=true;
+  if(before>e.hp&&(!context.ranged&&!context.noStop||e.target?.def?.boss&&e.hp<=0))_pubOtherDamage=true;
   if(_pubHooks.hit)_pubHooks.hit(e,before-e.hp,args,context);};
 beginUlt=function(p,name){_pubUlt(p,name);if(_pubHooks.ult)_pubHooks.ult(p,name||ULT_NAME[p.kind]);};
 const _pubCarryKeys=['level','xp','xpNext','maxHp','atkMul','defMul','spdMul','dim','dimMax','weapon','heldWeapon','stolen','ammo','armory','permWeapon','coinMul'];
@@ -42460,9 +42486,9 @@ if(G.publishedFactory){
           if(!ctx.referenceMovement)args[0]*=G.rangedBalance?.scale(source,ctx.ref.player)??1;
           args[0]=G.frenzy?.limit(e.target,args[0])??args[0];
           const power=d?.ultMove||d?.finisher||args[3]?3:args[2]||d?.special?2:1;
-          source.armor=G.combat.absorbStagger(e.target,power,damageIsGrab(ctx,e,source),{projectile:source.ranged});
+          source.armor=G.combat.absorbStagger(e.target,power,damageIsGrab(ctx,e,source),{projectile:source.ranged,armorBreak:!source.ranged&&!!(d?.ultMove||ctx.ref.player.state==='ult')});
           source.bossArmor=source.armor&&!!e.target.def?.boss;
-          source.noStop=G.bossDefense?.ranged(e.target,{projectile:source.ranged,grab:damageIsGrab(ctx,e,source)});
+          source.noStop=source.bossArmor||G.bossDefense?.ranged(e.target,{projectile:source.ranged,grab:damageIsGrab(ctx,e,source)});
           return true;},
         hit(e,dmg,args,source){ctx.trace.hits.push({tick:ctx.ref.clock,target:e.target?.id,damage:dmg,requested:args[0]});
           if(e.target&&!e.protected){if(!source.armor){if(G.coop?.enabled)e.target._publishedOwner=p;e.controlled=true;}if(dmg>0)G.combat.publishedHit(e.target,dmg,{src:p,dir:Math.sign(args[1]||p.face),knock:!!args[2],native:e,grab:damageIsGrab(ctx,e,source),stop:ctx.ref.freeze});}},
@@ -50194,7 +50220,7 @@ const uiFrame=G.ui.frame.bind(G.ui);G.ui.frame=(...args)=>{const r=uiFrame(...ar
 const spawn=F.spawn,tick=F.tick;
 function profile(e){
  const coop=!!G.coop?.enabled,boss=!!e.def?.boss;
- return {hp:(boss?2.02:1.52)*(coop?(boss?1.4:1.35):1),
+ return {hp:(boss?(G.game?.diff?.frenzy?3.65:3.35):1.52)*(coop?(boss?1.65:1.35):1),
    cool:coop?(boss?.66:.64):(boss?.70:.66),floor:boss?15:10,recovery:boss?.86:.82};
 }
 function recovery(e,frames){

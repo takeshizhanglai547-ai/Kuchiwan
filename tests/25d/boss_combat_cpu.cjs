@@ -5,7 +5,7 @@ let bosses=0;
  const {G}=fixture();
  for(const [type,def]of Object.entries(G.foes.types).filter(([,d])=>d.boss)){
   const b=G.foes.spawn(type,8,0,{entrance:'ready'});
-  assert.equal(b.maxHp,Math.round(def.hp*2.02),type+' new boss durability');const hp=b.hp;
+  assert.equal(b.maxHp,Math.round(def.hp*3.35),type+' new boss durability');const hp=b.hp;
   G.encounterBalance.apply(b);assert.equal(b.hp,hp,'HP boost applied exactly once');G.world.remove(b);bosses++;
  }
  assert(bosses>=45);console.log('PASS '+bosses+' boss HP increases, single application and retained hpMul');

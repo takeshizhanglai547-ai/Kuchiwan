@@ -66,6 +66,7 @@ const h = {
     e.committedFace=e.face;
     e.punishUntil=0;
     e.pending = { def, t:w };
+    G.bossDefense?.commit?.(e,def);
     e.armorHitsLeft=e.superArmor||0;
     if(e.armorHitsLeft)G.fx?.burst?.('ring',e.x,e.y+.12,e.z,{color:'#ffe09b',scale:.75});
     if(w>0){
@@ -215,6 +216,7 @@ G.foes = {
     if(e.atk){ return; }
     if(e.state==='act'){ G.setState(e, 'idle'); G.setAnim(e, 'idle');
       const recovery=e.lastAtk?.recover||e.def.recover||16;
+      if(e.def.boss)e._bossRecoveryUntil=G.time.tick+Math.min(28,recovery);
       e.cool=Math.max(e.cool,G.encounterBalance?.recovery?.(e,recovery)??recovery);
       if(diff().tactics&&!e.def.boss){e.punishUntil=G.time.tick+diff().punishWindow;e.cool=Math.max(e.cool,diff().punishWindow);}}
     // A committed attack leaves a guaranteed stationary punish opportunity.
