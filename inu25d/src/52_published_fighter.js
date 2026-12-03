@@ -26686,7 +26686,7 @@ return {
   get display(){return _pubDisplay;},
   randomTo(fn){Math.random=fn;},
   takeSlow(){const r={frames:slowmo,scale:slowStr};slowmo=0;slowMax=0;return r;},
-  drainParticles(){const from=Math.max(0,particles.length-48),r=particles.filter((p,i)=>i>=from||p.k==='fsword'||p.k==='hsword');particles.length=0;return r;},
+  drainParticles(){const from=Math.max(0,particles.length-48),r=particles.filter((p,i)=>i>=from||p.k==='fsword'||p.k==='hsword'||p.k==='vbolt');particles.length=0;return r;},
   groundHeight(x){return groundLift(x);},
   carry(){return Object.fromEntries(_pubCarryKeys.map(k=>[k,Array.isArray(player[k])?player[k].slice():player[k]]));},
   equipmentCatalog(){const d=defaultWeaponFor(player.kind);return Object.entries(WEAPONS).filter(([id,w])=>w.who||id===d).map(([id,w])=>({id,name:w.name,cost:id===d?0:weaponPrice(id),owner:w.who||player.kind,eligible:id===d||canPick(player,id),default:id===d,col:w.col,dmg:w.dmg||1,reach:w.reach||1,kb:w.kb||1,combo:(WEAPON_COMBO[id]||[]).slice(),ultName:ATK[WEAPON_SPECIAL[id]?.ult]?.name||'',airName:ATK[WEAPON_SPECIAL[id]?.air]?.name||''}));},

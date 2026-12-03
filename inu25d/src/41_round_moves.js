@@ -192,6 +192,7 @@ const impactGeometry={
  fire:new T.ConeGeometry(.59,1,16,1,true)
 };
 function impact(e,ev,loc,color,signature){
+ if(G.elementalFx?.zone(e,ev,loc,color,signature))return;
  const geometry=ev.box?beamGeo:impactGeometry[signature];
  if(!geometry)return;
  const solid=ev.box||signature==='column'||signature==='fire',height=Math.max(.8,ev.y1);

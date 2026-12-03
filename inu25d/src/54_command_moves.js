@@ -86,9 +86,10 @@ if(G.publishedFactory){
       if(!v)continue;v._owner=ctx;visuals.set(pr,v);G.scene.add(v.obj);}
       const x=pr.x/S,y=Math.max(0,pr.zz)/S,z=p.z+(pr.y-ctx.lane)/S;
       v.obj.position.set(x,y,z);v.update?.({...pr,x,y,z,r:pr.r/S,age:pr.age||0,vx:pr.vx/S,vy:pr.vzz/S,spin:pr.spin});}
+    G.elementalFx?.native(p,ctx.ref.hazards,ctx.ref.player,ctx.lane,S);
     G.heroCombatFx?.hazards(p,ctx.ref.hazards,ctx.lane,S);
     const particles=ctx.ref.drainParticles();let n=0;
-    for(const f of particles){if(G.publishedSwords?.particle(f,p,ctx.lane,ctx.ref.clock,ctx.ref.groundHeight?.(f.x)||0))continue;if(n++>=6)continue;const kind=/holy|slash|cres|blade/.test(f.k)?'slash':/ring|shock/.test(f.k)?'ring':/dust/.test(f.k)?'dust':'sparkle';
+    for(const f of particles){if(f.k==='vbolt'&&G.elementalFx){G.elementalFx.lightning(f.x/S,0,p.z,{color:'#9ddaff'});continue;}if(G.publishedSwords?.particle(f,p,ctx.lane,ctx.ref.clock,ctx.ref.groundHeight?.(f.x)||0))continue;if(n++>=6)continue;const kind=/holy|slash|cres|blade/.test(f.k)?'slash':/ring|shock/.test(f.k)?'ring':/dust/.test(f.k)?'dust':'sparkle';
       G.fx?.burst?.(kind,(f.x||ctx.ref.player.x)/S,Math.max(0,(ctx.lane-(f.y||ctx.lane))/S),p.z,{count:3,color:f.color||f.col});}
   }
   function props(p,ctx,a){const r=ctx.ref.player;

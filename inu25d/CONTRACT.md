@@ -393,6 +393,29 @@ L/Shift dodge, I/X special, U/C ult, P/Esc pause, Enter confirm.
 
 See `inu25d/CONCEPT.md` (heroes, moves, stages, foes, bosses, story, look & feel).
 
+### Articulated anti-air and elemental visuals
+
+- `44_boss_defense.js` uses grounded warning rings. Nearby physical counters
+  step, jump, strike beside the actor and land; their single-contact hit set
+  follows the rising body instead of extending from the ground to the sky.
+  Ranged counters brace and aim their own projectiles upward. Existing armour,
+  target selection, locked lanes and counter cooldowns remain in force.
+- `48_anti_air_motion.js` poses actual enemy bones/limbs/weapons for uppercuts,
+  rising blades, kicks, claws, spell spins, jet rises and aimed volleys. Restore
+  the previous display pose before applying the next one; never move the rig's
+  world root to fake a physics jump. Hero/reference attack clocks are untouched.
+- `62_elemental_fx.js` provides sculpted shader flames, continuous helical air
+  ribbons, branched sky lightning and layered laser cores to both teams. Native
+  hazard identities own persistent vortices/beams; moving enemy laser trails end
+  at the actual projectile, with their tail behind it. Timed effects cap at24;
+  each private material is disposed on expiry/scene clear; geometry is shared.
+- `54_command_moves.js` routes native visual events and `41_round_moves.js`
+  routes enemy zones. Preserve `vbolt` among the budgeted native particles in
+  `tools/published-fighter-api.inc.js`; regenerate52 with the generator so combat
+  hit particles cannot displace an entire lightning strike.
+- Checks: `anti_air_motion_cpu.cjs`, `elemental_fx_cpu.cjs`,
+  `anti_element_mutations.cjs`, existing defence/pressure/co-op/hero FX suites.
+
 ### Mounted cavalry
 
 - `47_cavalry.js` registers `mechaCavalry` / `warCavalry` under category

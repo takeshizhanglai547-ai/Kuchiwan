@@ -15,8 +15,8 @@ function steady(e,info){
  if(vulnerable(e))return false;
  return ranged(e,info)||(info?.power||1)<3||!!(e.pending||e.atk);
 }
-const markerGeo=new T.RingGeometry(.88,1,36),columnGeo=new T.CylinderGeometry(.13,.13,1,12,1,true),owners=new Set();
-function release(e){const mark=e?._antiMark;if(mark){mark.root.removeFromParent();mark.mat.dispose();delete e._antiMark;owners.delete(e);}if(e)delete e._antiAim;}
+const markerGeo=new T.RingGeometry(.88,1,36),owners=new Set();
+function release(e){const mark=e?._antiMark;if(mark){mark.root.removeFromParent();mark.mat.dispose();delete e._antiMark;owners.delete(e);}if(e){delete e._antiAim;if(e._antiMotion){e.gravScale=e._antiMotion.gravity;e.vx=e.vz=0;delete e._antiMotion;}}}
 const bound=(value,lo,hi)=>G.U.clamp(value,lo??-10000,hi??10000);
 function target(e){
  const list=G.coop?.enabled?G.coop.players:[G.player];let best=null,value=-Infinity;
@@ -29,53 +29,49 @@ function target(e){
 }
 function profile(e){
  const hero=e.def.bitterHero,id=e.type,shape=e.rig?.shape;
- if(!e.def.boss&&(['sniper','mecha','thrower'].includes(id)||e.def.squad==='ranged'))return {kind:'flak',name:'上向き・迎撃ショット',color:e.def.frenzyColor||'#f5bf95'};
- if(hero==='621')return {kind:'coral',name:'コーラル・対空パルス',color:'#ff8a91'};
+ if(!e.def.boss&&(['sniper','mecha','thrower'].includes(id)||e.def.squad==='ranged'))return {kind:'flak',motion:'aimUp',name:'構え上げ・迎撃ショット',color:e.def.frenzyColor||'#f5bf95'};
+ if(hero==='621')return {kind:'coral',motion:'jetRise',name:'コーラル噴射・昇空爪',color:'#ff8a91'};
  if(hero==='nuko'||hero==='watch'||/ghost|slime|lap4/.test(id)||['mothQueen','arachne','queenBee','bioCore','greyKing'].includes(shape))
-  return {kind:'seal',name:hero==='nuko'?'黒星・空縛りの術':'天空を包む封印陣',color:'#c6a0ec'};
+  return {kind:'seal',motion:'spellRise',name:hero==='nuko'?'黒星まとい・昇空アッパー':'魔力旋回・昇空アッパー',color:'#c6a0ec'};
  if(hero==='mack'||e.def.frenzyStyle==='mecha'||/dragon|lap3/.test(id))
-  return {kind:'flak',name:hero==='mack'?'空を狙う三連砲':id==='dragon'?'天を焼く火炎弾':'対空・迎撃斉射',color:e.def.frenzyColor||'#f5bf95'};
- if(hero==='guard8')return {kind:'upper',name:'黒鉄・空割りハンマー',color:'#e6bf8c'};
- if(hero==='shima')return {kind:'upper',name:'黒烈・対空昇龍脚',color:'#efabb9'};
- if(hero==='inu'||hero==='wanden'||hero==='kuro'||/kuroinu|emperor/.test(id))return {kind:'upper',name:'天を裂く迎撃斬り',color:e.def.frenzyColor||'#d7b8ed'};
- return {kind:'pounce',name:'跳ね上がり・迎撃アタック',color:e.def.frenzyColor||'#b7d5ed'};
+  return {kind:'flak',motion:'aimUp',name:hero==='mack'?'空を狙う三連砲':id==='dragon'?'天を焼く火炎弾':'対空・迎撃斉射',color:e.def.frenzyColor||'#f5bf95'};
+ if(hero==='guard8')return {kind:'upper',motion:'hammerRise',name:'黒鉄・空割りハンマー',color:'#e6bf8c'};
+ if(hero==='shima')return {kind:'upper',motion:'risingKick',name:'黒烈・対空昇龍脚',color:'#efabb9'};
+ if(hero==='inu'||hero==='wanden'||hero==='kuro'||/kuroinu|emperor/.test(id))return {kind:'upper',motion:'risingSlash',name:'天を裂く迎撃斬り',color:e.def.frenzyColor||'#d7b8ed'};
+ return {kind:'pounce',motion:/garm|cerbe|hound|pangolin|beast/.test(id+' '+shape)?'clawLeap':'uppercut',name:'踏み込み・昇空アッパー',color:e.def.frenzyColor||'#b7d5ed'};
 }
 function telegraph(e,aim,p){
  const root=new T.Group(),mat=new T.MeshBasicMaterial({color:p.color,transparent:true,opacity:.74,side:T.DoubleSide,depthWrite:false});
  const ring=new T.Mesh(markerGeo,mat);ring.rotation.x=-Math.PI/2;ring.scale.setScalar(p.kind==='seal'?1.25:1.0);root.add(ring);
- const tube=new T.Mesh(columnGeo,mat);tube.position.y=2.5;tube.scale.y=5;root.add(tube);
- root.position.set(aim.x,.045,aim.z);G.scene.add(root);e._antiMark={root,mat};owners.add(e);
+ root.position.set(e.x+e.face*.60,.085,e.z);G.scene.add(root);e._antiMark={root,mat};owners.add(e);
 }
-function area(e,aim,p,atBoss=false){
- const boss=!!e.def.boss,r=atBoss?2.1:p.kind==='coral'?1.55:1.3;
- const x=atBoss?e.x+e.face*.65:aim.x,z=atBoss?e.z:aim.z;
- G.fx?.burst?.(p.kind==='upper'||p.kind==='pounce'?'slash':p.kind==='coral'?'shock':'magic',x,Math.min(3,aim.y),z,{color:p.color,scale:1.5,dir:e.face});
- // Grounded heroes are safe from the air seal; uppercuts cover nearby space.
- G.combat.area({owner:e,x,y:0,z,r,zr:atBoss?.85:.72,y0:p.kind==='seal'||p.kind==='coral'?.65:.25,y1:7.1,
-  airOnly:true,dmg:boss?(p.kind==='upper'?29:26):14,power:3,up:.13,kb:.10,dur:6,fx:'ring',color:p.color});
+function contact(e,p){
+ const a=e.atk;if(!a)return;const h=Math.min(2.4,e.height||1.5),x=e.x+e.face*(.38+h*.23),y=e.y+h*.35;
+ const area=G.combat.area({owner:e,x,y,z:e.z,r:.70+h*.20,zr:.64,y0:-.18,y1:h*.67,airOnly:true,
+  dmg:e.def.boss?(p.kind==='upper'?29:26):14,power:3,up:.18,kb:.10,dur:1});
+ area.sets=a.antiContacts||=(new Set());
 }
 function fire(e,aim,p,offset=0){
  const x=e.x+e.face*.62,y=e.y+Math.min(1.2,e.height*.5),z=e.z;
  const frames=G.game?.diff?.frenzy?10:12,dx=aim.x-x,dz=aim.z-z,dy=aim.y+.45-y;
- const kind=p.kind==='coral'?'coral':e.type==='dragon'?'fire':e.def.frenzyStyle==='mecha'?'bolt':'star';
+ const kind=e.type==='dragon'?'fire':e.type==='warCavalry'?'arrow':e.type==='thrower'?'bone':e.def.frenzyStyle==='mecha'||/^mecha|^lap3/.test(e.type)||e.type==='sniper'||e.def.bitterHero==='mack'?'bolt':'star';
  G.combat.shoot({owner:e,kind,x,y,z,vx:dx/frames,vz:dz/frames+offset,vy:dy/frames,grav:0,
   r:e.def.boss?.34:.27,dmg:e.def.boss?23:12,power:3,life:45});
  G.fx?.burst?.('stars',x,y,z,{color:p.color,count:4,scale:.6});
 }
 function moveFor(e,p){
- const upper=p.kind==='upper'||p.kind==='pounce';
- return {id:'antiAir-'+e.type,name:p.name,antiAir:true,pose:p.kind==='seal'||p.kind==='flak'?'cast':upper?'rush':'spin',
-  anim:upper?'jump':'throw',heroAnim:upper?'specialUp':'special',len:upper?39:43,recover:e.def.boss?42:48,armor:true,
+ const upper=p.kind!=='flak';
+ return {id:'antiAir-'+e.type,name:p.name,antiAir:true,antiMotion:p.motion||'uppercut',windup:24,pose:upper?'rise':'cast',
+  anim:upper?'jump':'throw',heroAnim:upper?'specialUp':'special',len:upper?73:43,recover:e.def.boss?48:52,armor:true,
   fn(actor,t){
    const aim=actor._antiAim;if(!aim)return;
-   if(t===0&&upper){actor.vy=.29;actor.onGround=false;actor.vx=G.U.clamp((aim.x-actor.x)/12,-.2,.2);}
-   if(t===7){
-    if(p.kind==='flak'){fire(actor,aim,p,-.035);fire(actor,aim,p,.035);}
-    else if(p.kind==='coral'){fire(actor,aim,p);area(actor,aim,p);}
-    else area(actor,aim,p,upper);
-   }
+   if(t===0)actor._antiMotion={gravity:actor.gravScale,style:p.motion||'uppercut',face:actor.face};
+   if(upper&&t<7){actor.vx=actor.face*.055;actor.vz=0;}
+   if(t===7&&upper){actor.gravScale=1;actor.vy=G.U.clamp(Math.sqrt(Math.max(2.4,aim.y-.5)*.024),.27,.37);actor.onGround=false;actor.vx=G.U.clamp((aim.x-actor.x)/15,-.22,.22);actor.vz=G.U.clamp((aim.z-actor.z)/15,-.045,.045);
+    G.fx?.burst?.('dustRing',actor.x,.08,actor.z,{scale:1.15,color:p.color});}
+   if(upper&&t>=8&&t<=29){contact(actor,p);if(t===9||t===15)G.fx?.burst?.('slash',actor.x+actor.face*.65,actor.y+actor.height*.65,actor.z,{color:p.color,scale:1.2,angle:-1.25,dir:actor.face});}
+   if(t===7&&p.kind==='flak'){fire(actor,aim,p,-.035);fire(actor,aim,p,.035);}
    if(t===18&&p.kind==='flak')fire(actor,aim,p);
-   if(t===22&&p.kind==='upper')area(actor,aim,p,true);
    if(t===24&&upper)actor.vx=0;
   },onEnd:release};
 }
@@ -96,8 +92,8 @@ function respond(e){
  const boss=!!e.def.boss;
  const t=target(e);if(!t||(e._antiPressure||0)<threshold(e))return false;
  let p=profile(e);const dx=Math.abs(t.x-e.x);
- if(boss&&(p.kind==='upper'||p.kind==='pounce')&&dx>3.1)p={kind:'flak',name:'上空へ・迎撃弾',color:p.color};
- const upper=p.kind==='upper'||p.kind==='pounce';
+ if(boss&&p.kind!=='flak'&&dx>3.1)p={kind:'flak',motion:'aimUp',name:'構え上げ・迎撃弾',color:p.color};
+ const upper=p.kind!=='flak';
  // Close-range uppercuts require an approach, rather than hitting across the map.
  if(upper&&(dx>3.1||Math.abs(t.z-e.z)>.85)){H.walkTo(e,t.x-e.face*1.5,t.z);return true;}
  if(!boss&&!H.token(e))return false;

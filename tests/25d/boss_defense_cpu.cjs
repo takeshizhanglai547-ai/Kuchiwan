@@ -61,7 +61,7 @@ for(const [hero,down,lane]of [['mack',false,0],['nuko',true,1],['mack',true,0]])
  assert(b.pending.t>=18);assert(b.pending.def.antiAir);assert(mark&&G.scene.children.includes(mark.root));
  const hp=p.hp;G.foes.tick(b);assert.equal(p.hp,hp,'no damage during telegraph');
  p.z=1.9;G.combat.start(b,b.pending.def);b.pending=null;
- for(let t=0;t<48;t++)G.combat.tick();assert.equal(p.hp,hp,'moving out of the marked lane avoids the seal');
+ for(let t=0;t<80;t++){G.combat.tick();G.phys(b,G.stage.bounds());}assert.equal(p.hp,hp,'moving out of the locked jump lane avoids the uppercut');
  assert(!b._antiMark);assert(!G.scene.children.includes(mark.root));assert(!G.bossDefense.respond(b),'response has a cooldown');
  assert.equal(aim.z,0,'the aim stays fixed after warning');
 }
@@ -70,7 +70,7 @@ for(const grounded of [false,true]){
  p.y=3;p.onGround=false;p.refAttack={air:true};n.player.z=180;n.player.state='jump';
  for(let i=0;i<15;i++)G.bossDefense.tick(b);assert(G.bossDefense.respond(b));
  const hp=p.hp;if(grounded){p.y=0;p.onGround=true;n.player.z=0;n.player.state='idle';}
- G.combat.start(b,b.pending.def);b.pending=null;for(let t=0;t<14;t++)G.combat.tick();
+ G.combat.start(b,b.pending.def);b.pending=null;for(let t=0;t<32;t++){G.combat.tick();G.phys(b,G.stage.bounds());}
  if(grounded)assert.equal(p.hp,hp,'landing escapes the air-only seal');else assert(p.hp<hp,'staying aloft is punished');
  G.world.remove(b);assert(!b._antiMark,'removal releases markers and aim');
 }

@@ -144,6 +144,7 @@ function explosion(x,z,r,color,grenade){
  timed(e,grenade?25:30,scale);
 }
 function firePillar(x,z){
+ if(G.elementalFx){G.elementalFx.firePillar(x,.04,z);return;}
  burst('shock',x,.06,z,{scale:1.15,color:'#ffb13c'});
  for(let i=0;i<5;i++)burst('flame',x,.25+i*.48,z,{color:i<2?'#ffc04e':'#ff823d',count:4,scale:1.25-i*.14});
  const e=make('fire-column',x,.05,z,'#ff7636');
@@ -154,6 +155,7 @@ function firePillar(x,z){
  timed(e,28,1.18);
 }
 function hazards(p,hazards,lane,units){
+ if(G.elementalFx)return;
  if(p.type!=='nuko')return;
  activeVortex.clear();
  for(const h of hazards){

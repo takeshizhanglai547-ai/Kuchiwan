@@ -29,7 +29,7 @@ for(const grounded of [false,true]){
  const {G,p,n,spawn}=fixture(),b=spawn('wanhei',1.5);b.cool=0;p.y=3;p.onGround=false;p.refAttack={air:true};n.player.z=180;n.player.state='jump';p._airDownUntil=1000;
  for(let i=0;i<18;i++)G.bossDefense.tick(b);assert(G.bossDefense.respond(b));const hp=p.hp,move=b.pending.def;
  if(grounded){p.y=n.player.z=0;p.onGround=true;n.player.state='idle';}
- G.combat.start(b,move);b.pending=null;for(let i=0;i<16;i++)G.combat.tick();
+ G.combat.start(b,move);b.pending=null;for(let i=0;i<32;i++){G.combat.tick();G.phys(b,G.stage.bounds());}
  assert.equal(p.hp<hp,!grounded,'landing escapes a minor foe anti-air');
 }
 {
