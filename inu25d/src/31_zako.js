@@ -721,7 +721,8 @@ const rescues=[
 G.foes.rescueRig=function(e){
   let old=e.rig;
   const root=new THREE.Group(),body=new THREE.Group(),tail=new THREE.Group();
-  const [scarf,coat]=rescues[e.id%rescues.length],size=e.def.boss?1.63:1.33;
+  root.name='rescued-puppy';body.name='smiling-puppy-body';
+  const [scarf,coat]=rescues[e.id%rescues.length],size=e.def.boss?1.90:1.65;
   const material=G.look.vmat({instance:true,rough:.72});
   const mesh=new THREE.Mesh(pupGeo(scarf,coat),material),outline=G.look.outline(mesh,.014,'#784b5c');
   const wag=new THREE.Mesh(G.look.geo.capsule(.038,.115,4,8),G.look.mat(coat));
@@ -740,7 +741,7 @@ G.foes.rescueRig=function(e){
     root.remove(old.root);old.dispose?.();old=null;
   };
   const rig={
-    root,height:.79*size,update(pup){
+    root,height:.79*size,rescued:true,update(pup){
       const t=pup.deadT-pup.rescueAt,running=pup.anim==='run';
       if(old?.root?.parent===root){
         old.rescueShell?.(t,pup.rescueAway);
@@ -1470,7 +1471,7 @@ function bomberPop(e){
   if(G.cam) G.cam.shake(3, 12);
   if(G.audio && G.audio.sfx) G.audio.sfx('pop');
   G.combat.cancel(e);
-  e.dead = true; e.hp = 0; e.ignoreForClear = true; e.removeMe = true;
+  G.combat.publishedDefeat(e,{src:e,dir:e.face||1});
   H.release(e);
 }
 // thrower — lobbed bones
@@ -1757,8 +1758,8 @@ def('balloon', { name:'ふうせん', hp:10, spd:0.026, radius:0.36, height:1.0,
     H.say(e, 'パーン！');
     if(G.audio && G.audio.sfx) G.audio.sfx('pop');
     if(G.game && G.game.addXp && G.player) G.game.addXp(e.def.xp||8);
-    e.removeMe = true;
-    return true;
+    e.gravScale=1;e.bounce=0;
+    return false;
   } });
 const FX_POP = { count:16, scale:0.6 }, FX_POPRING = { scale:0.7, color:'#ff7a8a' };
 def('oni',     { name:'オニボウズ', hp:90, spd:0.028, radius:0.6, height:1.8, weight:2, armor:ARMOR_ONI, score:500, xp:30 });

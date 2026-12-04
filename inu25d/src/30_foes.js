@@ -271,21 +271,23 @@ function tickKO(e){
   e.deadT = (e.deadT||0) + 1;
   if(e.def.onKOTick){ try { if(e.def.onKOTick(e)===true) return; } catch(err){ G.logError('onKOTick', err); } }
   const boss = e.def.boss;
-  const lie = boss ? 34 : (e.gaveUp ? 8 : 14);
+  const lie = boss ? 22 : (e.gaveUp ? 5 : 10);
   if(e.koLand==null){
-    if(!e.onGround&&e.deadT<120){if(e.anim!=='ko')G.setAnim(e,'ko');return;}
+    if(!e.onGround&&e.deadT<(boss?18:12)){if(e.anim!=='ko')G.setAnim(e,'ko');return;}
     e.koLand=e.deadT;G.setAnim(e,'ko');e.vx=0;
   }
   const t = e.deadT - e.koLand;
   if(t<=lie)e.rescuePose=U.clamp(t/lie,0,1);
-  if(t===lie){
+  if(t>=lie&&!e.happy){
     const originalHeight = e.height;
     const rescued = G.foes.rescueRig?.(e);
     if(rescued){
       e.rescueAt = e.deadT;
       e.rescueAway = G.player ? U.sign(e.x-G.player.x) : e.face;
-      e.y=e.vx=e.vz=0;e.onGround=true;e.gravScale=1;e.bounce=0;
-      e.vy=.16;
+      const floor=G.terrain?.heightAt(e.x,e.z)||0;
+      const view=G.cam.viewRange(),margin=Math.min(1.0,(view[1]-view[0])*.18);e.x=U.clamp(e.x,view[0]+margin,view[1]-margin);
+      e.y=e.py=G.terrain?.heightAt(e.x,e.z)||floor;e.vx=e.vz=0;e.onGround=false;e.gravScale=1;e.bounce=0;e.publishedReactive=false;
+      e.rig.setAlpha?.(1);e.vy=.12;G.bus.emit('puppyRescued',{ent:e});
     }
     e.happy = true;
     if(G.audio && G.audio.sfx) G.audio.sfx('poof');
@@ -301,20 +303,22 @@ function tickKO(e){
       else if(r < 0.22) G.pickups.spawn('star', e.x, e.z);
     }
   }
-  const age=t-lie;
-  const wait=boss?58:46;
+  const age=e.rescueAt!=null?e.deadT-e.rescueAt:t-lie;
+  const wait=boss?88:72;
   if(age===9&&e.rescueAt!=null){
     G.fx?.text?.(e.def.rescueLine||PUP_THANKS[e.id%PUP_THANKS.length],0,e.rig.height+.24,0,'say',{ent:e,life:wait+5});
   }
   if(age===wait&&e.rescueAt!=null)G.setAnim(e,'run');
   if(age>=wait){
     const away=e.rescueAway||(G.player?U.sign(e.x-G.player.x):1);
-    e.face=away;e.vx=away*.103;e.noClamp=true;
+    e.face=away;e.vx=away*.13;e.noClamp=true;
     if((age-wait)%19===0&&e.onGround)e.vy=.075;
-    const a=U.clamp((wait+48-age)/19,0,1);
-    if(e.rig && e.rig.setAlpha) e.rig.setAlpha(a);
-    e.shadowAlpha = 0.42*a;
-    if(a<=0) e.removeMe = true;
+    // Stay opaque throughout the thank-you and visible run. Disappear only once
+    // the puppy has left the view, not by fading the defeated enemy in place.
+    if(e.rig && e.rig.setAlpha)e.rig.setAlpha(1);
+    e.shadowAlpha=.42;
+    const vr=G.cam.viewRange(),outside=e.x<vr[0]-.9||e.x>vr[1]+.9;
+    if(age>wait+8&&outside||age>wait+135)e.removeMe=true;
   }
 }
 

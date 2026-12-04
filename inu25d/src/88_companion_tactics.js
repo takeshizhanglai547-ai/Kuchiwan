@@ -1,7 +1,7 @@
 // Allies use the same native fighters, combos and command branches as humans.
 // Their independent bot channels never read/write a human's held buttons.
 (function(){'use strict';const G=window.G,A=G.companions;if(!A?.installDriver||!G.published||!G.createInputChannel)return;
-const brains=new WeakMap(),channels=new Map(),DAMAGE=.075;
+const brains=new WeakMap(),channels=new Map(),DAMAGE=.075,ASSIST_GAP=240,BURST=48,COMMAND_GAP=600;
 const skills={inu:['up','fwd','hadou','du'],shima:['dp','hadou','fwd','dash'],nuko:['down','hadou','du','dash'],guard8:['up','fwd','hadou','down'],watch:['hadou','fwd','du','dash'],wanden:['fwd','dash','up','hadou'],mack:['hadou','fwd','dp','du'],kuro:['fwd','dp','hadou','du']};
 const stats=['level','xp','xpNext','publishedCarry','combo','comboT','comboRank','bestCombo','ultCarry'];
 function scoped(c,fn){const ch=channels.get(c.type),old={input:G.input,commands:G.commands},saved={};for(const k of stats)saved[k]=G.game?.[k];G.input=ch.input;G.commands=ch.commands;try{return fn(ch);}finally{Object.assign(G,old);if(G.game)Object.assign(G.game,saved);}}
@@ -11,7 +11,7 @@ function spawn(c,p,index){if(!p)return;if(!channels.has(c.type)){const ch=G.crea
  const mv=G.playerCtl.MOVES[c.type]||G.playerCtl.MOVES.inu;Object.assign(c,{meta:G.heroes.get(c.type),moves:mv,spd:.105*mv.stats.spd,jumpV:.24,trailColor:mv.trail,comboStep:0,comboT:0,buffer:0,airCount:0,djump:false,charge:0,chargeT:0});
  scoped(c,()=>{if(G.game){G.game.publishedCarry=null;G.game.level=p.level||1;}G.published.attach(c);});
  const r=G.published.native(c).player;c.maxHp=r.maxHp=Math.max(1,p.maxHp);c.hp=r.hp=c.maxHp;c.atkMul=r.atkMul=DAMAGE*(p.atkMul||1);r.level=c.level=p.level||1;r.dim=0;c.inv=r.invuln=45;
- brains.set(c,{t:0,skill:index%4,nextSkill:45+index*28,nextPress:10+index*4,commands:[],combos:0});
+ brains.set(c,{t:0,skill:index%4,nextSkill:90+index*60,nextAssist:90+index*60,burstUntil:0,presses:0,nextPress:0,commands:[],combos:0});
 }
 function neutral(ch){const I=ch.input;I.x=I.z=0;I.touch.x=I.touch.z=0;for(const s of Object.values(I.btn)){s.down=s.pressed=s.released=false;s.held=0;}}
 function press(ch,key){ch.input.btn[key].down=ch.input.btn[key].pressed=true;}
@@ -28,8 +28,12 @@ function tick({ents,all,leader,remove,dismissed,bounds,stop}){
    if(!['hurt','down','dead','grab','grabbed'].includes(r.state)){
     if(Math.abs(dx)>.22)ch.input.x=G.U.clamp(dx,-1,1);if(Math.abs(dz)>.15)ch.input.z=G.U.clamp(dz*2,-1,1);
     if(t){c.face=r.facing=t.x>=c.x?1:-1;const close=Math.abs(t.x-c.x)<range+.4&&Math.abs(t.z-c.z)<.65;
-     if(close&&brain.t>=brain.nextSkill&&['idle','walk'].includes(r.state)&&r.z===0){const list=skills[c.type],slot=list[brain.skill++%list.length];ch.input.x=ch.input.z=0;motion(ch,slot,c.face);brain.commands.push(slot);if(brain.commands.length>24)brain.commands.shift();brain.nextSkill=brain.t+125;brain.nextPress=brain.t+18;G.bus.emit('companionCommand',{ent:c,slot});}
-     else if(close&&brain.t>=brain.nextPress){ch.input.x=ch.input.z=0;ch.commands.consume();press(ch,'attack');brain.combos++;brain.nextPress=brain.t+8;}
+     if(close&&brain.t>=brain.nextAssist&&['idle','walk'].includes(r.state)&&r.z===0){
+      brain.burstUntil=brain.t+BURST;brain.nextAssist=brain.burstUntil+ASSIST_GAP+index*24;brain.presses=0;brain.nextPress=brain.t;
+      if(brain.t>=brain.nextSkill){const list=skills[c.type],slot=list[brain.skill++%list.length];ch.input.x=ch.input.z=0;motion(ch,slot,c.face);brain.commands.push(slot);if(brain.commands.length>24)brain.commands.shift();brain.nextSkill=brain.t+COMMAND_GAP;brain.burstUntil=brain.t;G.bus.emit('companionCommand',{ent:c,slot});}
+     }
+     if(close&&brain.t<brain.burstUntil&&brain.t>=brain.nextPress&&brain.presses<3){ch.input.x=ch.input.z=0;ch.commands.consume();press(ch,'attack');brain.combos++;brain.presses++;brain.nextPress=brain.t+16;}
+
     }
     if(G.terrain?.shouldJump(c)&&r.z===0&&['idle','walk'].includes(r.state))press(ch,'jump');
    }
@@ -46,5 +50,5 @@ G.bus.on('hit',d=>{if(d.target?.team===1&&d.dmg>0)d.target._allyLastDamager=d.sr
 G.bus.on('ko',({ent})=>{const c=ent?._allyLastDamager;if(!c||ent._allyXpPaid)return;ent._allyXpPaid=true;const p=(G.coop?.enabled?G.coop.players[c.leaderSlot]:G.player)||G.player;G.published.native(p)?.gainXp(ent.def?.xp||10);});
 G.bus.on('pickup',d=>{if(d.ent?.team!==0)return;const ratio=G.pickups.healingRatio(d.kind);if(!ratio)return;for(const c of A.ents){if(c.dead||c.hp<=0)continue;const before=c.hp;c.hp=Math.min(c.maxHp,c.hp+Math.ceil(c.maxHp*ratio));const r=G.published.native(c)?.player;if(r)r.hp=c.hp;if(c.hp>before){G.fx?.heal?.(c.x,c.y,c.z,{});G.bus.emit('companionHeal',{ent:c,value:c.hp-before,kind:d.kind});}}});
 G.bus.on('scene',d=>{if(d.name==='play')return;for(const ch of channels.values()){neutral(ch);ch.input.player=null;ch.commands.reset();}});
-G.companionTactics={damageMultiplier:DAMAGE,skills,brain:c=>brains.get(c),scoped,channels};
+G.companionTactics={damageMultiplier:DAMAGE,assistGap:ASSIST_GAP,burstTicks:BURST,commandGap:COMMAND_GAP,skills,brain:c=>brains.get(c),scoped,channels};
 })();

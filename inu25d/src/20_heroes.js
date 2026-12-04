@@ -1002,10 +1002,11 @@ function updateRig(rig, e, dt, first){
       if(tpl==='hurt') eyes='sq';
     }
   }
-  const inuDedicated=rig.heroId==='inu'&&G.inuGroundMotion?G.inuGroundMotion.pose(rig,e,Q,rest):null;
-  const kuroDedicated=G.kuroCombat?.pose(rig,e,Q,rest);
-  const publishedDedicated=!inuDedicated&&!kuroDedicated&&G.publishedMotion?G.publishedMotion.pose(rig,e,Q,rest):null;
-  const dedicated=kuroDedicated||inuDedicated||publishedDedicated;
+  const damagePose=G.heroDamageMotion?.pose(rig,e,Q,rest);
+  const inuDedicated=!damagePose&&rig.heroId==='inu'&&G.inuGroundMotion?G.inuGroundMotion.pose(rig,e,Q,rest):null;
+  const kuroDedicated=!damagePose&&G.kuroCombat?.pose(rig,e,Q,rest);
+  const publishedDedicated=!damagePose&&!inuDedicated&&!kuroDedicated&&G.publishedMotion?G.publishedMotion.pose(rig,e,Q,rest):null;
+  const dedicated=damagePose||kuroDedicated||inuDedicated||publishedDedicated;
   if(e.published)G.heroCombatFx?.accent?.(e,e.publishedMotion,Q,dedicated);
   st.inuPose=inuDedicated||null;st.pubPose=publishedDedicated||null;
   if(dedicated){oneshot=true;tpl=dedicated.id;eyes=dedicated.eyes||'open';glow=dedicated.glow||0;}

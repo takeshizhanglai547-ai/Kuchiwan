@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,60_fx,61_published_swords,62_elemental_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_companion_tactics,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_companion_tactics,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes -->
 
 
 
@@ -34,7 +34,7 @@
   @keyframes bootdot { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
   @media (prefers-reduced-motion: reduce){ #boot .dots span { animation:none; } }
 </style>
-<meta name="innu-app-build" content="5cc1821d9c85cd6f1c33c102c84bd005d074c3a95b22e509a7f3e787cd60db11"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
+<meta name="innu-app-build" content="018e20ea3bd6d6d082cec3b5b8919e614546b6e397c64a161486ffe23174348b"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
@@ -2197,10 +2197,11 @@ function updateRig(rig, e, dt, first){
       if(tpl==='hurt') eyes='sq';
     }
   }
-  const inuDedicated=rig.heroId==='inu'&&G.inuGroundMotion?G.inuGroundMotion.pose(rig,e,Q,rest):null;
-  const kuroDedicated=G.kuroCombat?.pose(rig,e,Q,rest);
-  const publishedDedicated=!inuDedicated&&!kuroDedicated&&G.publishedMotion?G.publishedMotion.pose(rig,e,Q,rest):null;
-  const dedicated=kuroDedicated||inuDedicated||publishedDedicated;
+  const damagePose=G.heroDamageMotion?.pose(rig,e,Q,rest);
+  const inuDedicated=!damagePose&&rig.heroId==='inu'&&G.inuGroundMotion?G.inuGroundMotion.pose(rig,e,Q,rest):null;
+  const kuroDedicated=!damagePose&&G.kuroCombat?.pose(rig,e,Q,rest);
+  const publishedDedicated=!damagePose&&!inuDedicated&&!kuroDedicated&&G.publishedMotion?G.publishedMotion.pose(rig,e,Q,rest):null;
+  const dedicated=damagePose||kuroDedicated||inuDedicated||publishedDedicated;
   if(e.published)G.heroCombatFx?.accent?.(e,e.publishedMotion,Q,dedicated);
   st.inuPose=inuDedicated||null;st.pubPose=publishedDedicated||null;
   if(dedicated){oneshot=true;tpl=dedicated.id;eyes=dedicated.eyes||'open';glow=dedicated.glow||0;}
@@ -3061,21 +3062,23 @@ function tickKO(e){
   e.deadT = (e.deadT||0) + 1;
   if(e.def.onKOTick){ try { if(e.def.onKOTick(e)===true) return; } catch(err){ G.logError('onKOTick', err); } }
   const boss = e.def.boss;
-  const lie = boss ? 34 : (e.gaveUp ? 8 : 14);
+  const lie = boss ? 22 : (e.gaveUp ? 5 : 10);
   if(e.koLand==null){
-    if(!e.onGround&&e.deadT<120){if(e.anim!=='ko')G.setAnim(e,'ko');return;}
+    if(!e.onGround&&e.deadT<(boss?18:12)){if(e.anim!=='ko')G.setAnim(e,'ko');return;}
     e.koLand=e.deadT;G.setAnim(e,'ko');e.vx=0;
   }
   const t = e.deadT - e.koLand;
   if(t<=lie)e.rescuePose=U.clamp(t/lie,0,1);
-  if(t===lie){
+  if(t>=lie&&!e.happy){
     const originalHeight = e.height;
     const rescued = G.foes.rescueRig?.(e);
     if(rescued){
       e.rescueAt = e.deadT;
       e.rescueAway = G.player ? U.sign(e.x-G.player.x) : e.face;
-      e.y=e.vx=e.vz=0;e.onGround=true;e.gravScale=1;e.bounce=0;
-      e.vy=.16;
+      const floor=G.terrain?.heightAt(e.x,e.z)||0;
+      const view=G.cam.viewRange(),margin=Math.min(1.0,(view[1]-view[0])*.18);e.x=U.clamp(e.x,view[0]+margin,view[1]-margin);
+      e.y=e.py=G.terrain?.heightAt(e.x,e.z)||floor;e.vx=e.vz=0;e.onGround=false;e.gravScale=1;e.bounce=0;e.publishedReactive=false;
+      e.rig.setAlpha?.(1);e.vy=.12;G.bus.emit('puppyRescued',{ent:e});
     }
     e.happy = true;
     if(G.audio && G.audio.sfx) G.audio.sfx('poof');
@@ -3091,20 +3094,22 @@ function tickKO(e){
       else if(r < 0.22) G.pickups.spawn('star', e.x, e.z);
     }
   }
-  const age=t-lie;
-  const wait=boss?58:46;
+  const age=e.rescueAt!=null?e.deadT-e.rescueAt:t-lie;
+  const wait=boss?88:72;
   if(age===9&&e.rescueAt!=null){
     G.fx?.text?.(e.def.rescueLine||PUP_THANKS[e.id%PUP_THANKS.length],0,e.rig.height+.24,0,'say',{ent:e,life:wait+5});
   }
   if(age===wait&&e.rescueAt!=null)G.setAnim(e,'run');
   if(age>=wait){
     const away=e.rescueAway||(G.player?U.sign(e.x-G.player.x):1);
-    e.face=away;e.vx=away*.103;e.noClamp=true;
+    e.face=away;e.vx=away*.13;e.noClamp=true;
     if((age-wait)%19===0&&e.onGround)e.vy=.075;
-    const a=U.clamp((wait+48-age)/19,0,1);
-    if(e.rig && e.rig.setAlpha) e.rig.setAlpha(a);
-    e.shadowAlpha = 0.42*a;
-    if(a<=0) e.removeMe = true;
+    // Stay opaque throughout the thank-you and visible run. Disappear only once
+    // the puppy has left the view, not by fading the defeated enemy in place.
+    if(e.rig && e.rig.setAlpha)e.rig.setAlpha(1);
+    e.shadowAlpha=.42;
+    const vr=G.cam.viewRange(),outside=e.x<vr[0]-.9||e.x>vr[1]+.9;
+    if(age>wait+8&&outside||age>wait+135)e.removeMe=true;
   }
 }
 
@@ -3851,7 +3856,8 @@ const rescues=[
 G.foes.rescueRig=function(e){
   let old=e.rig;
   const root=new THREE.Group(),body=new THREE.Group(),tail=new THREE.Group();
-  const [scarf,coat]=rescues[e.id%rescues.length],size=e.def.boss?1.63:1.33;
+  root.name='rescued-puppy';body.name='smiling-puppy-body';
+  const [scarf,coat]=rescues[e.id%rescues.length],size=e.def.boss?1.90:1.65;
   const material=G.look.vmat({instance:true,rough:.72});
   const mesh=new THREE.Mesh(pupGeo(scarf,coat),material),outline=G.look.outline(mesh,.014,'#784b5c');
   const wag=new THREE.Mesh(G.look.geo.capsule(.038,.115,4,8),G.look.mat(coat));
@@ -3870,7 +3876,7 @@ G.foes.rescueRig=function(e){
     root.remove(old.root);old.dispose?.();old=null;
   };
   const rig={
-    root,height:.79*size,update(pup){
+    root,height:.79*size,rescued:true,update(pup){
       const t=pup.deadT-pup.rescueAt,running=pup.anim==='run';
       if(old?.root?.parent===root){
         old.rescueShell?.(t,pup.rescueAway);
@@ -4600,7 +4606,7 @@ function bomberPop(e){
   if(G.cam) G.cam.shake(3, 12);
   if(G.audio && G.audio.sfx) G.audio.sfx('pop');
   G.combat.cancel(e);
-  e.dead = true; e.hp = 0; e.ignoreForClear = true; e.removeMe = true;
+  G.combat.publishedDefeat(e,{src:e,dir:e.face||1});
   H.release(e);
 }
 // thrower — lobbed bones
@@ -4887,8 +4893,8 @@ def('balloon', { name:'ふうせん', hp:10, spd:0.026, radius:0.36, height:1.0,
     H.say(e, 'パーン！');
     if(G.audio && G.audio.sfx) G.audio.sfx('pop');
     if(G.game && G.game.addXp && G.player) G.game.addXp(e.def.xp||8);
-    e.removeMe = true;
-    return true;
+    e.gravScale=1;e.bounce=0;
+    return false;
   } });
 const FX_POP = { count:16, scale:0.6 }, FX_POPRING = { scale:0.7, color:'#ff7a8a' };
 def('oni',     { name:'オニボウズ', hp:90, spd:0.028, radius:0.6, height:1.8, weight:2, armor:ARMOR_ONI, score:500, xp:30 });
@@ -43720,6 +43726,43 @@ G.publishedCatalog.costs.kuro=[{level:1,ground:1,air:1},{level:6,ground:2,air:2}
 })();
 
 
+// ===== 58_hero_damage.js =====
+// Accepted hits drive native recoil; the rig reads the same clock for its face/pose.
+// Guard, dodge, poison ticks, revival and ally input channels keep their ownership.
+(function(){'use strict';const G=window.G,S=60,clamp=G.U.clamp;const receive=G.published.receiveDamage;
+function react(p,damage,info={}){const n=G.published.native(p),r=n?.player;if(!r||damage<=0)return;
+ const dir=Math.sign(info.dir||p.x-(info.src?.x??info.projectile?.x??p.x-p.face))||-p.face;
+ const heavy=!!(info.src?.def?.boss||(info.power||0)>=2),minor=!!(info.terrain||info.statusTick||info.noRecoil||r.fortT>0||r.grabbedByEnemy);
+ p.hurtDir=dir;p.hurtPresentation={at:n.clock,until:n.clock+(heavy?58:32),dir,heavy:heavy&&!minor,startX:p.x};
+ if(p.dead||p.companion||minor)return;
+ const b=G.stage?.bounds?.()||{xmin:0,xmax:1000},view=G.cam.viewRange(),edge=clamp(dir>0?view[1]-.8:view[0]+.8,b.xmin+p.radius,b.xmax-p.radius);
+ const distance=clamp((edge-p.x)*dir,.6,heavy?5.5:2.2);
+ if(r.grabEnemy&&!r._kuroCarry){const state=r.state;r.state='grab';n.gripControl('release');r.state=state;p.publishedVictim=null;}
+ r.atk=null;r.charge=0;r.atkHeld=false;r.comboStep=0;r.comboTimer=0;
+ if(heavy){r.state='down';r.tumble=true;r.recovUsed=false;r.tumbleT=0;r.downTimer=34;r.z=Math.max(r.z,5);r.vz=Math.max(r.vz||0,13.5);r.vx=dir*distance*S/10.0;r.invuln=Math.max(r.invuln,54);
+  // Hold the current view only briefly so the launch can actually reach its edge.
+  if(!G.coop?.enabled&&!G.cam.focusT)G.cam.focus(G.cam.x,G.cam.y,G.cam.z,15,0);
+ }else{r.state='hurt';r.hurtTimer=20;r.vx=dir*distance*S/6.0;if(r.z>0)r.vz=Math.max(r.vz||0,4.5);}
+ p.publishedMotion=null;p.publishedState=r.state;p.state=r.state;p.vx=r.vx/S;p.vy=r.vz/S;
+ G.setAnim(p,heavy?'down':'hurt',heavy?34:20);G.bus.emit('heroRecoil',{ent:p,heavy,dir,distance});
+}
+G.published.receiveDamage=function(p,amount,info={}){const before=p.hp,result=receive.call(this,p,amount,info);if(before>p.hp)react(p,before-p.hp,info);return result;};
+function pose(rig,p,Q,rest){const d=p.hurtPresentation,n=G.published.native(p);if(!d||!n)return null;const t=n.clock-d.at,r=n.player;if(n.clock>d.until&& !['hurt','down','getup','dead'].includes(r.state)){p.hurtPresentation=null;return null;}
+ const hit=['hurt','down','getup','dead'].includes(r.state)||n.clock<=d.until;if(!hit)return null;
+ const falling=r.state==='down'||r.state==='dead',recover=r.state==='getup',k=recover?clamp((r.getT||0)/12,0,1):r.state==='hurt'?clamp((r.hurtTimer||0)/20,0,1):clamp((d.until-n.clock)/12,0,1),push=d.dir*p.face;
+ const weight=falling?1:k;for(const key of Object.keys(Q))if(typeof Q[key]==='number')Q[key]=rest[key]||0;
+ Q.aLz=rest.aLz+(2.3-rest.aLz)*weight;Q.aRz=rest.aRz+(2.0-rest.aRz)*weight;Q.aLx=.75*weight;Q.aRx=.68*weight;
+ Q.lLz=.66*weight;Q.lRz=-.34*weight;Q.lean=-push*.38*weight;Q.nod=.20*weight;Q.tilt=.13*Math.sin(t*.14)*weight;
+ Q.mouth=.9*weight;Q.sq=0;Q.fx=0;Q.y=0;
+ if(falling){Q.roll=r.z>1?push*(.45+Math.min(t*.025,.75)):push*Math.PI/2;Q.wz=.4;}
+ else if(recover){Q.roll=push*Math.PI/2*k;Q.y=-.12*k;}
+ return {id:'hero-damage',aim:.05,eyes:falling||d.heavy?'x':'sq',glow:0};
+}
+G.bus.on('revive',d=>{if(d.ent)d.ent.hurtPresentation=null;});G.bus.on('scene',()=>{for(const p of G.world.ents)if(p.team===0)p.hurtPresentation=null;});
+G.heroDamageMotion={react,pose};
+})();
+
+
 // ===== 60_fx.js =====
 // 60_fx.js — エフェクト（子ども向けのアニメ／ゲーム風）。
 // ・パーティクル：カメラ向きの四角をインスタンス描画。全粒子で描画コール1回（加算と通常を
@@ -45610,7 +45653,7 @@ const SR = 44100;          // 焼いた波形のサンプルレート（再生�
 const LOOKAHEAD = 0.16;    // 秒
 const TICK_MS = 25;
 const XFADE = 0.4;
-const MUSIC_GAIN = 0.55, SFX_GAIN = 0.85;
+const MUSIC_GAIN = 0.34, SFX_GAIN = 0.85;
 const MAX_SFX_VOICES = 48;
 const MAX_MUSIC_VOICES = 72; // bounded even when forms/themes are changed rapidly
 
@@ -46436,18 +46479,20 @@ for(const [name,bpm]of [['final',168],['final2',178],['final3',190]]){
 // Instrument assignments below affect the actual scheduled notes, not metadata.
 for(const [name,S]of Object.entries(SONGS)){
  const stageNumber=+(name.match(/(?:stage|boss)(\d+)/)?.[1]||0),battle=/boss|final/.test(name),rage=/phase[23]/.test(name),war=stageNumber>=22&&stageNumber<=32;
- S.orchestra={battle,rage,war,stage:stageNumber};S.leadLP=5600;S.room={beats:.27,fb:.36,wet:.45};
- S.mix={...MIXDEF,lead:.30,m2:.14,chord:.14,bass:.28,drum:battle?.27:.17,fx:.12,strings:battle?.19:.17,horns:battle?.18:.10,winds:.13};
+ if(!battle&&S.mode==='minor')S.mode='major';
+ S.orchestra={battle,rage,war,stage:stageNumber};S.leadLP=4800;S.room={beats:.23,fb:.22,wet:.28};
+ S.mix={...MIXDEF,lead:.27,m2:.13,chord:.12,bass:.22,drum:battle?.11:.045,fx:.10,strings:battle?.12:.085,horns:battle?.075:.028,winds:.12};
  S.send={...SENDDEF,lead:.36,m2:.40,chord:.28,bass:.10,drum:.14};
  const original=cloneScore(S);let section=0;
  for(const name of Object.keys(S.sec)){
   const q={...resolveSec(original,name)},bridge=name==='C',full=name.includes('2')||rage;
-  q.lead=bridge?'oboe':battle?(full?'horn':'strings'):section%2?'concertFlute':'strings';
-  q.m2=(bridge?'fill:':full?'third:':'fill:')+(war?'koto':bridge?'harp':section%2?'strings':'concertFlute');
-  q.comp=S.spb===3?'jig:harp':war?'pizz8:koto':full?'pizz8:pizz':'arp8:harp';
+  q.lead=bridge?'oboe':battle?(full?'strings':'concertFlute'):['concertFlute','celesta','oboe','harp'][(stageNumber+section)%4];
+  q.m2='fill:'+(war?'koto':bridge?'harp':section%2?'concertFlute':'celesta');
+  q.comp=S.spb===3?'jig:harp':war?'pizz8:koto':['arp8:harp','off:pizz','pizz8:harp','march:pizz'][(stageNumber+section)%4];
+  q.melodyGain=q.lead==='celesta'?.40:1;
   q.glInst='harp';q.orchestraLevel=bridge?.58:full?1:section===0?.72:.84;
   q.bass=S.spb===3?'jig':battle?'drive':'slow';
-  if(!battle&&S.spb!==3&&typeof q.drum==='string'&&!war)q.drum=section%2?'snow':'night';
+  // Retain each stage's local rhythm at the reduced percussion mix above.
   S.sec[name]=q;section++;
  }
 }
@@ -46515,7 +46560,7 @@ function compileSong(name){
       for(const nt of notes){
         if(nt.st >= n) continue;
         const acc = (nt.st % SB)===0 ? 0.92 : (nt.st % spb)===0 ? 0.84 : 0.76;
-        push(base+nt.st, { c:'lead', i:li, m:nt.m, d:nt.d, v:acc*(0.95+rnd()*0.08) });
+        push(base+nt.st, { c:'lead', i:li, m:nt.m, d:nt.d, v:acc*(sec.melodyGain??1)*(0.95+rnd()*0.08) });
       }
     }
     // ---- 対旋律（m2）：fill=メロディのすき間に和音の分散、arp=ずっと分散、double=オクターブ上、third=3度下のハモり
@@ -46602,7 +46647,7 @@ function compileSong(name){
       for(let b=0;b<bars;b++){
        const st=b*SB,ch=chordAt[st],raw=voicing(S,ch,50),vo=raw.slice(0,3).map((m,i)=>{while(m-previous[i]>6)m-=12;while(previous[i]-m>6)m+=12;return clamp(m,45,76);});previous=vo;
        vo.forEach((m,i)=>push(base+st,{c:'strings',i:i===0?'cello':'strings',m,d:SB*.96,v:level*(i===0?.63:.50),o:i*.013}));
-       if(b%2===1||O.rage){const r=raw[0]+12;push(base+st+spb,{c:'horns',i:'horn',m:[r,r+7],d:spb*(O.battle?1.8:1.1),v:level*(O.battle?.60:.39)});}
+       if(b%4===3||O.rage&&b%2===1){const r=raw[0]+12;push(base+st+spb,{c:'horns',i:'horn',m:[r,r+7],d:spb*(O.battle?1.8:1.1),v:level*(O.battle?.60:.39)});}
        if(b%4===2){const t=raw[1]+12;push(base+st+spb*2,{c:'winds',i:'concertFlute',m:t,d:spb*1.9,v:level*.45});}
        if(b===bars-1)for(let k=0;k<4;k++)push(base+st+SB-spb+k,{c:'fx',i:'harp',m:raw[k%raw.length]+12*(k>2?1:0),d:spb,v:.34+level*.1});
       }
@@ -46822,6 +46867,9 @@ const SFX = {
     sOsc(E,d,'triangle',560*p,240*p,t,0.13,0.32*v);
     sBell(E,d,'glock',91+semi(p),t+0.045,0.22*v); sBell(E,d,'glock',98+semi(p),t+0.1,0.16*v);
   },
+  bladeCut(E,d,t,p,v){sNoise(E,d,t,.13,.42*v,'bandpass',950*p,3600*p,1.1,.008);sNoise(E,d,t+.018,.075,.17*v,'highpass',4700,2200,.7,.002);sOsc(E,d,'sine',1340*p,680*p,t+.035,.12,.045*v,.003);},
+  bladeHeavy(E,d,t,p,v){sNoise(E,d,t,.22,.48*v,'bandpass',520*p,2600*p,1.1,.012);sOsc(E,d,'triangle',230*p,80*p,t,.18,.12*v);sOsc(E,d,'sine',1170*p,540*p,t+.04,.17,.055*v);},
+  bladeDraw(E,d,t,p,v){sNoise(E,d,t,.10,.37*v,'highpass',5200*p,1900*p,.8,.003);sOsc(E,d,'sine',2230*p,1190*p,t+.015,.18,.065*v);sNoise(E,d,t+.035,.13,.20*v,'bandpass',1600,3800,1.0,.018);},
   slash(E,d,t,p,v){ sNoise(E,d,t,0.14,0.9*v,'bandpass',1100*p,5600*p,2.0,0.02); sBell(E,d,'glock',96+semi(p),t+0.035,0.2*v); },
   swing(E,d,t,p,v){ sNoise(E,d,t,0.18,0.9*v,'bandpass',480*p,1900*p,1.3,0.03); },
   jump(E,d,t,p,v){ sOsc(E,d,'sq',380*p,940*p,t,0.14,0.14*v,0.005); sOsc(E,d,'sine',380*p,940*p,t,0.14,0.24*v); },
@@ -47095,6 +47143,7 @@ function subscribe(){
     if(d.crit) sfx('kira', { pan, delay:0.04 });
   });
   on('swing', (d)=>{
+    if(G.actionSound?.swing(d))return;
     const e = d.ent, hero = isHero(e);
     sfx(d.kind==='slash' ? 'slash' : 'swing', { pan: panX(e && e.x), vol: hero ? 0.8 : 0.5, pitch: (d.power>=2 ? 0.85 : 1)*(hero ? 1 : 0.88) });
   });
@@ -47303,7 +47352,7 @@ G.bus.on('terrainLog',d=>play('woodTumble',d.x,.75,15));
 G.bus.on('bossSignatureStart',d=>play(d.boss?.type==='lap8Boss1'?'windVortex':'beamCharge',d.boss?.x,.6,18));
 G.bus.on('weaponExplosion',d=>{const mack=d.origin?.hero==='mack'||d.ent?.type==='mack';
  const name=d.grenade?'grenadeBlast':mack?'bazookaBlast':d.element==='fire'||d.origin?.hero==='nuko'?'fireIgnite':d.element==='slash'?'slash':d.element==='star'||d.element==='pop'?'pop':'hitBig';
- play(name,d.x,d.ent?.team===0?.85:.65,3);});
+ play(name,d.x,d.ent?.companion?.20:d.ent?.team===0?.85:.65,3);});
 G.bus.on('scene',()=>{pulses=new WeakMap();states=new WeakMap();gates.clear();});
 function shot(d){
  const o=d.origin||{},hero=o.hero||d.ent?.type,move=o.move||'',kind=d.kind;
@@ -47316,15 +47365,24 @@ function shot(d){
  else if(kind==='flame'||kind==='fire')sound='fireIgnite';
  else if(kind==='thunder'||kind==='lightning')sound='lightningStrike';
  if(!sound)return false;
- play(sound,d.x??d.ent?.x,d.ent?.team===0?.8:.55,sound==='shotgun'?3:1);return true;
+ play(sound,d.x??d.ent?.x,d.ent?.companion?.18:d.ent?.team===0?.8:.55,sound==='shotgun'?3:1);return true;
 }
+function sword(p,def={}){const weapon=p.publishedMotion?.armory,family=weapon?G.equipmentVisual?.family?.(weapon):null;return p.team===0&&['inu','wanden','kuro'].includes(p.type)&&!def.fist&&!['gun','magic','fist','gadget'].includes(family);}
+function swing(d){const p=d.ent;if(!p||d.kind!=='slash'||!sword(p,d.def))return false;const draw=p.type==='wanden'||d.def?.iai,name=draw?'bladeDraw':p.type==='kuro'||d.def?.finisher?'bladeHeavy':'bladeCut';play(name,p.x,p.companion?.16:.82,0);return true;}
 function native(p,r){
- const prev=states.get(p),charge=r.state==='nrailchg';
+ let prev=states.get(p);const charge=r.state==='nrailchg';
+ const m=p.publishedMotion;
+ // Draw/dash cuts and several signature actions are native states rather than
+ // r.atk objects. Give their visible release the same blade sound as combos.
+ if(r.state!=='attack'&&m&&sword(p,m.def)&&m.act&&m.time>=m.act[0]&&m.time<=m.act[1]){
+  const key=m.id+':'+r.state;
+  if(!prev||prev.cut!==key||m.time<prev.cutTime){swing({ent:p,def:m.def,kind:'slash'});states.set(p,{...prev,state:r.state,tick:G.time.tick,cut:key,cutTime:m.time});prev=states.get(p);}
+ }
  if(charge&&(!prev||prev.state!==r.state||G.time.tick-prev.tick>=28)){
   play('beamCharge',p.x,.38,12);states.set(p,{state:r.state,tick:G.time.tick});
  }else if(!charge&&prev?.state!==r.state)states.set(p,{state:r.state,tick:G.time.tick});
 }
-G.actionSound={shot,native};
+G.actionSound={shot,native,swing};
 })();
 
 
@@ -49821,7 +49879,7 @@ const pure={pool:POOL,maxActive:MAX,cost:COST,duplicateRefund:REFUND,normalize,r
 // Allies use the same native fighters, combos and command branches as humans.
 // Their independent bot channels never read/write a human's held buttons.
 (function(){'use strict';const G=window.G,A=G.companions;if(!A?.installDriver||!G.published||!G.createInputChannel)return;
-const brains=new WeakMap(),channels=new Map(),DAMAGE=.075;
+const brains=new WeakMap(),channels=new Map(),DAMAGE=.075,ASSIST_GAP=240,BURST=48,COMMAND_GAP=600;
 const skills={inu:['up','fwd','hadou','du'],shima:['dp','hadou','fwd','dash'],nuko:['down','hadou','du','dash'],guard8:['up','fwd','hadou','down'],watch:['hadou','fwd','du','dash'],wanden:['fwd','dash','up','hadou'],mack:['hadou','fwd','dp','du'],kuro:['fwd','dp','hadou','du']};
 const stats=['level','xp','xpNext','publishedCarry','combo','comboT','comboRank','bestCombo','ultCarry'];
 function scoped(c,fn){const ch=channels.get(c.type),old={input:G.input,commands:G.commands},saved={};for(const k of stats)saved[k]=G.game?.[k];G.input=ch.input;G.commands=ch.commands;try{return fn(ch);}finally{Object.assign(G,old);if(G.game)Object.assign(G.game,saved);}}
@@ -49831,7 +49889,7 @@ function spawn(c,p,index){if(!p)return;if(!channels.has(c.type)){const ch=G.crea
  const mv=G.playerCtl.MOVES[c.type]||G.playerCtl.MOVES.inu;Object.assign(c,{meta:G.heroes.get(c.type),moves:mv,spd:.105*mv.stats.spd,jumpV:.24,trailColor:mv.trail,comboStep:0,comboT:0,buffer:0,airCount:0,djump:false,charge:0,chargeT:0});
  scoped(c,()=>{if(G.game){G.game.publishedCarry=null;G.game.level=p.level||1;}G.published.attach(c);});
  const r=G.published.native(c).player;c.maxHp=r.maxHp=Math.max(1,p.maxHp);c.hp=r.hp=c.maxHp;c.atkMul=r.atkMul=DAMAGE*(p.atkMul||1);r.level=c.level=p.level||1;r.dim=0;c.inv=r.invuln=45;
- brains.set(c,{t:0,skill:index%4,nextSkill:45+index*28,nextPress:10+index*4,commands:[],combos:0});
+ brains.set(c,{t:0,skill:index%4,nextSkill:90+index*60,nextAssist:90+index*60,burstUntil:0,presses:0,nextPress:0,commands:[],combos:0});
 }
 function neutral(ch){const I=ch.input;I.x=I.z=0;I.touch.x=I.touch.z=0;for(const s of Object.values(I.btn)){s.down=s.pressed=s.released=false;s.held=0;}}
 function press(ch,key){ch.input.btn[key].down=ch.input.btn[key].pressed=true;}
@@ -49848,8 +49906,12 @@ function tick({ents,all,leader,remove,dismissed,bounds,stop}){
    if(!['hurt','down','dead','grab','grabbed'].includes(r.state)){
     if(Math.abs(dx)>.22)ch.input.x=G.U.clamp(dx,-1,1);if(Math.abs(dz)>.15)ch.input.z=G.U.clamp(dz*2,-1,1);
     if(t){c.face=r.facing=t.x>=c.x?1:-1;const close=Math.abs(t.x-c.x)<range+.4&&Math.abs(t.z-c.z)<.65;
-     if(close&&brain.t>=brain.nextSkill&&['idle','walk'].includes(r.state)&&r.z===0){const list=skills[c.type],slot=list[brain.skill++%list.length];ch.input.x=ch.input.z=0;motion(ch,slot,c.face);brain.commands.push(slot);if(brain.commands.length>24)brain.commands.shift();brain.nextSkill=brain.t+125;brain.nextPress=brain.t+18;G.bus.emit('companionCommand',{ent:c,slot});}
-     else if(close&&brain.t>=brain.nextPress){ch.input.x=ch.input.z=0;ch.commands.consume();press(ch,'attack');brain.combos++;brain.nextPress=brain.t+8;}
+     if(close&&brain.t>=brain.nextAssist&&['idle','walk'].includes(r.state)&&r.z===0){
+      brain.burstUntil=brain.t+BURST;brain.nextAssist=brain.burstUntil+ASSIST_GAP+index*24;brain.presses=0;brain.nextPress=brain.t;
+      if(brain.t>=brain.nextSkill){const list=skills[c.type],slot=list[brain.skill++%list.length];ch.input.x=ch.input.z=0;motion(ch,slot,c.face);brain.commands.push(slot);if(brain.commands.length>24)brain.commands.shift();brain.nextSkill=brain.t+COMMAND_GAP;brain.burstUntil=brain.t;G.bus.emit('companionCommand',{ent:c,slot});}
+     }
+     if(close&&brain.t<brain.burstUntil&&brain.t>=brain.nextPress&&brain.presses<3){ch.input.x=ch.input.z=0;ch.commands.consume();press(ch,'attack');brain.combos++;brain.presses++;brain.nextPress=brain.t+16;}
+
     }
     if(G.terrain?.shouldJump(c)&&r.z===0&&['idle','walk'].includes(r.state))press(ch,'jump');
    }
@@ -49866,7 +49928,7 @@ G.bus.on('hit',d=>{if(d.target?.team===1&&d.dmg>0)d.target._allyLastDamager=d.sr
 G.bus.on('ko',({ent})=>{const c=ent?._allyLastDamager;if(!c||ent._allyXpPaid)return;ent._allyXpPaid=true;const p=(G.coop?.enabled?G.coop.players[c.leaderSlot]:G.player)||G.player;G.published.native(p)?.gainXp(ent.def?.xp||10);});
 G.bus.on('pickup',d=>{if(d.ent?.team!==0)return;const ratio=G.pickups.healingRatio(d.kind);if(!ratio)return;for(const c of A.ents){if(c.dead||c.hp<=0)continue;const before=c.hp;c.hp=Math.min(c.maxHp,c.hp+Math.ceil(c.maxHp*ratio));const r=G.published.native(c)?.player;if(r)r.hp=c.hp;if(c.hp>before){G.fx?.heal?.(c.x,c.y,c.z,{});G.bus.emit('companionHeal',{ent:c,value:c.hp-before,kind:d.kind});}}});
 G.bus.on('scene',d=>{if(d.name==='play')return;for(const ch of channels.values()){neutral(ch);ch.input.player=null;ch.commands.reset();}});
-G.companionTactics={damageMultiplier:DAMAGE,skills,brain:c=>brains.get(c),scoped,channels};
+G.companionTactics={damageMultiplier:DAMAGE,assistGap:ASSIST_GAP,burstTicks:BURST,commandGap:COMMAND_GAP,skills,brain:c=>brains.get(c),scoped,channels};
 })();
 
 
@@ -51724,7 +51786,7 @@ G.terrain={get active(){return !!current;},get current(){return current;},profil
 
 }
 </script>
-<script>(function(){'use strict';const BUILD="5cc1821d9c85cd6f1c33c102c84bd005d074c3a95b22e509a7f3e787cd60db11",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
+<script>(function(){'use strict';const BUILD="018e20ea3bd6d6d082cec3b5b8919e614546b6e397c64a161486ffe23174348b",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
 let status='保存状態を確認しています。';const short=v=>v.slice(0,8),node=(tag,parent,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;};
 function say(text){status=text;if(panel?.status)panel.status.textContent=text;sync();}
 function sync(){if(!button)return;const hide=!!G&&(G.cham?.isOpen||G.sceneName==='play'&&!G.paused&&!G.scenes.play?.over);if(button.hidden!==hide)button.hidden=hide;button.textContent=(latest&&latest!==BUILD||waitingVersion&&waitingVersion!==BUILD||savedVersion&&savedVersion!==BUILD)?'アプリ・更新あり':'アプリ';}

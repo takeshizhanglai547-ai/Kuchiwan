@@ -6,6 +6,12 @@ woodwind answers and harp accompaniment, a quieter bridge and a full return.
 Boss phase changes retain the faster arrangements. Pause, mute, iOS user-gesture
 unlock, theme crossfades and the 72-music-voice limit remain active.
 
+The lighter mix lowers the music bus and especially percussion, uses flute,
+celesta, oboe and harp for normal-stage leads, brightens minor stage melodies
+to major, and makes horn calls less frequent. Boss phases still accelerate,
+with a smaller string section instead of a loud horn lead. Blade sounds are
+separate from BGM and fire on the actual swing, including cuts that miss.
+
 ## Recorded instruments
 
 19 selected notes from **VSCO 2 Community Edition**, recorded by **Sam Gossner

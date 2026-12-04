@@ -17,7 +17,7 @@ const SR = 44100;          // 焼いた波形のサンプルレート（再生�
 const LOOKAHEAD = 0.16;    // 秒
 const TICK_MS = 25;
 const XFADE = 0.4;
-const MUSIC_GAIN = 0.55, SFX_GAIN = 0.85;
+const MUSIC_GAIN = 0.34, SFX_GAIN = 0.85;
 const MAX_SFX_VOICES = 48;
 const MAX_MUSIC_VOICES = 72; // bounded even when forms/themes are changed rapidly
 
@@ -843,18 +843,20 @@ for(const [name,bpm]of [['final',168],['final2',178],['final3',190]]){
 // Instrument assignments below affect the actual scheduled notes, not metadata.
 for(const [name,S]of Object.entries(SONGS)){
  const stageNumber=+(name.match(/(?:stage|boss)(\d+)/)?.[1]||0),battle=/boss|final/.test(name),rage=/phase[23]/.test(name),war=stageNumber>=22&&stageNumber<=32;
- S.orchestra={battle,rage,war,stage:stageNumber};S.leadLP=5600;S.room={beats:.27,fb:.36,wet:.45};
- S.mix={...MIXDEF,lead:.30,m2:.14,chord:.14,bass:.28,drum:battle?.27:.17,fx:.12,strings:battle?.19:.17,horns:battle?.18:.10,winds:.13};
+ if(!battle&&S.mode==='minor')S.mode='major';
+ S.orchestra={battle,rage,war,stage:stageNumber};S.leadLP=4800;S.room={beats:.23,fb:.22,wet:.28};
+ S.mix={...MIXDEF,lead:.27,m2:.13,chord:.12,bass:.22,drum:battle?.11:.045,fx:.10,strings:battle?.12:.085,horns:battle?.075:.028,winds:.12};
  S.send={...SENDDEF,lead:.36,m2:.40,chord:.28,bass:.10,drum:.14};
  const original=cloneScore(S);let section=0;
  for(const name of Object.keys(S.sec)){
   const q={...resolveSec(original,name)},bridge=name==='C',full=name.includes('2')||rage;
-  q.lead=bridge?'oboe':battle?(full?'horn':'strings'):section%2?'concertFlute':'strings';
-  q.m2=(bridge?'fill:':full?'third:':'fill:')+(war?'koto':bridge?'harp':section%2?'strings':'concertFlute');
-  q.comp=S.spb===3?'jig:harp':war?'pizz8:koto':full?'pizz8:pizz':'arp8:harp';
+  q.lead=bridge?'oboe':battle?(full?'strings':'concertFlute'):['concertFlute','celesta','oboe','harp'][(stageNumber+section)%4];
+  q.m2='fill:'+(war?'koto':bridge?'harp':section%2?'concertFlute':'celesta');
+  q.comp=S.spb===3?'jig:harp':war?'pizz8:koto':['arp8:harp','off:pizz','pizz8:harp','march:pizz'][(stageNumber+section)%4];
+  q.melodyGain=q.lead==='celesta'?.40:1;
   q.glInst='harp';q.orchestraLevel=bridge?.58:full?1:section===0?.72:.84;
   q.bass=S.spb===3?'jig':battle?'drive':'slow';
-  if(!battle&&S.spb!==3&&typeof q.drum==='string'&&!war)q.drum=section%2?'snow':'night';
+  // Retain each stage's local rhythm at the reduced percussion mix above.
   S.sec[name]=q;section++;
  }
 }
@@ -922,7 +924,7 @@ function compileSong(name){
       for(const nt of notes){
         if(nt.st >= n) continue;
         const acc = (nt.st % SB)===0 ? 0.92 : (nt.st % spb)===0 ? 0.84 : 0.76;
-        push(base+nt.st, { c:'lead', i:li, m:nt.m, d:nt.d, v:acc*(0.95+rnd()*0.08) });
+        push(base+nt.st, { c:'lead', i:li, m:nt.m, d:nt.d, v:acc*(sec.melodyGain??1)*(0.95+rnd()*0.08) });
       }
     }
     // ---- 対旋律（m2）：fill=メロディのすき間に和音の分散、arp=ずっと分散、double=オクターブ上、third=3度下のハモり
@@ -1009,7 +1011,7 @@ function compileSong(name){
       for(let b=0;b<bars;b++){
        const st=b*SB,ch=chordAt[st],raw=voicing(S,ch,50),vo=raw.slice(0,3).map((m,i)=>{while(m-previous[i]>6)m-=12;while(previous[i]-m>6)m+=12;return clamp(m,45,76);});previous=vo;
        vo.forEach((m,i)=>push(base+st,{c:'strings',i:i===0?'cello':'strings',m,d:SB*.96,v:level*(i===0?.63:.50),o:i*.013}));
-       if(b%2===1||O.rage){const r=raw[0]+12;push(base+st+spb,{c:'horns',i:'horn',m:[r,r+7],d:spb*(O.battle?1.8:1.1),v:level*(O.battle?.60:.39)});}
+       if(b%4===3||O.rage&&b%2===1){const r=raw[0]+12;push(base+st+spb,{c:'horns',i:'horn',m:[r,r+7],d:spb*(O.battle?1.8:1.1),v:level*(O.battle?.60:.39)});}
        if(b%4===2){const t=raw[1]+12;push(base+st+spb*2,{c:'winds',i:'concertFlute',m:t,d:spb*1.9,v:level*.45});}
        if(b===bars-1)for(let k=0;k<4;k++)push(base+st+SB-spb+k,{c:'fx',i:'harp',m:raw[k%raw.length]+12*(k>2?1:0),d:spb,v:.34+level*.1});
       }
@@ -1229,6 +1231,9 @@ const SFX = {
     sOsc(E,d,'triangle',560*p,240*p,t,0.13,0.32*v);
     sBell(E,d,'glock',91+semi(p),t+0.045,0.22*v); sBell(E,d,'glock',98+semi(p),t+0.1,0.16*v);
   },
+  bladeCut(E,d,t,p,v){sNoise(E,d,t,.13,.42*v,'bandpass',950*p,3600*p,1.1,.008);sNoise(E,d,t+.018,.075,.17*v,'highpass',4700,2200,.7,.002);sOsc(E,d,'sine',1340*p,680*p,t+.035,.12,.045*v,.003);},
+  bladeHeavy(E,d,t,p,v){sNoise(E,d,t,.22,.48*v,'bandpass',520*p,2600*p,1.1,.012);sOsc(E,d,'triangle',230*p,80*p,t,.18,.12*v);sOsc(E,d,'sine',1170*p,540*p,t+.04,.17,.055*v);},
+  bladeDraw(E,d,t,p,v){sNoise(E,d,t,.10,.37*v,'highpass',5200*p,1900*p,.8,.003);sOsc(E,d,'sine',2230*p,1190*p,t+.015,.18,.065*v);sNoise(E,d,t+.035,.13,.20*v,'bandpass',1600,3800,1.0,.018);},
   slash(E,d,t,p,v){ sNoise(E,d,t,0.14,0.9*v,'bandpass',1100*p,5600*p,2.0,0.02); sBell(E,d,'glock',96+semi(p),t+0.035,0.2*v); },
   swing(E,d,t,p,v){ sNoise(E,d,t,0.18,0.9*v,'bandpass',480*p,1900*p,1.3,0.03); },
   jump(E,d,t,p,v){ sOsc(E,d,'sq',380*p,940*p,t,0.14,0.14*v,0.005); sOsc(E,d,'sine',380*p,940*p,t,0.14,0.24*v); },
@@ -1502,6 +1507,7 @@ function subscribe(){
     if(d.crit) sfx('kira', { pan, delay:0.04 });
   });
   on('swing', (d)=>{
+    if(G.actionSound?.swing(d))return;
     const e = d.ent, hero = isHero(e);
     sfx(d.kind==='slash' ? 'slash' : 'swing', { pan: panX(e && e.x), vol: hero ? 0.8 : 0.5, pitch: (d.power>=2 ? 0.85 : 1)*(hero ? 1 : 0.88) });
   });
