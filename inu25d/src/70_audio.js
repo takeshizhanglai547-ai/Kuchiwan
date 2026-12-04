@@ -1135,6 +1135,7 @@ function chargeStart(E, d, t, p, vol, stopAt){
   if(stopAt!=null) chargeStop(stopAt);
 }
 const SFX = {
+  woodTumble(E,d,t,p,v){sNoise(E,d,t,.46,.40*v,'lowpass',560,90,.8,.01);sOsc(E,d,'sine',96,43,t,.36,.28*v);for(const q of [0,.13,.29])playDrum(E,d,'wb',t+q,.42*v,1);},
   // Layered noise and pitched energy distinguish each material/weapon.
   fireIgnite(E,d,t,p,v){sNoise(E,d,t,.42,1.05*v,'bandpass',420*p,2800*p,.9,.012);sNoise(E,d,t+.04,.78,.64*v,'lowpass',1500,140,.8,.08);sOsc(E,d,'sine',160,43,t,.38,.5*v);for(const k of [0,.085,.19])sNoise(E,d,t+k,.045,.24*v,'highpass',4500,2000,1,.001);},
   fireRoar(E,d,t,p,v){sNoise(E,d,t,.40,.94*v,'lowpass',1800,380,.8,.04);sNoise(E,d,t+.06,.26,.42*v,'bandpass',3300,1100,1.2,.012);sOsc(E,d,'sine',91,62,t,.33,.15*v,.05);},

@@ -14,6 +14,8 @@ G.bus.on('elementStart',({effect:e})=>{if(!e||e.options.silent)return;pulses.set
 G.bus.on('elementPulse',({effect:e})=>{const s=sustain[e.kind];if(!s||e.disposed||!pulses.has(e))return;const last=pulses.get(e);if(e.age-last>=s[1]){pulses.set(e,e.age);play(s[0],e.root.position.x,s[2],s[1]-2);}});
 G.bus.on('elementStop',({effect:e})=>pulses.delete(e));
 G.bus.on('enemyCharge',d=>play(d.element==='fire'?'fireRoar':'beamCharge',d.ent?.x,.6,6));
+G.bus.on('terrainLog',d=>play('woodTumble',d.x,.75,15));
+G.bus.on('bossSignatureStart',d=>play(d.boss?.type==='lap8Boss1'?'windVortex':'beamCharge',d.boss?.x,.6,18));
 G.bus.on('weaponExplosion',d=>{const mack=d.origin?.hero==='mack'||d.ent?.type==='mack';
  const name=d.grenade?'grenadeBlast':mack?'bazookaBlast':d.element==='fire'||d.origin?.hero==='nuko'?'fireIgnite':d.element==='slash'?'slash':d.element==='star'||d.element==='pop'?'pop':'hitBig';
  play(name,d.x,d.ent?.team===0?.85:.65,3);});

@@ -13535,7 +13535,7 @@ function updateProjectiles(){
     pr.trail.push({x:pr.x,y:pr.y-pr.zz}); if(pr.trail.length>13)pr.trail.shift();   // 尾を長く取ってリボン化する
     if(pr.owner==='player'){
       // 下方向エネルギー弾：地面で爆発（範囲ダメージ）
-      if(pr.explode && pr.zz<=2){ _pubHooks.explosion?.(pr.x,pr.glKind?LANE:pr.y,pr.blastR||90,pr.color,pr); ring(pr.x,LANE,pr.color); ring(pr.x,LANE,'#fff'); spark(pr.x,LANE,pr.color,20,11); dust(pr.x,LANE,12); shake=Math.max(shake,7); flash=Math.max(flash,3); sfx.blast(pr.x, 0.85);
+      if(pr.explode && pr.zz<=(_pubHooks.projectileFloor?.(pr)??0)+2){ _pubHooks.explosion?.(pr.x,pr.glKind?LANE:pr.y,pr.blastR||90,pr.color,pr); ring(pr.x,LANE,pr.color); ring(pr.x,LANE,'#fff'); spark(pr.x,LANE,pr.color,20,11); dust(pr.x,LANE,12); shake=Math.max(shake,7); flash=Math.max(flash,3); sfx.blast(pr.x, 0.85);
         if(pr.glKind){ pr.y=LANE; mackGLBurst(pr); }
         enemies.forEach(e=>{ if(e.dead||e.grabbedBy)return; if(Math.abs(e.x-pr.x)<90){ damageEnemy(e,pr.dmg+4,(e.x<pr.x?-1:1)*10,true); if(!e.dead)launchEnemy(e,(e.x<pr.x?-1:1)*14,-9,3); } });
         projectiles.splice(i,1); continue; }
@@ -13560,7 +13560,7 @@ function updateProjectiles(){
       if(armed) for(const e of enemies){ if(e.dead||e.grabbedBy)continue;
         if(pr.multihit){ if(gf-(pr.hitAt[e.id]!=null?pr.hitAt[e.id]:-999) < pr.hitGap) continue; }   // 多段ヒット：一定間隔で再ヒット
         else if(pr.pierce && pr.hit.has(e.id))continue;
-        if(Math.abs(e.x-pr.x)<e.w*0.5+pr.r && Math.abs(e.y-pr.y)<(pr.wave?44+pr.r*0.3:(pr.blast?62:30)) && (pr.blast?pr.zz<e.h+50:pr.zz<e.h)){
+        if(_pubHooks.projectileOverlap?_pubHooks.projectileOverlap(pr,e):(Math.abs(e.x-pr.x)<e.w*0.5+pr.r && Math.abs(e.y-pr.y)<(pr.wave?44+pr.r*0.3:(pr.blast?62:30)) && (pr.blast?pr.zz<e.h+50:pr.zz<e.h))){
           if(pr.multihit){ noHitStopOnce=true; damageEnemy(e,pr.dmg,pr.vx>0?3:-3,false); spark(e.x,e.y-e.h*0.5,'#fff',6,7); }   // 多段ヒット：低威力・浮かせずに刻む
           else if(pr.nostop){ noHitStopOnce=true; damageEnemy(e,pr.dmg,pr.vx>0?2:-2,false); }   // エネルギー弾：低威力・ノックダウンもヒットストップも無し
           else damageEnemy(e,pr.dmg,pr.vx>0?9:-9,true);
@@ -13578,7 +13578,7 @@ function updateProjectiles(){
       if(res==='reflect') continue;
       if(res==='gone'){ projectiles.splice(i,1); continue; }
     }
-    if(pr.life<=0 || pr.x<camX-100 || pr.x>camX+W+100 || pr.zz<-30){
+    if(pr.life<=0 || pr.x<camX-100 || pr.x>camX+W+100 || pr.zz<(_pubHooks.projectileFloor?.(pr)??0)-30){
       if(pr.blast && pr.owner==='player' && pr.life<=0){ projExplode(pr.x,pr.y,pr.blastR,pr.blastDmg,pr.color); if(pr.glKind) mackGLBurst(pr); }
       projectiles.splice(i,1); }
   }

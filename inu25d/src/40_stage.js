@@ -1784,7 +1784,7 @@ function makeQueue(list, t0){
 function spawnQueued(item, a){
   const vr = G.cam.viewRange();
   const def = G.foes && G.foes.types ? G.foes.types[item.type] : null;
-  const ent = item.entrance || ENTRANCE[item.type] || (def && def.entrance) || 'walk';
+  const ent = item.entrance || G.enemyArrivals?.choose(item.type) || ENTRANCE[item.type] || (def && def.entrance) || 'walk';
   const px = G.player ? G.player.x : (a.lockA + a.lockB)/2;
   let x, z = U.lerp(ZMIN + 0.3, ZMAX - 0.3, G.rng());
   if(ent==='walk'){

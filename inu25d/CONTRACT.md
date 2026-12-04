@@ -493,6 +493,38 @@ See `inu25d/CONCEPT.md` (heroes, moves, stages, foes, bosses, story, look & feel
 
 ### Stage illustrations, joint choreography and Japanese sayings (2026-12-04)
 
+- `34_enemy_arrivals.js` provides burrow/carry/front/back wave arrivals.
+  Passengers stay protected until the animation hands control to normal AI.
+  Carriers are real hittable flying foes, release passengers when defeated,
+  leave after delivery, and never block wave clear. `40_stage.js` chooses these
+  modes for queued troops; boss arrivals keep their separate controller.
+- `49_boss_signatures.js` registers an additional signature for all 50 boss
+  types. Authored contact/shot times also drive the joints. Preserve route
+  telegraphs, anti-air precedence, recovery, bounded summons and phase cleanup.
+  Pangolin boss `lap8Boss1` curls around its body center and
+  ricochets across the arena with continuous physical contact coverage.
+- `88_companion_tactics.js` installs a native-fighter driver into the unchanged
+  roster/save runtime. Each ally has its own bot input channel, the leader's HP,
+  7.5% of leader attack scaling, actual combos and character command branches.
+  Preserve human inputs/resources/camera and held-enemy ownership; ally damage
+  updates every native mirror without controlling the victim. Recovery pickups
+  share their normal healing fraction with living allies, including when the
+  collecting hero is full. Ally defeats cost no player lives. Release native
+  visuals/contexts at removal. The legacy driver remains available in isolation.
+- `99_terrain_routes.js` extends all 51 routes once, remapping event/prop/hint
+  coordinates. Raised trails, downhill spikes/lava and optional hill loggers sit
+  between level fight areas. Loggers are corridor hazards and ignore wave-clear
+  accounting. Instances/shared log geometry keep draw calls and memory bounded.
+  `heightAt(x,z)` is zero when inactive. Core physics, shadows, planted feet,
+  native hero/foe/projectile coordinates and recovery props use that surface.
+  Native jumps/shots keep absolute trajectories when the owner changes elevation.
+  Regenerate `52` only through `tools/published-fighter.cjs`; its optional terrain
+  hooks preserve the pinned flat-world reference when disabled.
+- New verification suites: `boss_signatures_cpu`, `companion_tactics_cpu`,
+  `terrain_routes_cpu`, `enemy_arrivals_cpu`, `adventure_integration_cpu`,
+  `adventure_mutations`. The integration stage pass accelerates damage and keeps
+  the hero safe to verify progress/phase gates; it is not a human difficulty test.
+
 - `99_storybook_revision.js` owns the final story presentation. Its 102 frame
   records map every stage × opening/clear to a distinct hand-painted scene. Atlas
   gutters are measured individually; do not substitute a uniform tile grid.

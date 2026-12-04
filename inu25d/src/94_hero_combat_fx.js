@@ -127,14 +127,15 @@ function add(e,geo,material){
 }
 function timed(e,life,scale){e.life=life;e.scale=scale;if(flashes.length===12)dispose(flashes.shift());flashes.push(e);}
 function explosion(x,z,r,color,grenade){
+ const floor=G.terrain?.heightAt(x,z)||0;
  const scale=G.U.clamp(r*.68,.68,1.9);
  const tint=grenade==='shrap'?'#ffe1a4':grenade==='fire'?'#ff7650':color||'#ffac58';
- burst('shock',x,.07,z,{color:tint,scale});
- burst('flame',x,.36,z,{color:tint,count:grenade?8:12,scale});
- burst('smoke',x,.75,z,{count:grenade?6:10,scale,color:'#5c4d52'});
- burst(grenade?'stars':'dustRing',x,.2,z,{color:tint,count:grenade?10:6,scale:scale*1.16});
- G.fx?.impact?.(x,.57,z,grenade?'pop':'fire',2,{scale:.8*scale,color:tint});
- const e=make(grenade?'grenade':'bazooka',x,.08,z,tint);
+ burst('shock',x,floor+.07,z,{color:tint,scale});
+ burst('flame',x,floor+.36,z,{color:tint,count:grenade?8:12,scale});
+ burst('smoke',x,floor+.75,z,{count:grenade?6:10,scale,color:'#5c4d52'});
+ burst(grenade?'stars':'dustRing',x,floor+.2,z,{color:tint,count:grenade?10:6,scale:scale*1.16});
+ G.fx?.impact?.(x,floor+.57,z,grenade?'pop':'fire',2,{scale:.8*scale,color:tint});
+ const e=make(grenade?'grenade':'bazooka',x,floor+.08,z,tint);
  if(!e)return;
  add(e,rings[0],e.rim).rotation.x=Math.PI/2;
  add(e,rings[1],e.core).rotation.x=Math.PI/2;

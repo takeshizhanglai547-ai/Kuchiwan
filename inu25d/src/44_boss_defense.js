@@ -35,7 +35,7 @@ const bound=(value,lo,hi)=>G.U.clamp(value,lo??-10000,hi??10000);
 function target(e){
  const list=G.coop?.enabled?G.coop.players:[G.player];let best=null,value=-Infinity;
  for(const p of list){
-  if(!p||p.dead||p.grabbedBy>0||p.y<.55||Math.abs(p.x-e.x)>(e.def?.boss?11:5.8)||Math.abs(p.z-e.z)>2.6)continue;
+  if(!p||p.dead||p.grabbedBy>0||p.y-(G.terrain?.heightAt(p.x,p.z)||0)<.55||Math.abs(p.x-e.x)>(e.def?.boss?11:5.8)||Math.abs(p.z-e.z)>2.6)continue;
   const firing=(p._airFireUntil||0)>=G.time.tick||p.refAttack?.air||p.publishedMotion?.air||p._publishedCtx?.ref.player.jAtk>0;
   const score=(firing?10:0)-Math.abs(p.x-e.x)*.2;if(score>value){best=p;value=score;}
  }
@@ -136,7 +136,7 @@ function anticipate(e){
  return true;
 }
 G.bossDefense={steady,ranged,absorb,commit,tick,prepare,respond,anticipate,release,profile};
-G.bus.on('shoot',({ent,airborne,downward})=>{if(ent?.team===0&&(ent.y>.45||airborne)){ent._airFireUntil=G.time.tick+70;if(downward)ent._airDownUntil=G.time.tick+85;}});
+G.bus.on('shoot',({ent,airborne,downward})=>{if(ent?.team===0&&(ent.y-(G.terrain?.heightAt(ent.x,ent.z)||0)>.45||airborne)){ent._airFireUntil=G.time.tick+70;if(downward)ent._airDownUntil=G.time.tick+85;}});
 for(const event of ['bossFrenzyStart','bossForm'])G.bus.on(event,({boss})=>{release(boss);if(boss){boss._meleePressure=0;boss._meleeLast=-999;}});
 G.bus.on('scene',()=>{for(const e of [...owners])release(e);});
 const remove=G.world.remove;G.world.remove=function(e){release(e);return remove.call(this,e);};

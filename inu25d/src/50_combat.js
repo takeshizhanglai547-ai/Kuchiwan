@@ -80,7 +80,7 @@ G.combat = {
     if(t.hp>0&&t.def?.onHurt)t.def.onHurt(t,d);
     // The reference can intentionally replace hitStop later in the same action.
     // Commit its final value once at the end of published.tick, not a transient hit-hook value.
-    G.cam?.shake?.(Math.min(6,1+amount*.1),10);
+    if(!src?.companion)G.cam?.shake?.(Math.min(6,1+amount*.1),10);
     if(t.hp<=0&&!t.dead)ko(t,info.dir,d);
   },
   absorbStagger(t,power,grab,info){
@@ -319,7 +319,7 @@ function killProj(p, silent){
   if(p.dead) return; p.dead = true;
   if(p.vis){ if(p.vis.obj && p.vis.obj.parent) p.vis.obj.parent.remove(p.vis.obj); try{ p.vis.dispose && p.vis.dispose(); }catch(err){ G.logError('proj.dispose', err); } }
   if(!silent){
-    if(p.boom){ const ar = G.combat.area(Object.assign({ owner:p.owner, team:p.team, x:p.x, y:0, z:p.z, delay:0, dur:3, fromProjectile:true }, p.boom));
+    if(p.boom){ const ar = G.combat.area(Object.assign({ owner:p.owner, team:p.team, x:p.x, y:G.terrain?.heightAt(p.x,p.z)||0, z:p.z, delay:0, dur:3, fromProjectile:true }, p.boom));
       if(p.owner && p.owner.team===0 && p.owner.atkMul) ar.dmg *= p.owner.atkMul;
       G.bus.emit('weaponExplosion',{ent:p.owner,x:p.x,z:p.z,grenade:/grenade/i.test(p.kind),kind:p.kind,element:p.boom.kind}); }
     if(p.onEnd) try { p.onEnd(p); } catch(err){ G.logError('proj.onEnd', err); }
@@ -344,9 +344,10 @@ function stepProjectiles(){
     p.x += p.vx; p.y += p.vy; p.z += p.vz; p.age++;
     if(p.vis){ p.vis.obj.position.set(p.x, p.y, p.z); try { p.vis.update && p.vis.update(p); } catch(err){ G.logError('proj.update', err); } }
     let end = p.age >= p.life;
-    if(p.y <= 0.05 && p.vy < 0){
-      if(p.onGround==='bounce'){ p.y = 0.05; p.vy = -p.vy*0.5; }
-      else if(p.onGround==='slide'){ p.y = 0.05; p.vy = 0; }
+    const floor=G.terrain?.heightAt(p.x,p.z)||0;
+    if(p.y <= floor+0.05 && p.vy < 0){
+      if(p.onGround==='bounce'){ p.y = floor+0.05; p.vy = -p.vy*0.5; }
+      else if(p.onGround==='slide'){ p.y = floor+0.05; p.vy = 0; }
       else end = true;
     }
     if(b && (p.x < b.xmin - 14 || p.x > b.xmax + 14)) end = true;
@@ -421,6 +422,7 @@ function pickupRig(kind){
   };
 }
 G.pickups = {
+  healingRatio(kind){return PICK[kind]?.heal||0;},
   spawn(kind, x, z, opts){
     opts = opts || {};
     const e = G.makeEnt({ kind:'pickup', type:kind, team:3, x, z: U.clamp(z, G.cfg.ZMIN, G.cfg.ZMAX), y: opts.y || 0.3,
@@ -439,7 +441,7 @@ G.pickups = {
     const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
     const won = G.scenes && G.scenes.play && G.scenes.play.cleared;
     const magnet = won ? 1e9 : (e.type==='coin' || e.type==='gem' || e.type==='star' ? 2.2 : 1.2);
-    if(d < magnet && (e.onGround || won)){ const sp = won ? 0.3 : 0.12; e.x += dx/d*Math.min(d, sp); e.z += dz/d*Math.min(d, sp); }
+    if(d>1e-5 && d < magnet && (e.onGround || won)){ const sp = won ? 0.3 : 0.12; e.x += dx/d*Math.min(d, sp); e.z += dz/d*Math.min(d, sp); }
     if(d < 0.55 && Math.abs(p.y - e.y) < 1.2) collect(e, p);
   },
 };

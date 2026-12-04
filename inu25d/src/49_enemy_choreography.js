@@ -87,7 +87,14 @@ function install(rig,e){
    const fire=/fire|flame|breath|炎|火/.test((v.move.id||'')+' '+(v.move.name||''));charge.material.color.set(fire?'#ffb35b':v.mode==='energy'?'#84e9ff':'#ddb6ff');
    if(v.pending&&lastCharge!==actor.pending){lastCharge=actor.pending;if(v.mode==='energy')G.bus.emit('enemyCharge',{ent:actor,element:fire?'fire':'beam'});}
   }
-  rig.attackPose={...v,body,arms,legs,heads,weapons,mouth};
+  const signature=actor.signaturePose;if(signature&&body){
+   if(signature.kind==='curl'){body.rotation.set(.12,actor.face<0?PI+.42:-.42,signature.angle);body.scale.multiplyScalar(.72);body.scale.y*=.8;body.scale.x*=.94;const center=new T.Vector3(0,(actor.height||2)*.28,0),rotated=center.clone().applyQuaternion(body.quaternion);body.position.add(center.sub(rotated));for(const arm of arms)arm.rotation.z=1.9;for(const leg of legs)leg.rotation.z=-1.8;}
+   else if(signature.kind==='flip')body.rotation.z+=signature.angle;
+   else if(signature.kind==='ram'){body.rotation.y=actor.face<0?PI+.42:-.42;body.rotation.z=-.2;}
+   else if(signature.kind==='jet'){body.rotation.x=.3*Math.sin(signature.angle);body.rotation.y+=signature.angle;}
+   else if(signature.kind==='burrow')body.position.y-=.34;
+  }
+  rig.attackPose={...v,body,arms,legs,heads,weapons,mouth,signature};
  };
  return rig;
 }

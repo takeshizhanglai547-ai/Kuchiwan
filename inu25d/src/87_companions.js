@@ -8,7 +8,7 @@ function roll(profile,random=Math.random){const next=normalize(profile),r=typeof
  if(!duplicate){next.owned.push(hero);if(next.party.length<MAX)next.party.push({hero,leaderSlot:0});}return {next,hero,duplicate,refund:duplicate?REFUND:0};}
 function equip(profile,hero,leaderSlot=0){const next=normalize(profile);if(!POOL.includes(hero)||!next.owned.includes(hero))return {ok:false,reason:'not-owned',next};const p=next.party.find(p=>p.hero===hero);if(p)p.leaderSlot=Number(leaderSlot)===1?1:0;else{if(next.party.length>=MAX)return {ok:false,reason:'party-full',next};next.party.push({hero,leaderSlot:Number(leaderSlot)===1?1:0});}return {ok:true,next};}
 function unequip(profile,hero){const next=normalize(profile),before=next.party.length;next.party=next.party.filter(p=>p.hero!==hero);return {ok:next.party.length!==before,next};}
-function createRuntime(G,T){const ents=[],dismissed=new Set();let serial=0,stage=null;
+function createRuntime(G,T){const ents=[],dismissed=new Set();let serial=0,stage=null,driver=null;
  const humans=()=>G.coop?.enabled?G.coop.players.filter(p=>p&&!p.removed):G.player&&!G.player.removed?[G.player]:[];
  const liveHumans=()=>humans().filter(p=>!p.dead&&p.hp>0);
  const profile=()=>normalize(G.camp?.profile?.()?.companions);
@@ -16,14 +16,14 @@ function createRuntime(G,T){const ents=[],dismissed=new Set();let serial=0,stage
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  function leader(c){const all=humans(),p=all[c.leaderSlot];return p&&!p.dead&&p.hp>0?p:liveHumans()[0]||null;}
  function stop(c){c.vx=c.vz=0;}
- function remove(c){const i=ents.indexOf(c);if(i>=0)ents.splice(i,1);if(!c.removed)G.world.remove(c);}
+ function remove(c){const i=ents.indexOf(c);if(i>=0)ents.splice(i,1);driver?.remove?.(c);if(!c.removed)G.world.remove(c);}
  function clear(){for(const c of ents.slice())remove(c);dismissed.clear();stage=null;}
  function badge(rig){if(!rig?.root||!T)return;const geometry=new T.TorusGeometry(.36,.025,5,24),material=new T.MeshBasicMaterial({color:0xffdf76,transparent:true,opacity:.85}),ring=new T.Mesh(geometry,material);ring.name='companion-ally-ring';ring.rotation.x=-Math.PI/2;ring.position.y=.035;rig.root.add(ring);const dispose=rig.dispose?.bind(rig);let done=false;rig.dispose=()=>{if(done)return;done=true;ring.removeFromParent();geometry.dispose();material.dispose();dispose?.();};}
  function spawn(spec,index){const all=humans(),p=all[spec.leaderSlot]||liveHumans()[0];if(!p)return null;const b=bounds(),rig=G.heroes?.build?.(spec.hero);if(!rig)return null;badge(rig);
   const c=G.makeEnt({kind:'companion',type:spec.hero,team:0,companion:true,companionId:'ally-'+serial+'-'+spec.hero,leaderSlot:spec.leaderSlot,noSeparation:true,
    x:clamp(p.x-p.face*(.8+index*.4),b.xmin+.25,b.xmax-.25),z:clamp(p.z+(index%2?.55:-.55),b.zmin,b.zmax),rig,radius:.25,height:rig.height||1.3,
    hp:28,maxHp:28,atkMul:.35,sp:0,ult:0,inv:45,weight:1,state:'idle',anim:'idle',onGround:true,assistCd:24+index*12,assistAttack:null});
-  rig.root.userData.companionId=c.companionId;G.world.add(c);ents.push(c);return c;
+  rig.root.userData.companionId=c.companionId;G.world.add(c);ents.push(c);driver?.spawn(c,p,index);return c;
  }
  function syncParty(){const party=profile().party;for(const c of ents.slice()){const spec=party.find(p=>p.hero===c.type);if(!spec)remove(c);else c.leaderSlot=spec.leaderSlot;}
   for(const [i,p]of party.entries())if(!dismissed.has(p.hero)&&!ents.some(c=>c.type===p.hero))spawn(p,i);
@@ -39,7 +39,7 @@ function createRuntime(G,T){const ents=[],dismissed=new Set();let serial=0,stage
  function target(c,p){let best=null,dist=Infinity;for(const t of G.world.ents){if(t.team!==1||t.dead||t.removed||t.intangible||t.state==='spawn'||t.inv>0||t.y>1.6)continue;const fromOwner=Math.hypot(t.x-p.x,(t.z-p.z)*1.3);if(fromOwner>6)continue;const d=Math.hypot(t.x-c.x,(t.z-c.z)*1.3);if(d<dist&&d<6){best=t;dist=d;}}return best;}
  function walk(c,x,z){const b=bounds(),dx=clamp(x,b.xmin+c.radius,b.xmax-c.radius)-c.x,dz=clamp(z,b.zmin,b.zmax)-c.z,m=Math.hypot(dx,dz);if(m<.18){stop(c);G.setState(c,'idle');G.setAnim(c,'idle');return;}const speed=Math.min(.06,m);c.vx=dx/m*speed;c.vz=dz/m*speed*.72;if(Math.abs(dx)>.15)c.face=dx>0?1:-1;G.setState(c,'move');G.setAnim(c,'run');}
  function tick(){if(G.sceneName!=='play'||G.paused||G.story?.blocked||G.hitStop>0||G.game?.cutinT>0||G.scenes.play?.over)return false;if(stage===null)enter();syncParty();
-  const all=liveHumans();for(const [index,c]of ents.slice().entries()){
+  const all=liveHumans();if(driver)return driver.tick({ents,all,leader,remove,dismissed,bounds,stop});for(const [index,c]of ents.slice().entries()){
    if(c.dead||c.hp<=0){dismissed.add(c.type);c.assistAttack=null;stop(c);c.deadT=(c.deadT||0)+1;G.setAnim(c,'ko');if(c.deadT>=45)remove(c);continue;}
    if(!all.length||G.scenes.play?.cleared){c.assistAttack=null;stop(c);continue;}
    if(c.inv>0)c.inv--;c.stateT++;if(c.assistCd>0)c.assistCd--;
@@ -51,7 +51,7 @@ function createRuntime(G,T){const ents=[],dismissed=new Set();let serial=0,stage
    else{const x=p.x-p.face*(.9+index*.4),z=p.z+(index%2?.55:-.55);if(Math.hypot(c.x-p.x,c.z-p.z)>12){const b=bounds();c.x=c.px=clamp(x,b.xmin+c.radius,b.xmax-c.radius);c.z=c.pz=clamp(z,b.zmin,b.zmax);}walk(c,x,z);}
   }return true;
  }
- return {pool:POOL,maxActive:MAX,cost:COST,duplicateRefund:REFUND,normalize,roll,equip,unequip,enter,tick,clear,ents};
+ return {pool:POOL,maxActive:MAX,cost:COST,duplicateRefund:REFUND,normalize,roll,equip,unequip,enter,tick,clear,ents,installDriver(d){driver=d;for(const [i,c]of ents.entries())d.spawn(c,leader(c),i);}};
 }
 const pure={pool:POOL,maxActive:MAX,cost:COST,duplicateRefund:REFUND,normalize,roll,equip,unequip,createRuntime};if(typeof module!=='undefined'&&module.exports)module.exports=pure;if(root?.G)root.G.companions=createRuntime(root.G,root.THREE);
 })(typeof window==='undefined'?null:window);

@@ -66,7 +66,7 @@ G.inuGroundMotion={
     }
     rig.root.updateMatrixWorld(true);
   },
-  renderFeet(rig,e){const pose=rig.st.inuPose;if(!pose||e.y>=.02||(!pose.planted&&!pose.stepping))return;
+  renderFeet(rig,e){const pose=rig.st.inuPose;if(!pose||e.y-(G.terrain?.heightAt(e.x,e.z)||0)>=.02||(!pose.planted&&!pose.stepping))return;
     const n=rig.n,c=cache(rig),state=rig.st._inuLast;
     // Contact anchors are actor-relative. Native dash/throw motion changes x
     // directly (vx can be zero), so absolute world pins stranded the shoes.
@@ -76,19 +76,19 @@ G.inuGroundMotion={
     const step=Math.floor(pose.stepTick/2),support=step%2;
     if(pose.stepping&&state.step!==step){
       if(state.step<0)v.copy(state.feet[support]);else point(support===0?n.legL:n.legR,v);
-      state.step=step;v.y=.015;state.stepFeet[support].copy(v);
+      state.step=step;v.y=(G.terrain?.heightAt(v.x,v.z)||0)+.015;state.stepFeet[support].copy(v);
     }
     for(const [i,leg]of [n.legL,n.legR].entries()){
       point(leg,v);
       if(pose.planted)target.copy(state.feet[i]);
       else if(i===support)target.copy(state.stepFeet[i]);
-      else{target.copy(v);target.y=.095;}
-      if(pose.planted||i===support)target.y=.015;
+      else{target.copy(v);target.y=(G.terrain?.heightAt(v.x,v.z)||0)+.095;}
+      if(pose.planted||i===support)target.y=(G.terrain?.heightAt(target.x,target.z)||0)+.015;
       leg.parent.worldToLocal(v);leg.parent.worldToLocal(target);leg.position.add(target.sub(v));leg.updateMatrixWorld(true);
       // Contact is the lowest shoe corner, not its centre. Lift only the rigid leg
       // group so rotation never pushes a shoe below the floor; do not stretch it.
       const mesh=leg.children[0];box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
-      if(box.min.y<.012){leg.getWorldPosition(v);target.copy(v);target.y+=.012-box.min.y;
+      const floor=(G.terrain?.heightAt(e.x,e.z)||0)+.012;if(box.min.y<floor){leg.getWorldPosition(v);target.copy(v);target.y+=floor-box.min.y;
         leg.parent.worldToLocal(target);leg.position.copy(target);leg.updateMatrixWorld(true);}
     }
     rig.root.updateMatrixWorld(true);

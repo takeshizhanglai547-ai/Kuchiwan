@@ -33,7 +33,7 @@ G.commandInputs={
  after(p,ctx){if(ctx.hadCards&&!G.commands.cardSeq.length)G.commands.consume8?.();ctx.buttonAction=null;
   const r=ctx.ref.player;if(ctx.grabAttempt){ctx.grabAttempt=false;if(r.state==='grab')tell('つかんだ！ 方向＋攻撃で技が変わる');
     else tell(r.z>0?'つかむのは地上で': '正面の地上の敵へ近づこう（無敵・登場中は不可）');}
-  G.controlFeedback?.update?.(p,r);
+  if(!p.companion)G.controlFeedback?.update?.(p,r);
  },
  reset(ctx){ctx.buttonAction=ctx.gripAction=null;ctx.grabAttempt=false;}
 };

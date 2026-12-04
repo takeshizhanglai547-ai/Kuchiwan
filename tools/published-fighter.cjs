@@ -30,6 +30,11 @@ for(const patch of JSON.parse(fs.readFileSync(path.join(root,'tools/published-fi
  if(body.split(patch.from).length!==2)throw Error('gameplay patch boundary changed: '+patch.from.slice(0,90));
  body=body.replace(patch.from,()=>patch.to);
 }
+for(const [from,to]of [
+ ['if(pr.explode && pr.zz<=2)','if(pr.explode && pr.zz<=(_pubHooks.projectileFloor?.(pr)??0)+2)'],
+ ['|| pr.zz<-30)','|| pr.zz<(_pubHooks.projectileFloor?.(pr)??0)-30)'],
+ ['if(Math.abs(e.x-pr.x)<e.w*0.5+pr.r && Math.abs(e.y-pr.y)<(pr.wave?44+pr.r*0.3:(pr.blast?62:30)) && (pr.blast?pr.zz<e.h+50:pr.zz<e.h))','if(_pubHooks.projectileOverlap?_pubHooks.projectileOverlap(pr,e):(Math.abs(e.x-pr.x)<e.w*0.5+pr.r && Math.abs(e.y-pr.y)<(pr.wave?44+pr.r*0.3:(pr.blast?62:30)) && (pr.blast?pr.zz<e.h+50:pr.zz<e.h)))']
+]){if(body.split(from).length!==2)throw Error('terrain adapter boundary changed: '+from);body=body.replace(from,to);}
 const at=body.indexOf('function updateEnemies(){'),end=body.indexOf('    if(t.boss){ bossTick',at);
 if(at<0||end<0)throw Error('reaction boundary not found');
 const separationStart=body.indexOf('  // separation',end),separationEnd=body.indexOf('  updateGait();',separationStart);

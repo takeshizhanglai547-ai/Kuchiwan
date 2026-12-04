@@ -165,12 +165,12 @@ G.publishedMotion={
  },
  prepare(rig){const c=rig._pubRest;if(!c)return;rig.n.hips.position.y=c.hipY;rig.n.legL.position.copy(c.legs[0]);rig.n.legR.position.copy(c.legs[1]);},
  settle(rig,e,pose){if(!pose)return;rig.n.sq.scale.set(1,1,1);rig.n.hips.position.y=rig._pubRest.hipY-pose.hipDrop;rig.root.updateMatrixWorld(true);
-  if(e.y<.02){box.makeEmpty();for(const mesh of rig._pubRest.meshes)if(mesh.visible)box.expandByObject(mesh);const min=box.min.y-rig.root.position.y;if(min<.012)rig.n.act.position.y+=.012-min;}rig.root.updateMatrixWorld(true);},
- renderFeet(rig,e){const pose=rig.st.pubPose,c=rig._pubRest,state=rig.st.pubFeet;if(!pose||!c||!state||!pose.planted||e.y>=.02)return;
+  if(e.y-(G.terrain?.heightAt(e.x,e.z)||0)<.02){box.makeEmpty();for(const mesh of rig._pubRest.meshes)if(mesh.visible)box.expandByObject(mesh);const min=box.min.y-rig.root.position.y;if(min<.012)rig.n.act.position.y+=.012-min;}rig.root.updateMatrixWorld(true);},
+ renderFeet(rig,e){const pose=rig.st.pubPose,c=rig._pubRest,state=rig.st.pubFeet;if(!pose||!c||!state||!pose.planted||e.y-(G.terrain?.heightAt(e.x,e.z)||0)>=.02)return;
   // Pin contact within the moving actor frame, never to a stale world x/z.
   const dx=rig.root.position.x-state.root.x,dz=rig.root.position.z-state.root.z;for(const f of state.feet){f.x+=dx;f.z+=dz;}state.root.copy(rig.root.position);
-  for(const [i,leg]of [rig.n.legL,rig.n.legR].entries()){foot(leg,a);target.copy(state.feet[i]);target.y=.015;leg.parent.worldToLocal(a);leg.parent.worldToLocal(target);leg.position.add(target.sub(a));leg.updateMatrixWorld(true);
-   const mesh=leg.children[0];box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);if(box.min.y<.012){leg.getWorldPosition(b);target.copy(b);target.y+=.012-box.min.y;leg.parent.worldToLocal(target);leg.position.copy(target);leg.updateMatrixWorld(true);}}
+  for(const [i,leg]of [rig.n.legL,rig.n.legR].entries()){foot(leg,a);target.copy(state.feet[i]);target.y=(G.terrain?.heightAt(target.x,target.z)||0)+.015;leg.parent.worldToLocal(a);leg.parent.worldToLocal(target);leg.position.add(target.sub(a));leg.updateMatrixWorld(true);
+   const mesh=leg.children[0];box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);const floor=(G.terrain?.heightAt(e.x,e.z)||0)+.012;if(box.min.y<floor){leg.getWorldPosition(b);target.copy(b);target.y+=floor-box.min.y;leg.parent.worldToLocal(target);leg.position.copy(target);leg.updateMatrixWorld(true);}}
  },
  cameraFocus(e){return e?.published&&e.y>.5&&(e.publishedMotion||e.y>2)?{y:1.05+e.y}:null;},
  coverage(){return catalog.rows.map(r=>({hero:r.hero,id:r.id,group:r.group,action:slotActions[r.hero]?.[r.slot]||throwAction[r.id]||r.group}));}

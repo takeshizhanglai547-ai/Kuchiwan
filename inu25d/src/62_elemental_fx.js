@@ -38,8 +38,8 @@ function create(kind,x,y,z,options={}){const root=new T.Group();root.name='eleme
 function dispose(e){if(!e||e.disposed)return;e.disposed=true;G.bus.emit('elementStop',{effect:e});e.root.removeFromParent();for(const m of e.materials)m.dispose();}
 function emit(kind,x,y,z,options={}){const cell=kind+':'+Math.round(x*4)+':'+Math.round(z*4),tick=G.time.tick;if((recent.get(cell)??-100)+4>tick)return null;recent.set(cell,tick);if(recent.size>128)for(const [k,v]of recent)if(v<tick-8)recent.delete(k);
  const e=create(kind,x,y,z,options);while(timed.length>=24)dispose(timed.shift());timed.push(e);return e;}
-function firePillar(x,y,z,o){return emit('fire',x,y,z,{height:4.2,radius:1.15,life:34,...o});}
-function lightning(x,y,z,o){return emit('lightning',x,y,z,{life:19,...o});}
+function firePillar(x,y,z,o){return emit('fire',x,y+(y<.1?(G.terrain?.heightAt(x,z)||0):0),z,{height:4.2,radius:1.15,life:34,...o});}
+function lightning(x,y,z,o){const base=y+(G.terrain?.heightAt(x,z)||0);return emit('lightning',x,base,z,{life:19,y:base,...o});}
 function animate(e,ticks){e.age+=ticks;if(e.age<e.life)G.bus.emit('elementPulse',{effect:e});const k=e.age/e.life,fade=G.U.clamp((1-k)*4,0,1),rise=G.U.clamp(e.age/4,0,1);
  if(e.kind==='fire'){for(const [i,m]of e.materials.entries()){if(m.uniforms){m.uniforms.time.value=e.age/60;m.uniforms.alpha.value=(i?.96:.68)*fade;}else m.opacity=.8*fade;}e.embers.position.y=(e.age*.008)% .23;e.embers.rotation.y=e.age*.025;e.root.scale.y=(e.options.height||4.2)*(.65+.35*rise)*(1-(1-fade)*.3);}
  else if(e.kind==='tornado'){e.root.rotation.y=e.age*.16;for(const m of e.materials)m.opacity=(m.color.getHex()===0x399b9c?.12:.86)*fade;for(const [j,mesh]of e.meshes.entries()){if(j>=1&&j<=3){mesh.rotation.y=e.age*(j%2?.15:-.13)+j*2.1;mesh.rotation.z=Math.sin(e.age*.10+j)*.045;}
@@ -51,7 +51,8 @@ function animate(e,ticks){e.age+=ticks;if(e.age<e.life)G.bus.emit('elementPulse'
 }
 function native(p,list,raw,lane,S){const active=new Set();
  for(const h of list){if(h.kind!=='ptwister'&&h.kind!=='pbeam')continue;active.add(h);let e=hazards.get(h);const x=h.x/S,z=p.z+((h.y??lane)-lane)/S;
-  if(!e){e=create(h.kind==='ptwister'?'tornado':'beam',x,h.kind==='pbeam'?(h.hy||45)/S:.05,z,{dir:h.dir,life:999999,length:10,radius:h.kind==='ptwister'?1.15:.32,color:h.col||'#b8f9ff'});e.owner=p;hazards.set(h,e);}e.root.position.set(x,h.kind==='pbeam'?(h.hy||45)/S:.05,z);e.life=999999;
+  const base=h.kind==='pbeam'?(p._publishedCtx?.floor||0):(G.terrain?.heightAt(x,z)||0);
+  if(!e){e=create(h.kind==='ptwister'?'tornado':'beam',x,(h.kind==='pbeam'?(h.hy||45)/S:.05)+base,z,{dir:h.dir,life:999999,length:10,radius:h.kind==='ptwister'?1.15:.32,color:h.col||'#b8f9ff'});e.owner=p;hazards.set(h,e);}e.root.position.set(x,(h.kind==='pbeam'?(h.hy||45)/S:.05)+base,z);e.life=999999;
  }
  const rising=raw?.atk?.def.ntor&&raw.atk.t>=raw.atk.def.act[0]&&raw.atk.t<=raw.atk.def.act[1]+6;
  const breath=raw?.state==='mkflame'||raw?.flOut>0,beam=raw?.state==='nrailfire';
