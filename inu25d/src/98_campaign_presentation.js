@@ -11,7 +11,7 @@ const arrivals=new Set();let card=null;
 function removeCard(){card?.remove();card=null;}
 function entrance(b){
  if(!b?.rig?.root||b._arrival)return;
- const script=G.chapterDialogues?.at(G.game?.stageIndex);
+ const index=G.game?.stageIndex,row=G.chapterDialogues?.at(index),script=row?{...row,reply:G.story?.heroes[G.game?.heroId]?.start[index]||row.reply}:row;
  b._arrival={age:0,scale:b.rig.root.scale.clone(),y:b.y,gravity:b.gravScale,intangible:b.intangible,inv:b.inv,script};
  b.intangible=true;b.inv=180;b.gravScale=0;b.vx=b.vz=b.vy=0;b.entered=true;G.setState(b,'bossArrival');G.setAnim(b,'roar',90);arrivals.add(b);
  if(G.ui?.banner)G.ui.banner(b.def.entranceTitle||b.def.name,b.def.title||'運命の強敵、登場！',110);

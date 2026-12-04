@@ -1,0 +1,83 @@
+// Each stage has two separately painted scenes; portraits follow the actual rigs.
+(function(){'use strict';const G=window.G;
+const ids=['inu','shima','nuko','guard8','watch','wanden','mack','kuro'];
+const ready='@@STORY_ASSET:heroes-ready-v3.webp@@',happy='@@STORY_ASSET:heroes-clear-v3.webp@@';
+const atlases=[
+ ['kingdom',0,[0,208,387,570,763,932,1074,1223,1374,1536],'@@STORY_ASSET:events-kingdom-v3.webp@@'],
+ ['insects',9,[0,307,614,920,1227,1536],'@@STORY_ASSET:events-insects-v3.webp@@'],
+ ['space',14,[0,383,765,1149,1536],'@@STORY_ASSET:events-space-v3.webp@@'],
+ ['myth',18,[0,510,1022,1536],'@@STORY_ASSET:events-myth-v3.webp@@'],
+ ['war-a',21,[0,254,510,766,1022,1278,1536],'@@STORY_ASSET:events-war-a-v3.webp@@'],
+ ['war-b',27,[0,306,613,920,1228,1536],'@@STORY_ASSET:events-war-b-v3.webp@@'],
+ ['mecha',32,[0,307,612,919,1227,1536],'@@STORY_ASSET:events-mecha-v3.webp@@'],
+ ['bitter',37,[0,182,349,510,665,830,1001,1155,1334,1536],'@@STORY_ASSET:events-bitter-v3.webp@@'],
+ ['snail',46,[0,306,613,920,1227,1536],'@@STORY_ASSET:events-snail-v3.webp@@']
+];
+const frames=[];for(const [chapter,start,bounds,src]of atlases)for(let i=0;i<bounds.length-1;i++)for(const clear of [false,true]){
+ const rect=[(clear?512:0)+4,bounds[i]+4,504,bounds[i+1]-bounds[i]-8];
+ frames.push({stage:start+i,clear,chapter,src,rect,ratio:rect[2]/rect[3],id:'story-v3-'+(start+i)+'-'+(clear?'clear':'start')});
+}
+function frame(stage,clear){const f=frames.find(f=>f.stage===stage&&f.clear===!!clear);if(!f)throw Error('Missing illustrated scene '+stage+'/'+clear);return f;}
+function crop(src,rect,width,height,label,id){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+rect.join(' ')+'" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+label+'" data-scene="'+id+'"><image href="'+src+'" width="'+width+'" height="'+height+'"/></svg>';}
+function environment(stage,id,clear){const f=frame(stage,clear);return crop(f.src,f.rect,1024,1536,G.stages[stage].name+(clear?'・救出後の手描き挿絵':'・出発の手描き挿絵'),f.id);}
+function portrait(hero,clear){const i=Math.max(0,ids.indexOf(hero));return crop(clear?happy:ready,[i%4*384+2,Math.floor(i/4)*512+2,380,508],1536,1024,(G.story.heroes[hero]?.name||hero)+(clear?'の笑顔':'の構え'),'hero-v3-'+hero+'-'+!!clear);}
+G.storyComic={frame,frames,portrait,environment,vignette(hero,clear,stage){const f=frame(stage,clear),r=[...f.rect];r[0]+=r[2]*.48;r[2]*=.52;return crop(f.src,r,1024,1536,G.stages[stage].name+'のひとこま',f.id+'-detail');}};
+G.storybook.passage=(stage,clear)=>({svg:environment(stage,'route',clear),caption:clear?G.stages[stage].name+' → '+(G.stages[stage+1]?.name||'みんなの待つ朝'):G.stages[stage].name+'へ、仲間とともに'});
+// Narration and spoken lines have different jobs. Every hero responds in their own voice.
+const voices={
+ inu:{start:[s=>s+'だね。こわくても、ぼくが先に行くワン！',s=>s+'で待ってる子がいる。いっしょに迎えに行こう！',s=>s+'の向こうにも、帰りたいおうちがあるんだ。'],clear:[k=>'「'+k+'」かあ。剣だけじゃなく、心も強くなれたワン！',k=>'今日のおみやげは「'+k+'」！ みんなにも教えよう。']},
+ shima:{start:[s=>s+'でおけいこ開始！ 足さばきなら、まかせて！',s=>s+'か。こぶしを出す前に、相手の目を見るよ。',s=>s+'まで来たぞ！ 深呼吸して、いち、にっ！'],clear:[k=>'「'+k+'」も、おけいこで覚えるぞ。はいっ、礼！',k=>'こぶしより先に「'+k+'」が心に届いたよ！']},
+ nuko:{start:[s=>s+'に、星のしおりをはさみましょう。迷わないように。',s=>s+'の暗がりにも、小さな光はあるはずよ。',s=>s+'の声が聞こえるわ。杖より先に、耳をすませて。'],clear:[k=>'「'+k+'」。やさしい魔法みたいな言葉ね。',k=>'「'+k+'」を星のノートに。笑顔もいっしょに描くわ！']},
+ guard8:{start:[s=>s+'は、ぼくの後ろについてきて。足もと、だいじょうぶ？',s=>s+'の道はせまそうだね。ハンマーを横に持つよ！',s=>s+'でも、みんなの盾になる。おなかに力、ぎゅっ！'],clear:[k=>'「'+k+'」も覚えたし、けが人もゼロ。よかったあ。',k=>'「'+k+'」って、守るときにも使えそうだね！']},
+ watch:{start:[s=>s+'へ、怪盗参上。今夜のお宝は、なくした笑顔さ。',s=>s+'の仕掛け、帽子のつば越しに見抜いてみせよう。',s=>s+'に届いた招待状。さて、種も仕掛けも見せてもらおう！'],clear:[k=>'「'+k+'」、いただいたよ。宝石より光るおみやげだ！',k=>'帽子にしまおう、「'+k+'」。忘れたら、また取り出せる。']},
+ wanden:{start:[s=>s+'。刃を抜く前に、風の向きを読む。',s=>s+'で会おう。斬るのは闇、守るのは命だ。',s=>s+'の一歩、ゆるがぬ心で踏み出そう。'],clear:[k=>'「'+k+'」。よき言葉だ。刀とともに、胸におさめよう。',k=>'「'+k+'」を道しるべに。次も、心を静かに。']},
+ mack:{start:[s=>s+'のパトロール開始！ 帽子よし、仲間よし！',s=>s+'から救援だって？ 保安官、ただいま到着だぜ！',s=>s+'の安全は、この星のバッジにかけて守るぜ！'],clear:[k=>'事件解決！ 報告書には「'+k+'」って書いておくぜ。',k=>'「'+k+'」か。いい言葉は、町じゅうに配りたいぜ！']},
+ kuro:{start:[s=>s+'か。…後ろは見ている。安心して進め。',s=>s+'でも、この剣の重さは変わらない。守る重さだ。',s=>s+'の声を聞いた。…迎えに行く。それだけだ。'],clear:[k=>'「'+k+'」。…覚えた。帰る道で、もう一度考える。',k=>'「'+k+'」か。…悪くない。剣より長く、残るものもある。']}
+};
+for(const hero of ids)for(let i=0;i<G.stages.length;i++){
+ const voice=voices[hero],h=G.story.heroes[hero],s=G.stages[i],word=G.proverbs.at(i);
+ h.start[i]=voice.start[i%3](s.name);h.clear[i]=voice.clear[i%2](word.term);
+}
+const reunions={
+ inu:['６２１、赤い光がこわくても大丈夫。帰る場所を、一緒に探そう。','６２１、海の音が聞こえるね。きみも、ぼくらの仲間だワン。','シッヌ、兄さんだよ。鋭い目の奥にいる、いつものきみを迎えに来た！','おかえり、シッヌ。今度の朝ごはんは、双子で半分こだワン！'],
+ shima:['６２１、手のひらを見て。こぶしじゃなくて、握手しに来たんだ！','６２１、かたいこぶしも開けたね。仲直りの礼、いっしょに！','シッヌ、兄さんの呼ぶ方へ！ ぼくの声も、道しるべにして！','兄弟そろって、いち、にっ！ シッヌ、今度はいっしょにおけいこだ！'],
+ nuko:['６２１、その赤は傷つけるためだけの光じゃない。星に聞いてみましょう。','６２１の赤い光も、やさしい星ね。夜の海を照らしましょう。','シッヌ、紫の糸より、兄さんとの絆のほうが強いわ。','シッヌ、白い毛に朝の星が似合うわ。もう、悪い夢はおしまい。'],
+ guard8:['６２１、光が重たかったら、ぼくも一緒に支えるよ。','６２１、その灯りで帰り道が見えるね。みんな、ぼくの後ろへ！','シッヌ、こわがらなくていい。兄さんと、ぼくの盾がついてる。','おかえり、シッヌ。兄さんのとなりが、いちばん安心だよね。'],
+ watch:['６２１、今夜は何も盗まない。きみの本当の願いを聞きたいのさ。','６２１、赤い光は奪わないよ。みんなの灯りに変えよう。','シッヌ、この操り糸の種は見抜いた。あとは、きみの勇気さ。','シッヌ、今日いちばんのお宝は、兄弟そろった笑顔だね！'],
+ wanden:['６２１。赤い波にも、静かな心で向き合おう。きみの声を聞くために。','６２１、光をおさめよう。ともに帰る道は、もう見えている。','シッヌよ。刃で絆は断たぬ。断つのは、きみを縛る闇だけだ。','兄弟の手がつながった。シッヌ、この静かな朝を忘れぬように。'],
+ mack:['６２１、番号じゃなく、きみの話を聞かせてくれ。保安官がついてるぜ。','６２１、迷子の事件は解決！ 町へ帰る道、案内するぜ！','シッヌ、兄さんがお迎えだ！ 悪い糸は、保安官が見逃さないぜ！','双子の再会、かくにん完了！ シッヌ、帰ったらミルクで乾杯だ！'],
+ kuro:['６２１。番号の奥にいる、きみの声を聞きに来た。','６２１、赤い光を消す必要はない。…ともに歩ける。それでいい。','シッヌ。きみを斬りに来たんじゃない。兄のところへ連れ帰る。','…おかえり、シッヌ。兄の手を握れ。剣は、俺が持っている。']
+};
+for(const hero of ids){const h=G.story.heroes[hero],s=reunions[hero];h.start[45]=s[0];h.clear[45]=s[1];h.start[50]=s[2];h.clear[50]=s[3];}
+if(G.chapterDialogues.rows[49])G.chapterDialogues.rows[49].clear='スネイルの殻から小さな犬が顔を出した。最後の紫の糸だけが、シッヌの待つ白い円環へ続く。';
+const css=document.createElement('style');css.textContent=`
+.inu-story.inu-story .comic-strip{grid-template-columns:1.2fr 1fr;grid-template-rows:auto auto;gap:14px;align-items:stretch}
+.inu-story.inu-story .opening{grid-column:1;grid-row:1;transform:rotate(-.35deg);background:#fffaf1}
+.inu-story.inu-story .event-art{position:relative;aspect-ratio:var(--event-ratio,1.65);overflow:hidden;background:#f3eadb}
+.inu-story.inu-story .event-art svg{position:absolute;inset:0;width:100%;height:100%}
+.inu-story.inu-story .location{position:relative;inset:auto;display:table;max-width:calc(100% - 20px);font-size:11px;margin:10px 10px 3px;transform:rotate(-1deg)}
+.inu-story.inu-story .synopsis{position:relative;inset:auto;margin:0;border:0;background:none;box-shadow:none;padding:9px 14px 15px;font-size:15px;line-height:1.8}
+.inu-story.inu-story .hero-panel{grid-column:2;grid-row:1 / 3;min-height:340px;transform:rotate(.35deg);background:linear-gradient(145deg,#fff6e8,#f8e3e4)}
+.inu-story.inu-story .hero-art{right:-6px;bottom:0;width:84%;height:83%;mix-blend-mode:normal}
+.inu-story.inu-story .character-line{top:16px;left:13px;max-width:85%;font-size:17px;padding:14px 18px;background:#fffdf7}
+.inu-story.inu-story .speaker{bottom:14px;left:13px;max-width:70%;background:#fffcf1ed}
+.inu-story.inu-story .sound{top:auto;bottom:46px;right:12px;font-size:21px}
+.inu-story.inu-story .after-panel{grid-column:1;grid-row:2;grid-template-columns:1.6fr .85fr;min-height:115px;align-content:start;background:#f6f0e0}
+.inu-story.inu-story .after-art{mix-blend-mode:normal;min-height:115px;max-height:165px}
+.inu-story.inu-story .bridge{padding:13px 9px 13px 14px;font-size:14px;line-height:1.8}
+.inu-story.inu-story .word-keepsake{grid-column:1 / -1;padding:13px 15px 15px;border-top:1px dashed #c7ad86;background:#fff9e8}
+.inu-story.inu-story .word-keepsake small{font-size:11px;color:#98794b;letter-spacing:.07em;font-weight:800}
+.inu-story.inu-story .word-term{margin:15px 0 6px;color:#67503d;font-size:18px;font-weight:800;line-height:2.2;overflow-wrap:anywhere}
+.inu-story.inu-story rt{font-size:9px;font-weight:600;letter-spacing:0;line-height:1.4}
+.inu-story.inu-story .word-meaning{margin:0;font-size:14px;line-height:1.75;color:#77644c}
+@media(max-aspect-ratio:4/5){
+ .inu-story.inu-story .card{padding:15px 12px 0}.inu-story.inu-story .comic-strip{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:12px}
+ .inu-story.inu-story .opening{grid-column:1;grid-row:1}.inu-story.inu-story .hero-panel{grid-column:1;grid-row:2;min-height:250px}
+ .inu-story.inu-story .hero-art{width:57%;height:100%;right:-4px;bottom:0}.inu-story.inu-story .character-line{max-width:53%;font-size:15px;left:10px;top:15px;padding:12px 13px}
+ .inu-story.inu-story .after-panel{grid-column:1;grid-row:3}.inu-story.inu-story .synopsis{font-size:14px;padding:8px 12px 13px}
+ .inu-story.inu-story .bridge{font-size:13px}.inu-story.inu-story .speaker{font-size:11px;bottom:10px;left:10px}
+ .inu-story.inu-story .word-term{font-size:17px}.inu-story.inu-story .actions{padding-bottom:15px}
+}
+@media(max-height:480px) and (min-aspect-ratio:4/5){.inu-story.inu-story .comic-strip{grid-template-columns:1.2fr 1fr;grid-template-rows:auto auto}.inu-story.inu-story .hero-panel{min-height:320px}.inu-story.inu-story .character-line{font-size:14px}.inu-story.inu-story .synopsis{font-size:13px}}
+`;document.head.append(css);
+})();

@@ -142,7 +142,7 @@ function bankJobs(){
     });
   }
   for(const k of DRUM_NAMES) jobs.push(()=>{ part.drum[k] = genDrum(k, rnd); });
-  jobs.push(()=>{ const nz = new Float32Array(Math.ceil(SR*1.2)); for(let i=0;i<nz.length;i++) nz[i]=rnd()*2-1; part.noise = nz; });
+  jobs.push(()=>{ const nz = new Float32Array(Math.ceil(SR*2)); for(let i=0;i<nz.length;i++) nz[i]=rnd()*2-1; part.noise = nz; });
   return { part, jobs, i:0, maxJob:0 };
 }
 function buildBankStep(budgetMs){
@@ -1136,21 +1136,21 @@ function chargeStart(E, d, t, p, vol, stopAt){
 }
 const SFX = {
   // Layered noise and pitched energy distinguish each material/weapon.
-  fireIgnite(E,d,t,p,v){sNoise(E,d,t,.36,.7*v,'bandpass',500*p,2600*p,.8,.015);sNoise(E,d,t+.04,.56,.38*v,'lowpass',1100,180,.7,.07);sOsc(E,d,'sine',140,52,t,.28,.3*v);},
-  fireRoar(E,d,t,p,v){sNoise(E,d,t,.34,.66*v,'lowpass',1500,480,.8,.05);sNoise(E,d,t+.06,.20,.22*v,'bandpass',3100,1200,1,.015);},
-  windVortex(E,d,t,p,v){sNoise(E,d,t,.5,.65*v,'bandpass',350*p,2400*p,2.2,.13);sNoise(E,d,t+.17,.42,.38*v,'bandpass',2000*p,420*p,2.8,.09);sOsc(E,d,'sine',115*p,175*p,t,.5,.1*v,.13);},
-  lightningStrike(E,d,t,p,v){sNoise(E,d,t,.08,.8*v,'highpass',4800,1700,.8,.001);sOsc(E,d,'sawtooth',1800*p,90*p,t,.16,.18*v);sNoise(E,d,t+.055,.55,.58*v,'lowpass',1400,100,.8,.012);sOsc(E,d,'sine',82,28,t+.08,.65,.35*v);sNoise(E,d,t+.19,.22,.2*v,'bandpass',3300,550,1.4,.002);},
-  beamCharge(E,d,t,p,v){sOsc(E,d,'sine',180*p,1250*p,t,.48,.35*v,.20);sOsc(E,d,'triangle',270*p,1875*p,t,.48,.13*v,.18);sNoise(E,d,t,.44,.16*v,'bandpass',600,4000,2,.22);},
-  beamFire(E,d,t,p,v){sNoise(E,d,t,.12,.48*v,'bandpass',3900,900,1.2,.004);sOsc(E,d,'sawtooth',760*p,210*p,t,.38,.18*v,.008);sOsc(E,d,'sine',1500*p,420*p,t,.42,.26*v);sNoise(E,d,t+.04,.45,.28*v,'bandpass',2100,750,2,.06);},
-  beamHum(E,d,t,p,v){sOsc(E,d,'sawtooth',220*p,195*p,t,.36,.16*v,.035);sOsc(E,d,'sine',443*p,390*p,t,.36,.24*v,.04);sNoise(E,d,t,.35,.22*v,'bandpass',1400,900,2,.05);},
-  beamShot(E,d,t,p,v){sOsc(E,d,'sawtooth',1650*p,230*p,t,.17,.18*v);sOsc(E,d,'sine',2400*p,460*p,t,.20,.24*v);sNoise(E,d,t,.09,.25*v,'bandpass',3000,950,1.3,.002);},
-  gunshot(E,d,t,p,v){sNoise(E,d,t,.065,.65*v,'highpass',2600,900,.8,.001);sOsc(E,d,'triangle',180*p,65*p,t,.085,.38*v);sNoise(E,d,t+.018,.10,.2*v,'bandpass',1000,380,1,.002);},
-  machinegun(E,d,t,p,v){sNoise(E,d,t,.05,.56*v,'highpass',3200,1100,.8,.001);sOsc(E,d,'sine',135*p,48*p,t,.07,.38*v);},
-  shotgun(E,d,t,p,v){sNoise(E,d,t,.14,.75*v,'bandpass',2300,340,.8,.001);sOsc(E,d,'sine',125*p,38*p,t,.19,.5*v);sNoise(E,d,t+.035,.18,.28*v,'lowpass',780,180,.7,.003);},
-  bazookaLaunch(E,d,t,p,v){sOsc(E,d,'sine',135*p,42*p,t,.28,.6*v);sNoise(E,d,t,.25,.6*v,'lowpass',2200,300,.8,.003);sNoise(E,d,t+.06,.38,.4*v,'bandpass',650,2400,1.2,.025);},
-  bazookaBlast(E,d,t,p,v){sOsc(E,d,'sine',105*p,26*p,t,.65,.65*v);sNoise(E,d,t,.65,.68*v,'lowpass',3400,130,.8,.002);sNoise(E,d,t+.07,.44,.28*v,'bandpass',1600,400,.8,.015);},
-  grenadeLaunch(E,d,t,p,v){sOsc(E,d,'triangle',290*p,92*p,t,.14,.5*v);sNoise(E,d,t,.09,.45*v,'bandpass',1600,480,.8,.002);sOsc(E,d,'sine',75,45,t,.16,.28*v);},
-  grenadeBlast(E,d,t,p,v){sNoise(E,d,t,.06,.7*v,'highpass',4100,1200,.8,.001);sOsc(E,d,'sine',160*p,34*p,t,.42,.58*v);sNoise(E,d,t+.02,.48,.6*v,'lowpass',2900,200,.7,.003);sNoise(E,d,t+.10,.25,.23*v,'bandpass',2800,500,1.5,.002);},
+  fireIgnite(E,d,t,p,v){sNoise(E,d,t,.42,1.05*v,'bandpass',420*p,2800*p,.9,.012);sNoise(E,d,t+.04,.78,.64*v,'lowpass',1500,140,.8,.08);sOsc(E,d,'sine',160,43,t,.38,.5*v);for(const k of [0,.085,.19])sNoise(E,d,t+k,.045,.24*v,'highpass',4500,2000,1,.001);},
+  fireRoar(E,d,t,p,v){sNoise(E,d,t,.40,.94*v,'lowpass',1800,380,.8,.04);sNoise(E,d,t+.06,.26,.42*v,'bandpass',3300,1100,1.2,.012);sOsc(E,d,'sine',91,62,t,.33,.15*v,.05);},
+  windVortex(E,d,t,p,v){sNoise(E,d,t,.55,.90*v,'bandpass',280*p,2700*p,2.2,.12);sNoise(E,d,t+.17,.44,.55*v,'bandpass',2300*p,340*p,2.8,.08);sOsc(E,d,'sine',100*p,190*p,t,.54,.2*v,.13);},
+  lightningStrike(E,d,t,p,v){sNoise(E,d,t,.075,1.0*v,'highpass',5400,1500,.8,.001);sOsc(E,d,'sawtooth',2100*p,80*p,t,.17,.30*v);sNoise(E,d,t+.055,.78,.84*v,'lowpass',1750,85,.8,.01);sOsc(E,d,'sine',94,24,t+.08,.88,.58*v);sNoise(E,d,t+.19,.25,.4*v,'bandpass',3700,450,1.4,.002);sNoise(E,d,t+.105,.055,.42*v,'highpass',6500,2200,1,.001);},
+  beamCharge(E,d,t,p,v){sOsc(E,d,'sine',155*p,1450*p,t,.50,.49*v,.20);sOsc(E,d,'triangle',233*p,2175*p,t,.50,.24*v,.18);sNoise(E,d,t,.48,.32*v,'bandpass',480,4600,2,.22);},
+  beamFire(E,d,t,p,v){sNoise(E,d,t,.14,.76*v,'bandpass',4400,750,1.2,.003);sOsc(E,d,'sawtooth',880*p,180*p,t,.52,.34*v,.005);sOsc(E,d,'sine',1760*p,360*p,t,.58,.44*v);sNoise(E,d,t+.04,.68,.49*v,'bandpass',2600,650,2,.05);sOsc(E,d,'triangle',110,34,t,.32,.42*v);sOsc(E,d,'sine',2660*p,810*p,t+.045,.32,.16*v);},
+  beamHum(E,d,t,p,v){sOsc(E,d,'sawtooth',220*p,195*p,t,.36,.23*v,.03);sOsc(E,d,'sine',443*p,390*p,t,.36,.35*v,.04);sNoise(E,d,t,.35,.37*v,'bandpass',1700,850,2,.05);},
+  beamShot(E,d,t,p,v){sOsc(E,d,'sawtooth',1950*p,210*p,t,.20,.29*v);sOsc(E,d,'sine',2800*p,420*p,t,.25,.38*v);sNoise(E,d,t,.12,.4*v,'bandpass',3400,800,1.4,.001);},
+  gunshot(E,d,t,p,v){sNoise(E,d,t,.072,.94*v,'highpass',3100,850,.8,.001);sOsc(E,d,'triangle',190*p,52*p,t,.11,.61*v);sNoise(E,d,t+.018,.14,.36*v,'bandpass',1400,300,1,.002);playDrum(E,d,'wb',t+.035,.15*v,1);},
+  machinegun(E,d,t,p,v){sNoise(E,d,t,.055,.83*v,'highpass',3700,950,.8,.001);sOsc(E,d,'sine',150*p,43*p,t,.085,.59*v);},
+  shotgun(E,d,t,p,v){sNoise(E,d,t,.18,1.05*v,'bandpass',2700,290,.8,.001);sOsc(E,d,'sine',150*p,32*p,t,.25,.73*v);sNoise(E,d,t+.035,.24,.46*v,'lowpass',1100,150,.7,.003);},
+  bazookaLaunch(E,d,t,p,v){sOsc(E,d,'sine',155*p,32*p,t,.35,.82*v);sNoise(E,d,t,.31,.85*v,'lowpass',2700,260,.8,.002);sNoise(E,d,t+.06,.49,.64*v,'bandpass',500,2800,1.4,.02);},
+  bazookaBlast(E,d,t,p,v){sOsc(E,d,'sine',120*p,22*p,t,.86,.9*v);sNoise(E,d,t,.91,.95*v,'lowpass',4200,100,.8,.001);sNoise(E,d,t+.07,.61,.52*v,'bandpass',2100,320,.8,.01);sNoise(E,d,t+.025,.075,.47*v,'highpass',4900,1600,.8,.001);},
+  grenadeLaunch(E,d,t,p,v){sOsc(E,d,'triangle',320*p,75*p,t,.17,.7*v);sNoise(E,d,t,.12,.65*v,'bandpass',1900,400,.8,.001);sOsc(E,d,'sine',86,35,t,.20,.42*v);},
+  grenadeBlast(E,d,t,p,v){sNoise(E,d,t,.075,.99*v,'highpass',4800,950,.8,.001);sOsc(E,d,'sine',175*p,27*p,t,.62,.83*v);sNoise(E,d,t+.02,.70,.88*v,'lowpass',3700,150,.7,.002);sNoise(E,d,t+.10,.37,.4*v,'bandpass',3500,400,1.5,.002);},
   hit(E,d,t,p,v,o){
     sOsc(E,d,'sine',620*p,190*p,t,0.1,0.6*v); sOsc(E,d,'triangle',1300*p,650*p,t,0.04,0.2*v);
     sNoise(E,d,t,0.035,0.28*v,'bandpass',2600*p,1400*p,1.2,0.002);

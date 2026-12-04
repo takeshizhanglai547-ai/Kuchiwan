@@ -125,7 +125,7 @@ function respond(e){
  if(!H.attack(e,e._antiMove,windup))return false;
  release(e);e._antiAim=aim;telegraph(e,aim,p);
  e._antiNext=G.time.tick+(boss?(G.game?.diff?.frenzy?105:130):(G.game?.diff?.frenzy?150:180));e._antiPressure=0;
- H.say(e,p.name+'！');G.bus.emit('antiAir',{boss:e,target:t,aim:{...aim},kind:p.kind});return true;
+ G.bus.emit('antiAir',{boss:e,target:t,aim:{...aim},kind:p.kind});return true;
 }
 // Briefly read an airborne target instead of committing a ground-only swipe
 // one tick before the counter becomes ready. Existing moves are never cut off.

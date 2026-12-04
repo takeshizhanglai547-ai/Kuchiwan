@@ -491,6 +491,35 @@ See `inu25d/CONCEPT.md` (heroes, moves, stages, foes, bosses, story, look & feel
 
 ## 11. Building, viewing, testing
 
+### Stage illustrations, joint choreography and Japanese sayings (2026-12-04)
+
+- `99_storybook_revision.js` owns the final story presentation. Its 102 frame
+  records map every stage × opening/clear to a distinct hand-painted scene. Atlas
+  gutters are measured individually; do not substitute a uniform tile grid.
+  `G.storyComic.frame(stage,clear)` exposes its id, rectangle and aspect ratio.
+  The eight heroes use separate transparent ready/celebration atlases based on
+  the actual game rigs. Build embeds PNG/WebP assets with the correct MIME type.
+- `82_story_events.js` places each full illustration in `.event-art` with its
+  own ratio, then narration and the hero's speech. Long pages scroll while the
+  Continue control stays visible. Narration comes from `G.chapterDialogues`;
+  hero dialogue is independent. Preserve skip/pause/input/focus lifecycle rules.
+- `99_proverbs.js` supplies 51 contextual sayings, dog-voice boss quotes,
+  readings and original short definitions. Boss arrivals speak them live;
+  clear pages show a ruby reading and meaning. Never freeze battle for speech.
+- `49_enemy_choreography.js` decorates actual joint nodes using each move's
+  authored contact/projectile timestamps. Weapons belong to the swinging hand;
+  cast poses change face/mouth and charge the real emitter. Restore previous
+  offsets before each update and leave actor roots, HP, AI and attack clocks
+  untouched. Dedicated physical anti-air poses take precedence and never emit
+  technique-name bubbles. Owned charge materials are disposed once.
+- `62_elemental_fx.js` uses turbulent fire surfaces, rising embers and flowing
+  three-layer beam shaders. Keep the real projectile at the visible trail tip,
+  bounded effect counts, scene cleanup and private material disposal. New SFX
+  layers in `70_audio.js` retain trusted-gesture, pause/mute and voice limits.
+- Art prompts/rectangles: `inu25d/assets/story/STORYBOOK-V3.md`. Tests:
+  `storybook_v3_cpu`, `enemy_choreography_cpu`, `storybook_motion_mutations`,
+  plus existing story/anti-air/elemental/action-sound/phase regressions.
+
 ```bash
 node tools/build25d.js                         # syntax-checks every module, writes beltaction25d.html
 cd /tmp && NODE_PATH=/opt/node22/lib/node_modules node /home/user/Kuchiwan/tools/shot25d.js \

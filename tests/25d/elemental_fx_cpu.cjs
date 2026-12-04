@@ -6,7 +6,7 @@ function fixture(hero='nuko',foes=[]){const f=scene(hero,false,foes);vm.runInCon
  assert(fire.meshes[0].geometry.getAttribute('position').count>800,'seven sculpted flame tongues');assert(fire.materials[0].isShaderMaterial);assert(new T.Box3().setFromObject(fire.root).getSize(new T.Vector3()).y>3,'fire visibly towers above the hero');
  assert(wind.meshes.filter(m=>m.geometry.getAttribute('position').count>200).length>=3,'continuous helical air ribbons');const angle=wind.root.rotation.y;G.fx.frame(.05);assert(wind.root.rotation.y>angle);
  assert(bolt.meshes.filter(m=>m.geometry.type==='TubeGeometry').length>=9,'branched, jagged lightning with a white core');assert(new T.Box3().setFromObject(bolt.root).getSize(new T.Vector3()).y>6.8);assert(bolt.ground.visible);
- assert.equal(beam.meshes.length,3);assert(new T.Box3().setFromObject(beam.root).getSize(new T.Vector3()).x>8.9,'coherent luminous beam');
+ assert.equal(beam.meshes.length,3);assert(beam.materials.every(m=>m.isShaderMaterial));assert(beam.materials.every(m=>m.uniforms.time.value>0),'beam energy flows along the live clock');assert(fire.embers.isPoints,'rising sparks replace overlaid fire icons');assert(new T.Box3().setFromObject(beam.root).getSize(new T.Vector3()).x>8.9,'coherent luminous beam');
  const age=wind.age;G.paused=true;G.fx.frame(.2);assert.equal(wind.age,age);G.paused=false;G.fx.frame(3);assert.equal(G.elementalFx.debug().timed.length,0);console.log('PASS sculpted fire, helical tornado, sky-to-ground branched lightning and coherent beam geometry; pause/expiry');
 }
 {

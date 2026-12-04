@@ -9,10 +9,11 @@ function play(name,x,vol=1,gap=0){
  G.audio?.sfx(name,{vol,pan});
 }
 const start={fire:'fireIgnite',tornado:'windVortex',lightning:'lightningStrike',beam:'beamFire'};
-const sustain={fire:['fireRoar',16,.48],tornado:['windVortex',24,.5],beam:['beamHum',18,.42]};
+const sustain={fire:['fireRoar',16,.67],tornado:['windVortex',24,.62],beam:['beamHum',18,.60]};
 G.bus.on('elementStart',({effect:e})=>{if(!e||e.options.silent)return;pulses.set(e,0);play(start[e.kind],e.root.position.x,e.kind==='lightning'?.78:.7,3);});
 G.bus.on('elementPulse',({effect:e})=>{const s=sustain[e.kind];if(!s||e.disposed||!pulses.has(e))return;const last=pulses.get(e);if(e.age-last>=s[1]){pulses.set(e,e.age);play(s[0],e.root.position.x,s[2],s[1]-2);}});
 G.bus.on('elementStop',({effect:e})=>pulses.delete(e));
+G.bus.on('enemyCharge',d=>play(d.element==='fire'?'fireRoar':'beamCharge',d.ent?.x,.6,6));
 G.bus.on('weaponExplosion',d=>{const mack=d.origin?.hero==='mack'||d.ent?.type==='mack';
  const name=d.grenade?'grenadeBlast':mack?'bazookaBlast':d.element==='fire'||d.origin?.hero==='nuko'?'fireIgnite':d.element==='slash'?'slash':d.element==='star'||d.element==='pop'?'pop':'hitBig';
  play(name,d.x,d.ent?.team===0?.85:.65,3);});

@@ -12,7 +12,7 @@ const report={kind:'Actual boss modules, cinematic coordinator, core stepping an
  G.story.beginStage('inu',0);assert(G.story.flush());
  const walk=e=>[e,...e.children.flatMap(walk)];
  const nodes=walk(env.c.document.body);
- assert(nodes.some(e=>e.className?.split(' ').includes('journey-plate')&&e.innerHTML.includes('<svg')));
+ assert(nodes.some(e=>e.className==='event-art'&&e.innerHTML.includes('<svg')));
  assert.equal(nodes.filter(e=>e.className?.split(' ').includes('comic-panel')).length,3);
  assert(nodes.some(e=>e.className==='hero-art'&&e.innerHTML.includes('<svg')));
  const narration=nodes.find(e=>e.className==='synopsis').textContent;

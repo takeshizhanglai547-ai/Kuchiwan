@@ -1,0 +1,1389 @@
+{
+  "version": 3,
+  "mode": "built-in image_gen.imagegen",
+  "atlases": [
+    {
+      "file": "events-kingdom-v3.webp",
+      "width": 1024,
+      "height": 1536,
+      "bounds": [
+        0,
+        208,
+        387,
+        570,
+        763,
+        932,
+        1074,
+        1223,
+        1374,
+        1536
+      ],
+      "start": 0,
+      "count": 9
+    },
+    {
+      "file": "events-insects-v3.webp",
+      "width": 1024,
+      "height": 1536,
+      "bounds": [
+        0,
+        307,
+        614,
+        920,
+        1227,
+        1536
+      ],
+      "start": 9,
+      "count": 5
+    },
+    {
+      "file": "events-space-v3.webp",
+      "width": 1024,
+      "height": 1536,
+      "bounds": [
+        0,
+        383,
+        765,
+        1149,
+        1536
+      ],
+      "start": 14,
+      "count": 4
+    },
+    {
+      "file": "events-myth-v3.webp",
+      "width": 1024,
+      "height": 1536,
+      "bounds": [
+        0,
+        510,
+        1022,
+        1536
+      ],
+      "start": 18,
+      "count": 3
+    },
+    {
+      "file": "events-war-a-v3.webp",
+      "width": 1024,
+      "height": 1536,
+      "bounds": [
+        0,
+        254,
+        510,
+        766,
+        1022,
+        1278,
+        1536
+      ],
+      "start": 21,
+      "count": 6
+    },
+    {
+      "file": "events-war-b-v3.webp",
+      "width": 1024,
+      "height": 1536,
+      "bounds": [
+        0,
+        306,
+        613,
+        920,
+        1228,
+        1536
+      ],
+      "start": 27,
+      "count": 5
+    },
+    {
+      "file": "events-mecha-v3.webp",
+      "width": 1024,
+      "height": 1536,
+      "bounds": [
+        0,
+        307,
+        612,
+        919,
+        1227,
+        1536
+      ],
+      "start": 32,
+      "count": 5
+    },
+    {
+      "file": "events-bitter-v3.webp",
+      "width": 1024,
+      "height": 1536,
+      "bounds": [
+        0,
+        182,
+        349,
+        510,
+        665,
+        830,
+        1001,
+        1155,
+        1334,
+        1536
+      ],
+      "start": 37,
+      "count": 9
+    },
+    {
+      "file": "events-snail-v3.webp",
+      "width": 1024,
+      "height": 1536,
+      "bounds": [
+        0,
+        306,
+        613,
+        920,
+        1227,
+        1536
+      ],
+      "start": 46,
+      "count": 5
+    }
+  ],
+  "frames": [
+    {
+      "stage": 0,
+      "clear": false,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        4,
+        4,
+        504,
+        200
+      ],
+      "sha256": "b15e4e560dd5180394ae47841ab923dd480706ef29d43dfbe7c48781602093f1"
+    },
+    {
+      "stage": 0,
+      "clear": true,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        516,
+        4,
+        504,
+        200
+      ],
+      "sha256": "4d08ad8e80e60aa2f8d1d4e1cc86d4c32aa31b63193a956f7300dbef5abbb440"
+    },
+    {
+      "stage": 1,
+      "clear": false,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        4,
+        212,
+        504,
+        171
+      ],
+      "sha256": "43f65624febf2b30a52caa6912004c03c8e50c710c3b9c230ab7592acc938871"
+    },
+    {
+      "stage": 1,
+      "clear": true,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        516,
+        212,
+        504,
+        171
+      ],
+      "sha256": "2a40411149e34aa7d504597ba72d52669869f23b2c913815cfc572faa380e0a3"
+    },
+    {
+      "stage": 2,
+      "clear": false,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        4,
+        391,
+        504,
+        175
+      ],
+      "sha256": "e0640a65c7bcc52d6dc61f09212bc52f93d031efc3ebb458b1c35b6c6f50f05e"
+    },
+    {
+      "stage": 2,
+      "clear": true,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        516,
+        391,
+        504,
+        175
+      ],
+      "sha256": "e48dec3eebe3118c2231ad1f74aae4c2a84c6c15aa89748141728605a35dbab7"
+    },
+    {
+      "stage": 3,
+      "clear": false,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        4,
+        574,
+        504,
+        185
+      ],
+      "sha256": "7942ae9ceb4d50956b96aa4c827bdfb581d6531d787103a0fa2b1474a8e21c79"
+    },
+    {
+      "stage": 3,
+      "clear": true,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        516,
+        574,
+        504,
+        185
+      ],
+      "sha256": "4057f784aebe3cf3e2ca764fe8c88da34f3fc85d43a0e266a0d8cd0ed250d56d"
+    },
+    {
+      "stage": 4,
+      "clear": false,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        4,
+        767,
+        504,
+        161
+      ],
+      "sha256": "b8b4afd5f6ae848bdebe44dc404119d6961ddb2c460dd5e456adb49abd560346"
+    },
+    {
+      "stage": 4,
+      "clear": true,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        516,
+        767,
+        504,
+        161
+      ],
+      "sha256": "e7ce96850d42aad4b2edcaee3a697667a60ac43da81f0cd0dddb5fbf627efb14"
+    },
+    {
+      "stage": 5,
+      "clear": false,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        4,
+        936,
+        504,
+        134
+      ],
+      "sha256": "c90ee578c6315ebed1c96efba87b4deea7dbef922c8ebdf41ac8cb2a41e4376b"
+    },
+    {
+      "stage": 5,
+      "clear": true,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        516,
+        936,
+        504,
+        134
+      ],
+      "sha256": "11d536e1be306820e56983cdb098f8e2b166f01142399b367ff227e05f190801"
+    },
+    {
+      "stage": 6,
+      "clear": false,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        4,
+        1078,
+        504,
+        141
+      ],
+      "sha256": "d95b269e9f15b732376d890caa094d60669bda98644b90ac1eb6b4285dbaa2db"
+    },
+    {
+      "stage": 6,
+      "clear": true,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        516,
+        1078,
+        504,
+        141
+      ],
+      "sha256": "27466b4c54abae71225e93483a88a157922daf679dd1c790602a2a6870a70395"
+    },
+    {
+      "stage": 7,
+      "clear": false,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        4,
+        1227,
+        504,
+        143
+      ],
+      "sha256": "c6e9290b7b82880b019541b62e5a2c4c4a120129072bd3b2cd12396b47d152e7"
+    },
+    {
+      "stage": 7,
+      "clear": true,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        516,
+        1227,
+        504,
+        143
+      ],
+      "sha256": "8545347b102e274136cdb6d487aecd0bb043b50314065b77f9e8abfe327e9957"
+    },
+    {
+      "stage": 8,
+      "clear": false,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        4,
+        1378,
+        504,
+        154
+      ],
+      "sha256": "ad2638de40a902c8e084ec84170c2329244de375c52a767e252ba6ffb3cd373e"
+    },
+    {
+      "stage": 8,
+      "clear": true,
+      "file": "events-kingdom-v3.webp",
+      "rect": [
+        516,
+        1378,
+        504,
+        154
+      ],
+      "sha256": "b4aecf7fe79a46c97c9b9c05ca3bcd0932225eb794164990e99560a8adc0a4e5"
+    },
+    {
+      "stage": 9,
+      "clear": false,
+      "file": "events-insects-v3.webp",
+      "rect": [
+        4,
+        4,
+        504,
+        299
+      ],
+      "sha256": "2ed210107ccde2aa25d359e786a5b0eadef89ef66e38346986467a7837fc07dc"
+    },
+    {
+      "stage": 9,
+      "clear": true,
+      "file": "events-insects-v3.webp",
+      "rect": [
+        516,
+        4,
+        504,
+        299
+      ],
+      "sha256": "c25d20a82ffb6f5d21e428fce9f8247f25e122b0d20c90b5ef497584c91450b6"
+    },
+    {
+      "stage": 10,
+      "clear": false,
+      "file": "events-insects-v3.webp",
+      "rect": [
+        4,
+        311,
+        504,
+        299
+      ],
+      "sha256": "15e4d157157d983360cd4c3f28b6aa34a3f1a9b7ba8c384acbfdb0dc810db607"
+    },
+    {
+      "stage": 10,
+      "clear": true,
+      "file": "events-insects-v3.webp",
+      "rect": [
+        516,
+        311,
+        504,
+        299
+      ],
+      "sha256": "0651ac63cdbdb3773014d4dd8e4a828e2baf112e76054c0c32d1fbda49a8866f"
+    },
+    {
+      "stage": 11,
+      "clear": false,
+      "file": "events-insects-v3.webp",
+      "rect": [
+        4,
+        618,
+        504,
+        298
+      ],
+      "sha256": "39409cd152c7feccbc39f81533b9f41c8be21920ae275bed4813e423ebe8c3ba"
+    },
+    {
+      "stage": 11,
+      "clear": true,
+      "file": "events-insects-v3.webp",
+      "rect": [
+        516,
+        618,
+        504,
+        298
+      ],
+      "sha256": "c51d46dc7fcfa445216c237e1f5abf776a3c65a196f272c411c2e9555287874d"
+    },
+    {
+      "stage": 12,
+      "clear": false,
+      "file": "events-insects-v3.webp",
+      "rect": [
+        4,
+        924,
+        504,
+        299
+      ],
+      "sha256": "d154077fed9fa5933f7285942084a588385e67536ae149e2acfe385fe9d83c43"
+    },
+    {
+      "stage": 12,
+      "clear": true,
+      "file": "events-insects-v3.webp",
+      "rect": [
+        516,
+        924,
+        504,
+        299
+      ],
+      "sha256": "f3258e2646eaf9c33ac0b262ba87c334be5393ffd2b903defe592c53dacf8360"
+    },
+    {
+      "stage": 13,
+      "clear": false,
+      "file": "events-insects-v3.webp",
+      "rect": [
+        4,
+        1231,
+        504,
+        301
+      ],
+      "sha256": "ad810f6f18a2efcf0cc68934478719601f856f3dea692fc727266aeb92ba46de"
+    },
+    {
+      "stage": 13,
+      "clear": true,
+      "file": "events-insects-v3.webp",
+      "rect": [
+        516,
+        1231,
+        504,
+        301
+      ],
+      "sha256": "167a4928e427212679a29196daf3a391ff34e77cdbab339e2e1b0daf875411b5"
+    },
+    {
+      "stage": 14,
+      "clear": false,
+      "file": "events-space-v3.webp",
+      "rect": [
+        4,
+        4,
+        504,
+        375
+      ],
+      "sha256": "2027caeb361a67397342b324108e2dedd3ef56be93eed157e8d85dc7f1bae860"
+    },
+    {
+      "stage": 14,
+      "clear": true,
+      "file": "events-space-v3.webp",
+      "rect": [
+        516,
+        4,
+        504,
+        375
+      ],
+      "sha256": "bc6050b84e6e78fa4b4c3a62b38326411f1a7eb8e22a0a620856d687e2ad1f52"
+    },
+    {
+      "stage": 15,
+      "clear": false,
+      "file": "events-space-v3.webp",
+      "rect": [
+        4,
+        387,
+        504,
+        374
+      ],
+      "sha256": "80a4a368a43823c4e3c53dcfe5c90746ec5cd244ef9dcdc56d49595bfb8af75e"
+    },
+    {
+      "stage": 15,
+      "clear": true,
+      "file": "events-space-v3.webp",
+      "rect": [
+        516,
+        387,
+        504,
+        374
+      ],
+      "sha256": "4adbcf31add6d881e57f8b7f7a850aa4304d43dd888f52781fce0ad07d16545e"
+    },
+    {
+      "stage": 16,
+      "clear": false,
+      "file": "events-space-v3.webp",
+      "rect": [
+        4,
+        769,
+        504,
+        376
+      ],
+      "sha256": "49139711a62c742201bfc03ac5a7d8afa3bc7c345ce8762cd8e956423c30032d"
+    },
+    {
+      "stage": 16,
+      "clear": true,
+      "file": "events-space-v3.webp",
+      "rect": [
+        516,
+        769,
+        504,
+        376
+      ],
+      "sha256": "b653f2bc148be1f5dc36f1ba40f0862a6d963d2216f76f7347c2b7dabe22b67a"
+    },
+    {
+      "stage": 17,
+      "clear": false,
+      "file": "events-space-v3.webp",
+      "rect": [
+        4,
+        1153,
+        504,
+        379
+      ],
+      "sha256": "850de1db8049afe86f94024d870c20a8037f53c4ea6f4bb77e6be5aa9668ffe6"
+    },
+    {
+      "stage": 17,
+      "clear": true,
+      "file": "events-space-v3.webp",
+      "rect": [
+        516,
+        1153,
+        504,
+        379
+      ],
+      "sha256": "bc1dc50fa12e45e73eb66808bb266ea8051283bb08553ae1ab7fc2a5b82c2743"
+    },
+    {
+      "stage": 18,
+      "clear": false,
+      "file": "events-myth-v3.webp",
+      "rect": [
+        4,
+        4,
+        504,
+        502
+      ],
+      "sha256": "1e8bd3b3229f28c84008f6a2cc081e7e7325f1c31d14697c70f6f02c8ad7cd95"
+    },
+    {
+      "stage": 18,
+      "clear": true,
+      "file": "events-myth-v3.webp",
+      "rect": [
+        516,
+        4,
+        504,
+        502
+      ],
+      "sha256": "f204aafe76f6b83ab77b0bbb11cff3d05bf8fa1c2eb5efc4d3d5541c3568247d"
+    },
+    {
+      "stage": 19,
+      "clear": false,
+      "file": "events-myth-v3.webp",
+      "rect": [
+        4,
+        514,
+        504,
+        504
+      ],
+      "sha256": "f9be8486026969d58d2646c1cd77bc6f1ead4b8bf71a4bf33818cd62050d5715"
+    },
+    {
+      "stage": 19,
+      "clear": true,
+      "file": "events-myth-v3.webp",
+      "rect": [
+        516,
+        514,
+        504,
+        504
+      ],
+      "sha256": "acbbd465238ce4a791a0bf00ca879e4222110615f913a6b60307484b148728b3"
+    },
+    {
+      "stage": 20,
+      "clear": false,
+      "file": "events-myth-v3.webp",
+      "rect": [
+        4,
+        1026,
+        504,
+        506
+      ],
+      "sha256": "e43e142c60ba24e72eb9990fd2136a42a89ca63329639d0a2797387171591425"
+    },
+    {
+      "stage": 20,
+      "clear": true,
+      "file": "events-myth-v3.webp",
+      "rect": [
+        516,
+        1026,
+        504,
+        506
+      ],
+      "sha256": "d807fc8dc02d427fb46a494922f173d028212df3570eeaf8f8cbd85c70b919d7"
+    },
+    {
+      "stage": 21,
+      "clear": false,
+      "file": "events-war-a-v3.webp",
+      "rect": [
+        4,
+        4,
+        504,
+        246
+      ],
+      "sha256": "2837b30775f49060945cb96dd5f4119284f6d8a040b5aa1f56f52826dd5f5c81"
+    },
+    {
+      "stage": 21,
+      "clear": true,
+      "file": "events-war-a-v3.webp",
+      "rect": [
+        516,
+        4,
+        504,
+        246
+      ],
+      "sha256": "02a2a54b0193ad76ddd0e84d773403291fd00d2df406886a4d985f8a317c999b"
+    },
+    {
+      "stage": 22,
+      "clear": false,
+      "file": "events-war-a-v3.webp",
+      "rect": [
+        4,
+        258,
+        504,
+        248
+      ],
+      "sha256": "3775023622983ffa9460171ca2d4434e5d5926f8ff9d4501eaa2c25240f36729"
+    },
+    {
+      "stage": 22,
+      "clear": true,
+      "file": "events-war-a-v3.webp",
+      "rect": [
+        516,
+        258,
+        504,
+        248
+      ],
+      "sha256": "cff6ff29686ca9715655f531e692aa408c2df7201f01371926804769c0639e1d"
+    },
+    {
+      "stage": 23,
+      "clear": false,
+      "file": "events-war-a-v3.webp",
+      "rect": [
+        4,
+        514,
+        504,
+        248
+      ],
+      "sha256": "bcef5684742e867627576e4c4b3ae08321beb8546e3d863ce4c934177c7c83af"
+    },
+    {
+      "stage": 23,
+      "clear": true,
+      "file": "events-war-a-v3.webp",
+      "rect": [
+        516,
+        514,
+        504,
+        248
+      ],
+      "sha256": "1e124304a7564eb982388874cfb8e90091186c12e151c637eeeda4eec28bd0d6"
+    },
+    {
+      "stage": 24,
+      "clear": false,
+      "file": "events-war-a-v3.webp",
+      "rect": [
+        4,
+        770,
+        504,
+        248
+      ],
+      "sha256": "0b30cf4b923843eddcdc4f811db733696f1543b9f323958fce06735ad8e1b1d5"
+    },
+    {
+      "stage": 24,
+      "clear": true,
+      "file": "events-war-a-v3.webp",
+      "rect": [
+        516,
+        770,
+        504,
+        248
+      ],
+      "sha256": "eb9cc4523e89d5cf2b33650defb282c9db3abf41b525f306abd39bad01380138"
+    },
+    {
+      "stage": 25,
+      "clear": false,
+      "file": "events-war-a-v3.webp",
+      "rect": [
+        4,
+        1026,
+        504,
+        248
+      ],
+      "sha256": "e3db03efc0fdfc364fd1908788dc344c925bb62104d811830b53ff31842db04f"
+    },
+    {
+      "stage": 25,
+      "clear": true,
+      "file": "events-war-a-v3.webp",
+      "rect": [
+        516,
+        1026,
+        504,
+        248
+      ],
+      "sha256": "b11dd444c2994b5f01baab773efe25d9192d0d57a42f60e5b98eae58fb1632c8"
+    },
+    {
+      "stage": 26,
+      "clear": false,
+      "file": "events-war-a-v3.webp",
+      "rect": [
+        4,
+        1282,
+        504,
+        250
+      ],
+      "sha256": "b8336bda36467791740561d76738c2d43f7c83f9a5ae325b5d852604994f9f2a"
+    },
+    {
+      "stage": 26,
+      "clear": true,
+      "file": "events-war-a-v3.webp",
+      "rect": [
+        516,
+        1282,
+        504,
+        250
+      ],
+      "sha256": "fb1892d23ecf3ce9713e49e3871a6b7f3d5a7702ace49275970b88b323a315b2"
+    },
+    {
+      "stage": 27,
+      "clear": false,
+      "file": "events-war-b-v3.webp",
+      "rect": [
+        4,
+        4,
+        504,
+        298
+      ],
+      "sha256": "9730b6c884296d1bd89851cd26afb480929a3bf94988747f15b6ae31afa4ea71"
+    },
+    {
+      "stage": 27,
+      "clear": true,
+      "file": "events-war-b-v3.webp",
+      "rect": [
+        516,
+        4,
+        504,
+        298
+      ],
+      "sha256": "0c1b5c9e00a52f6f7e81150dd8b98f53b2c068ebe426a3e1b05c0814051a6b62"
+    },
+    {
+      "stage": 28,
+      "clear": false,
+      "file": "events-war-b-v3.webp",
+      "rect": [
+        4,
+        310,
+        504,
+        299
+      ],
+      "sha256": "56b790ea4dcd252a7e6686a0f0bf91f20454dea182e8196a9ec0dff3be4504bf"
+    },
+    {
+      "stage": 28,
+      "clear": true,
+      "file": "events-war-b-v3.webp",
+      "rect": [
+        516,
+        310,
+        504,
+        299
+      ],
+      "sha256": "62ac1281a3a2805444558cf4a84be2a60d8ea63d01870cf25b4c05e1403f7020"
+    },
+    {
+      "stage": 29,
+      "clear": false,
+      "file": "events-war-b-v3.webp",
+      "rect": [
+        4,
+        617,
+        504,
+        299
+      ],
+      "sha256": "140d3752128c35898016c88f9fbe3c06decf0785c6cae5eb73be6e1b6723d89f"
+    },
+    {
+      "stage": 29,
+      "clear": true,
+      "file": "events-war-b-v3.webp",
+      "rect": [
+        516,
+        617,
+        504,
+        299
+      ],
+      "sha256": "e7986d097295be5a1acad9b153f3bda8c113482911f8830d7616b9250b2bb499"
+    },
+    {
+      "stage": 30,
+      "clear": false,
+      "file": "events-war-b-v3.webp",
+      "rect": [
+        4,
+        924,
+        504,
+        300
+      ],
+      "sha256": "9379482bc4a2a858d57d6305dc3b89a702b7828ef0d7b1c24c804957fa2904cc"
+    },
+    {
+      "stage": 30,
+      "clear": true,
+      "file": "events-war-b-v3.webp",
+      "rect": [
+        516,
+        924,
+        504,
+        300
+      ],
+      "sha256": "d5e054c5c009443d495d1e9aed22316460fae6f2a807a508cabc4130487ba648"
+    },
+    {
+      "stage": 31,
+      "clear": false,
+      "file": "events-war-b-v3.webp",
+      "rect": [
+        4,
+        1232,
+        504,
+        300
+      ],
+      "sha256": "bf7ea16edbd263c0d48e8924030602ea4699fa16d3b81ac26bbcbd1bab18f9c8"
+    },
+    {
+      "stage": 31,
+      "clear": true,
+      "file": "events-war-b-v3.webp",
+      "rect": [
+        516,
+        1232,
+        504,
+        300
+      ],
+      "sha256": "c31cdf3db3d33f35f00d45850f5381dca9d4f1806e05cd88fccd8f631a37c6d0"
+    },
+    {
+      "stage": 32,
+      "clear": false,
+      "file": "events-mecha-v3.webp",
+      "rect": [
+        4,
+        4,
+        504,
+        299
+      ],
+      "sha256": "dde0110eb8df57ad5bc7163cbd88392f8e02347226a6adb4758134622ca7a1ba"
+    },
+    {
+      "stage": 32,
+      "clear": true,
+      "file": "events-mecha-v3.webp",
+      "rect": [
+        516,
+        4,
+        504,
+        299
+      ],
+      "sha256": "1097cae6c6b8020db2784b0316d4b9e8caef3bfa6fa6ee0a16d02170b021abf2"
+    },
+    {
+      "stage": 33,
+      "clear": false,
+      "file": "events-mecha-v3.webp",
+      "rect": [
+        4,
+        311,
+        504,
+        297
+      ],
+      "sha256": "6a9ded450980dc3904c96fbdd6a0d006cefb604754daf5e578fea50c6eb48dd5"
+    },
+    {
+      "stage": 33,
+      "clear": true,
+      "file": "events-mecha-v3.webp",
+      "rect": [
+        516,
+        311,
+        504,
+        297
+      ],
+      "sha256": "8f18151e1e58d9605226de1aed57cd6db6049382bc35c1abbad4e0368ab11228"
+    },
+    {
+      "stage": 34,
+      "clear": false,
+      "file": "events-mecha-v3.webp",
+      "rect": [
+        4,
+        616,
+        504,
+        299
+      ],
+      "sha256": "47f0710a2ce6e7f18145550d5044472da224a2ff22811a70714d58e56fd99ff0"
+    },
+    {
+      "stage": 34,
+      "clear": true,
+      "file": "events-mecha-v3.webp",
+      "rect": [
+        516,
+        616,
+        504,
+        299
+      ],
+      "sha256": "53bcaef579ada5c0da5ec7e44ea04df3d899b910e949e1498c174ec9b1e1ada4"
+    },
+    {
+      "stage": 35,
+      "clear": false,
+      "file": "events-mecha-v3.webp",
+      "rect": [
+        4,
+        923,
+        504,
+        300
+      ],
+      "sha256": "5fff3e06222c15c76176172969761260cabff9ba28189b19cb86502f0dbeb0cb"
+    },
+    {
+      "stage": 35,
+      "clear": true,
+      "file": "events-mecha-v3.webp",
+      "rect": [
+        516,
+        923,
+        504,
+        300
+      ],
+      "sha256": "4a5ca142038f603cd22a58b3859ce3ca117efe5e055e0ebc586a0a790dd4bb65"
+    },
+    {
+      "stage": 36,
+      "clear": false,
+      "file": "events-mecha-v3.webp",
+      "rect": [
+        4,
+        1231,
+        504,
+        301
+      ],
+      "sha256": "f1beee97b5d3f36a7c81b689abef44119f090aea444f4b9aeea7df38f7e99f6d"
+    },
+    {
+      "stage": 36,
+      "clear": true,
+      "file": "events-mecha-v3.webp",
+      "rect": [
+        516,
+        1231,
+        504,
+        301
+      ],
+      "sha256": "31756d82fbc9922a601c32c77c1ba43cb0ce00e5a70447e0acee48833a9fc55c"
+    },
+    {
+      "stage": 37,
+      "clear": false,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        4,
+        4,
+        504,
+        174
+      ],
+      "sha256": "ca77017b71136a3cc5af1532184ace75e8592066d185a59127bd5d3247044583"
+    },
+    {
+      "stage": 37,
+      "clear": true,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        516,
+        4,
+        504,
+        174
+      ],
+      "sha256": "9e457c2aa8b4ce1be1c2c2f309f7e41cbfe1713c24a61ad1677160ed96f434bf"
+    },
+    {
+      "stage": 38,
+      "clear": false,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        4,
+        186,
+        504,
+        159
+      ],
+      "sha256": "4d9e0bdf31e3206f5a03b0f848d4108c60d92fae270e7e9656d8493276eecebc"
+    },
+    {
+      "stage": 38,
+      "clear": true,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        516,
+        186,
+        504,
+        159
+      ],
+      "sha256": "0081433075dfb086d015f6c71e99fff30eee2743c787e2e89375ecd9e4d8955e"
+    },
+    {
+      "stage": 39,
+      "clear": false,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        4,
+        353,
+        504,
+        153
+      ],
+      "sha256": "38d5fe00acf7f98a241caeb219aefb6797d4f675c9e8c37ef01a23ed24f76518"
+    },
+    {
+      "stage": 39,
+      "clear": true,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        516,
+        353,
+        504,
+        153
+      ],
+      "sha256": "f8978f24e5d3ab432ee711c618af3326381a16d166ca124860e94caa6e5df1c4"
+    },
+    {
+      "stage": 40,
+      "clear": false,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        4,
+        514,
+        504,
+        147
+      ],
+      "sha256": "52ada150fa184b2b6f0e7128d1779831f0d551df2703af95cf7ef4f96fb39741"
+    },
+    {
+      "stage": 40,
+      "clear": true,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        516,
+        514,
+        504,
+        147
+      ],
+      "sha256": "7d08b5302599745802beb8cf585902f88a7cf71919aee8609e9dd875e5c2b65a"
+    },
+    {
+      "stage": 41,
+      "clear": false,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        4,
+        669,
+        504,
+        157
+      ],
+      "sha256": "53036dcc1113887c263e33fedb03c771973449eba99587d9b463bbe34b603526"
+    },
+    {
+      "stage": 41,
+      "clear": true,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        516,
+        669,
+        504,
+        157
+      ],
+      "sha256": "531a37f8006f96504d22f70a214fc724f00188f8a9fc0b0477cf46dc6b027396"
+    },
+    {
+      "stage": 42,
+      "clear": false,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        4,
+        834,
+        504,
+        163
+      ],
+      "sha256": "c302b6ee7b2f425b16e694befadde76b7484a0be515156b579d179357705c8ba"
+    },
+    {
+      "stage": 42,
+      "clear": true,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        516,
+        834,
+        504,
+        163
+      ],
+      "sha256": "2a4ad966178871975ced6d77ccddec5b641f015de13d0799d78f8db073ec2fa4"
+    },
+    {
+      "stage": 43,
+      "clear": false,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        4,
+        1005,
+        504,
+        146
+      ],
+      "sha256": "2045a882277a17f403d09647e754c1fea8f7d7d74fbcdd7c54421eb225bc4492"
+    },
+    {
+      "stage": 43,
+      "clear": true,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        516,
+        1005,
+        504,
+        146
+      ],
+      "sha256": "00deeadd0ba73750c5beaad684f13abef6d5ef2cf263091db7e6743beef9ff7a"
+    },
+    {
+      "stage": 44,
+      "clear": false,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        4,
+        1159,
+        504,
+        171
+      ],
+      "sha256": "c914449ad369c11f8add920d40b3118865e42d601ff08946b04324f6904b77fd"
+    },
+    {
+      "stage": 44,
+      "clear": true,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        516,
+        1159,
+        504,
+        171
+      ],
+      "sha256": "44c3af2c4a6968d28b0f9915ffbd95edf2c9965d2914b4d40b610baf35f6c417"
+    },
+    {
+      "stage": 45,
+      "clear": false,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        4,
+        1338,
+        504,
+        194
+      ],
+      "sha256": "432b47aa4b872b2d16294b8df82ee12d0eb08baffcb74fbcaab3424b24058223"
+    },
+    {
+      "stage": 45,
+      "clear": true,
+      "file": "events-bitter-v3.webp",
+      "rect": [
+        516,
+        1338,
+        504,
+        194
+      ],
+      "sha256": "1c025679927775339a4ec900cc2402a03a1f8b465cb58c4377d8661d1a8fd57f"
+    },
+    {
+      "stage": 46,
+      "clear": false,
+      "file": "events-snail-v3.webp",
+      "rect": [
+        4,
+        4,
+        504,
+        298
+      ],
+      "sha256": "4db0f83ae21a0b7c58392d24f8a4b7516a689c9d23f874fae7688654d7d381a8"
+    },
+    {
+      "stage": 46,
+      "clear": true,
+      "file": "events-snail-v3.webp",
+      "rect": [
+        516,
+        4,
+        504,
+        298
+      ],
+      "sha256": "c27e8fdd665d403440fcc25836601277681f5596673d6d7cb8e0de3c6f6df6d1"
+    },
+    {
+      "stage": 47,
+      "clear": false,
+      "file": "events-snail-v3.webp",
+      "rect": [
+        4,
+        310,
+        504,
+        299
+      ],
+      "sha256": "b602f534320cc571d68218e21863ec7b9c264fbd006c908d0963ef21bd2279b1"
+    },
+    {
+      "stage": 47,
+      "clear": true,
+      "file": "events-snail-v3.webp",
+      "rect": [
+        516,
+        310,
+        504,
+        299
+      ],
+      "sha256": "93f8b063c87221f29d9dfdcacfb26f53c4e612f9aa1522714cd68fec8a1a60d1"
+    },
+    {
+      "stage": 48,
+      "clear": false,
+      "file": "events-snail-v3.webp",
+      "rect": [
+        4,
+        617,
+        504,
+        299
+      ],
+      "sha256": "8815eb175fee3eaefa46caffecaf9a8a50e04af6fea95394332f2f1cc56966dd"
+    },
+    {
+      "stage": 48,
+      "clear": true,
+      "file": "events-snail-v3.webp",
+      "rect": [
+        516,
+        617,
+        504,
+        299
+      ],
+      "sha256": "7c0643b173ec5b5667f76e4926f245061e4354a2425301f90e6c4c708c5e8e33"
+    },
+    {
+      "stage": 49,
+      "clear": false,
+      "file": "events-snail-v3.webp",
+      "rect": [
+        4,
+        924,
+        504,
+        299
+      ],
+      "sha256": "8c18fa88d734992ac183895a625b57812b6d93d8adee885a50f7d1e80991ec4d"
+    },
+    {
+      "stage": 49,
+      "clear": true,
+      "file": "events-snail-v3.webp",
+      "rect": [
+        516,
+        924,
+        504,
+        299
+      ],
+      "sha256": "dfbf267f97b4a2ff85d183747bd4296fcc7a22b97b3e89b23949f2c31eed1b9e"
+    },
+    {
+      "stage": 50,
+      "clear": false,
+      "file": "events-snail-v3.webp",
+      "rect": [
+        4,
+        1231,
+        504,
+        301
+      ],
+      "sha256": "064bbac3c691b8b817fc5895f08a155d6b00ceb9ddcf446ec151bed93a8ebe26"
+    },
+    {
+      "stage": 50,
+      "clear": true,
+      "file": "events-snail-v3.webp",
+      "rect": [
+        516,
+        1231,
+        504,
+        301
+      ],
+      "sha256": "10eba07efb671b411713699fb9855a050b8946341c3c90fa764d6ec143fe9f89"
+    }
+  ],
+  "portraits": [
+    {
+      "file": "heroes-ready-v3.webp",
+      "width": 1536,
+      "height": 1024,
+      "columns": 4,
+      "rows": 2
+    },
+    {
+      "file": "heroes-clear-v3.webp",
+      "width": 1536,
+      "height": 1024,
+      "columns": 4,
+      "rows": 2
+    }
+  ]
+}

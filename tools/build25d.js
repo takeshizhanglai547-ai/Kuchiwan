@@ -21,9 +21,9 @@ if (!files.length) { console.error('no sources'); process.exit(1); }
 
 let game = '', bad = 0;
 for (const f of files) {
-  const code = fs.readFileSync(path.join(srcDir, f), 'utf8').replace(/@@STORY_ASSET:([a-z0-9-]+\.png)@@/g, (_, name)=>{
+  const code = fs.readFileSync(path.join(srcDir, f), 'utf8').replace(/@@STORY_ASSET:([a-z0-9-]+\.(?:png|webp))@@/g, (_, name)=>{
     const bytes=fs.readFileSync(path.join(root,'inu25d/assets/story',name));
-    return 'data:image/png;base64,'+bytes.toString('base64');
+    return 'data:image/'+(name.endsWith('.webp')?'webp':'png')+';base64,'+bytes.toString('base64');
   });
   if (code.includes('</script')) { console.error(`${f}: contains "</script" — would break the inline script`); bad++; }
   try { new vm.Script(code, { filename: f }); }

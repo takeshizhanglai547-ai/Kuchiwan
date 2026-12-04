@@ -175,7 +175,7 @@ function build(shape,scale=1,height=1.55){
   if(e._frenzyForm){body.rotation.z+=Math.sin(age*.08)*.025;}
   mat.userData.uFlash.value=pain*.6;
  }
- return {root,height,radius:scale*.42,shape,update,
+ return {root,height,radius:scale*.42,shape,kit:{body,nodes,faceNodes},update,
   setAlpha(a){for(const m of [mat,faceMat]){m.transparent=a<1;m.opacity=a;}},
   dispose(){mat.dispose();faceMat.dispose();}};
 }

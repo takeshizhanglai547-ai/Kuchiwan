@@ -191,7 +191,9 @@ function render(){
  const strip=element('div',card);strip.className='comic-strip';
  const scene=element('figure',strip);scene.className='journey-plate comic-panel opening';
  const passage=G.storybook?.passage(stage,clear);
- scene.innerHTML=art?.environment(stage,clear?'clear':'intro',clear,true)||passage?.svg||'';
+ const painting=element('div',scene);painting.className='event-art';
+ painting.innerHTML=art?.environment(stage,clear?'clear':'intro',clear,true)||passage?.svg||'';
+ if(art?.frame)painting.style.setProperty('--event-ratio',art.frame(stage,clear).ratio);
  const location=element('p',scene,stop?.name||active.title);location.className='location';
  const synopsis=element('p',scene);synopsis.className='synopsis';
  const speech=element('figure',strip);speech.className='comic-panel hero-panel';
@@ -203,6 +205,12 @@ function render(){
  const after=element('figure',strip);after.className='comic-panel after-panel';
  const bridge=element('p',after);bridge.className='bridge';
  const afterArt=element('div',after);afterArt.className='after-art';afterArt.innerHTML=art?.vignette(hero,clear,stage)||'';
+ if(clear&&G.proverbs?.at(stage)){
+  const lesson=G.proverbs.at(stage),keepsake=element('section',after);keepsake.className='word-keepsake';
+  element('small',keepsake,'ボスからの ことばのおみやげ');
+  const term=element('p',keepsake);term.className='word-term';const ruby=element('ruby',term,lesson.term);element('rt',ruby,lesson.reading);
+  element('p',keepsake,lesson.meaning).className='word-meaning';
+ }
  const actions=element('footer',card);actions.className='actions';
  const cue=element('p',actions);cue.className='cue';cue.setAttribute('role','status');
  const pause=element('button',actions,'一時停止');pause.type='button';
@@ -238,8 +246,8 @@ CLEAR_POSE.kuro={aRz:1.7,wz:1.35,aLz:.5,lean:.10,nod:-.17};
 G.story={heroes:HEROES,bosses:BOSSES,history,
  get active(){return active;},get blocked(){return !!active;},get pending(){return queue.length;},get paused(){return paused;},get run(){return run;},
  beginStage(id,index,arena=false){reset();run++;hero=id;stage=index;if(arena)return;
-  const h=HEROES[hero],stop=G.stages?.[stage];if(!h)return;enqueue({kind:'intro',key:'intro:'+run,title:CHAPTERS[stage]?.[0]||stop?.name||h.name+'、出発！',lines:[CHAPTERS[stage]?.[1]||stop?.intro||h.cue,h.start[stage]||'仲間と一緒なら、きっと先へ行ける！'],cue:h.cue,hero:id,player:G.player});G.coop?.enqueueStories('intro',run,index,enqueue,HEROES);},
- clearStage(){const id=G.game?.heroId||hero,h=HEROES[id];if(!h)return false;const accepted=enqueue({kind:'clear',hero:id,player:G.player,key:'clear:'+run,title:(G.game?.stageName||'王国')+' · 旅の記録',lines:[(G.stages?.[stage+1]?.lap===2&&!G.stages[stage]?.lap?'王国への道が開いた。街道の先に、巨大な花が咲く蟲の世界が現れた。':CHAPTERS[stage]?.[2])||G.stages?.[stage]?.epilogue||h.win,h.clear[stage]||'ひと休みして、次の旅に備えよう。'],cue:h.win});G.coop?.enqueueStories('clear',run,stage,enqueue,HEROES);return accepted;},
+  const h=HEROES[hero],stop=G.stages?.[stage];if(!h)return;enqueue({kind:'intro',key:'intro:'+run,title:CHAPTERS[stage]?.[0]||stop?.name||h.name+'、出発！',lines:[G.chapterDialogues?.at(stage)?.start||CHAPTERS[stage]?.[1]||stop?.intro||h.cue,h.start[stage]||'仲間と一緒なら、きっと先へ行ける！'],cue:h.cue,hero:id,player:G.player});G.coop?.enqueueStories('intro',run,index,enqueue,HEROES);},
+ clearStage(){const id=G.game?.heroId||hero,h=HEROES[id];if(!h)return false;const accepted=enqueue({kind:'clear',hero:id,player:G.player,key:'clear:'+run,title:(G.game?.stageName||'王国')+' · 旅の記録',lines:[G.chapterDialogues?.at(stage)?.clear||(G.stages?.[stage+1]?.lap===2&&!G.stages[stage]?.lap?'王国への道が開いた。街道の先に、巨大な花が咲く蟲の世界が現れた。':CHAPTERS[stage]?.[2])||G.stages?.[stage]?.epilogue||h.win,h.clear[stage]||'ひと休みして、次の旅に備えよう。'],cue:h.win});G.coop?.enqueueStories('clear',run,stage,enqueue,HEROES);return accepted;},
  frenzyPhase(boss){return G.frenzy?.observe(boss)||false;},
  bossPhase(boss,phase){
   if(phase===2||!boss||boss.hp<=0||boss.dead||boss.transforming||boss.hp>=boss.maxHp*.5)return false;
