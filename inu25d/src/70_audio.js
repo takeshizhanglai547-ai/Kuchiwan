@@ -1,4 +1,4 @@
-// 70_audio.js — おと：BGM・効果音・声。WebAudio でその場で合成する（音声ファイルは使わない）。
+// 70_audio.js — おと：BGM・効果音・声。WebAudio。BGM は CC0 の実録音色、効果音はリアルタイム合成。
 //  ・BGM はデータ駆動。曲 = {bpm, key, mode, 区間(A/B…)ごとのコード・メロディ・伴奏型・ベース型・ドラム型}。
 //    先読みスケジューラ（25ms ごとに AudioContext 時刻で 0.16 秒先まで予約）で鳴らす。ループは継ぎ目なし。
 //  ・木琴・鉄琴・チェレスタ・ピチカート・ウクレレ・打楽器は、起動後のひまな時間に JS で波形を焼いておく
@@ -119,8 +119,33 @@ function genDrum(name, rnd){
   fadeEdges(b, 6, 64);
   return normalize(b, 0.9);
 }
+// Original, loopable orchestral section timbres. Multiple slightly detuned desks,
+// frequency-dependent bow/reed/bell spectra and slow vibrato are baked once;
+// each live voice costs only a BufferSource and a Gain, like the mallet bank.
+function genEnsemble(f,kind,dur,rnd){
+ const N=Math.round(SR*dur),out=new Float32Array(N),strings=kind==='strings'||kind==='cello',flute=kind==='concertFlute',horn=kind==='horn',desks=strings?3:2;
+ for(let desk=0;desk<desks;desk++){
+  const det=desks===3?[-.0028,0,.0031][desk]:[-.0012,.0014][desk],base=Math.round(f*(1+det)*dur)/dur,phase=desk*1.83;
+  const harmonics=flute?5:horn?12:16;
+  for(let h=1;h<=harmonics&&base*h<SR*.44;h++){
+   const freq=base*h,amp=flute?[1,.13,.045,.012,.006][h-1]:horn?Math.exp(-h*.22)*(1+.6*Math.exp(-Math.pow((freq-750)/490,2)))/Math.pow(h,.65):kind==='oboe'?(h%2?1:.37)*Math.exp(-h*.12)/Math.pow(h,.85):Math.exp(-h*.065)/Math.pow(h,.92)*(1+.40*Math.exp(-Math.pow((freq-1600)/900,2)));
+   const w=TAU_AUDIO*freq/SR,cw=Math.cos(w),sw=Math.sin(w);let sn=Math.sin(phase*h),cs=Math.cos(phase*h);
+   for(let i=0;i<N;i++){out[i]+=sn*amp/desks;const n=sn*cw+cs*sw;cs=cs*cw-sn*sw;sn=n;}
+  }
+ }
+ for(let i=0;i<N;i++)out[i]*=.98+.02*Math.sin(TAU_AUDIO*5*i/SR);
+ // The 1.2 second period and 5 Hz shimmer meet at their exact common boundary.
+ return normalize(out,kind==='cello'?.66:.57);
+}
+const TAU_AUDIO=Math.PI*2;
 // 焼く楽器（bases = 焼く音の MIDI。再生時は一番近いものを playbackRate でずらす）
 const SAMPLED = {
+  strings:{bases:[48,60,72,84],dur:1.2,gain:.72,ring:.22,ensemble:true},
+  cello:{bases:[36,48,60],dur:1.2,gain:.85,ring:.18,ensemble:true},
+  horn:{bases:[48,60,72],dur:1.2,gain:.73,ring:.22,ensemble:true},
+  oboe:{bases:[60,72,84],dur:1.2,gain:.58,ring:.13,ensemble:true},
+  concertFlute:{bases:[60,72,84],dur:1.2,gain:.70,ring:.13,ensemble:true},
+  harp:{bases:[48,60,72,84],dur:1.8,gain:.65,ring:.55,ks:[1.25,.42,.1]},
   marimba:{ bases:[55,67,79], dur:0.8, gain:0.95, ring:0.45, parts:[[1,1,0.3],[3.93,0.22,0.045],[9.2,0.05,0.012]], click:0.04 },
   xylo:   { bases:[67,79,91], dur:0.5, gain:0.7,  ring:0.3,  parts:[[1,1,0.15],[3,0.42,0.05],[6.1,0.12,0.02]], click:0.06 },
   glock:  { bases:[70,82,94], dur:1.4, gain:0.5,  ring:1.0,  parts:[[1,1,0.75],[2.76,0.32,0.22],[5.4,0.16,0.08],[8.93,0.06,0.035]], click:0.02 },
@@ -136,8 +161,12 @@ function bankJobs(){
   const rnd = mulberry(0xC0FFEE), part = { inst:{}, drum:{}, noise:null }, jobs = [];
   for(const name in SAMPLED){
     const d = SAMPLED[name]; part.inst[name] = [];
+    const recordings=G.orchestraSamples?.[name];
+    if(recordings){for(const row of recordings)jobs.push(()=>{const raw=atob(row.pcm),data=new Float32Array(raw.length/2);for(let i=0;i<data.length;i++){let n=raw.charCodeAt(i*2)|(raw.charCodeAt(i*2+1)<<8);if(n&32768)n-=65536;data[i]=n/32768;}part.inst[name].push({base:row.base,data,rate:row.rate,loopStart:row.loopStart,loopEnd:row.loopEnd,recorded:true});});continue;}
+
     for(const m of d.bases) jobs.push(()=>{
-      if(d.ks){ const k = genKS(mtof(m), d.dur, d.ks[0], d.ks[1], d.ks[2], rnd); part.inst[name].push({ base:k.base, data:k.data }); }
+      if(d.ensemble){part.inst[name].push({base:m,data:genEnsemble(mtof(m),name,d.dur,rnd)});}
+      else if(d.ks){ const k = genKS(mtof(m), d.dur, d.ks[0], d.ks[1], d.ks[2], rnd); part.inst[name].push({ base:k.base, data:k.data }); }
       else part.inst[name].push({ base:m, data: genMallet(mtof(m), d.dur, d.parts, d.click, rnd) });
     });
   }
@@ -168,7 +197,7 @@ function makeWaves(ctx){
   for(let n=1;n<=18;n++){ pulse.push(Math.abs(Math.sin(Math.PI*n*0.25))/n*Math.exp(-n/10)); sq.push(n%2 ? Math.exp(-n/8)/n : 0); }
   return { pulse:mk(pulse), sq:mk(sq), flute:mk([1,0.18,0.06,0.02]), bass:mk([0.9,0.5,0.3,0.16,0.08,0.04]) };
 }
-function toBuf(ctx, data){ const b = ctx.createBuffer(1, data.length, SR); b.getChannelData(0).set(data); return b; }
+function toBuf(ctx, data,rate=SR){ const b = ctx.createBuffer(1, data.length, rate); b.getChannelData(0).set(data); return b; }
 function makeEngine(ctx, opt){
   opt = opt || {};
   const B = buildBank();
@@ -201,10 +230,11 @@ function makeEngine(ctx, opt){
   // 効果音の定位（毎回パナーを作らず、5か所を共有）
   const pans = [];
   if(ctx.createStereoPanner){ for(const p of [-0.6,-0.3,0,0.3,0.6]){ if(p===0){ pans.push(sfxg); continue; } const n=ctx.createStereoPanner(); n.pan.value=p; n.connect(sfxg); pans.push(n); } }
+  const hallNodes=[];for(const [sec,gain,pan]of [[.047,.20,-.65],[.089,.16,.68],[.149,.13,-.35],[.211,.09,.43]]){const tap=ctx.createDelay(.5),level=ctx.createGain();tap.delayTime.value=sec;level.gain.value=gain;hp.connect(tap);tap.connect(level);if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;level.connect(p);p.connect(wet);hallNodes.push(p);}else level.connect(wet);hallNodes.push(tap,level);}
   E.master=master; E.lim=lim; E.music=music; E.sfx=sfxg; E.pans=pans; E.room={ in:rin, dl, fb, wet };
   E.waves = makeWaves(ctx);
   E.bufs = { inst:{}, drum:{}, noise: toBuf(ctx, B.noise) };
-  for(const k in B.inst) E.bufs.inst[k] = B.inst[k].map((s)=> ({ base:s.base, buf: toBuf(ctx, s.data) }));
+  for(const k in B.inst) E.bufs.inst[k] = B.inst[k].map((s)=> ({base:s.base,buf:toBuf(ctx,s.data,s.rate||SR),recorded:s.recorded,loopStart:s.loopStart,loopEnd:s.loopEnd}));
   for(const k in B.drum) E.bufs.drum[k] = toBuf(ctx, B.drum[k]);
   return E;
 }
@@ -231,14 +261,15 @@ function playSample(E, dest, inst, m, t, dur, v, sfx){
   s.buffer = b.buf;
   const rate = Math.pow(2, (m-b.base)/12); s.playbackRate.value = rate;
   const natural = b.buf.duration/rate;
-  const len = Math.min(natural, Math.max(0.05, dur) + def.ring);
+  const len = def.ensemble?Math.max(.07,dur)+def.ring:Math.min(natural, Math.max(0.05, dur) + def.ring);
   const vv = v*def.gain;
-  g.gain.setValueAtTime(vv, t);
-  if(len < natural-0.02) g.gain.setTargetAtTime(0, t+len-0.05, 0.018);
+  if(def.ensemble){s.loop=true;if(b.recorded){s.loopStart=b.loopStart;s.loopEnd=b.loopEnd;}g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vv*(inst==='horn'?.76:.82),t+Math.min(.085,dur*.25));g.gain.linearRampToValueAtTime(vv,t+Math.max(.09,dur*.65));g.gain.setTargetAtTime(0,t+Math.max(.07,dur*.92),def.ring*.23);}
+  else g.gain.setValueAtTime(vv, t);
+  if(!def.ensemble&&len < natural-0.02) g.gain.setTargetAtTime(0, t+len-0.05, 0.018);
   s.connect(g); g.connect(dest);
   s.start(t);
   // バッファの自然な終わりと同じ時刻に stop すると Chrome は ended を2回出す（実測）。短くするときだけ止める
-  if(len+0.06 < natural-0.01) s.stop(t+len+0.06);
+  if(def.ensemble||len+0.06 < natural-0.01) s.stop(t+len+0.06);
   track(E, s, [g], sfx, inst);
 }
 const KIT = { k:0.95, s:0.5, c:0.45, sn:0.42, h:0.2, oh:0.22, sh:0.17, wb:0.32, cb:0.16, tb:0.18, sl:0.26, tk:0.85, tm:0.5, cr:0.24 };
@@ -386,9 +417,9 @@ const DRUMS = {
   final2:{ k:'X..x..X.X..x..X.', s:'....X.......X..o', h:'xoxoxoxoxoxoxoxo', tk:'X.......X..x....', c:'....x.......x...', fill:{ s:'....X..oXoXoXXXX', tm:'X.x.X.x.X.x.....' } },
   ending:{ k:'X.......x.x.....', sn:'....x.......x...', sh:'o.o.o.o.o.o.o.o.', fill:{ sn:'....x.......x.x.' } },
 };
-const CHANS = ['lead','m2','chord','bass','drum','fx'];
-const MIXDEF = { lead:0.34, m2:0.2, chord:0.24, bass:0.42, drum:0.5, fx:0.3 };
-const SENDDEF = { lead:0.18, m2:0.3, chord:0.12, bass:0, drum:0.04, fx:0.35 };
+const CHANS = ['lead','m2','chord','bass','drum','fx','strings','horns','winds'];
+const MIXDEF = { strings:.16,horns:.13,winds:.12,lead:0.34, m2:0.2, chord:0.24, bass:0.42, drum:0.5, fx:0.3 };
+const SENDDEF = { strings:.42,horns:.40,winds:.36,lead:0.18, m2:0.3, chord:0.12, bass:0, drum:0.04, fx:0.35 };
 
 // =====================================================================================
 //  曲データ（すべて長調／リディア／ミクソリディア。明るく、区間 A・B で飽きさせない）
@@ -807,6 +838,26 @@ stagePalettes.forEach(([lead,answer,comp,bass,drum],i)=>{
 for(const [name,bpm]of [['final',168],['final2',178],['final3',190]]){
  SONGS[name].bpm=bpm;const b=battleArrangement(SONGS[name],6,true);b.bpm=bpm+24;b.order=['B2','A2','B','A'].filter(n=>b.sec[n]);SONGS[name+'_phase2']=b;
 }
+// Orchestral revision: preserve all 51 original local themes while giving each
+// a chamber opening, a woodwind answer, an intimate bridge and a full return.
+// Instrument assignments below affect the actual scheduled notes, not metadata.
+for(const [name,S]of Object.entries(SONGS)){
+ const stageNumber=+(name.match(/(?:stage|boss)(\d+)/)?.[1]||0),battle=/boss|final/.test(name),rage=/phase[23]/.test(name),war=stageNumber>=22&&stageNumber<=32;
+ S.orchestra={battle,rage,war,stage:stageNumber};S.leadLP=5600;S.room={beats:.27,fb:.36,wet:.45};
+ S.mix={...MIXDEF,lead:.30,m2:.14,chord:.14,bass:.28,drum:battle?.27:.17,fx:.12,strings:battle?.19:.17,horns:battle?.18:.10,winds:.13};
+ S.send={...SENDDEF,lead:.36,m2:.40,chord:.28,bass:.10,drum:.14};
+ const original=cloneScore(S);let section=0;
+ for(const name of Object.keys(S.sec)){
+  const q={...resolveSec(original,name)},bridge=name==='C',full=name.includes('2')||rage;
+  q.lead=bridge?'oboe':battle?(full?'horn':'strings'):section%2?'concertFlute':'strings';
+  q.m2=(bridge?'fill:':full?'third:':'fill:')+(war?'koto':bridge?'harp':section%2?'strings':'concertFlute');
+  q.comp=S.spb===3?'jig:harp':war?'pizz8:koto':full?'pizz8:pizz':'arp8:harp';
+  q.glInst='harp';q.orchestraLevel=bridge?.58:full?1:section===0?.72:.84;
+  q.bass=S.spb===3?'jig':battle?'drive':'slow';
+  if(!battle&&S.spb!==3&&typeof q.drum==='string'&&!war)q.drum=section%2?'snow':'night';
+  S.sec[name]=q;section++;
+ }
+}
 function bossTrack(stageIndex,bossType,form,rage){
  const candidate=(stageIndex|0)+1,n=SONGS['boss'+candidate]?candidate:clamp(candidate,1,9),base=bossType==='emperor'?(form>=3?'final3':form===2?'final2':'final'):'boss'+n;
  if(form>=2&&G.foes?.types?.[bossType]?.thirdPhase&&SONGS['boss'+n+'_phase3'])return 'boss'+n+'_phase3';
@@ -947,8 +998,20 @@ function compileSong(name){
             const nr = rootM(nx), pcBelow = ((((S.key + nx.root - 2) - S.key)%12)+12)%12;
             m = MODES[S.mode].indexOf(pcBelow)>=0 ? nr-2 : nr-1;
           }
-          push(base+st, { c:'bass', i:'bass', m, d, v: j===0 ? 0.95 : 0.8 });
+          push(base+st, { c:'bass', i:S.orchestra?'cello':'bass', m, d, v: j===0 ? 0.95 : 0.8 });
         }
+      }
+    }
+    // Sustained voice-leading and spaced horn calls sit behind the active line.
+    // Three economical desks, never a repeated block chord on every eighth note.
+    if(S.orchestra){
+      const O=S.orchestra,level=sec.orchestraLevel||.8;let previous=[55,60,64];
+      for(let b=0;b<bars;b++){
+       const st=b*SB,ch=chordAt[st],raw=voicing(S,ch,50),vo=raw.slice(0,3).map((m,i)=>{while(m-previous[i]>6)m-=12;while(previous[i]-m>6)m+=12;return clamp(m,45,76);});previous=vo;
+       vo.forEach((m,i)=>push(base+st,{c:'strings',i:i===0?'cello':'strings',m,d:SB*.96,v:level*(i===0?.63:.50),o:i*.013}));
+       if(b%2===1||O.rage){const r=raw[0]+12;push(base+st+spb,{c:'horns',i:'horn',m:[r,r+7],d:spb*(O.battle?1.8:1.1),v:level*(O.battle?.60:.39)});}
+       if(b%4===2){const t=raw[1]+12;push(base+st+spb*2,{c:'winds',i:'concertFlute',m:t,d:spb*1.9,v:level*.45});}
+       if(b===bars-1)for(let k=0;k<4;k++)push(base+st+SB-spb+k,{c:'fx',i:'harp',m:raw[k%raw.length]+12*(k>2?1:0),d:spb,v:.34+level*.1});
       }
     }
     // ---- ドラム（区間の最終小節はフィル）
@@ -1005,7 +1068,7 @@ function makePlayer(E, name, t0, fade){
   const ch = {}, dest = {};
   for(const k of CHANS){
     const g = c.createGain(); g.gain.value = (S.mix && S.mix[k]!=null) ? S.mix[k] : MIXDEF[k]; nodes.push(g);
-    const pan = S.pan && S.pan[k]!=null ? S.pan[k] : ({ m2:0.3, chord:-0.25, fx:0.2 })[k] || 0;
+    const pan = S.pan && S.pan[k]!=null ? S.pan[k] : ({m2:.28,chord:-.23,fx:.2,strings:-.32,horns:.24,winds:.4})[k] || 0;
     if(pan && c.createStereoPanner){ const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(out); nodes.push(p); } else g.connect(out);
     const send = S.send && S.send[k]!=null ? S.send[k] : SENDDEF[k];
     if(send > 0){ const sg = c.createGain(); sg.gain.value = send; g.connect(sg); sg.connect(sendG); nodes.push(sg); }
@@ -1610,12 +1673,14 @@ G.audio = {
   get volume(){ return volume; }, set volume(v){ setVolume(v); },
   get current(){ return current; },
   get ready(){ return running(); },
+  get recordedBank(){return !!G.orchestraSamples;},
   tracks: Object.keys(SONGS),
   sfxNames: Object.keys(SFX).concat(['charge']),
   renderOffline, renderSfxOffline, stats,
   debug: {
     compile: (n)=>{ const s = compileSong(n); return s ? { name:n, bars:s.bars, steps:s.L, loopSec:+(s.L*s.stepDur).toFixed(2), warn:s.warn } : null; },
     score: (n)=>{const s=compileSong(n);return s?JSON.parse(JSON.stringify({name:n,bpm:s.S.bpm,key:s.S.key,mode:s.S.mode,stepDur:s.stepDur,steps:s.steps,warn:s.warn})):null;},
+    orchestra:()=>({instruments:Object.keys(SAMPLED).filter(k=>SAMPLED[k].ensemble||k==='harp'),maxVoices:MAX_MUSIC_VOICES}),
     renderVoice: (heroId, kind)=> renderSfxOffline(kind, { voice:heroId }),
     buildBank: ()=>{ buildBank(); return +bankMs.toFixed(1); },
     bankProfile: ()=>{ const W = bankJobs(), out = []; for(const j of W.jobs){ const t = nowMs(); j(); out.push(+(nowMs()-t).toFixed(1)); } return out; },

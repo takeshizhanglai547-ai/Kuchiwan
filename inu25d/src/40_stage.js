@@ -1712,7 +1712,8 @@ function buildEnv(i){
   buildSky(th);
   buildGround(def, th);
   const c = makeCtx(def, 1234 + def.no*97);
-  if(th.journey)G.journeyScenery.build(c,prims(),KIT);
+  if(G.sceneryCraft)G.sceneryCraft.build(c,prims(),KIT);
+  else if(th.journey)G.journeyScenery.build(c,prims(),KIT);
   else{
     SCENERY[th.scenery](c);
     arenaDecor(c,def);
@@ -1934,6 +1935,7 @@ function frameEnv(dt){
 
 // ================================================================ public API
 G.stage = {
+  paintGround(which='belt'){const d=G.stages[this.index]||G.stages[0];return paintTex(d.theme.ground,which,512,384,(which==='belt'?101:201)+d.no,which!=='belt');},
   info:null, index:-1, done:false,
   env, st, THEMES,
   init(){ bindBus(); },
