@@ -12,6 +12,7 @@ all.push('scenery_craft_cpu','orchestra_cpu','scenery_music_mutations');
 all.push('hero_reaction_cpu','puppy_rescue_cpu','companion_rest_cpu','blade_sound_cpu','hero_feedback_mutations');
 all.push('mecha_campaign_cpu','champion_combat_cpu','champion_integration_cpu','champion_mutations');
 all.push('steppe_commands_cpu','steppe_integration_cpu','steppe_mutations');
+all.push('boss_performance_cpu','crossings_cpu','crossings_integration_cpu','boss_crossings_mutations');
 all.push('layered_routes_cpu','mystic_foes_cpu','residual_visuals_cpu','layers_mutations');
 if(!fs.existsSync(path.join(root,'evidence/commands-20261024/coverage-source.json'))){const inventory=spawnSync(process.execPath,[path.join(root,'tools/resume25d-inventory.cjs')],{stdio:'inherit'});if(inventory.status!==0)process.exit(1);}
 const requested=process.argv.slice(2),suites=requested.length?requested:all;

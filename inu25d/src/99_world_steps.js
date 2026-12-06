@@ -1,5 +1,5 @@
 // Two/three-tier routes: solid ledges, one-way canopy decks, bridges and lifts.
-// The lower lane is always safe; falling costs no life and there are no pits.
+// Crossings can replace a ground section with a nonfatal gorge and upper bridge.
 (function(){'use strict';const G=window.G,T=window.THREE,PI=Math.PI,base=G.terrain,profiles=base.profiles,owned=[],traps=[];let current=null,root=null,age=0,meshMat=null;const hurts=new WeakMap();
 const colors={1:['#b6ca8d','#d8c7a7','#a98b70'],2:['#91ba99','#edb9ce','#8f9a6e'],3:['#a9bed4','#7485ad','#d6e5df'],4:['#9bc8bd','#dfd8c0','#7eabae'],5:['#c7c99e','#9a7c73','#e1cda9'],6:['#8cabb1','#647585','#d9b48e'],7:['#dfccaa','#a3c4af','#ab927d'],8:['#b5c29d','#c4a4be','#dcd3b6']};
 const types=['terraces','canopy','bridges','ruins','lift','garden'];
@@ -16,12 +16,13 @@ for(const r of profiles){const gaps=[...r.hills],platforms=[],features=[];r.lega
  const lap=r.lap,mage=G.mysticFoes?.forLap?.(lap);if(mage&&d.waves.length>1){d.waves[1].foes.push([mage.mage,1]);if(d.waves[2])d.waves[2].foes.push([mage.summoner,1]);}
 }
 function inside(p,x,z,pad=0){return !p.off&&Math.abs(x-p.x)<p.w/2+pad&&Math.abs(z-p.z)<p.d/2+pad;}
-function floorAt(x,z,y=Infinity){let floor=base.heightAt(x,z);if(current)for(const p of current.platforms)if(inside(p,x,z)&&p.y<=y+.035)floor=Math.max(floor,p.y);return floor;}
+function groundAt(x,z){return G.crossings?.groundAt(x,z,base.heightAt(x,z))??base.heightAt(x,z);}
+function floorAt(x,z,y=Infinity){let floor=groundAt(x,z);if(current)for(const p of current.platforms)if(inside(p,x,z)&&p.y<=y+.035)floor=Math.max(floor,p.y);return floor;}
 function block(e,old){if(!current||e.dead)return;const radius=Math.min(.28,e.radius||.28);for(const p of current.platforms){if(!p.solid||p.off||old.y>=p.y-.10||!inside(p,e.x,e.z,radius)||inside(p,old.x,old.z,radius))continue;
  if(Math.abs(old.x-p.x)>=p.w/2+radius){e.x=old.x;e.vx=0;}else{e.z=old.z;e.vz=0;}}
 }
 function native(p,ctx,old){if(!current||ctx.referenceMovement)return;const r=ctx.ref.player,was=old.onGround&&Math.abs(r.z)<.2,e={x:r.x/60,z:p.z,y:ctx.floor+r.z/60,radius:p.radius,dead:p.dead};block(e,old);r.x=e.x*60;p.z=e.z;
- const supporting=current.platforms.find(q=>q.id===p.supportSurface&&inside(q,e.x,e.z));let floor=base.heightAt(e.x,e.z),landing=null,worldY=ctx.floor+r.z/60;
+ const supporting=current.platforms.find(q=>q.id===p.supportSurface&&inside(q,e.x,e.z));let floor=groundAt(e.x,e.z),landing=null,worldY=ctx.floor+r.z/60;
  const descending=r.vz<=0&&worldY<=old.y+.1;
  for(const q of current.platforms)if(inside(q,e.x,e.z)&&q.y>=floor){if(was&&supporting===q){floor=q.y;landing=q;}else if(descending&&old.y>=q.y-.035&&worldY<=q.y+.045){floor=q.y;landing=q;}}
  const carry=was&&supporting&&landing===supporting;
@@ -55,7 +56,7 @@ function trapArt(h){const b=G.look.builder(),g=G.look.geo,c=colors[current.lap],
  if(h.kind==='steam'||h.kind==='spores'||h.kind==='gust'){h.puffs=[];for(let i=0;i<3;i++){const puff=addMesh(new T.TorusGeometry(.22,.045,6,18),movingMat,group);puff.rotation.x=PI/2;h.puffs.push(puff);}}
 }
 function clear(){root?.removeFromParent();for(const o of new Set(owned))o.dispose?.();owned.length=0;traps.length=0;root=current=null;meshMat=null;for(const e of G.world.ents){e.supportSurface=null;if(e._publishedCtx){e._publishedCtx.surfaceFloor=null;e._publishedCtx.surfaceAdjusted=false;}}}
-function load(){clear();if(!base.active)return;current=base.current;root=new T.Group();root.name='multi-tier-adventure';G.scene.add(root);meshMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});owned.push(meshMat);for(const p of current.platforms){p.y=p.baseY;p.off=false;platformArt(p);}for(const h of current.features){trapArt(h);traps.push(h);}}
+function load(){clear();if(!base.active)return;current=base.current;root=new T.Group();root.name='multi-tier-adventure';G.scene.add(root);meshMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});owned.push(meshMat);for(const p of current.platforms){p.y=p.baseY;p.off=false;if(!p.crossing)platformArt(p);}for(const h of current.features){trapArt(h);traps.push(h);}}
 function actors(){return [...(G.coop?.enabled?G.coop.players:[G.player]),...(G.companions?.ents||[])].filter(p=>p&&!p.dead&&!p.removed);}
 function touch(h,p,damage){let table=hurts.get(p);if(!table){table=new Map();hurts.set(p,table);}if((table.get(h.id)||0)>age||p.inv>0)return;const accepted=G.combat.damage(p,damage,{terrain:true,unblockable:true,power:1,kind:h.kind==='steam'?'fire':'blunt',dir:p.x>=h.x?1:-1});if(accepted){table.set(h.id,age+100);p.inv=Math.max(p.inv,65);const r=G.published.native(p)?.player;if(r)r.invuln=Math.max(r.invuln,65);}}
 function tick(){if(!current||G.paused||G.hitStop>0||G.story?.blocked||G.game.cutinT>0||G.scenes.play?.cleared)return;age++;
