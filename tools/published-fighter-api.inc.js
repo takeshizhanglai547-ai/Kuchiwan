@@ -4,7 +4,7 @@ const _pubDamage=damageEnemy, _pubUlt=beginUlt, _pubSteal=bossSteal, _pubSourceT
 let _pubGrabDepth=0;
 let _pubBossRangedHit=false,_pubAnyRangedHit=false,_pubOtherDamage=false;
 function _pubOrigin(){return {hero:player.kind,state:player.state,move:player.atk?.type,air:player.z>30,
- down:!!(player.jMkDown||player.jFire||player.jDown||player.atk?.air&&K.down)};}
+ down:!!player.atk?.def.gwDownward||!!(player.jMkDown||player.jFire||player.jDown||player.atk?.air&&K.down)};}
 const _pubSpawn=spawnProj;
 spawnProj=function(...args){const result=_pubSpawn(...args),q=projectiles[projectiles.length-1];
  if(q?.owner==='player')q._pubOrigin=_pubActiveProjectile?._pubOrigin||_pubActiveHazard?._pubOrigin||_pubOrigin();return result;};
@@ -47,6 +47,9 @@ function _pubObserve(id,fn){return function(...args){const prior=new Set(project
   try{const result=fn.apply(this,args);_pubDisplay={id,at:gf,serial:++_pubDisplaySerial,target:args[0]||null};return result;}
   finally{for(const pr of projectiles)if(!prior.has(pr))pr._pubGrab=true;_pubGrabDepth--;_pubHooks.grabEnd?.(id);}};}
 /*@@DISPLAY_WRAPPERS@@*/
+function _pubRangedDamage(e,dmg,kb,knock,origin){const old=_pubActiveProjectile;_pubActiveProjectile={_pubOrigin:origin,owner:'player'};try{return damageEnemy(e,dmg,kb,knock);}finally{_pubActiveProjectile=old;}}
+function _pubCommandBounds(){return player.kind==='genghis'&&_pubHooks.commandBounds?.()||[camX+30,Math.min(WORLD_END-30,camX+W-30)];}
+function _pubCustomProjectile(pr){if(!pr.gwKind)return null;const [left,right]=_pubCommandBounds();return G.horseArcher?.projectile(pr,{p:player,actor:_pubHooks.actor?.(),enemies,damage:damageEnemy,left,right,floor:q=>_pubHooks.projectileFloor?.(q)??0,laneClamp:y=>_pubHooks.laneClamp?.(y)??y,clock:gf});}
 G.kuroCombat?.install({ATK,WEAPONS,WEAPON_COMBO,SPECIAL_BASE,SPECIAL_UP,AIR_SPECIAL,WEAPON_SPECIAL,AIR_ULT});
 G.horseArcher?.install({ATK,WEAPONS,WEAPON_COMBO,SPECIAL_BASE,SPECIAL_UP,AIR_SPECIAL,WEAPON_SPECIAL,AIR_ULT});
 return {
@@ -84,10 +87,11 @@ return {
   step(){gf++;const before={state:player.state,id:player.atk?.type,dim:player.dim},previousProjectiles=new Set(projectiles),previousHazards=new Set(hazards),grabbing=player.state==='grab'||!!player.grabEnemy;
     const stopBefore=hitStop,slowBefore=slowmo,strBefore=slowStr,maxBefore=slowMax,hpBefore=player.hp;
     _pubBossRangedHit=_pubAnyRangedHit=_pubOtherDamage=false;
-    const custom={p:player,actor:_pubHooks.actor?.(),enemies,damage:damageEnemy,launch:launchEnemy,left:camX+30,right:Math.min(WORLD_END-30,camX+W-30),keys:K,pressed,clock:gf,weapon:WEAPONS[player.weapon],attack:beginAttack,shoot:spawnProj,hooks:_pubHooks,rotation:rotationReady,walk:mx=>_pubHooks.walkX?.(player,mx,1,1)??mx*7.4,lane:air=>_pubHooks.laneMove?.(player,air)};
+    const [commandLeft,commandRight]=_pubCommandBounds();
+    const custom={p:player,actor:_pubHooks.actor?.(),enemies,damage:damageEnemy,launch:launchEnemy,left:commandLeft,right:commandRight,keys:K,pressed,clock:gf,weapon:WEAPONS[player.weapon],attack:beginAttack,shoot:(...args)=>{spawnProj(...args);return projectiles[projectiles.length-1];},projectiles,hooks:_pubHooks,rotation:rotationReady,consume:consumeCmd,cost:air=>ultCost(player,air),command:()=>dpReady(player.facing)?'dp':hadokenReady(player.facing)?'hadou':downUpReady()?'du':stingerReady(player.facing)?'dash':null,ult:(id,cost)=>{beginUlt(player,ATK[id].name);beginAttack(id);player.dim-=cost;player.invuln=Math.max(player.invuln,24);},ranged:_pubRangedDamage,walk:mx=>_pubHooks.walkX?.(player,mx,1,1)??mx*7.4,lane:air=>_pubHooks.laneMove?.(player,air)};
     const handled=G.kuroCombat?.step(custom)||G.horseArcher?.step(custom);
     if(!handled)updatePlayer();G.horseArcher?.after(custom);saveInput(player.in);_pubReactions();
-    for(const pr of projectiles)if(!previousProjectiles.has(pr)){if(grabbing)pr._pubGrab=true;_pubHooks.projectile?.(pr);}
+    for(const pr of projectiles)if(!previousProjectiles.has(pr)){if(grabbing&&!pr.gwScheduled)pr._pubGrab=true;_pubHooks.projectile?.(pr);}
     try{updateProjectiles();}finally{_pubActiveProjectile=null;}
     for(const h of hazards)if(!previousHazards.has(h)&&!h._pubOrigin)h._pubOrigin=_pubOrigin();
     try{updateHazards();}finally{_pubActiveHazard=null;}updateCombo();

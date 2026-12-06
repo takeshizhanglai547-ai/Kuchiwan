@@ -13,7 +13,7 @@ for(const [from,to] of [
  ['p.x+=mx*SPEED*slow*gmul*(p.spdMul||1);', 'p.x+=_pubHooks.walkX?_pubHooks.walkX(p,mx,slow,gmul):mx*SPEED*slow*gmul*(p.spdMul||1); _pubHooks.laneMove?.(p,false);'],
  ['p.x+=mx*SPEED*(p.jDown?0.3:1.0);', 'p.x+=_pubHooks.airX?_pubHooks.airX(p,mx):mx*SPEED*(p.jDown?0.3:1.0); _pubHooks.laneMove?.(p,true);'],
  ['pr.y=clamp(pr.y+pr.vy,GROUND_TOP-4,GROUND_BOT+4);', 'pr.y=_pubHooks.laneClamp?.(pr.y+pr.vy)??clamp(pr.y+pr.vy,GROUND_TOP-4,GROUND_BOT+4);'],
- ['for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i];', 'for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i]; _pubActiveProjectile=pr;'],
+ ['for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i];', 'for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i]; _pubActiveProjectile=pr; const custom=_pubCustomProjectile(pr);if(custom==="remove"){projectiles.splice(i,1);continue;}if(custom==="skip")continue;'],
  ['function projVsPlayer(pr,p){', 'function projVsPlayer(pr,p,worldHit=false){'],
  ['if(pr.explode && pr.zz<=2){ ring(pr.x,LANE,pr.color);', 'if(pr.explode && pr.zz<=2){ _pubHooks.explosion?.(pr.x,pr.glKind?LANE:pr.y,pr.blastR||90,pr.color,pr); ring(pr.x,LANE,pr.color);'],
  ['if(!near||overIt) return null;', 'if(!worldHit&&(!near||overIt)) return null;'],

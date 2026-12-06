@@ -68,6 +68,8 @@ function fixture(){
  const before=target.hp;let slam=0;G.bus.on('kuroWallSlam',()=>slam++);
  motion('hadou');key('KeyJ');step();key('KeyJ',false);
  step(26);assert(n.player._kuroCarry,'the sword lifts the enemy');
+ // The initial impale owns a native hit-stop; raw scene ticks are not attack ticks.
+ for(let i=0;i<24&&target.y<=0;i++)step();
  assert(target.grabbedBy>0&&target.y>0);
  const liftX=target.x;step(120);
  assert.equal(slam,1);assert(target.x>liftX+1);

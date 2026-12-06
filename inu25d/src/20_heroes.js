@@ -278,8 +278,17 @@ const DESIGN = {
       for(const z of [-.19,.19]){b.add(g.sphere(.1,12,8),'#fff0d0',[0,.28,z],null,[1.35,.5,.85]);b.add(g.rbox(.07,.10,.08,.014,2),'#b79573',[-.13,.08,z]);}
       b.add(g.cylinder(.085,.08,.31,12),'#866048',[-.23,.17,-.17],[.1,0,-.28]);for(let i=0;i<4;i++){b.add(g.cylinder(.008,.008,.46,6),'#d8b789',[-.28+i*.035,.34,-.18],[.1,0,-.28]);b.add(g.rbox(.018,.07,.035,.006,1),'#e2d4b4',[-.32+i*.035,.54,-.18],[.1,0,-.28]);}
       earsOf(D,'flop','#bd956d','#e0b4a0');tailOf(D,'fluff','#bc956d','#e9cca2');capeOf(D,'#a45f64',.37,.28,'#734c54');
-      h.add(g.sphere(.32,18,12),'#639c9c',[-.05,.54,0],null,[1,.50,1]);h.add(g.torus(.29,.039,8,24),'#e6d4ae',[-.04,.49,0],[Math.PI/2,0,0],[1,1,.85]);
-      h.add(g.cone(.22,.29,14),'#7cb3aa',[-.05,.72,0]);h.add(g.sphere(.06,12,8),'#e7c578',[-.05,.88,0]);for(let i=0;i<4;i++)h.add(g.sphere(.028,8,6),'#bd7976',[-.09-i*.025,.86-i*.045,.015],null,[1,1.2,1]);
+      h.add(g.sphere(.245,18,12),'#639c9c',[-.12,.56,0],null,[1,.40,1]);h.add(g.torus(.23,.030,8,24),'#e6d4ae',[-.12,.53,0],[Math.PI/2,0,0],[1,1,.85]);
+      h.add(g.cone(.165,.22,14),'#7cb3aa',[-.12,.70,0]);h.add(g.sphere(.06,12,8),'#e7c578',[-.12,.83,0]);for(let i=0;i<4;i++)h.add(g.sphere(.028,8,6),'#bd7976',[-.09-i*.025,.86-i*.045,.015],null,[1,1.2,1]);
+      // A shaved-looking crown framed by a rear queue and two woven plaits.
+      // The dark braid remains readable beside the soft tan dog ears.
+      h.add(g.sphere(.27,16,10),'#493730',[-.16,.40,0],null,[.70,.23,1.05]);
+      for(const side of [-1,1]){
+        for(let i=0;i<8;i++){const y=.29-i*.068,z=side*(.26+Math.sin(i*.55)*.016),x=-.18-(i*.011);h.add(g.sphere(.041,9,7),i%2?'#4d392f':'#654839',[x+(i%2?.019:-.019),y,z],null,[.78,1.18,.79]);}
+        h.add(g.torus(.037,.011,6,12),'#dfb869',[-.26,-.17,side*.26],[Math.PI/2,0,0]);h.add(g.rbox(.05,.10,.04,.012,2),'#b45c64',[-.27,-.24,side*.26],[0,0,side*.18]);
+      }
+      for(let i=0;i<9;i++)h.add(g.sphere(.046,10,7),i%2?'#4d392f':'#654839',[-.31-i*.017,.27-i*.063,(i%2?.016:-.016)],null,[.85,1.1,.85]);
+      h.add(g.torus(.04,.012,6,12),'#e0bd79',[-.445,-.25,0],[Math.PI/2,0,0]);
       const points=[[.08,-.18,0],[-.08,.02,0],[-.14,.25,0],[-.08,.50,0],[.08,.72,0]].map(p=>new THREE.Vector3(...p)),curve=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),28,.025,8,false);w.add(curve,'#a3744f');curve.dispose();
       w.add(g.cylinder(.007,.007,.90,6),'#f6e5b9',[.08,.27,0]);w.add(g.capsule(.036,.13,3,10),'#d6b574',[-.13,.25,0]);for(const y of [-.14,.67])w.add(g.torus(.029,.008,6,12),'#e7d093',[.05,y,0],[Math.PI/2,0,0]);D.a.tip=[.08,.72,0];D.a.wbase=[.08,-.18,0];
     }},

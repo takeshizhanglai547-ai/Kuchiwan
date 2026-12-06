@@ -4005,7 +4005,7 @@ function fireGroundUlt(p, cost){
   const SH=p.kind==='shima', NK=p.kind==='nuko', GD=p.kind==='guard8',
         WA=p.kind==='watch', WD=p.kind==='wanden', MK=p.kind==='mack';
   // 武器を拾っている間は、その得物の奥義になる
-  if(p.kind==='genghis'){beginUlt(p,ATK.gwUlt.name);beginAttack('gwUlt');p.dim-=cost;p.invuln=Math.max(p.invuln,18);return;}
+  if(p.kind==='genghis'){const id=G.horseArcher.ultimate(p);beginUlt(p,ATK[id].name);beginAttack(id);p.dim-=cost;p.invuln=Math.max(p.invuln,18);return;}
   if(p.kind==='kuro'){const id=WEAPON_SPECIAL[p.weapon]?.ult||'kuroUlt';beginUlt(p,ATK[id].name);beginAttack(id);p.dim-=cost;p.invuln=Math.max(p.invuln,ATK[id].dur+12);return;}
   const wu=weaponSpecialFor(p,'ult');
   if(wu){ beginUlt(p, ATK[wu].name); beginAttack(wu); p.dim-=cost;
@@ -7566,7 +7566,7 @@ function updatePlayer(){
     if(p.z<=0 && dpReady(p.facing)){ beginAttack(specialFor(p,'dp')); consumeCmd(); p.atkHeld=true; return; }        // 昇竜コマンド（Lv10で上位技へ）
     if(p.z<=0 && hadokenReady(p.facing)){ beginAttack(specialFor(p,'hadou')); consumeCmd(); p.atkHeld=true; return; } // 波動コマンド（Lv10で上位技へ）
     if(p.z<=0 && downUpReady()){ beginAttack(specialFor(p,'du')); consumeCmd(); p.atkHeld=true; return; }             // ↓↑コマンド（Lv5で別技へ）
-    if(K.down && p.z<=0){ if(p.kind==='genghis'){beginAttack('gwLow');p.atkHeld=true;return;} if(p.kind==='kuro'){beginAttack('kuroLow');p.atkHeld=true;return;} const dw=specialUpgraded(p,'down');
+    if(K.down && p.z<=0){ if(p.kind==='genghis'){beginAttack('gwSlide');p.atkHeld=true;return;} if(p.kind==='kuro'){beginAttack('kuroLow');p.atkHeld=true;return;} const dw=specialUpgraded(p,'down');
       if(dw){ beginAttack(dw); p.atkHeld=true; return; }                                   // 下攻撃の上位技
       if(SH){ beginAttack('sdropkick'); p.atkHeld=true; return; }
       if(NK){ beginAttack('ngnd'); p.atkHeld=true; return; }                              // ヌコ下：時間差爆発
@@ -7576,7 +7576,7 @@ function updatePlayer(){
       if(MK){ beginAttack(specialFor(p,'down')); p.atkHeld=true; return; }                // マック下：火炎放射器（押しっぱなしで吹き続ける）
       beginSlide(); return; }                                                              // ドロップキック / スライディング
     if(K.up){ beginAttack(specialFor(p,'up')); }  // 抜刀切り上げ / 旋風脚 / サイクロン / ハンマー振り上げ / 煙玉 / 昇竜拳（Lv3で上位技へ）
-    else if(stingerReady(p.facing)){ if(p.kind==='genghis'){beginAttack('gwRetreat');consumeCmd();p.atkHeld=true;return;} if(p.kind==='kuro'){beginAttack('kuroRush');consumeCmd();p.atkHeld=true;return;} const da=specialUpgraded(p,'dash');
+    else if(stingerReady(p.facing)){ if(p.kind==='genghis'){beginAttack('gwRush');consumeCmd();p.atkHeld=true;return;} if(p.kind==='kuro'){beginAttack('kuroRush');consumeCmd();p.atkHeld=true;return;} const da=specialUpgraded(p,'dash');
       if(da){ beginAttack(da); if(ATK[da].respin) p.spinCount=1; consumeCmd(); p.atkHeld=true; return; }   // ダッシュ攻撃の上位技
       if(SH){ beginAttack('spindash'); p.spinCount=1; } else if(NK){ beginNukoRail(p); consumeCmd(); return; } else if(GD){ beginAttack('gspin'); p.spinCount=1; } else if(WA){ beginAttack('wheist'); } else if(WD){ beginAttack('dshukuchi'); } else if(MK){ beginAttack('mkPileB'); } else { beginIaiDash(); } consumeCmd(); } // グルグル / 極太レーザー / ハンマー旋風 / 神速強奪 / 居合
     else if(fwd){
@@ -13520,7 +13520,7 @@ function projVsPlayer(pr,p,worldHit=false){
   hurtPlayer(p,pr.dmg*2,dir,true,pr.spike?'thrust':'magic'); projHitFx(pr,pr.x,pr.y-pr.zz); return 'gone';   // 難易度UP：敵弾2倍
 }
 function updateProjectiles(){
-  for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i]; _pubActiveProjectile=pr;
+  for(let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i]; _pubActiveProjectile=pr; const custom=_pubCustomProjectile(pr);if(custom==="remove"){projectiles.splice(i,1);continue;}if(custom==="skip")continue;
     if(pr.homing){ let tx=null,ty=0;
       if(pr.owner==='enemy'){ const tp=nearestPlayerTo(pr.x); if(tp){ tx=tp.x; ty=tp.y-26; } }
       else { let best=null,bd=1e9; for(const e of enemies){ if(e.dead||e.grabbedBy)continue; const d=Math.abs(e.x-pr.x)+Math.abs(e.y-pr.y)*0.6; if(d<bd){bd=d;best=e;} } if(best){ tx=best.x; ty=best.y-best.h*0.5; } }
@@ -26549,7 +26549,7 @@ const _pubDamage=damageEnemy, _pubUlt=beginUlt, _pubSteal=bossSteal, _pubSourceT
 let _pubGrabDepth=0;
 let _pubBossRangedHit=false,_pubAnyRangedHit=false,_pubOtherDamage=false;
 function _pubOrigin(){return {hero:player.kind,state:player.state,move:player.atk?.type,air:player.z>30,
- down:!!(player.jMkDown||player.jFire||player.jDown||player.atk?.air&&K.down)};}
+ down:!!player.atk?.def.gwDownward||!!(player.jMkDown||player.jFire||player.jDown||player.atk?.air&&K.down)};}
 const _pubSpawn=spawnProj;
 spawnProj=function(...args){const result=_pubSpawn(...args),q=projectiles[projectiles.length-1];
  if(q?.owner==='player')q._pubOrigin=_pubActiveProjectile?._pubOrigin||_pubActiveHazard?._pubOrigin||_pubOrigin();return result;};
@@ -26616,6 +26616,9 @@ grabMackGun=_pubObserve('grabMackGun',grabMackGun);
 grabMackRocket=_pubObserve('grabMackRocket',grabMackRocket);
 grabMackDrill=_pubObserve('grabMackDrill',grabMackDrill);
 grabMackBuson=_pubObserve('grabMackBuson',grabMackBuson);
+function _pubRangedDamage(e,dmg,kb,knock,origin){const old=_pubActiveProjectile;_pubActiveProjectile={_pubOrigin:origin,owner:'player'};try{return damageEnemy(e,dmg,kb,knock);}finally{_pubActiveProjectile=old;}}
+function _pubCommandBounds(){return player.kind==='genghis'&&_pubHooks.commandBounds?.()||[camX+30,Math.min(WORLD_END-30,camX+W-30)];}
+function _pubCustomProjectile(pr){if(!pr.gwKind)return null;const [left,right]=_pubCommandBounds();return G.horseArcher?.projectile(pr,{p:player,actor:_pubHooks.actor?.(),enemies,damage:damageEnemy,left,right,floor:q=>_pubHooks.projectileFloor?.(q)??0,laneClamp:y=>_pubHooks.laneClamp?.(y)??y,clock:gf});}
 G.kuroCombat?.install({ATK,WEAPONS,WEAPON_COMBO,SPECIAL_BASE,SPECIAL_UP,AIR_SPECIAL,WEAPON_SPECIAL,AIR_ULT});
 G.horseArcher?.install({ATK,WEAPONS,WEAPON_COMBO,SPECIAL_BASE,SPECIAL_UP,AIR_SPECIAL,WEAPON_SPECIAL,AIR_ULT});
 return {
@@ -26653,10 +26656,11 @@ return {
   step(){gf++;const before={state:player.state,id:player.atk?.type,dim:player.dim},previousProjectiles=new Set(projectiles),previousHazards=new Set(hazards),grabbing=player.state==='grab'||!!player.grabEnemy;
     const stopBefore=hitStop,slowBefore=slowmo,strBefore=slowStr,maxBefore=slowMax,hpBefore=player.hp;
     _pubBossRangedHit=_pubAnyRangedHit=_pubOtherDamage=false;
-    const custom={p:player,actor:_pubHooks.actor?.(),enemies,damage:damageEnemy,launch:launchEnemy,left:camX+30,right:Math.min(WORLD_END-30,camX+W-30),keys:K,pressed,clock:gf,weapon:WEAPONS[player.weapon],attack:beginAttack,shoot:spawnProj,hooks:_pubHooks,rotation:rotationReady,walk:mx=>_pubHooks.walkX?.(player,mx,1,1)??mx*7.4,lane:air=>_pubHooks.laneMove?.(player,air)};
+    const [commandLeft,commandRight]=_pubCommandBounds();
+    const custom={p:player,actor:_pubHooks.actor?.(),enemies,damage:damageEnemy,launch:launchEnemy,left:commandLeft,right:commandRight,keys:K,pressed,clock:gf,weapon:WEAPONS[player.weapon],attack:beginAttack,shoot:(...args)=>{spawnProj(...args);return projectiles[projectiles.length-1];},projectiles,hooks:_pubHooks,rotation:rotationReady,consume:consumeCmd,cost:air=>ultCost(player,air),command:()=>dpReady(player.facing)?'dp':hadokenReady(player.facing)?'hadou':downUpReady()?'du':stingerReady(player.facing)?'dash':null,ult:(id,cost)=>{beginUlt(player,ATK[id].name);beginAttack(id);player.dim-=cost;player.invuln=Math.max(player.invuln,24);},ranged:_pubRangedDamage,walk:mx=>_pubHooks.walkX?.(player,mx,1,1)??mx*7.4,lane:air=>_pubHooks.laneMove?.(player,air)};
     const handled=G.kuroCombat?.step(custom)||G.horseArcher?.step(custom);
     if(!handled)updatePlayer();G.horseArcher?.after(custom);saveInput(player.in);_pubReactions();
-    for(const pr of projectiles)if(!previousProjectiles.has(pr)){if(grabbing)pr._pubGrab=true;_pubHooks.projectile?.(pr);}
+    for(const pr of projectiles)if(!previousProjectiles.has(pr)){if(grabbing&&!pr.gwScheduled)pr._pubGrab=true;_pubHooks.projectile?.(pr);}
     try{updateProjectiles();}finally{_pubActiveProjectile=null;}
     for(const h of hazards)if(!previousHazards.has(h)&&!h._pubOrigin)h._pubOrigin=_pubOrigin();
     try{updateHazards();}finally{_pubActiveHazard=null;}updateCombo();
