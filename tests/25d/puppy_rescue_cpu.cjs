@@ -1,5 +1,5 @@
 'use strict';const {fixture}=require('./enemy_choreography_cpu.cjs'),assert=require('node:assert/strict');
-const f=fixture(),{G,p}=f,types=Object.keys(G.foes.types).filter(k=>!G.foes.types[k].terrainSentry);let checked=0;
+const f=fixture(),{G,p}=f;const vm=require('node:vm'),{readModule}=require('./input_cpu.cjs');for(const file of ['38_mystic_foes','49_enemy_reactions'])vm.runInContext(readModule(file+'.js'),f.env.c);const types=Object.keys(G.foes.types).filter(k=>!G.foes.types[k].terrainSentry);let checked=0;
 for(const type of types){const e=G.foes.spawn(type,8,0,{entrance:'ready'});e.state='idle';e.entered=true;e.onGround=true;e.introDone=true;
  // The final emperor body is the rescuable one; earlier KO transitions remain.
  if(type==='emperor')e.form=3;

@@ -9,7 +9,7 @@ if(G.publishedFactory){
   const pixel=(v,previous)=>Number.isFinite(previous)&&Math.abs(v-previous)<1e-8?previous:Math.abs(v-Math.round(v))<1e-9?Math.round(v):v;
   let current=null;
   const ground=(x,z)=>G.terrain?.heightAt(x,z)||0;
-  function rebaseFloor(ctx,floor){const delta=(floor-(ctx.floor||0))*S;if(delta){const r=ctx.ref.player;if(r.z>0||r.state==='jump'){r.z=Math.max(0,r.z-delta);if(r.z===0&&r.vz<0)r.vz=0;}for(const e of ctx.foes.values())e.z-=delta;for(const q of ctx.ref.projectiles){q.zz=(q.zz||0)-delta;if(Number.isFinite(q.zFloor))q.zFloor-=delta;}for(const h of ctx.ref.hazards)if(Number.isFinite(h.hy))h.hy-=delta;}ctx.floor=floor;}
+  function rebaseFloor(ctx,floor){const delta=(floor-(ctx.floor||0))*S;if(delta){const r=ctx.ref.player;if(r.z>0||r.state==='jump'||ctx.surfaceAdjusted){r.z=Math.max(0,r.z-delta);if(r.z===0&&r.vz<0)r.vz=0;}for(const e of ctx.foes.values())e.z-=delta;for(const q of ctx.ref.projectiles){q.zz=(q.zz||0)-delta;if(Number.isFinite(q.zFloor))q.zFloor-=delta;}for(const h of ctx.ref.hazards)if(Number.isFinite(h.hy))h.hy-=delta;}ctx.floor=floor;}
   // The 3D roster already applies innate speed traits through p.spd. Preserve
   // earned native upgrades as a ratio, without applying the innate trait twice.
   const walkBuff=r=>(r.spdMul||1)/({watch:1.18,wanden:.94,mack:1.12}[r.kind]||1);
@@ -24,7 +24,7 @@ if(G.publishedFactory){
   function syncHero(p,ctx){const r=ctx.ref.player, oldLevel=p.level||1;
     const bounds=G.stage?.bounds?.()||{xmin:0,xmax:1000,zmin:G.cfg.ZMIN,zmax:G.cfg.ZMAX};
     const originalX=r.x/S;p.x=G.U.clamp(originalX,bounds.xmin+p.radius,bounds.xmax-p.radius);if(p.x!==originalX)r.x=p.x*S;
-    rebaseFloor(ctx,ground(p.x,p.z));p.y=ctx.floor+Math.max(0,r.z/S);p.vy=r.vz/S;p.vx=r.vx/S;p.face=r.facing;p.onGround=r.z<=0;
+    rebaseFloor(ctx,ctx.surfaceFloor??ground(p.x,p.z));p.y=ctx.floor+Math.max(0,r.z/S);p.vy=r.vz/S;p.vx=r.vx/S;p.face=r.facing;p.onGround=r.z<=0;
     p.hp=r.hp;p.maxHp=r.maxHp;p.level=r.level;p.xp=r.xp;p.xpNext=r.xpNext;
     p.dim=r.dim;p.dimMax=r.dimMax;p.ult=Math.min(100,100*r.dim/ctx.ref.cost(!p.onGround));p.sp=r.dim;
     p.inv=r.invuln;p.charge=r.charge;p.atkMul=r.atkMul;p.publishedState=r.state;p.refAttack=r.state==='attack'?r.atk:null;
@@ -57,7 +57,7 @@ if(G.publishedFactory){
       e.protected=t.intangible||t.inv>0||(t.state==='spawn'&&!t.hittableSpawn)||(G.coop?.enabled&&t._publishedOwner&&t._publishedOwner!==p&&t.grabbedBy>0);e.transform=e.protected?2:0;e.grabbedBy=e.protected?-1:0;}
     return e;
   }
-  function syncFoe(p,e){const t=e.target;if(!t||t.removed)return;if(G.coop?.enabled){if(e.controlled)t._publishedOwner=p;else if(t._publishedOwner&&t._publishedOwner!==p)return;}
+  function syncFoe(p,e){const t=e.target;if(!t||t.removed)return;if(t.dead){e.hp=0;e.dead=true;e.controlled=false;t.publishedReactive=false;return;}if(G.coop?.enabled){if(e.controlled)t._publishedOwner=p;else if(t._publishedOwner&&t._publishedOwner!==p)return;}
     if(t._frenzyShift){
       if(p._publishedCtx.ref.player.grabEnemy===e)p._publishedCtx.ref.gripControl('release');
       e.controlled=false;e.protected=true;e.grabbedBy=-1;e.hp=t.hp;e.state='walk';
@@ -117,7 +117,7 @@ if(G.publishedFactory){
         walkX(r,mx,slow,gmul){return ctx.referenceMovement?mx*7.4*slow*gmul*(r.spdMul||1):p.dead||r.hp<=0||G.ailments?.asleep(p)?0:G.input.x*p.spd*S*slow*walkBuff(r)*(G.ailments?.speed(p)??1);},
         airX(r,mx){return ctx.referenceMovement?mx*7.4*(r.jDown?.3:1):mx===0||p.dead||r.hp<=0||G.ailments?.asleep(p)?0:G.input.x*p.spd*S*(r.jDown?.3:1)*walkBuff(r)*(G.ailments?.speed(p)??1);},
         laneClamp(y){if(ctx.referenceMovement)return undefined;const b=G.stage?.bounds?.()||{};return ctx.lane+(G.U.clamp(p.z+(y-ctx.lane)/S,b.zmin??G.cfg.ZMIN,b.zmax??G.cfg.ZMAX)-p.z)*S;},
-        projectileFloor(pr){return ctx.referenceMovement?0:(ground(pr.x/S,p.z+(pr.y-ctx.lane)/S)-(ctx.floor||0))*S;},
+        projectileFloor(pr){const x=pr.x/S,z=p.z+(pr.y-ctx.lane)/S,y=pr.zz/S+(ctx.floor||0);return ctx.referenceMovement?0:((G.platforms?.floorAt(x,z,Math.max(y,y-(pr.vzz||0)/S))??ground(x,z))-(ctx.floor||0))*S;},
         projectileOverlap(pr,e){if(ctx.referenceMovement||!G.terrain?.active)return Math.abs(e.x-pr.x)<e.w*.5+pr.r&&Math.abs(e.y-pr.y)<(pr.wave?44+pr.r*.3:pr.blast?62:30)&&(pr.blast?pr.zz<e.h+50:pr.zz<e.h);const t=e.target,y=pr.zz/S+(ctx.floor||0),z=p.z+(pr.y-ctx.lane)/S,r=pr.r/S;return !!t&&Math.abs(t.x-pr.x/S)<t.radius+r&&Math.abs(t.z-z)<(pr.wave?44+pr.r*.3:pr.blast?62:30)/S&&y+r>=t.y&&y-r<=t.y+t.height;},
         laneMove(r,air){
           if(ctx.referenceMovement||p.dead||r.hp<=0||G.ailments?.asleep(p)||r.in.pressed.atk||r.in.pressed.grab||air&&r.jAtk>0)return;
@@ -191,7 +191,7 @@ if(G.publishedFactory){
       const bounds=G.stage?.bounds?.();ctx.ref.setBounds(Math.max(0,(G.cam?.viewRange?.()[0]||0)*S),bounds?(bounds.xmax-p.radius)*S:undefined);input(p,ctx);
       const living=new Set(G.world.ents.filter(t=>t.team===1&&!t.removed&&!t.dead));
       for(const t of living){G.bossDefense?.prepare?.(t);sourceEnemy(p,ctx,t);}for(const [t,e]of ctx.foes)if(!living.has(t)){ctx.ref.forget(e);ctx.foes.delete(t);}
-      if(!G.ailments?.asleep(p))G.commandInputs?.before(p,ctx);ctx.ref.step();G.commands.stickRot=ctx.ref.player.in.stickRot;
+      if(!G.ailments?.asleep(p))G.commandInputs?.before(p,ctx);const surfacePrev={x:p.x,z:p.z,y:p.y,onGround:p.onGround};ctx.ref.step();G.platforms?.native(p,ctx,surfacePrev);G.commands.stickRot=ctx.ref.player.in.stickRot;
       const grip=r.grabbedByEnemy;
       if(grip?.owner&&grip.escapeMash>=5)ctx.ref.releaseEnemyHold(grip.owner);
       const a=r.state==='attack'?r.atk:null;
@@ -224,7 +224,7 @@ if(G.publishedFactory){
       return dmg>0||r.state==='jdodge'||r.state==='guard'||r.state==='iparry';
     },
     clearVisuals(){for(const v of visuals.values()){v.obj.parent?.remove(v.obj);v.dispose?.();}visuals.clear();},
-    releaseActor(p){const ctx=engines.get(p);if(!ctx)return;for(const [pr,v]of visuals)if(v._owner===ctx){v.obj.removeFromParent();v.dispose?.();visuals.delete(pr);}ctx.ref.projectiles.length=0;ctx.ref.hazards.length=0;ctx.foes.clear();engines.delete(p);},
+    releaseActor(p){G.elementalFx?.release(p);const ctx=engines.get(p);if(!ctx)return;for(const [pr,v]of visuals)if(v._owner===ctx){v.obj.removeFromParent();v.dispose?.();visuals.delete(pr);}ctx.ref.projectiles.length=0;ctx.ref.hazards.length=0;ctx.foes.clear();engines.delete(p);},
   };
   G.bus.on('inputReset',d=>P.resetInput(d.input?.player||G.player));G.bus.on('hidden',()=>{G.input.clear();P.resetInput();G.commands.reset();});
   G.bus.on('scene',d=>{P.clearVisuals();if(d.name!=='play')P.resetInput();});

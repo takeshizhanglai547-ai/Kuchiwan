@@ -171,6 +171,7 @@ G.foes = {
   },
   // framework per tick: reactions + AI
   tick(e){
+    if(e.dead){e.publishedReactive=false;if(e.state!=='ko')G.setState(e,'ko');if((e.deadT||0)>3){e.flashT=0;G.look.setFlash?.(e.rig.root,0);}}
     G.bossGrapples?.tick(e);
     if(e._frenzyShift)return;
     G.bossDefense?.tick(e);

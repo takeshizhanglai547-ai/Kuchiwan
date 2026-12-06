@@ -292,7 +292,7 @@ const play = G.scenes.play = {
     const ents = G.world.ents;
     for(let i=0;i<ents.length;i++){
       const e = ents[i];
-      if(e.team===1&&!e.publishedReactive){if(!G.coop?.tickFoe(e)){G.foes.tick(e);G.foes.h.alignPublishedLane(e);}}
+      if(e.team===1&&(e.dead||!e.publishedReactive)){if(!G.coop?.tickFoe(e)){G.foes.tick(e);G.foes.h.alignPublishedLane(e);}}
       else if(e.kind==='pickup') G.pickups.tick(e);
     }
     G.frenzy?.tick(); G.kosodoro?.tick();G.companions?.tick();G.combat.tick();

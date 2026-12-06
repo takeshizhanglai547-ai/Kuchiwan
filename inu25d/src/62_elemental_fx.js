@@ -50,15 +50,15 @@ function animate(e,ticks){e.age+=ticks;if(e.age<e.life)G.bus.emit('elementPulse'
  return k<1;
 }
 function native(p,list,raw,lane,S){const active=new Set();
- for(const h of list){if(h.kind!=='ptwister'&&h.kind!=='pbeam')continue;active.add(h);let e=hazards.get(h);const x=h.x/S,z=p.z+((h.y??lane)-lane)/S;
+ for(const h of list){if(h.kind!=='ptwister'&&h.kind!=='pbeam'||h.dead||h.t>=h.life)continue;active.add(h);let e=hazards.get(h);const x=h.x/S,z=p.z+((h.y??lane)-lane)/S;
   const base=h.kind==='pbeam'?(p._publishedCtx?.floor||0):(G.terrain?.heightAt(x,z)||0);
-  if(!e){e=create(h.kind==='ptwister'?'tornado':'beam',x,(h.kind==='pbeam'?(h.hy||45)/S:.05)+base,z,{dir:h.dir,life:999999,length:10,radius:h.kind==='ptwister'?1.15:.32,color:h.col||'#b8f9ff'});e.owner=p;hazards.set(h,e);}e.root.position.set(x,(h.kind==='pbeam'?(h.hy||45)/S:.05)+base,z);e.life=999999;
+  if(!e){e=create(h.kind==='ptwister'?'tornado':'beam',x,(h.kind==='pbeam'?(h.hy||45)/S:.05)+base,z,{dir:h.dir,life:360,length:10,radius:h.kind==='ptwister'?1.15:.32,color:h.col||'#b8f9ff'});e.owner=p;hazards.set(h,e);}e.root.position.set(x,(h.kind==='pbeam'?(h.hy||45)/S:.05)+base,z);e.lease=6;
  }
- const rising=raw?.atk?.def.ntor&&raw.atk.t>=raw.atk.def.act[0]&&raw.atk.t<=raw.atk.def.act[1]+6;
+ const rising=raw?.state==='attack'&&raw?.atk?.def.ntor&&raw.atk.t>=raw.atk.def.act[0]&&raw.atk.t<=raw.atk.def.act[1]+6;
  const breath=raw?.state==='mkflame'||raw?.flOut>0,beam=raw?.state==='nrailfire';
  if(beam||rising||breath){active.add(p);const kind=beam?'beam':rising?'tornado':'fire';let e=hazards.get(p);if(e&&e.kind!==kind){dispose(e);hazards.delete(p);e=null;}
-  if(!e){e=create(kind,p.x,.88+p.y,p.z,{dir:p.face,length:11,radius:beam?.26+(raw.railC||0)*.40:rising?.85:.62,height:rising?3.4:3.0,color:breath?'#ff6b24':'#7ce7ff',life:999999});e.owner=p;hazards.set(p,e);}
-  e.root.position.set(p.x+(rising?0:p.face*.60),p.y+(rising?.05:.88),p.z);if(beam)e.root.rotation.y=p.face<0?PI:0;else if(breath)e.root.rotation.z=-p.face*PI/2;
+  if(!e){e=create(kind,p.x,.88+p.y,p.z,{dir:p.face,length:11,radius:beam?.26+(raw.railC||0)*.40:rising?.85:.62,height:rising?3.4:3.0,color:breath?'#ff6b24':'#7ce7ff',life:360});e.owner=p;hazards.set(p,e);}
+  e.lease=6;e.root.position.set(p.x+(rising?0:p.face*.60),p.y+(rising?.05:.88),p.z);if(beam)e.root.rotation.y=p.face<0?PI:0;else if(breath)e.root.rotation.z=-p.face*PI/2;
  }
  for(const [key,e]of hazards)if(e.owner===p&&!active.has(key)){dispose(e);hazards.delete(key);}
 }
@@ -75,7 +75,9 @@ const burst=G.fx.burst,makeProjectile=G.fx.makeProjectile,frame=G.fx.frame,clear
 G.fx.burst=function(kind,x,y,z,o={}){if(kind==='flame'&&y<.5&&(o.scale||1)>=1){firePillar(x,Math.max(.04,y),z,{height:2.8*(o.scale||1),radius:.6*(o.scale||1),color:o.color});return;}const out=burst.call(this,kind,x,y,z,o);if(kind==='thunder')lightning(x,0,z,{color:o.color});return out;};
 G.fx.makeProjectile=kind=>kind==='beam'?projectile():makeProjectile?.(kind);
 function cleanup(){for(const e of timed)dispose(e);timed.length=0;for(const e of hazards.values())dispose(e);hazards.clear();for(const ray of [...rays])ray.dispose();recent.clear();}
-G.fx.frame=function(dt=1/60){frame?.(dt);if(G.fx.worldFrozen||G.paused)return;const ticks=dt*60*Math.max(.4,Math.min(1,G.timeScale||1));for(let i=timed.length-1;i>=0;i--)if(!animate(timed[i],ticks)){dispose(timed[i]);timed.splice(i,1);}for(const [key,e]of hazards){if(e.owner?.removed||e.owner?.dead){dispose(e);hazards.delete(key);}else animate(e,ticks);}};
+G.fx.frame=function(dt=1/60){frame?.(dt);if(G.fx.worldFrozen||G.paused||G.hitStop>0||G.game?.cutinT>0||G.story?.blocked)return;const ticks=dt*60*Math.max(.4,Math.min(1,G.timeScale||1));for(let i=timed.length-1;i>=0;i--)if(!animate(timed[i],ticks)){dispose(timed[i]);timed.splice(i,1);}for(const [key,e]of hazards){if(e.lease!=null)e.lease-=ticks;if(e.owner?.removed||e.owner?.dead||e.lease<=0||!animate(e,ticks)){dispose(e);hazards.delete(key);}}};
 G.fx.clear=function(){clear?.();cleanup();};G.bus.on('scene',cleanup);
-G.elementalFx={firePillar,lightning,native,zone,emit,cleanup,debug:()=>({timed:[...timed],hazards:[...hazards.values()],rays:[...rays]})};
+function release(owner){for(const [key,e]of hazards)if(e.owner===owner){dispose(e);hazards.delete(key);}}
+G.bus.on('heroKO',d=>release(d.ent));
+G.elementalFx={release,firePillar,lightning,native,zone,emit,cleanup,debug:()=>({timed:[...timed],hazards:[...hazards.values()],rays:[...rays]})};
 })();

@@ -81,8 +81,8 @@ function install(rig,e){
    weapon.rotation.y+=(swing?.22:0)*(w-after);if(cast)weapon.position.x-=.05*h;
   }
   for(const head of heads)head.rotation.z+=(cast?.18*w-.12*h:.08*w-.09*after);
-  for(const face of faceParts)face.visible=face.name==='focus';
-  if(mouth)mouth.visible=cast&&(w>.65||v.delta>=0&&v.delta<16);
+  for(const face of faceParts)face.visible=face.name===(actor.hurtFaceUntil>G.time.tick?'hurt':'focus');
+  if(mouth)mouth.visible=!(actor.hurtFaceUntil>G.time.tick)&&cast&&(w>.65||v.delta>=0&&v.delta<16);
   if(charge&&cast){charge.visible=w>.16||v.delta>=0&&v.delta<5;charge.scale.setScalar(.035+.14*w+.10*h);charge.material.opacity=.25+.5*w;
    const fire=/fire|flame|breath|炎|火/.test((v.move.id||'')+' '+(v.move.name||''));charge.material.color.set(fire?'#ffb35b':v.mode==='energy'?'#84e9ff':'#ddb6ff');
    if(v.pending&&lastCharge!==actor.pending){lastCharge=actor.pending;if(v.mode==='energy')G.bus.emit('enemyCharge',{ent:actor,element:fire?'fire':'beam'});}

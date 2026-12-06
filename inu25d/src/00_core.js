@@ -494,9 +494,9 @@ G.foesAlive = ()=>{ let n=0; for(const e of G.world.ents) if(e.team===1 && !e.de
 
 // physics for one entity: integrate, gravity, ground, friction, belt clamp
 G.phys = function(e, bounds){
-  const oldFloor=G.terrain?.heightAt(e.x,e.z)||0,wasGround=e.onGround&&Math.abs(e.y-oldFloor)<.08&&e.vy<=0;
+  const prev={x:e.x,z:e.z,y:e.y};const oldFloor=G.platforms?.floorAt(e.x,e.z,e.y+.06)??G.terrain?.heightAt(e.x,e.z)??0,wasGround=e.onGround&&Math.abs(e.y-oldFloor)<.08&&e.vy<=0;
   e.x += e.vx; e.z += e.vz; e.y += e.vy;
-  const floor=G.terrain?.heightAt(e.x,e.z)||0;if(wasGround)e.y=floor;
+  G.platforms?.block(e,prev);const floor=G.platforms?.floorAt(e.x,e.z,Math.max(prev.y,e.y)+.06)??G.terrain?.heightAt(e.x,e.z)??0;if(wasGround&&floor>=oldFloor-.08)e.y=floor;
   if(e.y>floor || e.vy>0){ e.vy += G.cfg.GRAV*e.gravScale; e.onGround=false; }
   if(e.y<=floor){
     e.y = floor;
@@ -528,7 +528,7 @@ function syncVisuals(alpha){
     if(e.rig?.heroId==='inu'&&G.inuGroundMotion)G.inuGroundMotion.renderFeet(e.rig,e);
     if(e.rig?.heroId&&G.publishedMotion)G.publishedMotion.renderFeet(e.rig,e);
     if(e.shadow){
-      const floor=G.terrain?.heightAt(x,z)||0;e.shadow.position.set(x, floor+0.015, z);
+      const floor=G.platforms?.floorAt(x,z,y+.05)??G.terrain?.heightAt(x,z)??0;e.shadow.position.set(x, floor+0.015, z);
       const h = Math.max(0, y-floor), s = (e.rescueAt!=null?Math.min(1,.35/e.radius):1)/(1+h*0.35);
       e.shadow.scale.set(s, s, s);
       if(e.shadow.material) e.shadow.material.opacity = (e.shadowAlpha==null?0.42:e.shadowAlpha) * s * (e.dead&&!e.happy? Math.max(0,1-(e.deadT||0)/40):1);
