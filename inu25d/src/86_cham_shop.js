@@ -1,7 +1,7 @@
 // Cham's inter-stage shop. Canonical prices/equipment and the atomic shared
 // wallet transaction belong to G.camp; this modal sends weapon IDs only.
 (function(){'use strict';const G=window.G;let active=null;
-const HERO={inu:'イッヌ',shima:'シマダックス',nuko:'ヌコ',guard8:'ガードワン8号',watch:'ワッチ',wanden:'ワンデン',mack:'マック'};
+const HERO={inu:'イッヌ',shima:'シマダックス',nuko:'ヌコ',guard8:'ガードワン8号',watch:'ワッチ',wanden:'ワンデン',mack:'マック',kuro:'黒犬士',genghis:'チンギスワーン'};
 const REASON={insufficient_coins:'コインが足りないニャ。',insufficient:'コインが足りないニャ。',not_enough:'コインが足りないニャ。',invalid_weapon:'その武器は扱えないニャ。',wrong_hero:'この仲間には装備できないニャ。',ineligible:'この仲間には装備できないニャ。',not_owned:'まだ武器庫にないニャ。','not-owned':'まだ出会っていない仲間だニャ。','party-full':'同行できる仲間は、P1とP2を合わせて3匹までだニャ。',invalid_player:'仲間の情報を確認してほしいニャ。',equip_failed:'装備できなかったニャ。コインは使っていないよ。',busy:'少し待ってほしいニャ。'};
 function clearControls(){G.ui?.touch?.release?.();G.coop?.clearInputs?.();G.input?.clearEdges?.(true);G.input?.clear?.();G.commands?.reset?.();for(const p of G.camp?.players?.()||[])G.published?.resetInput?.(p);}
 function element(tag,parent,text){const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;}

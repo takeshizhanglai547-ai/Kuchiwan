@@ -1,6 +1,6 @@
 // Each stage has two separately painted scenes; portraits follow the actual rigs.
 (function(){'use strict';const G=window.G;
-const ids=['inu','shima','nuko','guard8','watch','wanden','mack','kuro'];
+const ids=['inu','shima','nuko','guard8','watch','wanden','mack','kuro','genghis'];
 const ready='@@STORY_ASSET:heroes-ready-v3.webp@@',happy='@@STORY_ASSET:heroes-clear-v3.webp@@';
 const atlases=[
  ['kingdom',0,[0,208,387,570,763,932,1074,1223,1374,1536],'@@STORY_ASSET:events-kingdom-v3.webp@@'],
@@ -20,11 +20,12 @@ const frames=[];for(const [chapter,start,bounds,src]of atlases)for(let i=0;i<bou
 function frame(stage,clear){const f=frames.find(f=>f.stage===stage&&f.clear===!!clear);if(!f)throw Error('Missing illustrated scene '+stage+'/'+clear);return f;}
 function crop(src,rect,width,height,label,id){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+rect.join(' ')+'" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+label+'" data-scene="'+id+'"><image href="'+src+'" width="'+width+'" height="'+height+'"/></svg>';}
 function environment(stage,id,clear){const f=frame(stage,clear);return crop(f.src,f.rect,1024,1536,G.stages[stage].name+(clear?'・救出後の手描き挿絵':'・出発の手描き挿絵'),f.id);}
-function portrait(hero,clear){const i=Math.max(0,ids.indexOf(hero));return crop(clear?happy:ready,[i%4*384+2,Math.floor(i/4)*512+2,380,508],1536,1024,(G.story.heroes[hero]?.name||hero)+(clear?'の笑顔':'の構え'),'hero-v3-'+hero+'-'+!!clear);}
+function portrait(hero,clear){if(hero==='genghis'){const src=G.heroes.portrait(hero,{size:420,expr:clear?'happy':'normal'});return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512" role="img" aria-label="チンギスワーン" data-phase="'+(clear?'clear':'start')+'"><image href="'+src+'" x="-25" y="40" width="434" height="434"/></svg>';}const i=Math.max(0,ids.indexOf(hero));return crop(clear?happy:ready,[i%4*384+2,Math.floor(i/4)*512+2,380,508],1536,1024,(G.story.heroes[hero]?.name||hero)+(clear?'の笑顔':'の構え'),'hero-v3-'+hero+'-'+!!clear);}
 G.storyComic={frame,frames,portrait,environment,vignette(hero,clear,stage){const f=frame(stage,clear),r=[...f.rect];r[0]+=r[2]*.48;r[2]*=.52;return crop(f.src,r,1024,1536,G.stages[stage].name+'のひとこま',f.id+'-detail');}};
 G.storybook.passage=(stage,clear)=>({svg:environment(stage,'route',clear),caption:clear?G.stages[stage].name+' → '+(G.stages[stage+1]?.name||'みんなの待つ朝'):G.stages[stage].name+'へ、仲間とともに'});
 // Narration and spoken lines have different jobs. Every hero responds in their own voice.
 const voices={
+ genghis:{start:[s=>s+'へ、風を追って行くワン！ ぼくの矢が道をひらく。',s=>s+'の声、馬の耳にも届いている。いっしょに迎えに行こう。',s=>s+'では、弦を引く前にまわりを見よう。急がば回れだワン！'],clear:[k=>'「'+k+'」を旅の矢筒に。遠い草原にも伝えたいワン。',k=>'「'+k+'」も覚えたワン。相棒、帰りはゆっくり歩こうね。']},
  inu:{start:[s=>s+'だね。こわくても、ぼくが先に行くワン！',s=>s+'で待ってる子がいる。いっしょに迎えに行こう！',s=>s+'の向こうにも、帰りたいおうちがあるんだ。'],clear:[k=>'「'+k+'」かあ。剣だけじゃなく、心も強くなれたワン！',k=>'今日のおみやげは「'+k+'」！ みんなにも教えよう。']},
  shima:{start:[s=>s+'でおけいこ開始！ 足さばきなら、まかせて！',s=>s+'か。こぶしを出す前に、相手の目を見るよ。',s=>s+'まで来たぞ！ 深呼吸して、いち、にっ！'],clear:[k=>'「'+k+'」も、おけいこで覚えるぞ。はいっ、礼！',k=>'こぶしより先に「'+k+'」が心に届いたよ！']},
  nuko:{start:[s=>s+'に、星のしおりをはさみましょう。迷わないように。',s=>s+'の暗がりにも、小さな光はあるはずよ。',s=>s+'の声が聞こえるわ。杖より先に、耳をすませて。'],clear:[k=>'「'+k+'」。やさしい魔法みたいな言葉ね。',k=>'「'+k+'」を星のノートに。笑顔もいっしょに描くわ！']},
@@ -39,6 +40,7 @@ for(const hero of ids)for(let i=0;i<G.stages.length;i++){
  h.start[i]=voice.start[i%3](s.name);h.clear[i]=voice.clear[i%2](word.term);
 }
 const reunions={
+ genghis:['６２１、赤い風の向こうにも、きみの居場所はあるワン！','６２１、相棒の背中も空いている。いっしょに帰ろうワン。','シッヌ、紫の糸よりも、きみを呼ぶ兄さんの声を聞くワン！','おかえり、シッヌ。ふたりの帰り道を、この弓で守るワン。'],
  inu:['６２１、赤い光がこわくても大丈夫。帰る場所を、一緒に探そう。','６２１、海の音が聞こえるね。きみも、ぼくらの仲間だワン。','シッヌ、兄さんだよ。鋭い目の奥にいる、いつものきみを迎えに来た！','おかえり、シッヌ。今度の朝ごはんは、双子で半分こだワン！'],
  shima:['６２１、手のひらを見て。こぶしじゃなくて、握手しに来たんだ！','６２１、かたいこぶしも開けたね。仲直りの礼、いっしょに！','シッヌ、兄さんの呼ぶ方へ！ ぼくの声も、道しるべにして！','兄弟そろって、いち、にっ！ シッヌ、今度はいっしょにおけいこだ！'],
  nuko:['６２１、その赤は傷つけるためだけの光じゃない。星に聞いてみましょう。','６２１の赤い光も、やさしい星ね。夜の海を照らしましょう。','シッヌ、紫の糸より、兄さんとの絆のほうが強いわ。','シッヌ、白い毛に朝の星が似合うわ。もう、悪い夢はおしまい。'],

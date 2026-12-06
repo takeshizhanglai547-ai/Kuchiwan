@@ -77,7 +77,7 @@ function swing(p,a){
 }
 // Overlay the authored windup/active/recovery poses with matching hand,
 // shoulder and foot accents. All offsets are on the displayed rig.
-function accent(p,m,Q,pose){
+function accent(p,m,Q,pose){if(p.type==='genghis')return;
  if(!m?.act||m.id==='grab'||p.dead)return;
  const v=profile(p,m),t=m.t,start=m.act[0],end=m.act[1],span=Math.max(1,end-start);
  const k=G.U.clamp((t-start)/span,0,1),wind=t<start?G.U.clamp(t/Math.max(1,start),0,1):0;

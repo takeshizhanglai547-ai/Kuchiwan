@@ -48,6 +48,7 @@ function _pubObserve(id,fn){return function(...args){const prior=new Set(project
   finally{for(const pr of projectiles)if(!prior.has(pr))pr._pubGrab=true;_pubGrabDepth--;_pubHooks.grabEnd?.(id);}};}
 /*@@DISPLAY_WRAPPERS@@*/
 G.kuroCombat?.install({ATK,WEAPONS,WEAPON_COMBO,SPECIAL_BASE,SPECIAL_UP,AIR_SPECIAL,WEAPON_SPECIAL,AIR_ULT});
+G.horseArcher?.install({ATK,WEAPONS,WEAPON_COMBO,SPECIAL_BASE,SPECIAL_UP,AIR_SPECIAL,WEAPON_SPECIAL,AIR_ULT});
 return {
   reset(kind,seed,carry){
     _pubSeedTo(seed||1);gf=0;setupRoster(kind);player=players[0];resetPlayer(player,true);player.invuln=0;
@@ -83,8 +84,9 @@ return {
   step(){gf++;const before={state:player.state,id:player.atk?.type,dim:player.dim},previousProjectiles=new Set(projectiles),previousHazards=new Set(hazards),grabbing=player.state==='grab'||!!player.grabEnemy;
     const stopBefore=hitStop,slowBefore=slowmo,strBefore=slowStr,maxBefore=slowMax,hpBefore=player.hp;
     _pubBossRangedHit=_pubAnyRangedHit=_pubOtherDamage=false;
-    const handled=G.kuroCombat?.step({p:player,enemies,damage:damageEnemy,launch:launchEnemy,left:camX+30,right:Math.min(WORLD_END-30,camX+W-30)});
-    if(!handled)updatePlayer();saveInput(player.in);_pubReactions();
+    const custom={p:player,actor:_pubHooks.actor?.(),enemies,damage:damageEnemy,launch:launchEnemy,left:camX+30,right:Math.min(WORLD_END-30,camX+W-30),keys:K,pressed,clock:gf,weapon:WEAPONS[player.weapon],attack:beginAttack,shoot:spawnProj,hooks:_pubHooks,rotation:rotationReady,walk:mx=>_pubHooks.walkX?.(player,mx,1,1)??mx*7.4,lane:air=>_pubHooks.laneMove?.(player,air)};
+    const handled=G.kuroCombat?.step(custom)||G.horseArcher?.step(custom);
+    if(!handled)updatePlayer();G.horseArcher?.after(custom);saveInput(player.in);_pubReactions();
     for(const pr of projectiles)if(!previousProjectiles.has(pr)){if(grabbing)pr._pubGrab=true;_pubHooks.projectile?.(pr);}
     try{updateProjectiles();}finally{_pubActiveProjectile=null;}
     for(const h of hazards)if(!previousHazards.has(h)&&!h._pubOrigin)h._pubOrigin=_pubOrigin();

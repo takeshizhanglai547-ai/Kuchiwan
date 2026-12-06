@@ -26,7 +26,7 @@ function native(p,ctx,old){if(!current||ctx.referenceMovement)return;const r=ctx
  for(const q of current.platforms)if(inside(q,e.x,e.z)&&q.y>=floor){if(was&&supporting===q){floor=q.y;landing=q;}else if(descending&&old.y>=q.y-.035&&worldY<=q.y+.045){floor=q.y;landing=q;}}
  const carry=was&&supporting&&landing===supporting;
  if(carry)r.z=(floor-ctx.floor)*60;
- else if(landing&&descending){r.z=(floor-ctx.floor)*60;r.vz=0;r.state='land';r.landT=r.landMax=9;r.atk=null;r.djUsed=false;r.jAtk=0;r.jDown=false;r.jDrop=false;r.jHammer=false;r.tumble=false;G.bus.emit('land',{ent:p,hard:old.y-floor>.8});}
+ else if(landing&&descending){r.z=(floor-ctx.floor)*60;r.vz=0;if(r.atk?.def.kuroVault){r._kuroVaultLanded=true;}else{r.state='land';r.landT=r.landMax=9;r.atk=null;}r.djUsed=false;r.jAtk=0;r.jDown=false;r.jDrop=false;r.jHammer=false;r.tumble=false;G.bus.emit('land',{ent:p,hard:old.y-floor>.8});}
  else if(was&&ctx.floor>floor+.12){r.state='jump';r.atk=null;r.vz=0;r.djUsed=false;}
  ctx.surfaceFloor=floor;ctx.surfaceAdjusted=true;p.supportSurface=landing?.id||null;
 }

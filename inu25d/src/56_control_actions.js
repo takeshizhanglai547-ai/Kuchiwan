@@ -7,7 +7,8 @@ G.commandInputs={
  read(p,ctx){const I=G.input,C=G.commands,r=ctx.ref.player,airUlt=r.state==='jump'||(r.state==='attack'&&r.z>6);
   const data={left:C.forward(-1),right:C.forward(1),up:C.up(),down:C.down(),attack:I.btn.attack.down,grab:I.btn.grab.down,dodge:I.btn.dodge.down,
     pressed:{attack:I.btn.attack.pressed,grab:I.btn.grab.pressed,jump:I.btn.jump.pressed,dodge:I.btn.dodge.pressed},cards:C.cardSeq,taps:C.dirTaps,downs:C.downTaps,rotation:C.stickRot};
-  const dedicated=I.btn.ult.pressed||I.btn.special.pressed;
+  const ridingSpecial=I.btn.special.pressed&&!I.btn.ult.pressed&&G.horseArcher?.request(p,ctx);
+  const dedicated=I.btn.ult.pressed||I.btn.special.pressed&&!ridingSpecial;
   if(dedicated){const ult=I.btn.ult.pressed;
    ctx.ref.clearEdges();C.consume();
    ctx.buttonAction=null;ctx.gripAction=null;ctx.grabAttempt=false;data.pressed.attack=data.pressed.grab=false;

@@ -22,6 +22,7 @@ G.bus.on('weaponExplosion',d=>{const mack=d.origin?.hero==='mack'||d.ent?.type==
 G.bus.on('scene',()=>{pulses=new WeakMap();states=new WeakMap();gates.clear();});
 function shot(d){
  const o=d.origin||{},hero=o.hero||d.ent?.type,move=o.move||'',kind=d.kind;
+ if(hero==='genghis')return true; // bowRelease owns the actual string release
  let sound=null;
  if(hero==='mack')sound=d.grenade||/^mkG(?:L|renade)/.test(move)?'grenadeLaunch':/^mkBazooka/.test(move)?'bazookaLaunch':o.state==='fworks'?'beamShot':/^mkShotgun/.test(move)?'shotgun':'gunshot';
  else if(kind==='beam'||kind==='laser')sound='beamShot';

@@ -30,7 +30,7 @@ if(G.publishedFactory){
     p.inv=r.invuln;p.charge=r.charge;p.atkMul=r.atkMul;p.publishedState=r.state;p.refAttack=r.state==='attack'?r.atk:null;
     p.state=r.state==='dead'?'ko':r.state==='jump'?'air':r.state==='roll'||r.state==='jdodge'?'dodge':r.state==='attack'?'atk':r.state;
     p.dead=r.hp<=0;p.atk=null;
-    G.equipmentVisual?.sync(p);
+    G.equipmentVisual?.sync(p);if(!p.companion)G.horseArcher?.hud(p);
     // Read-only display clock. It never selects a move or advances the simulation.
     const pa=r.state==='attack'?r.atk:null;
     p.publishedMotion=pa?{id:pa.type,t:pa.t,hold:pa.hold,holdMax:pa.def.hold||0,air:!!pa.air,def:pa.def,tier:pa.tier||0,
@@ -85,7 +85,7 @@ if(G.publishedFactory){
     G.actionSound?.native(p,ctx.ref.player);
     G.publishedSwords?.tick(ctx.ref.clock);
     for(const [pr,v]of visuals)if(v._owner===ctx&&!active.has(pr)){v.obj.parent?.remove(v.obj);v.dispose?.();visuals.delete(pr);}
-    for(const pr of active){let v=visuals.get(pr);if(!v){v=G.fx?.makeProjectile?.(pr.glKind?'grenade':pr.wave?'wave':pr.spike?'star':pr.blast?'firework':'ball');
+    for(const pr of active){let v=visuals.get(pr);if(!v){v=G.fx?.makeProjectile?.(pr._pubOrigin?.hero==='genghis'?'arrow':pr.glKind?'grenade':pr.wave?'wave':pr.spike?'star':pr.blast?'firework':'ball');
       if(!v)continue;v._owner=ctx;visuals.set(pr,v);G.scene.add(v.obj);}
       const x=pr.x/S,y=pr.zz/S+(ctx.floor||0),z=p.z+(pr.y-ctx.lane)/S;
       v.obj.position.set(x,y,z);v.update?.({...pr,x,y,z,r:pr.r/S,age:pr.age||0,vx:pr.vx/S,vy:pr.vzz/S,spin:pr.spin});}
@@ -112,10 +112,11 @@ if(G.publishedFactory){
   const P=G.published={
     attach(p){const ctx={ref:null,foes:new Map(),lane:0,lastId:null,lastState:'idle',p,floor:ground(p.x,p.z)};
       ctx.ref=G.publishedFactory({
+        actor:()=>p,
         // Native 2D pixels are not 3D walking units. Keep each original 2.5D
         // character's speed, without scaling command lunges or charging costs.
-        walkX(r,mx,slow,gmul){return ctx.referenceMovement?mx*7.4*slow*gmul*(r.spdMul||1):p.dead||r.hp<=0||G.ailments?.asleep(p)?0:G.input.x*p.spd*S*slow*walkBuff(r)*(G.ailments?.speed(p)??1);},
-        airX(r,mx){return ctx.referenceMovement?mx*7.4*(r.jDown?.3:1):mx===0||p.dead||r.hp<=0||G.ailments?.asleep(p)?0:G.input.x*p.spd*S*(r.jDown?.3:1)*walkBuff(r)*(G.ailments?.speed(p)??1);},
+        walkX(r,mx,slow,gmul){return ctx.referenceMovement?mx*7.4*slow*gmul*(r.spdMul||1):p.dead||r.hp<=0||G.ailments?.asleep(p)?0:G.input.x*p.spd*S*slow*walkBuff(r)*(G.horseArcher?.speed(r)||1)*(G.ailments?.speed(p)??1);},
+        airX(r,mx){return ctx.referenceMovement?mx*7.4*(r.jDown?.3:1):mx===0||p.dead||r.hp<=0||G.ailments?.asleep(p)?0:G.input.x*p.spd*S*(r.jDown?.3:1)*walkBuff(r)*(G.horseArcher?.speed(r)||1)*(G.ailments?.speed(p)??1);},
         laneClamp(y){if(ctx.referenceMovement)return undefined;const b=G.stage?.bounds?.()||{};return ctx.lane+(G.U.clamp(p.z+(y-ctx.lane)/S,b.zmin??G.cfg.ZMIN,b.zmax??G.cfg.ZMAX)-p.z)*S;},
         projectileFloor(pr){const x=pr.x/S,z=p.z+(pr.y-ctx.lane)/S,y=pr.zz/S+(ctx.floor||0);return ctx.referenceMovement?0:((G.platforms?.floorAt(x,z,Math.max(y,y-(pr.vzz||0)/S))??ground(x,z))-(ctx.floor||0))*S;},
         projectileOverlap(pr,e){if(ctx.referenceMovement||!G.terrain?.active)return Math.abs(e.x-pr.x)<e.w*.5+pr.r&&Math.abs(e.y-pr.y)<(pr.wave?44+pr.r*.3:pr.blast?62:30)&&(pr.blast?pr.zz<e.h+50:pr.zz<e.h);const t=e.target,y=pr.zz/S+(ctx.floor||0),z=p.z+(pr.y-ctx.lane)/S,r=pr.r/S;return !!t&&Math.abs(t.x-pr.x/S)<t.radius+r&&Math.abs(t.z-z)<(pr.wave?44+pr.r*.3:pr.blast?62:30)/S&&y+r>=t.y&&y-r<=t.y+t.height;},
@@ -124,7 +125,7 @@ if(G.publishedFactory){
           // This hook runs only where the native simulation accepts ordinary
           // movement, never in a grab/throw, attack, hurt, cinematic or hitstop.
           // Committed aerial dives keep their authored path.
-          const dz=air&&(r.jMkUp||r.jKabuto||r.jDown||r.jDrop||r.jBolt)?0:G.input.z*p.spd*(air?.7:.72)*walkBuff(r)*(r.charge>.1?.4:1)*(G.ailments?.speed(p)??1);
+          const dz=air&&(r.jMkUp||r.jKabuto||r.jDown||r.jDrop||r.jBolt)?0:G.input.z*p.spd*(air?.7:.72)*walkBuff(r)*(G.horseArcher?.speed(r)||1)*(r.charge>.1?.4:1)*(G.ailments?.speed(p)??1);
           const b=G.stage?.bounds?.()||{},old=p.z;
           p.z=G.U.clamp(old+dz,b.zmin??G.cfg.ZMIN,b.zmax??G.cfg.ZMAX);p.vz=p.z-old;
           const delta=p.vz*S;
@@ -195,10 +196,10 @@ if(G.publishedFactory){
       const grip=r.grabbedByEnemy;
       if(grip?.owner&&grip.escapeMash>=5)ctx.ref.releaseEnemyHold(grip.owner);
       const a=r.state==='attack'?r.atk:null;
-      if(a&&a.t>=a.def.act[0]&&!ctx.swung.has(a)){ctx.swung.add(a);G.heroCombatFx?.swing(p,a);G.bus.emit('swing',{ent:p,def:a.def,kind:a.def.fist?'blunt':'slash',power:a.def.finisher?3:2});G.fx?.trail?.(p);}
+      if(a&&a.t>=a.def.act[0]&&!ctx.swung.has(a)){ctx.swung.add(a);if(!a.def.genghis){G.heroCombatFx?.swing(p,a);G.bus.emit('swing',{ent:p,def:a.def,kind:a.def.fist?'blunt':'slash',power:a.def.finisher?3:2});G.fx?.trail?.(p);}}
       if(!a)G.fx?.trailStop?.(p);
       // Up/down also move the belt lane while ordinary locomotion is allowed.
-      syncHero(p,ctx);G.fx?.commandCue?.(p,p.publishedMotion);props(p,ctx,a);for(const [t,e]of ctx.foes){
+      syncHero(p,ctx);G.fx?.commandCue?.(p,p.type==='genghis'||p.publishedMotion?.def?.kuroVault?null:p.publishedMotion);props(p,ctx,a);for(const [t,e]of ctx.foes){
         if(!e.protected&&e.grabbedBy>0)e.controlled=true;
         if(!ctx.ref.enemies.includes(e)){if(!t.dead)G.combat.publishedDefeat(t,{src:p,dir:Math.sign(e.vx)||p.face});ctx.foes.delete(t);continue;}
         syncFoe(p,e);}

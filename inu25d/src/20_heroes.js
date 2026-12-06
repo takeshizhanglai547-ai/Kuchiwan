@@ -43,10 +43,14 @@ const LIST = [
     stats:{ hp:1.0, atk:0.95, spd:1.0, jump:1.0 }, weapon:'gun', range:'ranged',
     specials:{ n:'スターばくだん', up:'ロケットはなび', fwd:'ドリルダッシュ' }, ultName:'はなびだいさくせん',
     voice:{ f0:262, type:'triangle' } },
+  {id:'genghis',name:'チンギスワーン',nameKanji:'チンギスワーン',short:'チンギスワーン',species:'草原の 弓使いわんこ',
+    desc:'角弓の名手。必殺で10秒騎乗！ 高速移動と馬上の弓・槍を使い分けよう。',color:'#5b9b9d',
+    stats:{hp:1.0,atk:1.0,spd:1.03,jump:1.0},weapon:'sword',range:'ranged',scale:1.02,
+    specials:{n:'草原の相棒・10秒騎乗',up:'天弓・対空射',fwd:'金鷹・遠矢'},ultName:'蒼天・十矢の星雨',voice:{f0:245,type:'triangle'}},
   { id:'kuro',name:'黒犬士',nameKanji:'黒犬士',short:'黒犬士',species:'黒い 旅の剣士',
     desc:'鉄塊の大剣と 突進剣技で、機械の世界から なかまを救う。',color:'#bd829a',
     stats:{hp:1.18,atk:1.2,spd:.91,jump:.96},weapon:'sword',range:'melee',scale:1.08,
-    specials:{n:'鉄塊・断ち割り',up:'大剣軸・倒立斬り',fwd:'黒牙・突進斬り'},ultName:'黒天・大剣乱舞',voice:{f0:174,type:'sawtooth'} },
+    specials:{n:'鉄塊・断ち割り',up:'逆牙・斬り上げ',fwd:'黒牙・突進斬り'},ultName:'黒天・大剣乱舞',voice:{f0:174,type:'sawtooth'} },
 
 
 ];
@@ -266,6 +270,19 @@ const GOLD = '#ffcf4a';
 // ---------------------------------------------------------------- the seven designs
 // lightness is split into 3 steps per hero (dark cloth / mid / light) so parts never merge into one blob
 const DESIGN = {
+  genghis:{fur:'#d4ad80',muzzle:'#fff0d4',body:'#528d92',sleeve:'#7ab4ae',paw:'#f1d7ad',leg:'#d9b78e',foot:'#805a49',nose:'#493b38',eye:.060,blush:'#e7a293',lineCol:'#4c4446',
+    build(D){const g=G.look.geo,b=part(D,'body'),h=part(D,'head'),w=part(D,'weapon');
+      // Soft lamellar coat, fur-edged steppe cap and a real arrow quiver.
+      for(let row=0;row<3;row++)for(let col=0;col<4;col++)b.add(g.rbox(.045,.065,.035,.012,2),row%2?'#d7c29a':'#91b7a2',[.19,.09+row*.063,(col-1.5)*.072]);
+      b.add(g.torus(.19,.022,7,20),'#b88358',[0,.04,0],[Math.PI/2,0,0]);b.add(g.rbox(.04,.07,.08,.012,2),'#e6ce8e',[.20,.05,0]);
+      for(const z of [-.19,.19]){b.add(g.sphere(.1,12,8),'#fff0d0',[0,.28,z],null,[1.35,.5,.85]);b.add(g.rbox(.07,.10,.08,.014,2),'#b79573',[-.13,.08,z]);}
+      b.add(g.cylinder(.085,.08,.31,12),'#866048',[-.23,.17,-.17],[.1,0,-.28]);for(let i=0;i<4;i++){b.add(g.cylinder(.008,.008,.46,6),'#d8b789',[-.28+i*.035,.34,-.18],[.1,0,-.28]);b.add(g.rbox(.018,.07,.035,.006,1),'#e2d4b4',[-.32+i*.035,.54,-.18],[.1,0,-.28]);}
+      earsOf(D,'flop','#bd956d','#e0b4a0');tailOf(D,'fluff','#bc956d','#e9cca2');capeOf(D,'#a45f64',.37,.28,'#734c54');
+      h.add(g.sphere(.32,18,12),'#639c9c',[-.05,.54,0],null,[1,.50,1]);h.add(g.torus(.29,.039,8,24),'#e6d4ae',[-.04,.49,0],[Math.PI/2,0,0],[1,1,.85]);
+      h.add(g.cone(.22,.29,14),'#7cb3aa',[-.05,.72,0]);h.add(g.sphere(.06,12,8),'#e7c578',[-.05,.88,0]);for(let i=0;i<4;i++)h.add(g.sphere(.028,8,6),'#bd7976',[-.09-i*.025,.86-i*.045,.015],null,[1,1.2,1]);
+      const points=[[.08,-.18,0],[-.08,.02,0],[-.14,.25,0],[-.08,.50,0],[.08,.72,0]].map(p=>new THREE.Vector3(...p)),curve=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),28,.025,8,false);w.add(curve,'#a3744f');curve.dispose();
+      w.add(g.cylinder(.007,.007,.90,6),'#f6e5b9',[.08,.27,0]);w.add(g.capsule(.036,.13,3,10),'#d6b574',[-.13,.25,0]);for(const y of [-.14,.67])w.add(g.torus(.029,.008,6,12),'#e7d093',[.05,y,0],[Math.PI/2,0,0]);D.a.tip=[.08,.72,0];D.a.wbase=[.08,-.18,0];
+    }},
   kuro:{fur:'#34333f',muzzle:'#b1a1a6',body:'#45424d',sleeve:'#68616d',paw:'#8d7b83',leg:'#4a4654',foot:'#7e7180',nose:'#25212c',eye:.063,blush:'#c08290',lineCol:'#211b27',
     build(D){
       const g=G.look.geo,b=part(D,'body'),h=part(D,'head'),w=part(D,'weapon');
@@ -289,12 +306,12 @@ const DESIGN = {
       for(let i=0;i<5;i++)w.add(g.torus(.034,.006,5,10),'#b3a3a8',[0,-.112+i*.031,0],[Math.PI/2,0,0]);
       w.add(g.sphere(.047,10,7),'#b7a8ad',[0,-.183,0]);
       w.add(g.rbox(.33,.065,.10,.021,2),'#7d6f7c',[0,.083,0]);
-      w.add(g.rbox(.232,.82,.082,.018,2),'#81818e',[0,.52,0]);
-      w.add(g.rbox(.167,.78,.093,.012,2),'#4d4d5c',[.012,.52,0]);
-      w.add(g.box(.025,.77,.099),'#dedce2',[-.105,.52,0]);
-      w.add(g.cone(.119,.19,4),'#b9b8c4',[0,1.015,0],null,[1,1,.39]);
+      w.add(g.rbox(.275,1.14,.095,.018,2),'#81818e',[0,.68,0]);
+      w.add(g.rbox(.195,1.10,.106,.012,2),'#4d4d5c',[.012,.68,0]);
+      w.add(g.box(.025,1.10,.112),'#dedce2',[-.126,.68,0]);
+      w.add(g.cone(.119,.19,4),'#b9b8c4',[0,1.35,0],null,[1,1,.39]);
       for(let i=0;i<4;i++)w.add(g.rbox(.085,.011,.008,.003,1),'#b1a4af',[.012,.27+i*.173,.051],[0,0,.37]);
-      D.a.tip=[0,1.11,0];D.a.wbase=[0,.10,0];
+      D.a.tip=[0,1.45,0];D.a.wbase=[0,.10,0];
     }},
 
   inu: { fur:'#fff8e6', muzzle:'#fffdf6', body:'#6f9fe0', sleeve:'#6f9fe0', paw:'#fff8e6', leg:'#fff8e6', foot:'#8a5a2e',
@@ -1005,8 +1022,9 @@ function updateRig(rig, e, dt, first){
   const damagePose=G.heroDamageMotion?.pose(rig,e,Q,rest);
   const inuDedicated=!damagePose&&rig.heroId==='inu'&&G.inuGroundMotion?G.inuGroundMotion.pose(rig,e,Q,rest):null;
   const kuroDedicated=!damagePose&&G.kuroCombat?.pose(rig,e,Q,rest);
-  const publishedDedicated=!damagePose&&!inuDedicated&&!kuroDedicated&&G.publishedMotion?G.publishedMotion.pose(rig,e,Q,rest):null;
-  const dedicated=damagePose||kuroDedicated||inuDedicated||publishedDedicated;
+  const archerDedicated=!damagePose&&G.horseArcher?.pose(rig,e,Q,rest);
+  const publishedDedicated=!damagePose&&!inuDedicated&&!kuroDedicated&&!archerDedicated&&G.publishedMotion?G.publishedMotion.pose(rig,e,Q,rest):null;
+  const dedicated=damagePose||archerDedicated||kuroDedicated||inuDedicated||publishedDedicated;
   if(e.published)G.heroCombatFx?.accent?.(e,e.publishedMotion,Q,dedicated);
   st.inuPose=inuDedicated||null;st.pubPose=publishedDedicated||null;
   if(dedicated){oneshot=true;tpl=dedicated.id;eyes=dedicated.eyes||'open';glow=dedicated.glow||0;}
@@ -1042,6 +1060,7 @@ function updateRig(rig, e, dt, first){
   if(rig.heroId==='kuro')G.kuroCombat?.postPose(rig,e);
   if(rig.heroId==='inu'&&G.inuGroundMotion)G.inuGroundMotion.settle(rig,e,inuDedicated);
   if(G.publishedMotion)G.publishedMotion.settle(rig,e,publishedDedicated);
+  if(rig.heroId==='genghis')G.horseArcher?.postPose(rig,e);
 }
 
 function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){

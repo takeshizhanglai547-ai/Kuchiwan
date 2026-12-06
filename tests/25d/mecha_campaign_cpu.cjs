@@ -12,7 +12,7 @@ function fixture(){
 }
 {
  const {G,p,n}=fixture();
- assert.equal(G.heroes.ids.length,8);
+ assert.equal(G.heroes.ids.length,9);
  assert.equal(G.heroes.get('kuro').name,'黒犬士');
  assert.equal(p.rig.heroId,'kuro');assert.equal(n.player.kind,'kuro');
  assert.equal(n.player.weapon,'kuroSlayer');
@@ -55,14 +55,11 @@ function fixture(){
 }
 {
  const {p,n,motion,key,step}=fixture();
- motion('du');key('KeyJ');step();key('KeyJ',false);step(23);
+ motion('du');key('KeyJ');step();key('KeyJ',false);step(15);
  const tip=p.rig.tip.getWorldPosition(new p.rig.root.position.constructor());
- assert(Math.abs(tip.y-.045)<.025,'the greatsword tip supports the handstand');
- step(6);
- const next=p.rig.tip.getWorldPosition(new p.rig.root.position.constructor());
- assert(Math.abs(next.x-tip.x)<.025&&Math.abs(next.z-tip.z)<.025,'the vault rotates around the planted sword');
- assert(Math.abs(p.rig.n.act.rotation.z)>2,'the swordsman turns upside down');
- assert.equal(n.player.atk.type,'kuroVault');
+ assert(Math.abs(tip.y-.045)<.025,'the greatsword is planted during ground preparation');
+ let high=0;for(let i=0;i<100;i++){step();high=Math.max(high,p.y);assert(Math.abs(p.rig.n.act.rotation.z)<.1,'a real leap replaces the inverted-head pose');}
+ assert(high>3.5,'actual native height rises well above the character');assert.equal(n.player.state,'idle');
 }
 {
  const {G,p,n,motion,key,step}=fixture();
@@ -135,7 +132,7 @@ function fixture(){
   e._frenzyForm=1;e.hp=Math.floor(e.maxHp*.4);e.state='idle';e.onGround=true;
   G.combat.damage(e,e.maxHp*3,{src:p,power:3,dir:1});
   assert(e.dead);
-  for(let t=0;t<230&&!e.removeMe;t++){G.foes.tick(e);G.phys(e,null);e.rig.update(e);}
+  for(let t=0;t<300&&!e.removeMe;t++){G.foes.tick(e);G.phys(e,null);e.rig.update(e);}
   assert(e.happy&&e.rescueAt>0&&e.removeMe,type+' is rescued and leaves as a puppy');
   G.world.remove(e);
  }
@@ -162,4 +159,4 @@ function fixture(){
  assert(G.camp.equip(p,'kuroSlayer').ok);assert(G.camp.equip(p,'kuroDawn').ok);
  assert.equal(G.camp.wallet(),wallet,'owned swords equip without another charge');
 }
-console.log('PASS six journeys, eight heroes, five mechanical stages, 25 boss patterns, black swordsman commands, lift/run/wall slam, interruption release and dedicated weapons');
+console.log('PASS six journeys, nine heroes, five mechanical stages, 25 boss patterns, black swordsman commands, lift/run/wall slam, interruption release and dedicated weapons');

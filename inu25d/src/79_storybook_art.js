@@ -41,6 +41,7 @@ function passage(index,clear){
  <rect width="420" height="230" rx="9" fill="url(#inu-book-paper)"/></svg>`};
 }
 const products={
+ bow:'<path d="M92 15Q19 47 91 92" fill="none" stroke="currentColor" stroke-width="8"/><path d="M92 15L91 92M30 53h83" fill="none" stroke="#b79871"/><path d="M109 47l12 6-12 6z" fill="#e6d9bf"/><path d="M37 47l-9-4v19l9-5" fill="#a3c6b1"/><path d="M56 44l-3 19" stroke="#e8c476" stroke-width="7"/>',
  sword:'<path d="M29 74l43-43 35-15-14 35-43 43z" fill="#dfecf2"/><path d="M48 75l44-43 15-16-14 35-43 43z" fill="currentColor"/><path d="M33 66l23 23-5 6-24-24z" fill="#e6b66b"/><path d="M37 82l-13 13-7-7 14-14z" fill="#95677f"/>',
  katana:'<path d="M28 73q45-20 82-55-22 43-71 66z" fill="#e8f3f4"/><path d="M33 78q44-22 72-53" fill="none" stroke="currentColor" stroke-width="4"/><path d="M27 69l17 19-5 5-17-19z" fill="#edc783"/><path d="M30 80L15 94l-5-6 13-14z" fill="#8d6377"/>',
  pole:'<path d="M22 90l58-60 6 6-59 60z" fill="#b38566"/><path d="M76 30l36-15-14 33-13-4z" fill="currentColor"/><path d="M88 35l19-15" stroke="#fff6e1"/>',

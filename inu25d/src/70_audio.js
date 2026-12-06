@@ -1200,6 +1200,9 @@ function chargeStart(E, d, t, p, vol, stopAt){
   if(stopAt!=null) chargeStop(stopAt);
 }
 const SFX = {
+  bowRelease(E,d,t,p,v){sOsc(E,d,'triangle',730*p,175*p,t,.19,.22*v);sOsc(E,d,'sine',1240*p,320*p,t,.14,.10*v);sNoise(E,d,t,.17,.28*v,'bandpass',4800,1100,1.1,.002);},
+  hoofStep(E,d,t,p,v){for(const q of [0,.065]){sNoise(E,d,t+q,.035,.20*v,'bandpass',850,260,1.4,.001);sOsc(E,d,'sine',170*p,62*p,t+q,.055,.18*v);}},
+  earthSlam(E,d,t,p,v){sOsc(E,d,'sine',125*p,25*p,t,.66,.75*v);sNoise(E,d,t,.13,.76*v,'highpass',4200,750,1,.001);sNoise(E,d,t+.025,.72,.65*v,'lowpass',1900,120,.7,.003);for(const q of [.09,.18,.29])sNoise(E,d,t+q,.07,.25*v,'bandpass',1200,380,1.2,.001);},
   woodTumble(E,d,t,p,v){sNoise(E,d,t,.46,.40*v,'lowpass',560,90,.8,.01);sOsc(E,d,'sine',96,43,t,.36,.28*v);for(const q of [0,.13,.29])playDrum(E,d,'wb',t+q,.42*v,1);},
   // Layered noise and pitched energy distinguish each material/weapon.
   fireIgnite(E,d,t,p,v){sNoise(E,d,t,.42,1.05*v,'bandpass',420*p,2800*p,.9,.012);sNoise(E,d,t+.04,.78,.64*v,'lowpass',1500,140,.8,.08);sOsc(E,d,'sine',160,43,t,.38,.5*v);for(const k of [0,.085,.19])sNoise(E,d,t+k,.045,.24*v,'highpass',4500,2000,1,.001);},
