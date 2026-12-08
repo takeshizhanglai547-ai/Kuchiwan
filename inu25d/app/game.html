@@ -34,7 +34,7 @@
   @keyframes bootdot { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
   @media (prefers-reduced-motion: reduce){ #boot .dots span { animation:none; } }
 </style>
-<meta name="innu-app-build" content="518563089b4756dcfc570f82f21bfbd3b5c2ac2d42f69335ee80da41a8ea0169"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
+<meta name="innu-app-build" content="0a5c5effd7e7c527658f8156318e34ece8ebba4385eb2d52a155e6b9201cfebb"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
@@ -52529,14 +52529,14 @@ G.adventurePaths={load,clear,get current(){return current;},debug:()=>({root,own
 
 }
 </script>
-<script>(function(){'use strict';const BUILD="518563089b4756dcfc570f82f21bfbd3b5c2ac2d42f69335ee80da41a8ea0169",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
+<script>(function(){'use strict';const BUILD="0a5c5effd7e7c527658f8156318e34ece8ebba4385eb2d52a155e6b9201cfebb",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
 let status='保存状態を確認しています。';const short=v=>v.slice(0,8),node=(tag,parent,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;};
 function say(text){status=text;if(panel?.status)panel.status.textContent=text;sync();}
 function sync(){if(!button)return;const hide=!!G&&(G.cham?.isOpen||G.sceneName==='play'&&!G.paused&&!G.scenes.play?.over);if(button.hidden!==hide)button.hidden=hide;button.textContent=(latest&&latest!==BUILD||waitingVersion&&waitingVersion!==BUILD||savedVersion&&savedVersion!==BUILD)?'アプリ・更新あり':'アプリ';}
 function controls(){G?.ui?.touch?.release?.();G?.coop?.clearInputs?.();const t=G?.input?.touch;if(t)for(const k in t)t[k]=typeof t[k]==='boolean'?false:0;G?.input?.clear();G?.commands?.reset?.();}
 function close(){controls();panel?.root.remove();panel=null;if(resume){resume=false;G?.scenes?.play?.pause(false);}sync();}
 function action(parent,text,fn){const b=node('button',parent,text);b.type='button';b.onclick=()=>Promise.resolve().then(fn).catch(()=>say('操作を完了できませんでした。接続を確認して、もう一度お試しください。'));return b;}
-function open(){if(G?.cham?.isOpen)return;close();controls();resume=!!G&&G.sceneName==='play'&&!G.paused;if(resume)G.scenes.play.pause(true);const root=node('section',document.body);root.className='innu-app-panel';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','アプリと更新');const card=node('div',root);node('h2',card,'イッヌのアプリ');node('p',card,'装備・オトモ版です。古い保存版が残っている場合は更新してください。');const line=node('p',card,status);node('p',card,'本体 v'+short(BUILD)+(navigator.standalone||window.matchMedia?.('(display-mode: standalone)').matches?' · ホーム画面から起動中':''));panel={root,status:line};
+function open(){if(G?.cham?.isOpen)return;close();controls();resume=!!G&&G.sceneName==='play'&&!G.paused;if(resume)G.scenes.play.pause(true);const root=node('section',document.body);root.className='innu-app-panel';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','アプリと更新');const card=node('div',root);node('h2',card,'イッヌのアプリ');node('p',card,'敵の退場・段差の通行・大型トラップを修正した版です。古い保存版が残っている場合は更新してください。');const line=node('p',card,status);node('p',card,'本体 v'+short(BUILD)+(navigator.standalone||window.matchMedia?.('(display-mode: standalone)').matches?' · ホーム画面から起動中':''));panel={root,status:line};
  action(card,'更新を確認',check);action(card,'オフライン保存をやり直す',repair);action(card,G?.sceneName==='play'?'タイトルへ戻って更新（プレイ終了）':'配信版を読み直す',update);
  if(deferred)action(card,'ホーム画面に追加',async()=>{const prompt=deferred;deferred=null;await prompt.prompt();await prompt.userChoice;open();});
  action(card,'ホーム画面への追加方法'+(G?.sceneName==='play'?'（プレイ終了）':''),()=>navigate('install.html'));
