@@ -18,10 +18,17 @@ for(const r of profiles){const gaps=[...r.hills],platforms=[],features=[];r.lega
 function inside(p,x,z,pad=0){return !p.off&&Math.abs(x-p.x)<p.w/2+pad&&Math.abs(z-p.z)<p.d/2+pad;}
 function groundAt(x,z){return G.crossings?.groundAt(x,z,base.heightAt(x,z))??base.heightAt(x,z);}
 function floorAt(x,z,y=Infinity){let floor=groundAt(x,z);if(current)for(const p of current.platforms)if(inside(p,x,z)&&p.y<=y+.035)floor=Math.max(floor,p.y);return floor;}
-function block(e,old){if(!current||e.dead)return;const radius=Math.min(.28,e.radius||.28);for(const p of current.platforms){if(!p.solid||p.off||old.y>=p.y-.10||!inside(p,e.x,e.z,radius)||inside(p,old.x,old.z,radius))continue;
- if(Math.abs(old.x-p.x)>=p.w/2+radius){e.x=old.x;e.vx=0;}else{e.z=old.z;e.vz=0;}}
+function block(e,old){if(!current||e.dead&&!e.rig?.rescued)return;const radius=Math.min(.28,e.radius||.28);for(const p of current.platforms){if(!p.solid||p.off||inside(p,old.x,old.z,radius))continue;
+ const dx=e.x-old.x,dz=e.z-old.z;let enter=0,exit=1,axis=null;
+ for(const k of ['x','z']){const delta=k==='x'?dx:dz,half=(k==='x'?p.w:p.d)/2+radius,lo=p[k]-half,hi=p[k]+half;
+  if(Math.abs(delta)<1e-9){if(old[k]<=lo||old[k]>=hi){exit=-1;break;}continue;}
+  const a=(lo-old[k])/delta,b=(hi-old[k])/delta,near=Math.min(a,b),far=Math.max(a,b);if(near>=enter){enter=near;axis=k;}exit=Math.min(exit,far);
+ }
+ if(enter>exit||exit<0||enter>1||!axis||old.y+(e.y-old.y)*Math.max(0,enter)>=p.y-.10)continue;
+ if(axis==='x'){e.x=old.x+dx*Math.max(0,enter)-Math.sign(dx)*.002;e.vx=0;}else{e.z=old.z+dz*Math.max(0,enter)-Math.sign(dz)*.002;e.vz=0;}}
 }
-function native(p,ctx,old){if(!current||ctx.referenceMovement)return;const r=ctx.ref.player,was=old.onGround&&Math.abs(r.z)<.2,e={x:r.x/60,z:p.z,y:ctx.floor+r.z/60,radius:p.radius,dead:p.dead};block(e,old);r.x=e.x*60;p.z=e.z;
+function native(p,ctx,old){if(!current||ctx.referenceMovement)return;const r=ctx.ref.player,was=old.onGround&&Math.abs(r.z)<.2,e={x:r.x/60,z:p.z,y:ctx.floor+r.z/60,radius:p.radius,dead:p.dead};block(e,old);r.x=e.x*60;
+ const refund=(e.z-p.z)*60;if(refund){for(const q of ctx.foes.values())q.y-=refund;for(const q of ctx.ref.projectiles)q.y-=refund;for(const h of ctx.ref.hazards)if(Number.isFinite(h.y))h.y-=refund;}p.z=e.z;
  const supporting=current.platforms.find(q=>q.id===p.supportSurface&&inside(q,e.x,e.z));let floor=groundAt(e.x,e.z),landing=null,worldY=ctx.floor+r.z/60;
  const descending=r.vz<=0&&worldY<=old.y+.1;
  for(const q of current.platforms)if(inside(q,e.x,e.z)&&q.y>=floor){if(was&&supporting===q){floor=q.y;landing=q;}else if(descending&&old.y>=q.y-.035&&worldY<=q.y+.045){floor=q.y;landing=q;}}
@@ -43,32 +50,35 @@ function platformArt(p){const c=colors[current.lap],b=G.look.builder(),g=G.look.
  if(p.kind==='bridges')for(const side of [-1,1]){box(c[2],0,p.y+.46,side*p.d*.47,p.w,.055,.045);for(const x of [-p.w*.44,p.w*.44])box(c[2],x,p.y+.26,side*p.d*.47,.065,.64,.065);}
  const group=new T.Group();group.name=p.id;root.add(group);group.position.set(p.x,0,p.z);const mesh=addMesh(b.build(),meshMat,group);G.look.outline(mesh,.012,'#777b78');p.visual=group;p.artY=p.y;
 }
-function trapArt(h){const b=G.look.builder(),g=G.look.geo,c=colors[current.lap],group=new T.Group();group.name=h.id;root.add(group);group.position.set(h.x,base.heightAt(h.x,h.z),h.z);h.root=group;
+function trapArt(h){const b=G.look.builder(),g=G.look.geo,c=colors[current.lap],group=new T.Group();group.name=h.id;root.add(group);h.floorY=floorAt(h.x,h.z,Infinity);group.position.set(h.x,h.floorY,h.z);h.root=group;
  const box=(col,x,y,z,w,hh,d)=>b.add(g.rbox(w,hh,d,.06,2),col,[x,y,z]);
- if(h.kind==='spring'){box(c[2],0,.12,0,1.0,.24,1);b.add(g.torus(.26,.055,6,20),'#d5c3a8',[0,.40,0],[PI/2,0,0]);b.add(g.sphere(.55,14,8),'#b7d79d',[0,.58,0],null,[1,.28,1]);}
- else if(h.kind==='spores'){b.add(g.cylinder(.12,.18,.5,10),'#e9dcc9',[0,.25,0]);b.add(g.sphere(.43,14,8),'#ccadca',[0,.53,0],null,[1,.45,1]);}
- else if(h.kind==='steam'||h.kind==='piston'){box('#86969c',0,.08,0,.95,.16,1.05);for(let i=0;i<4;i++)box('#4e6d7b',(i-1.5)*.17,.18,0,.06,.025,.72);}
- else if(h.kind==='pendulum'){for(const side of [-1,1])box(c[2],0,1.65,side*.8,.10,3.3,.10);box(c[1],0,3.27,0,.12,.12,1.8);}
+ if(h.kind==='spring'){box(c[2],0,.15,0,1.3,.30,1.3);b.add(g.torus(.38,.070,7,24),'#d5c3a8',[0,.46,0],[PI/2,0,0]);b.add(g.sphere(.72,16,10),'#b7d79d',[0,.65,0],null,[1,.28,1]);}
+ else if(h.kind==='spores'){b.add(g.cylinder(.18,.24,.7,12),'#e9dcc9',[0,.35,0]);b.add(g.sphere(.73,18,10),'#ccadca',[0,.77,0],null,[1,.48,1]);for(let i=0;i<6;i++){const a=i*PI/3;b.add(g.sphere(.10,9,6),'#fff0d2',[Math.cos(a)*.48,.90,Math.sin(a)*.48],null,[1,.35,1]);}}
+ else if(h.kind==='steam'||h.kind==='piston'){box('#86969c',0,.12,0,1.5,.24,1.65);for(let i=0;i<5;i++)box('#4e6d7b',(i-2)*.23,.25,0,.10,.035,1.15);}
+ else if(h.kind==='pendulum'){for(const side of [-1,1]){box(c[2],0,2.1,side*1.5,.22,4.2,.22);box(c[1],0,.25,side*1.5,.55,.50,.55);}box(c[1],0,4.13,0,.26,.22,3.25);for(let i=0;i<5;i++)box('#edc88c',0,4.12,(i-2)*.50,.28,.08,.16);}
  else{for(const side of [-1,1])box(c[2],side*.38,.30,0,.08,.60,.08);box(c[1],0,.48,0,.82,.35,.10);}
  const o=addMesh(b.build(),meshMat,group);G.look.outline(o,.012,'#777b78');const warningMat=new T.MeshBasicMaterial({color:'#f4d88c',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}),warning=new T.Mesh(new T.RingGeometry(.36,.49,28),warningMat);owned.push(warning.geometry,warningMat);warning.rotation.x=-PI/2;warning.position.y=.20;group.add(warning);h.warning=warning;
- const movingMat=new T.MeshStandardMaterial({color:h.kind==='spores'?'#d9b5d9':h.kind==='pendulum'?'#dcb3a0':'#bad7d6',roughness:.85,transparent:true,opacity:0});owned.push(movingMat);const moving=addMesh(h.kind==='piston'?new T.CylinderGeometry(.37,.42,.30,16):h.kind==='pebbles'?new T.IcosahedronGeometry(.24,0):new T.SphereGeometry(.35,14,9),movingMat,group);h.moving=moving;
- if(h.kind==='pendulum'){const ropeMat=new T.MeshStandardMaterial({color:'#a99583',roughness:.9});owned.push(ropeMat);h.rope=addMesh(new T.CylinderGeometry(.023,.023,1,6),ropeMat,group);}
+ const movingMat=new T.MeshStandardMaterial({color:h.kind==='spores'?'#d9b5d9':h.kind==='pendulum'?'#d8a88c':'#bad7d6',roughness:.72,transparent:true,opacity:0});owned.push(movingMat);
+ let movingGeo;if(h.kind==='pendulum'){const b=G.look.builder();b.add(g.sphere(.74,22,16),'#dab99a');for(let i=0;i<10;i++){const a=i*PI/5;b.add(g.sphere(.13,10,7),'#a4b9b9',[Math.cos(a)*.68,Math.sin(a)*.68,0],null,[.8,.8,1.4]);}for(const s of [-1,1])b.add(g.torus(.52,.045,8,28),'#edcf9e',[0,0,s*.50]);movingGeo=b.build();movingMat.vertexColors=true;}
+ const moving=addMesh(movingGeo||(h.kind==='piston'?new T.CylinderGeometry(.60,.65,.55,20):h.kind==='pebbles'?new T.IcosahedronGeometry(.62,1):new T.SphereGeometry(.68,18,12)),movingMat,group);h.moving=moving;
+ if(h.kind==='pendulum'){const ropeMat=new T.MeshStandardMaterial({color:'#a99583',roughness:.9});owned.push(ropeMat);h.rope=addMesh(new T.CylinderGeometry(.045,.045,1,9),ropeMat,group);}
  if(h.kind==='steam'||h.kind==='spores'||h.kind==='gust'){h.puffs=[];for(let i=0;i<3;i++){const puff=addMesh(new T.TorusGeometry(.22,.045,6,18),movingMat,group);puff.rotation.x=PI/2;h.puffs.push(puff);}}
 }
 function clear(){root?.removeFromParent();for(const o of new Set(owned))o.dispose?.();owned.length=0;traps.length=0;root=current=null;meshMat=null;for(const e of G.world.ents){e.supportSurface=null;if(e._publishedCtx){e._publishedCtx.surfaceFloor=null;e._publishedCtx.surfaceAdjusted=false;}}}
-function load(){clear();if(!base.active)return;current=base.current;root=new T.Group();root.name='multi-tier-adventure';G.scene.add(root);meshMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});owned.push(meshMat);for(const p of current.platforms){p.y=p.baseY;p.off=false;if(!p.crossing)platformArt(p);}for(const h of current.features){trapArt(h);traps.push(h);}}
+function load(){clear();if(!base.active)return;current=base.current;root=new T.Group();root.name='multi-tier-adventure';G.scene.add(root);meshMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});owned.push(meshMat);for(const p of current.platforms){p.y=p.baseY;p.off=false;if(!p.crossing&&!p.landform)platformArt(p);}for(const h of current.features){trapArt(h);traps.push(h);}}
 function actors(){return [...(G.coop?.enabled?G.coop.players:[G.player]),...(G.companions?.ents||[])].filter(p=>p&&!p.dead&&!p.removed);}
-function touch(h,p,damage){let table=hurts.get(p);if(!table){table=new Map();hurts.set(p,table);}if((table.get(h.id)||0)>age||p.inv>0)return;const accepted=G.combat.damage(p,damage,{terrain:true,unblockable:true,power:1,kind:h.kind==='steam'?'fire':'blunt',dir:p.x>=h.x?1:-1});if(accepted){table.set(h.id,age+100);p.inv=Math.max(p.inv,65);const r=G.published.native(p)?.player;if(r)r.invuln=Math.max(r.invuln,65);}}
+function touch(h,p,damage){let table=hurts.get(p);if(!table){table=new Map();hurts.set(p,table);}if((table.get(h.id)||0)>age||p.inv>0)return;const hard=['pendulum','piston','pebbles'].includes(h.kind),before=p.hp,dir=h.kind==='pendulum'?Math.sign(Math.cos(age*.035+h.phase))||1:p.x>=h.x?1:-1;
+ const accepted=G.combat.damage(p,damage,{terrain:true,trapImpact:hard,unblockable:true,power:hard?3:1,kind:h.kind==='steam'?'fire':'blunt',dir});if(accepted){table.set(h.id,age+110);p.inv=Math.max(p.inv,hard?90:65);const r=G.published.native(p)?.player;if(r)r.invuln=Math.max(r.invuln,hard?90:65);if(p.hp<before&&hard){G.fx?.burst?.('shock',p.x,p.y+.6,p.z,{count:8,scale:1.3,color:'#ffe5af'});G.cam?.shake?.(4,18);G.audio?.sfx?.('earthSlam',{vol:.50});G.bus.emit('trapImpact',{ent:p,trap:h.kind,dir});}}}
 function tick(){if(!current||G.paused||G.hitStop>0||G.story?.blocked||G.game.cutinT>0||G.scenes.play?.cleared)return;age++;
  for(const p of current.platforms)if(p.lift){p.y=p.baseY+Math.sin(age*PI/150)*.40;p.visual.position.y=p.y-p.artY;}
  for(const h of traps){const t=(age+h.phase)%210,warning=t>=104&&t<146,active=t>=146&&t<172;h.warning.material.opacity=warning?.28+.22*Math.sin(t*.5):active?.15:0;h.warning.scale.setScalar(1+(warning?(t-104)/84:0));h.moving.material.opacity=0;for(const puff of h.puffs||[])puff.visible=false;
-  if(h.kind==='pendulum'){h.moving.material.opacity=1;h.moving.position.set(Math.sin(age*.035+h.phase)*1.05,2.0-Math.abs(Math.sin(age*.035+h.phase))*1.25,0);const a=new T.Vector3(0,3.22,0),d=h.moving.position.clone().sub(a);h.rope.position.copy(a.addScaledVector(d,.5));h.rope.scale.y=d.length();h.rope.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());}
-  else if(active&&h.kind!=='spring'){h.moving.material.opacity=h.kind==='gust'?.28:.62;h.moving.position.set(0,h.kind==='pebbles'?3.8-(t-146)*.16:h.kind==='piston'?.22+Math.sin((t-146)/26*PI)*.90:.55,0);h.moving.scale.set(h.kind==='gust'?2.0:1,h.kind==='steam'?2.2:1,h.kind==='spores'?1.7:1);for(const [i,puff]of (h.puffs||[]).entries()){const k=((t-146)/26+i/3)%1;puff.visible=true;puff.position.set(Math.sin(t*.10+i)*.10,.25+k*1.5,0);puff.scale.setScalar(.45+k*1.7);}}
-  for(const p of actors()){const near=Math.abs(p.x-h.x)<(h.kind==='pendulum'?1.60:.52)+p.radius*.3&&Math.abs(p.z-h.z)<.63,feet=p.y-base.heightAt(p.x,p.z);if(!near)continue;
+  if(h.kind==='pendulum'){const angle=Math.sin(age*.035+h.phase)*.70;h.moving.material.opacity=1;h.moving.position.set(Math.sin(angle)*3.25,4.08-Math.cos(angle)*3.25,0);const a=new T.Vector3(0,4.08,0),d=h.moving.position.clone().sub(a);h.rope.position.copy(a.addScaledVector(d,.5));h.rope.scale.y=d.length();h.rope.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());h.warning.position.x=h.moving.position.x;h.warning.scale.setScalar(1.7);h.warning.material.opacity=.20+.22*Math.abs(Math.cos(age*.035+h.phase));}
+  else if(active&&h.kind!=='spring'){h.moving.material.opacity=h.kind==='gust'?.40:.92;h.moving.position.set(0,h.kind==='pebbles'?5.2-(t-146)*.20:h.kind==='piston'?.38+Math.sin((t-146)/26*PI)*1.40:.90,0);h.moving.scale.set(h.kind==='gust'?2.3:1,h.kind==='steam'?2.8:1,h.kind==='spores'?1.8:1);for(const [i,puff]of (h.puffs||[]).entries()){const k=((t-146)/26+i/3)%1;puff.visible=true;puff.position.set(Math.sin(t*.10+i)*.15,.35+k*2.3,0);puff.scale.setScalar(.70+k*2.3);}}
+  for(const p of actors()){const near=Math.abs(p.x-h.x)<(h.kind==='pendulum'?3.0:.85)+p.radius*.3&&Math.abs(p.z-h.z)<.9,feet=p.y-h.floorY;if(!near)continue;
    if(h.kind==='spring'&&feet<.25&&(h.nextSpring||0)<=age){const r=G.published.native(p)?.player;if(r){r.state='jump';r.atk=null;r.z=Math.max(4,r.z);r.vz=18;r.djUsed=false;p.onGround=false;h.nextSpring=age+40;G.bus.emit('jump',{ent:p,double:false});}}
    else if(h.kind==='gust'&&active&&feet<1.1){const r=G.published.native(p)?.player;if(r)r.x+=Math.sin(h.phase)*1.3;}
-   else if(h.kind==='pendulum'&&h.moving.position.y<1.25&&Math.abs(p.x-h.x-h.moving.position.x)<.52&&feet<.85)touch(h,p,5);
-   else if(active&&h.kind!=='spring'&&feet<(h.kind==='pebbles'?.7:1.0)&& (h.kind!=='pebbles'||t>=165))touch(h,p,h.kind==='spores'?4:6);
+   else if(h.kind==='pendulum'&&Math.abs(p.x-h.x-h.moving.position.x)<.74+p.radius*.6&&feet<h.moving.position.y+.70&&feet+p.height>h.moving.position.y-.70)touch(h,p,8);
+   else if(active&&h.kind!=='spring'&&feet<(h.kind==='pebbles'?h.moving.position.y+.62:h.kind==='piston'?h.moving.position.y+.30:1.8)&& (h.kind!=='pebbles'&&h.kind!=='piston'||feet+p.height>h.moving.position.y-(h.kind==='pebbles'?.62:.30)))touch(h,p,h.kind==='spores'?4:8);
   }
  }
 }

@@ -1,7 +1,7 @@
  'use strict';const {spawnSync}=require('node:child_process'),path=require('node:path'),assert=require('node:assert/strict');
 for(const [name,suite,file,from,to]of [
  ['no native landing','layered_routes_cpu','54_command_moves.js','G.platforms?.native(p,ctx,surfacePrev);',''],
- ['no solid walls','layered_routes_cpu','99_world_steps.js','if(!current||e.dead)return;','if(true)return;'],
+ ['no solid walls','layered_routes_cpu','99_world_steps.js','if(!current||e.dead&&!e.rig?.rescued)return;','if(true)return;'],
  ['no chapter mages','layered_routes_cpu','99_world_steps.js','d.waves[1].foes.push([mage.mage,1]);',''],
  ['unbounded familiars','mystic_foes_cpu','38_mystic_foes.js','live.length>=2||total.length>=4||(e.summonCount||0)>=3','false'],
  ['no pain face','mystic_foes_cpu','49_enemy_reactions.js','e.hurtFaceUntil=G.time.tick+18','e.hurtFaceUntil=0'],

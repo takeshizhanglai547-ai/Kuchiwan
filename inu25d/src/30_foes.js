@@ -165,12 +165,15 @@ G.foes = {
     else if(e.entrance==='burrow'){ e.intangible = true; e.burrowT = 40; if(e.rig && e.rig.setAlpha) e.rig.setAlpha(0.0); }
     else if(e.entrance==='walk'){ e.entered = false; }
     if(def.init){ try { def.init(e, opts); } catch(err){ G.logError('foe init '+type, err); } }
+    const support=G.platforms?.floorAt(e.x,e.z,Infinity)??G.terrain?.heightAt(e.x,e.z)??0;
+    if(Number.isFinite(support)&&e.y<support){e.y=e.py=support;e.vy=0;e.onGround=true;}
     G.world.add(e);
     G.bus.emit('foeSpawn', { ent:e });
     return e;
   },
   // framework per tick: reactions + AI
   tick(e){
+    if(!e.dead&&e.hp<=0&&!e._frenzyShift&&!e.transforming)G.combat.publishedDefeat(e,{src:e.lastHitBy||G.player,dir:e.hurtDir||1});
     if(e.dead){e.publishedReactive=false;if(e.state!=='ko')G.setState(e,'ko');if((e.deadT||0)>3){e.flashT=0;G.look.setFlash?.(e.rig.root,0);}}
     G.bossGrapples?.tick(e);
     if(e._frenzyShift)return;
@@ -285,9 +288,10 @@ function tickKO(e){
     if(rescued){
       e.rescueAt = e.deadT;
       e.rescueAway = G.player ? U.sign(e.x-G.player.x) : e.face;
-      const floor=G.terrain?.heightAt(e.x,e.z)||0;
       const view=G.cam.viewRange(),margin=Math.min(1.0,(view[1]-view[0])*.18);e.x=U.clamp(e.x,view[0]+margin,view[1]-margin);
-      e.y=e.py=G.terrain?.heightAt(e.x,e.z)||floor;e.vx=e.vz=0;e.onGround=false;e.gravScale=1;e.bounce=0;e.publishedReactive=false;
+      const limit=Math.max(e.y,G.player?.y||0)+.15;let floor=G.platforms?.floorAt(e.x,e.z,limit)??G.terrain?.heightAt(e.x,e.z)??0;
+      if(floor<0){let best=null,distance=Infinity;for(const q of G.platforms?.current?.platforms||[]){if(q.off||q.x<view[0]+margin||q.x>view[1]-margin)continue;const d=Math.hypot(q.x-e.x,q.z-e.z);if(d<distance){best=q;distance=d;}}if(best){e.x=best.x;e.z=best.z;floor=best.y;}else{e.x=U.clamp(G.player?.x||e.x,view[0]+margin,view[1]-margin);e.z=G.player?.z||0;floor=G.platforms?.floorAt(e.x,e.z,limit)??0;}}
+      e.y=e.py=Math.max(0,floor);e.vx=e.vz=0;e.onGround=false;e.gravScale=1;e.bounce=0;e.publishedReactive=false;
       e.rig.setAlpha?.(1);e.vy=.12;G.bus.emit('puppyRescued',{ent:e});
     }
     e.happy = true;
@@ -314,6 +318,8 @@ function tickKO(e){
     const away=e.rescueAway||(G.player?U.sign(e.x-G.player.x):1);
     e.face=away;e.vx=away*.13;e.noClamp=true;
     if((age-wait)%19===0&&e.onGround)e.vy=.075;
+    const nextFloor=G.platforms?.floorAt(e.x+e.vx*4,e.z,e.y+.1)??G.terrain?.heightAt(e.x+e.vx*4,e.z)??0,nextTop=G.platforms?.floorAt(e.x+e.vx*4,e.z,Infinity)??nextFloor;
+    if(e.onGround&&(nextFloor<e.y-.6||nextTop>e.y+.20)){e.vy=.22;e.onGround=false;}
     // Stay opaque throughout the thank-you and visible run. Disappear only once
     // the puppy has left the view, not by fading the defeated enemy in place.
     if(e.rig && e.rig.setAlpha)e.rig.setAlpha(1);

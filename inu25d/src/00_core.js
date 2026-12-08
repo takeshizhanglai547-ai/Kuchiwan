@@ -490,7 +490,7 @@ G.world = {
   sweep(){ for(let i=this.ents.length-1;i>=0;i--){ const e=this.ents[i]; if(e.removeMe) this.remove(e); } },
   byTeam(team, out){ out = out || []; out.length=0; for(const e of this.ents) if(e.team===team && !e.dead) out.push(e); return out; },
 };
-G.foesAlive = ()=>{ let n=0; for(const e of G.world.ents) if(e.team===1 && !e.dead && !e.ignoreForClear) n++; return n; };
+G.foesAlive = ()=>{ let n=0; for(const e of G.world.ents) if(e.team===1 && !e.dead && !e.removed && !e.removeMe && (e.hp==null||e.hp>0) && !e.ignoreForClear) n++; return n; };
 
 // physics for one entity: integrate, gravity, ground, friction, belt clamp
 G.phys = function(e, bounds){

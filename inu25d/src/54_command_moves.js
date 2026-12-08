@@ -66,13 +66,14 @@ if(G.publishedFactory){
     // Existing 3D bosses may replace their phase from onKO; preserve the new living phase.
     if(e.dead&&!t.dead&&t.hp>0){e.hp=t.hp;e.maxHp=t.maxHp;e.dead=false;e.state='walk';e.controlled=false;t.publishedReactive=false;return;}
     t.hp=Math.max(0,e.hp);if(!e.controlled){if(!e.protected)t.x=e.x/S;return;}
+    t._publishedController=p;
     t.x=e.x/S;t.z=p.z+(e.y-p._publishedCtx.lane)/S;t.y=Math.max(ground(t.x,t.z),(p._publishedCtx.floor||0)+e.z/S);t.vx=e.vx/S;t.vy=-e.vz/S;
     t.face=e.facing;t.grabbedBy=e.grabbedBy;t.frozen=e.frozen||0;t.publishedReactive=!e.dead&&(e.state!=='walk'||e.frozen>0||e.stun>0);
     t.onGround=t.y<=ground(t.x,t.z)+1e-6;if(t.flashT>0)t.flashT--;if(t.hpShowT>0)t.hpShowT--;
     if(['grabbed','hurt','down','air','blastoff'].includes(e.state)){G.combat.cancel(t);t.pending=null;t.atkArmor=false;}
     if(!t.dead){const st=e.grabbedBy?'grabbed':e.state==='air'?'down':e.state==='walk'?'idle':e.state;
       if(t.state!==st)G.setState(t,st);const anim=e.grabbedBy?'hurt':e.state==='air'||e.state==='down'?'down':e.state==='hurt'?'hurt':'idle';if(t.anim!==anim)G.setAnim(t,anim);}
-    if(!t.publishedReactive)e.controlled=false;
+    if(!t.publishedReactive){e.controlled=false;if(t._publishedController===p)delete t._publishedController;if(t._publishedOwner===p)delete t._publishedOwner;}
   }
   function input(p,ctx){const I=G.input,C=G.commands;
     if(G.ailments?.asleep(p)){ctx.ref.clearInput();G.commandInputs?.reset(ctx);return;}
@@ -226,7 +227,24 @@ if(G.publishedFactory){
       return dmg>0||r.state==='jdodge'||r.state==='guard'||r.state==='iparry';
     },
     clearVisuals(){for(const v of visuals.values()){v.obj.parent?.remove(v.obj);v.dispose?.();}visuals.clear();},
-    releaseActor(p){G.elementalFx?.release(p);G.horseArcher?.release(p);const ctx=engines.get(p);if(!ctx)return;for(const [pr,v]of visuals)if(v._owner===ctx){v.obj.removeFromParent();v.dispose?.();visuals.delete(pr);}ctx.ref.projectiles.length=0;ctx.ref.hazards.length=0;ctx.foes.clear();engines.delete(p);},
+    reconcileFoe(t){
+      if(!t.dead&&t.hp<=0&&!t._frenzyShift&&!t.transforming)G.combat.publishedDefeat(t,{src:t.lastHitBy||G.player,dir:t.hurtDir||1});
+      if(t.dead||!t.publishedReactive)return;
+      const owner=t._publishedController||t._publishedOwner||G.world.ents.find(p=>p.published&&engines.get(p)?.foes.get(t)?.controlled);
+      if(owner&&!owner.dead&&!owner.removed&&engines.get(owner)?.foes.get(t)?.controlled)return;
+      t.publishedReactive=false;t.grabbedBy=0;delete t._publishedController;delete t._publishedOwner;
+      if(t.state==='grabbed'||t.state==='hurt'||t.state==='down'){t.stun=0;G.setState(t,'idle');G.setAnim(t,'idle');}
+      if(!t.intangible&&!t.burrowed&&!t._mobArrival&&!t._frenzyShift&&!t.transforming)t.rig?.setAlpha?.(1);
+    },
+    releaseActor(p){G.elementalFx?.release(p);G.horseArcher?.release(p);const ctx=engines.get(p);if(!ctx)return;
+      for(const [t,e]of ctx.foes)if(t._publishedController===p||t._publishedOwner===p||!t._publishedController&&!t._publishedOwner&&e.controlled){
+        const holder=G.world.ents.find(q=>q!==p&&q.published&&!q.dead&&!q.removed&&engines.get(q)?.ref.player.grabEnemy?.target===t);
+        if(holder){t._publishedController=t._publishedOwner=holder;continue;}
+        e.controlled=false;e.grabbedBy=0;t.publishedReactive=false;t.grabbedBy=0;delete t._publishedController;delete t._publishedOwner;
+        if(!t.dead&&!t.removed){if(t.hp<=0)G.combat.publishedDefeat(t,{src:p,dir:p.face});else{G.combat.cancel(t);t.pending=null;t.stun=0;t.vx=t.vz=0;G.setState(t,'idle');G.setAnim(t,'idle');if(!t.intangible&&!t.burrowed&&!t._mobArrival&&!t._frenzyShift&&!t.transforming)t.rig?.setAlpha?.(1);}}
+      }
+      ctx.ref.player.grabEnemy=null;ctx.ref.player._kuroCarry=ctx.ref.player._kuroThrow=null;
+      for(const [pr,v]of visuals)if(v._owner===ctx){v.obj.removeFromParent();v.dispose?.();visuals.delete(pr);}ctx.ref.projectiles.length=0;ctx.ref.hazards.length=0;ctx.foes.clear();engines.delete(p);},
   };
   G.bus.on('inputReset',d=>P.resetInput(d.input?.player||G.player));G.bus.on('hidden',()=>{G.input.clear();P.resetInput();G.commands.reset();});
   G.bus.on('scene',d=>{P.clearVisuals();if(d.name!=='play')P.resetInput();});

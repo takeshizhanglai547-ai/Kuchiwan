@@ -306,6 +306,10 @@ function ko(t, dir, info){
     let handled = false;
     if(def.onKO){ try { handled = def.onKO(t)===true; } catch(err){ G.logError('onKO '+t.type, err); } }
     if(handled) return;
+    // Final defeat ends hiding/arrival effects. Form changes own their visuals
+    // through the handled branch above and are never treated as a cleared boss.
+    G.enemyArrivals?.end(t);t.intangible=false;t.burrowed=false;t.shadowAlpha=null;
+    t.rig?.setAlpha?.(1);if(t.rig?.root)t.rig.root.visible=true;
     G.bus.emit('ko', { ent:t, x:t.x, y:t.y+t.height*0.5, z:t.z });
     if(def.boss){ G.bus.emit('bossDown', { boss:t }); G.slowmo(50, 0.3); if(G.cam) G.cam.kick(1.2, 30); }
     else if(G.foesAlive()===0){ G.slowmo(24, 0.4); }

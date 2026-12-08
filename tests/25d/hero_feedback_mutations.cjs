@@ -1,6 +1,6 @@
 'use strict';const {spawnSync}=require('node:child_process'),path=require('node:path'),assert=require('node:assert/strict');
 for(const [name,suite,file,from,to]of [
- ['missing heavy launch','hero_reaction_cpu','58_hero_damage.js','r.vx=dir*distance*S/10.0','r.vx=0'],
+ ['missing heavy launch','hero_reaction_cpu','58_hero_damage.js','r.vx=dir*distance*S/(trap?8.0:10.0)','r.vx=0'],
  ['missing hurt face','hero_reaction_cpu','58_hero_damage.js',"eyes:falling||d.heavy?'x':'sq'","eyes:'open'"],
  ['no puppy replacement','puppy_rescue_cpu','30_foes.js','G.foes.rescueRig?.(e)','null'],
  ['transparent puppy','puppy_rescue_cpu','31_zako.js','material.opacity=a;','material.opacity=.2;'],
