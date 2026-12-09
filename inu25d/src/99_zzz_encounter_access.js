@@ -3,7 +3,12 @@
 (function(){'use strict';const G=window.G,born=new WeakMap(),away=new WeakMap(),gravity=new WeakMap(),orphanHide=new WeakMap();
 function observe(rig){if(!rig||rig._accessObserved)return rig;rig._accessObserved=true;rig._accessAlpha=1;
  const materials=new Set();rig.root.traverse(o=>{if(o.isMesh&&!o.userData.isOutline&&o.geometry?.getAttribute('color'))for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.isMeshStandardMaterial)materials.add(m);});rig._accessMaterials=[...materials].map(m=>({m,opacity:m.opacity,transparent:m.transparent}));
- const alpha=rig.setAlpha?.bind(rig);rig.setAlpha=function(a){rig._accessAlpha=a;return alpha?.(a);};return rig;}
+ // Remember an initially visible body, not expression sheets or optional FX.
+ // Restoring only root.visible misses a hidden mesh or its inner body group.
+ let body=null;rig.root.traverseVisible(o=>{if(o.isMesh&&!o.userData.isOutline&&materials.has(o.material)&&(!body||o.geometry.getAttribute('position').count>body.geometry.getAttribute('position').count))body=o;});
+ rig._accessBody=body;
+ const alpha=rig.setAlpha?.bind(rig);rig.setAlpha=function(a){rig._accessAlpha=a;return alpha?.(a);};
+ const update=rig.update?.bind(rig);if(update)rig.update=function(e,...args){const out=update(e,...args);if(e.team===1&&!e.dead&&!e.removed&&!e.rig?.rescued)visible(e);return out;};return rig;}
 const build=G.foes.build;G.foes.build=function(...args){return observe(build.apply(this,args));};
 G.bus.on('foeSpawn',({ent})=>{born.set(ent,G.time.tick);gravity.set(ent,ent.gravScale);});
 function hidden(e){return e.intangible||e.burrowed||e._mobArrival||e._frenzyShift||e.transforming||e._phaseEventHold;}
@@ -12,9 +17,11 @@ function solidFloor(e){let y=G.crossings?.groundAt(e.x,e.z,G.terrain?.heightAt(e
 }
 function visible(e){const r=observe(e.rig);if(!r||hidden(e))return;const lostMaterial=r._accessMaterials.some(s=>s.opacity>.1&&s.m.opacity<.05);
  if(r._accessAlpha!==1||r.root.visible===false||lostMaterial){r.setAlpha?.(1);r.root.visible=true;for(const s of r._accessMaterials){s.m.opacity=s.opacity;if(s.m.transparent!==s.transparent){s.m.transparent=s.transparent;s.m.needsUpdate=true;}}}
+ for(let o=r._accessBody;o&&o!==r.root;o=o.parent)o.visible=true;
  if(r._arrivalPivot)r._arrivalPivot.position.y=0;
 }
 function restore(e,bounds,reason){const hp=e.hp;G.enemyArrivals?.end(e);G.published?.releaseFoe?.(e);
+ if(e.ignoreForClear)bounds={...bounds,xmin:0,xmax:G.stage.info?.length??Math.max(bounds.xmax,e.x+e.radius+1)};
  e.intangible=e.burrowed=false;e.shadowAlpha=null;e.noClamp=false;e.entered=true;e.entrance='ready';e.gravScale=gravity.get(e)??1;e.vx=e.vy=e.vz=0;e.inv=18;e.cool=Math.max(24,e.cool||0);
  e.x=G.U.clamp(e.x,bounds.xmin+e.radius+.12,bounds.xmax-e.radius-.12);e.z=G.U.clamp(e.z,G.cfg.ZMIN+.15,G.cfg.ZMAX-.15);
  let floor=G.platforms?.floorAt(e.x,e.z,Infinity)??0;
@@ -23,7 +30,7 @@ function restore(e,bounds,reason){const hp=e.hp;G.enemyArrivals?.end(e);G.publis
  G.fx?.burst?.('poof',e.x,e.y+.5,e.z,{count:5,scale:.65});G.bus.emit('foeAccessRecovered',{ent:e,reason});
 }
 function tick(ents,bounds){if(!bounds||G._arena||G.paused||G.story?.blocked)return;
- for(const e of ents){if(e.team!==1||e.dead||e.removed||e.removeMe||e.hp<=0||e.ignoreForClear||!e.rig)continue;
+ for(const e of ents){if(e.team!==1||e.dead||e.removed||e.removeMe||e.hp<=0||!e.rig)continue;
   const birth=born.get(e)??G.time.tick;if(!born.has(e))born.set(e,birth);
   // Do not expose legitimate burrowing, delivery or boss transformations.
   if(e._mobArrival){if(G.time.tick-birth>180)restore(e,bounds,'unfinished-arrival');continue;}
@@ -32,6 +39,9 @@ function tick(ents,bounds){if(!bounds||G._arena||G.paused||G.story?.blocked)retu
   if(hidden(e)||e.grabbedBy||e._airDelivery||e._carrierExit!=null)continue;
   visible(e);
   const solid=solidFloor(e);if(solid<0&&e.y<-.8){restore(e,bounds,'fallen-off-route');continue;}if(e.y<solid-.08){restore(e,bounds,'inside-solid-ground');continue;}
+  // Helpers beyond the camera (e.g. the next hill's sentry) are intentional;
+  // repair their bodies/support without bringing them into another arena.
+  if(e.ignoreForClear)continue;
   const outside=e.x<bounds.xmin-e.radius||e.x>bounds.xmax+e.radius;
   const inaccessible=outside&&!e.pending&&!e.atk&&!e.signaturePose&&!e._mechaJet;
   if(inaccessible){const n=(away.get(e)||0)+1;away.set(e,n);if(n>180)restore(e,bounds,'unreachable-entry');}else away.delete(e);

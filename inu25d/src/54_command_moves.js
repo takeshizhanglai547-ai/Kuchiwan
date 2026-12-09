@@ -65,6 +65,15 @@ if(G.publishedFactory){
     }
     // Existing 3D bosses may replace their phase from onKO; preserve the new living phase.
     if(e.dead&&!t.dead&&t.hp>0){e.hp=t.hp;e.maxHp=t.maxHp;e.dead=false;e.state='walk';e.controlled=false;t.publishedReactive=false;return;}
+    // Heavy native bosses can absorb a throw's stagger while still labelled
+    // "grabbed". Once the holder has finished, that label has no clock and
+    // would keep the 3D AI suspended forever. Preserve real carries and timed
+    // freeze/down reactions; retire only the released, ownerless grab state.
+    const r=p._publishedCtx.ref.player;
+    if(!p._publishedCtx.referenceMovement&&e.grabbedBy===0&&r.grabEnemy===e&&['idle','walk','land','jump','hurt','down','dead'].includes(r.state)&&r._kuroCarry?.enemy!==e&&r._kuroThrow?.enemy!==e)r.grabEnemy=null;
+    if(!p._publishedCtx.referenceMovement&&e.controlled&&e.state==='grabbed'&&e.grabbedBy===0&&r.grabEnemy!==e&&r._kuroCarry?.enemy!==e&&r._kuroThrow?.enemy!==e){
+      e.state=e.z>1?'air':'hurt';e.hurtTimer=14;e.stun=Math.min(e.stun||0,14);
+    }
     t.hp=Math.max(0,e.hp);if(!e.controlled){if(!e.protected)t.x=e.x/S;return;}
     t._publishedController=p;
     t.x=e.x/S;t.z=p.z+(e.y-p._publishedCtx.lane)/S;t.y=Math.max(G.platforms?.floorAt(t.x,t.z,Math.max(t.y,(p._publishedCtx.floor||0)+e.z/S)+.05)??ground(t.x,t.z),(p._publishedCtx.floor||0)+e.z/S);t.vx=e.vx/S;t.vy=-e.vz/S;

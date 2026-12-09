@@ -14,6 +14,7 @@ all.push('mecha_campaign_cpu','champion_combat_cpu','champion_integration_cpu','
 all.push('steppe_commands_cpu','steppe_integration_cpu','steppe_mutations');
 all.push('boss_performance_cpu','crossings_cpu','crossings_integration_cpu','boss_crossings_mutations');
 all.push('encounter_access_cpu','encounter_visible_progress_cpu','encounter_access_mutations');
+all.push('released_grabs_cpu','body_visibility_cpu','released_visibility_mutations');
 all.push('cartoon_reactions_cpu','boss_silhouettes_cpu','cartoon_mutations');
 all.push('encounter_recovery_cpu','adventure_paths_cpu','large_traps_cpu','encounter_native_progress_cpu','adventure_repair_mutations');
 all.push('layered_routes_cpu','mystic_foes_cpu','residual_visuals_cpu','layers_mutations');

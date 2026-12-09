@@ -304,8 +304,11 @@ const play = G.scenes.play = {
       if(e.flashT>0 && e.team!==1 && e!==p) e.flashT--;
       G.phys(e, (e.team===1 && !e.entered) ? null : bounds);
     }
+    separate(ents);
+    // Body separation can push a foe across a solid ledge's footprint. Check
+    // access after that final position change, before any model is drawn.
     G.encounterAccess?.tick?.(ents,bounds);
-    separate(ents);G.coop?.afterCombat(this);if(this.over)return;
+    G.coop?.afterCombat(this);if(this.over)return;
     stepRigs();
 
     // A completed stage wins simultaneous KO: revive safely before charging a
