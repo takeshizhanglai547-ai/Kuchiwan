@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_z_boss_performance,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_companion_tactics,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zz_adventure_paths -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_companion_tactics,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zz_adventure_paths -->
 
 
 
@@ -34,7 +34,7 @@
   @keyframes bootdot { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
   @media (prefers-reduced-motion: reduce){ #boot .dots span { animation:none; } }
 </style>
-<meta name="innu-app-build" content="0a5c5effd7e7c527658f8156318e34ece8ebba4385eb2d52a155e6b9201cfebb"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
+<meta name="innu-app-build" content="cc4c27399f8476602f3861558f4d21e03d7bc9cec00da79b838e1bb596c4a3da"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
@@ -2800,6 +2800,7 @@ function open(){if(panel)return;priorFocus=document.activeElement;G.input.clear(
   node('p',n,'イベント：ステージ開始・クリアでは漫画の物語が入ります。30F後から「つづける」／Enter／Spaceで進めます。ボスのセリフは戦闘を止めず吹き出しで表示。変身中は無敵となり、見た目・技・BGMが変化します。');
   node('p',n,'道中：段差を上がると、細い吊り橋・石橋・昇降足場のある橋が現れます。切れ目はジャンプ、動く足場は高さを見て渡ろう。落下すると少しのHPを失い、上から岸へ復帰します。落下だけで残機を失うことはありません。橋の先のコインや回復も探してみてね。');
   node('p',n,'道中の段差は奥・手前にも続いています。ジャンプで上がり、岩の間は奥行きも使って道を選ぼう。高い寄り道にはコインがあります。大きな振り子・落石・ピストンに当たると大きく吹き飛ぶので、動きを見て渡ってね。');
+  node('p',n,'敵は被弾すると、つぶれたり伸びたり、星を回して痛がります。ボスは痛そうな顔をしてもスーパーアーマーで反撃を続けるので、武器の動きを見てよけよう。強い近接打撃には短いヒットストップがあります。');
   node('p',n,'追加の敵：狙い撃ちわんこの赤い照準は撃つ場所の予告。照準が止まったら上下のラインを変えて回避。スカイアーマーわんこは普通の攻撃を大きく軽減します。空襲後の着地中につかみ、方向＋攻撃で鎧ごと投げましょう。');
   node('p',n,'全8周・51ステージ。王国、蟲の世界、宇宙人編、神話編、戦国編、メカワンコ編、討伐編、カタツムリの桃編を旅します。黒犬士とチンギスワーンもキャラクター選択から使えます。ボスは体力半分未満で姿と攻撃が変化。ダークわんわん大帝は第3形態まで、変身ごとにカットシーンが入ります。');
   node('p',n,'クリア後はチャムのお店へ。専用武器は原2Dと同じ効果で、持っている武器の切り替えは無料です。オトモは人間2人とは別にチームで3体まで。ガチャはゲーム内90コイン、全7種が各1/7、重複30コイン返還。課金はありません。');
@@ -5062,7 +5063,7 @@ function rig(type){if(type!=='sniper'&&type!=='skyarmor')return simpleRig(type);
  const beamGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),beamMat=new THREE.LineBasicMaterial({color:'#ff5664',transparent:true,opacity:.8,depthWrite:false}),beam=new THREE.Line(beamGeo,beamMat);beam.frustumCulled=false;root.add(beam);
  const ringGeo=new THREE.RingGeometry(.63,.76,32),ringMat=new THREE.MeshBasicMaterial({color:'#ff705f',transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}),ring=new THREE.Mesh(ringGeo,ringMat);ring.rotation.x=-HP;root.add(ring);beam.visible=ring.visible=false;
  const tip=new THREE.Vector3(),point=new THREE.Vector3();let alpha=1;
- const out={root,body:turn,beam,ring,mesh,face,nodes,skeleton,muzzle,height:1.65,radius:.43,modelVersion:2,modelVertices:bp.vertices,pose:null,
+ const out={root,body:turn,beam,ring,mesh,face,faceSets:bp.faces,nodes,skeleton,muzzle,height:1.65,radius:.43,modelVersion:2,modelVertices:bp.vertices,pose:null,
   update(e){const clock=G.time.tick,aim=e.aimPoint,aiming=!e.dead&&type==='sniper'&&!!e.pending,recoil=!e.dead&&type==='sniper'&&!!e.atk,recover=type==='skyarmor'&&e.skyPhase==='recover',flight=type==='skyarmor'&&e.skyPhase!=='recover',walking=e.state==='move'||Math.hypot(e.vx||0,e.vz||0)>.005;
    turn.rotation.set(0,e.face<0?-(PI-.62):-.62,0);flip.scale.z=e.face<0?-1:1;for(const b of bones)b.rotation.set(0,0,0);
    const swing=walking?Math.sin(clock*.19)*.43:0,breath=Math.sin(clock*.075)*.012;
@@ -13375,7 +13376,7 @@ function build(scale=1.85){
   white.emissive.set(pain?'#bda5ae':'#000000');white.emissiveIntensity=pain/14*.2;
   G.roundMoves.marks(e);
  };
- return {root,heroId:'621',st:{},shape:'bandaged621',kit:{body,arms:paws},height:2.58*size,radius:.85*size,update,
+ return {root,heroId:'621',st:{},shape:'bandaged621',kit:{body,arms:paws,faceGroups:{normal:eyes,hurt:hurtEyes}},height:2.58*size,radius:.85*size,update,
   referenceFeatures:['round-white-bandages','tan-floppy-ears','red-spirals','621-ear','antenna'],
   setAlpha(a){for(const m of owned){m.transparent=a<1;m.opacity=a;}},
   dispose(){root.removeFromParent();for(const m of owned)m.dispose();}};
@@ -13849,6 +13850,79 @@ const build=G.foes.build,tick=G.foes.tick;G.foes.build=function(...a){const rig=
 })();
 
 
+// ===== 49_ya_boss_silhouettes.js =====
+// A varied cast: narrow waists, long boots, expressive dog heads and authored
+// costume/weapon silhouettes. Combat definitions and rescue puppies stay shared.
+(function(){'use strict';const G=window.G,T=window.THREE,PI=Math.PI,cache=new Map();
+const designs={
+ lap2Boss1:{shape:'scytheKnight',style:'mantis',fur:'#e2efbe',coat:'#548575',trim:'#e3c78c',accent:'#c5e69d'},
+ lap3Boss4:{shape:'starEmperor',style:'stellar',fur:'#dddafa',coat:'#53627c',trim:'#dbbf80',accent:'#aeeaf4'},
+ lap4Boss2:{shape:'poseidon',style:'tide',fur:'#e0f1e8',coat:'#529b9c',trim:'#e7cb8c',accent:'#b8e9e0'},
+ lap5Boss5:{shape:'kenshin',style:'sabre',fur:'#f7eee2',coat:'#648499',trim:'#e4d1b2',accent:'#dce7ed'},
+ lap5Boss7:{shape:'masamune',style:'crescent',fur:'#c3cedd',coat:'#425a79',trim:'#c9ac75',accent:'#b3d5ed'},
+ lap6Boss3:{shape:'interceptor',style:'jet',fur:'#dedddd',coat:'#626f80',trim:'#e1b98b',accent:'#a5ece7'}
+};
+function sculpt(c){const g=G.look.geo,parts=[];let b;
+ const egg=(color,x,y,z,s)=>b.add(g.sphere(1,16,11),color,[x,y,z],null,s);
+ const box=(color,x,y,z,w,h,d,rot)=>b.add(g.rbox(w,h,d,.045,2),color,[x,y,z],rot);
+ const cone=(color,x,y,z,r,h,rot)=>b.add(g.cone(r,h,12),color,[x,y,z],rot);
+ const rod=(color,x,y,z,r,h,rot)=>b.add(g.cylinder(r,r,h,12),color,[x,y,z],rot);
+ function part(id,pivot,draw,parent){b=G.look.builder();draw();const geo=b.build();geo.translate(-pivot[0],-pivot[1],-pivot[2]);geo.userData.shared=true;parts.push({id,pivot,geo,parent});}
+ part('torso',[0,1.12,0],()=>{
+  egg(c.coat,-.045,1.32,0,[.25,.43,.28]);
+  b.add(g.cylinder(.35,.22,.37,18),c.coat,[-.04,1.59,0]);
+  egg(c.fur,.01,1.84,0,[.17,.23,.20]);box(c.trim,.04,1.14,0,.45,.10,.55);
+  for(let i=0;i<3;i++){egg(c.trim,.23,1.56-i*.14,.015,[.033,.033,.032]);box(c.accent,.234,1.56-i*.14,.11,.025,.025,.14);}
+  for(const side of [-1,1]){cone(c.coat,-.05,.94,side*.19,.28,.52);box(c.trim,.16,1.03,side*.32,.035,.40,.035,[side*.07,0,-.08]);}
+  for(const s of [-1,1])box(c.accent,.15,1.67,s*.20,.12,.36,.08,[s*.12,0,-.28]);
+ });
+ if(c.style==='jet')part('jetpack',[-.36,1.49,0],()=>{for(const s of [-1,1]){rod(c.coat,-.36,1.49,s*.25,.14,.49);egg(c.accent,-.36,1.23,s*.25,[.11,.08,.11]);}});
+ part('head',[.025,2.12,0],()=>{
+  egg(c.fur,.025,2.12,0,[.40,.38,.35]);
+  for(const s of [-1,1]){cone(c.coat,-.10,2.55,s*.25,.16,.47,[s*.16,0,-.20]);cone(c.fur,-.058,2.53,s*.25,.095,.30,[s*.16,0,-.20]);egg('#f0b9ba',.29,2.00,s*.25,[.085,.052,.055]);}
+  egg('#fff6e5',.355,2.025,0,[.18,.13,.22]);egg('#4b3c50',.495,2.10,0,[.045,.042,.075]);
+  if(c.style==='crescent'){box('#344156',.315,2.23,.24,.13,.16,.10,[.12,0,-.22]);b.add(g.torus(.32,.052,8,28,PI*1.15),c.trim,[-.025,2.52,0],[0,PI/2,-.1]);}
+  else if(c.style==='stellar'){for(let i=0;i<3;i++)cone(c.trim,-.04,2.58,(i-1)*.18,.065,.22+(i===1?.12:0));egg(c.accent,.22,2.40,0,[.07,.09,.13]);}
+  else if(c.style==='tide'){for(const s of [-1,1])cone(c.trim,.02,2.52,s*.16,.055,.23);egg(c.accent,.23,2.39,0,[.08,.055,.09]);}
+  else if(c.style==='jet'){box(c.coat,-.04,2.35,0,.48,.12,.62,[0,0,-.20]);for(const s of [-1,1])egg(c.accent,-.03,2.15,s*.35,[.12,.15,.04]);}
+  else if(c.style==='mantis'){for(const s of [-1,1])rod(c.coat,-.10,2.58,s*.23,.025,.39,[s*.28,0,-.42]);}
+  else{for(let i=0;i<4;i++)box('#f9f2e3',-.19,2.31,(i-1.5)*.14,.22,.27,.16,[0,0,.28]);}
+ });
+ for(const s of [-1,1]){
+  part('leg'+s,[0,1.03,s*.19],()=>{rod(c.coat,-.03,.70,s*.19,.12,.66);rod(c.trim,.01,.36,s*.19,.14,.09);egg(c.trim,.05,.62,s*.20,[.12,.15,.12]);egg(c.coat,.10,.14,s*.19,[.25,.14,.17]);});
+  part('arm'+s,[.02,1.74,s*.36],()=>{egg(c.trim,.015,1.72,s*.36,[.19,.17,.20]);rod(c.coat,.04,1.43,s*.36,.11,.48,[0,0,.05]);egg(c.fur,.08,1.12,s*.36,[.13,.14,.13]);rod(c.trim,.055,1.25,s*.36,.125,.08);egg(c.accent,.12,1.71,s*.37,[.10,.10,.13]);});
+  part('cape'+s,[-.20,1.69,s*.16],()=>{
+   const jet=c.style==='jet',mantis=c.style==='mantis';
+   box(c.coat,-.30,1.16,s*(jet?.64:mantis?.48:.27),.12,jet?.72:.97,jet?.81:mantis?.40:.32,[s*(jet?.55:.17),0,.19]);
+   box(c.accent,-.365,.95,s*(jet?.64:mantis?.48:.27),.035,.43,jet?.58:.17,[s*(jet?.55:.17),0,.19]);
+  });
+ }
+ part('weapon',[.08,1.12,.36],()=>{
+  const spear=['tide','stellar'].includes(c.style),gun=c.style==='jet';
+  if(spear){rod(c.trim,.23,1.63,.39,.035,2.05,[0,0,-.1]);for(const s of c.style==='tide'?[-1,0,1]:[0]){rod(c.trim,.34,2.43,.39+s*.18,.025,.45);cone(c.accent,.34,2.73,.39+s*.18,.075,.30);}egg(c.accent,.30,2.25,.39,[.11,.15,.10]);}
+  else if(gun){box(c.coat,.38,1.18,.39,.70,.18,.20);rod(c.accent,.70,1.18,.39,.06,.10,[0,0,PI/2]);}
+  else{box(c.trim,.16,1.17,.39,.13,.18,.32);box('#e6eff1',.42,1.65,.39,.14,1.20,.055,[0,0,-.39]);cone(c.accent,.66,2.24,.39,.08,.21,[0,0,-.39]);if(c.style==='mantis')box(c.accent,.56,2.02,.39,.73,.13,.065,[0,0,.35]);}
+ },'arm1');
+ return parts;
+}
+function build(c,e){let parts=cache.get(c.style);if(!parts){parts=sculpt(c);cache.set(c.style,parts);}const root=new T.Group(),body=new T.Group(),nodes=new Map(),materials=[G.look.vmat({instance:true,rough:.66,metal:c.style==='jet'?.20:.05}),G.look.vmat({instance:true,rough:.85})],scale=(e?.def?.height||2.8)/2.75;
+ root.name='tailored-'+c.style+'-boss';root.add(body);body.scale.setScalar(scale);
+ for(const p of parts){const mesh=new T.Mesh(p.geo,materials[0]),par=nodes.get(p.parent)||body;mesh.name=p.id;mesh.position.fromArray(p.parent?p.pivot.map((v,i)=>v-parts.find(q=>q.id===p.parent).pivot[i]):p.pivot);par.add(mesh);mesh.castShadow=true;nodes.set(p.id,mesh);G.look.outline(mesh,.012,'#4c4857');}
+ const head=nodes.get('head'),set=G.foes.expressionMeshes('tailored-'+c.style,{c:[0,0,0],r:[.40,.38,.35],az:.76,el:.15,size:.083,style:'dot',regional:true,mouth:'bow',mouthEl:-.33}),faces={};
+ for(const [name,geo]of [['idle',set.neutral],['focus',set.angry],['hurt',set.squeeze],['ko',set.x]]){const f=new T.Mesh(geo,materials[1]);f.name=name;head.add(f);faces[name]=f;f.visible=name==='idle';}
+ const kit={body,head,armL:nodes.get('arm-1'),armR:nodes.get('arm1'),legL:nodes.get('leg-1'),legR:nodes.get('leg1'),nodes,cape:nodes.get('cape1')},weapon=nodes.get('weapon');kit[c.style==='jet'?'cannon':['stellar','tide'].includes(c.style)?'staff':'sword']=weapon;
+ const tip=new T.Object3D(),base=new T.Object3D();weapon.add(tip,base);tip.position.set(.55,1.0,0);let done=false;
+ return {root,shape:c.shape,designVariant:c.style,height:e?.def?.height||2.8,radius:e?.radius||.72,kit,tip,base,
+  update(a){const t=a.animT||0,walk=a.state==='move'||a.state==='walk',beat=Math.sin(t*.18);body.rotation.set(0,a.face<0?PI+.42:-.42,a.dead?Math.min(1.3,(a.deadT||0)*.075):0);body.position.set(0,walk?Math.abs(beat)*.045:Math.sin(t*.06)*.014,0);body.scale.setScalar(scale);
+   for(const [id,node]of nodes){if(id.startsWith('arm'))node.rotation.set(0,0,walk?beat*(id==='arm1'?.32:-.32):.10);else if(id.startsWith('leg'))node.rotation.set(0,0,walk?beat*(id==='leg1'?-.43:.43):0);else if(id.startsWith('cape'))node.rotation.x=Math.sin(t*.09)*.07;}
+   head.rotation.set(0,-.10,Math.sin(t*.045)*.025);for(const [name,mesh]of Object.entries(faces))mesh.visible=name===(a.dead?'ko':a.flashT>0?'hurt':a.pending||a.atk?'focus':'idle');materials[0].userData.uFlash.value=a.flashT>0?.36:0;G.roundMoves?.marks(a);
+  },setAlpha(a){for(const m of materials){m.transparent=a<1;m.opacity=a;}},dispose(){if(done)return;done=true;for(const m of materials)m.dispose();if(e)G.roundMoves?.marks(e,true);}};
+}
+for(const [id,c]of Object.entries(designs)){const d=G.foes.types[id];if(d){d.build=e=>build(c,e);d.designVariant=c.style;}}
+G.stylishBosses={designs,build};
+})();
+
+
 // ===== 49_z_boss_performance.js =====
 // Extra boss acting is applied to joints after the contact-timed choreography.
 // World position, attack timing, super armour and damage remain authoritative.
@@ -13947,6 +14021,76 @@ G.bossPerformance={install,profile};
 })();
 
 
+// ===== 49_zz_cartoon_reactions.js =====
+// Reversible, joint-based squash / stretch / follow-through for the whole cast.
+// Entity positions, armour, hit boxes and native attack clocks remain untouched.
+(function(){'use strict';const G=window.G,T=window.THREE,PI=Math.PI,hits=new WeakMap(),counts=new WeakMap();
+const C=v=>G.U.clamp(v,0,1),symbolMat=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+function symbols(tears){const b=G.look.builder(),g=G.look.geo;
+ if(tears){for(const s of [-1,1]){b.add(g.sphere(1,9,6),'#a9e4ed',[0,.04,s*.62],[s*.4,0,s*.2],[.085,.18,.085]);b.add(g.sphere(1,7,5),'#fff6e5',[.035,.09,s*.66],null,[.030,.065,.028]);}}
+ else for(let i=0;i<3;i++){const a=i*PI*2/3;b.add(g.star(.15,.46,.045),'#ffe29a',[Math.cos(a)*.56,0,Math.sin(a)*.56],[.15,a,0]);}
+ const geo=b.build();geo.userData.shared=true;return geo;
+}
+const stars=symbols(false),tears=symbols(true);let capArt=null;
+function capFace(body){if(!capArt){const b=G.look.builder();b.add(G.look.geo.sphere(1,16,11),'#fff2dc',[.065,.88,0],null,[.45,.40,.46]);const mask=b.build();mask.userData.shared=true;const faces=G.foes.expressionMeshes('cartoon-mushroom',{c:[.065,.88,0],r:[.45,.40,.46],az:.62,el:.15,size:.085,style:'dot',mouth:'bow',mouthEl:-.32});capArt={mask,faces};}const root=new T.Group(),mask=new T.Mesh(capArt.mask,symbolMat),face=new T.Mesh(capArt.faces.squeeze,symbolMat);root.name='mushroom-comic-face';root.add(mask,face);body.add(root);root.visible=false;return {root,face};}
+function impact(d){const e=d.target;if(!e||e.team!==1||d.blocked||d.prop||d.dmg<=0||e.rig?.rescued)return;
+ const count=(counts.get(e)||0)+1;counts.set(e,count);const heavy=(d.power||1)>=2||d.dmg>=22||d.launch||d.knock;
+ hits.set(e,{age:0,dir:d.dir||1,heavy,variant:count%3,air:e.y>(G.platforms?.floorAt(e.x,e.z,e.y+.05)??0)+.25,armored:!!d.armored||!!e.def?.boss&&!d.grab});
+ e.hurtFaceUntil=Math.max(e.hurtFaceUntil||0,G.time.tick+(heavy?30:24));
+ // A brief accent on strong close blows; bullets never freeze an armoured boss.
+ if(e.def?.boss&&d.src?.team===0&&!d.src.companion&&!d.ranged&&!d.grab&&heavy&&G.time.tick-(e._cartoonStopAt??-999)>=24){e._cartoonStopAt=G.time.tick;G.hitStop=Math.max(G.hitStop,(d.power||1)>=3?3:2);}
+ if(G.time.tick-(e._cartoonSparkAt??-999)>=8){e._cartoonSparkAt=G.time.tick;G.fx?.burst?.('stars',d.x??e.x,d.y??e.y+e.height*.55,d.z??e.z,{color:'#ffe5a2',count:heavy?6:3,scale:heavy?.65:.35});}
+}
+function install(rig,e){if(!rig?.root||rig.rescued||rig._cartoonReaction)return rig;rig._cartoonReaction=true;
+ const kit=rig.kit||{},n=rig.n||rig.nodes||{},B=rig._r?.B||{},nodes=kit.nodes,body=B.root||n.act||n.body||kit.body||kit.hips||rig.root.children.find(o=>o.isGroup)||rig.root.children[0];
+ if(!body)return rig;const arms=[],legs=[],heads=[],trailing=[];const add=(list,o)=>{if(o?.isObject3D&&o!==rig.root&&!list.includes(o))list.push(o);};
+ add(heads,B.head||n.head||kit.head);for(const o of kit.heads||[])add(heads,o);
+ for(const key of ['armF','armB','armL','armR'])add(arms,B[key]||n[key]||kit[key]);for(const key of ['legF','legB','legL','legR','q1','q2','q3','q4'])add(legs,B[key]||n[key]||kit[key]);
+ for(const key of ['earF','earB','tail','cape','scarf'])add(trailing,B[key]||n[key]||kit[key]);
+ if(nodes)for(const [key,o]of nodes){if(/^arm|^claw/.test(key))add(arms,o);else if(/^leg/.test(key))add(legs,o);else if(/^head|^face\d/.test(key))add(heads,o);else if(/ear|tail|cape|wing|fin/.test(key))add(trailing,o);}
+ if(kit.rider){kit.rider._cartoonSuppressed=true;if(!heads.length)add(heads,kit.rider._r?.B?.head||kit.rider.n?.head||kit.rider.kit?.head);}
+ const torso=nodes?.get('torso')||kit.hips||B.body;
+ const unique=[...new Set([body,torso,...heads,...arms,...legs,...trailing].filter(o=>o&&o!==rig.root))],saved=unique.map(o=>({o,p:o.position.clone(),q:o.quaternion.clone(),s:o.scale.clone()}));let altered=false,disposed=false;
+ const anchor=heads[0]||body,mark=new T.Mesh(stars,symbolMat);mark.name='cartoon-hit-symbols';mark.visible=false;mark.castShadow=false;
+ let unit=.55,top=(rig.height||1.5)*.85;
+ if(anchor.geometry){anchor.geometry.computeBoundingBox();const box=anchor.geometry.boundingBox;unit=G.U.clamp(Math.max(box.max.y-box.min.y,box.max.z-box.min.z)*.70,.30,1.2);top=box.max.y+.16;}
+ else if(heads.length){unit=.55;top=.50;}else{anchor.updateWorldMatrix(true,true);const box=new T.Box3().setFromObject(anchor),peak=anchor.worldToLocal(box.max.clone());if(Number.isFinite(peak.y))top=peak.y+.12;}mark.position.set(0,top,0);mark.scale.setScalar(unit);anchor.add(mark);
+ const cap=/^(poisonCap|sleepCap|slowCap)$/.test(e?.type)?capFace(body):null;if(cap)rig.cartoonFace=cap;
+ const update=rig.update.bind(rig),dispose=rig.dispose?.bind(rig);
+ rig.update=function(actor,dt=1/60){
+  if(altered){for(const s of saved){s.o.position.copy(s.p);s.o.quaternion.copy(s.q);s.o.scale.copy(s.s);}altered=false;}
+  mark.visible=false;if(cap)cap.root.visible=false;update(actor,dt);rig.cartoonReaction=null;const hit=hits.get(actor);
+  if(rig._cartoonSuppressed||!hit||actor._frenzyShift||actor.transforming||actor.happy||rig.rescued||actor.rescuePose>.40){if(hit&&(actor.happy||rig.rescued||actor._frenzyShift))hits.delete(actor);return;}
+  const tick=G.hitStop>0?0:Math.min(2,Math.max(0,dt*60)),t=hit.age;hit.age+=tick;if(t>38){hits.delete(actor);return;}
+  for(const s of saved){s.p.copy(s.o.position);s.q.copy(s.o.quaternion);s.s.copy(s.o.scale);}altered=true;
+  const sign=hit.dir*(actor.face||1),envelope=1-C((t-22)/16),weight=(hit.heavy?1:.76)*envelope,braced=hit.armored&&!actor.dead&&!actor.grabbedBy,firm=braced&&!!(actor.atk||actor.pending);
+  // Fast compression, long recoil, a springy overshoot, then a clean return.
+  const press=t<4?(1-t/4):0,stretch=t>=4&&t<15?Math.sin((t-4)/11*PI):0,wave=t<5?Math.sin((t+1)/6*PI)*.48:Math.sin((t-3)/7.5)*Math.exp(-(t-5)/18);
+  const bend=wave*weight*(firm?.40:braced?.68:.95),squash=press*weight*(firm?.18:braced?.26:.32),elongate=stretch*weight*(firm?.10:braced?.18:.24);
+  body.scale.x*=1+squash*.75-elongate*.35;body.scale.y*=1-squash+elongate;body.scale.z*=1+squash*.35-elongate*.20;
+  body.rotation.z-=sign*bend;body.rotation.x+=bend*(hit.variant-1)*.20;body.position.x-=sign*Math.abs(bend)*(braced?.045:.18);
+  if(torso&&torso!==body){torso.rotation.z-=sign*bend*.36;torso.scale.y*=1-press*weight*.10;torso.scale.x*=1+press*weight*.13;}
+  for(const [i,head]of heads.entries()){head.rotation.z+=sign*bend*(braced?.95:.62);head.rotation.x+=Math.sin(t*.22+i)*weight*.09;head.scale.x*=1+press*.08;head.scale.y*=1-press*.12;}
+  for(const [i,arm]of arms.entries()){const loose=braced?.18:1;arm.rotation.z+=(i%2?1:-1)*(.45+Math.abs(bend)*.5)*weight*loose;arm.rotation.x+=(i%2?1:-1)*bend*.65*loose;}
+  for(const [i,leg]of legs.entries())leg.rotation.z+=(i%2?1:-1)*bend*(braced?.14:.55);
+  for(const [i,o]of trailing.entries()){o.rotation.z+=Math.sin((t-3)*.22+i)*weight*(braced?.13:.35);o.rotation.x+=Math.sin((t-5)*.20+i)*weight*.17;}
+  const airborne=hit.air||actor.y>(G.platforms?.floorAt(actor.x,actor.z,actor.y+.05)??0)+.30;if(airborne&&!braced)body.rotation.z+=sign*Math.sin(C(t/29)*PI)*.85*weight;
+  if(rig.face&&rig.faceSets?.hurt)rig.face.geometry=rig.faceSets.hurt;if(kit.faceGroups){kit.faceGroups.normal.visible=false;kit.faceGroups.hurt.visible=true;}
+  if(cap){cap.root.visible=true;cap.face.geometry=capArt.faces.squeeze;}
+  const dizzy=hit.variant===0||actor.state==='down'||actor.dead;if(cap&&dizzy)cap.face.geometry=capArt.faces.dizzy;
+  if(rig._r?.bp?.face){const r=rig._r,key=dizzy?(r.bp.face.dizzy?'dizzy':'x'):'squeeze';if(r.bp.face[key]){r.face.geometry=r.bp.face[key];r.expr=key;}}
+  if(n.eyesX&&dizzy){if(n.eyes)n.eyes.visible=false;if(n.eyesSq)n.eyesSq.visible=false;n.eyesX.visible=true;}
+  for(const set of kit.fsets||[]){const face=dizzy?(set.D||set.X||set.S):set.S;if(face){if(set.cur)set.cur.visible=false;face.visible=true;set.cur=face;}}
+  if(t<26){mark.geometry=dizzy?stars:tears;mark.visible=true;mark.rotation.y=dizzy?t*.16:0;mark.position.y=top+(dizzy?.08:Math.sin(t*.23)*.04);}
+  rig.cartoonReaction={age:t,braced,bend,squash,stretch:elongate,expression:dizzy?'dizzy':'squeeze',body,heads,arms,legs,mark};
+ };
+ rig.dispose=function(){if(disposed)return;disposed=true;mark.removeFromParent();cap?.root.removeFromParent();dispose?.();};return rig;
+}
+G.bus.on('hit',impact);const build=G.foes.build,tick=G.foes.tick;G.foes.build=function(type,e){return install(build.call(this,type,e),e);};G.foes.tick=function(e){install(e.rig,e);return tick.call(this,e);};
+G.cartoonReactions={install,impact};
+})();
+
+
 // ===== 50_combat.js =====
 // 50_combat.js — 攻撃の進行・当たり判定・ダメージと反応・飛び道具・範囲攻撃・拾い物・壊せる小物。
 // 仕様は CONTRACT.md §6。攻撃は「定義(def)」と、実体に載る「進行中(ent.atk)」の二層。
@@ -14025,7 +14169,7 @@ G.combat = {
     if(G.story?.blocked)return;
     const e=info.native,src=info.src;t.hp=Math.max(0,e.hp);t.hpShowT=180;t.flashT=t.def?.boss?2:6;
     G.frenzy?.observe(t);
-    const d={src,target:t,x:t.x,y:t.y+t.height*.55,z:t.z,dmg:amount,kind:info.knock?'blunt':'slash',power:info.knock?2:1,dir:info.dir,grab:!!info.grab};
+    const d={src,target:t,x:t.x,y:t.y+t.height*.55,z:t.z,dmg:amount,kind:info.knock?'blunt':'slash',power:info.power||(info.knock?2:1),dir:info.dir,grab:!!info.grab,ranged:!!info.ranged,armored:!!info.armored,launch:!!info.knock};
     G.bus.emit('hit',d);G.game?.onHeroHit?.(src,t,amount,info);
     if(t.hp>0&&t.def?.onHurt)t.def.onHurt(t,d);
     // The reference can intentionally replace hitStop later in the same action.
@@ -14193,7 +14337,7 @@ function damage(t, amount, info){
   if(t.hp<=0||!(armored&&t.def?.boss)&&!G.bossDefense?.ranged(t,info))G.hitStop = Math.max(G.hitStop, stop + (t.hp<=0 ? 3 : 0));
   const power = info.power || 1;
   if(G.cam){ G.cam.shake(Math.min(6, 0.8 + dmg*0.12 + (power-1)*1.2), 8 + power*3); if(dmg>=22 || power>=3) G.cam.kick(0.6, 10); }
-  G.bus.emit('hit', { src, target:t, x, y, z, dmg, kind:info.kind||'blunt', power, dir, crit:!!info.crit });
+  G.bus.emit('hit', { src, target:t, x, y, z, dmg, kind:info.kind||'blunt', power, dir, crit:!!info.crit,grab:!!info.grab,ranged:!!(info.ranged||info.projectile),armored:!!armored,launch:launchReq });
   if(t.team===0){G.ailments?.hit(t,info.status,src);G.bus.emit('hurt', { ent:t, dmg });}
   if(src && src.team===0 && t.team===1 && G.game && G.game.onHeroHit) G.game.onHeroHit(src, t, dmg, info);
   if(info.coins && t.team===1 && G.pickups){ for(let i=0;i<info.coins;i++) G.pickups.spawn('coin', t.x, t.z, { burst:true }); }
@@ -43027,11 +43171,11 @@ if(G.publishedFactory){
           args[0]=G.frenzy?.limit(e.target,args[0])??args[0];
           const power=d?.ultMove||d?.finisher||args[3]?3:args[2]||d?.special?2:1;
           source.armor=!!p.companion||G.combat.absorbStagger(e.target,power,damageIsGrab(ctx,e,source),{projectile:source.ranged,armorBreak:!source.ranged&&!!(d?.ultMove||ctx.ref.player.state==='ult')});
-          source.bossArmor=source.armor&&!!e.target.def?.boss;
+          source.impactPower=power;source.bossArmor=source.armor&&!!e.target.def?.boss;
           source.noStop=!!p.companion||source.bossArmor||G.bossDefense?.ranged(e.target,{projectile:source.ranged,grab:damageIsGrab(ctx,e,source)});
           return true;},
         hit(e,dmg,args,source){ctx.trace.hits.push({tick:ctx.ref.clock,target:e.target?.id,damage:dmg,requested:args[0]});
-          if(e.target&&!e.protected){if(!source.armor){if(G.coop?.enabled)e.target._publishedOwner=p;e.controlled=true;}if(dmg>0)G.combat.publishedHit(e.target,dmg,{src:p,dir:Math.sign(args[1]||p.face),knock:!!args[2],native:e,grab:damageIsGrab(ctx,e,source),stop:ctx.ref.freeze});}},
+          if(e.target&&!e.protected){if(!source.armor){if(G.coop?.enabled)e.target._publishedOwner=p;e.controlled=true;}if(dmg>0)G.combat.publishedHit(e.target,dmg,{src:p,dir:Math.sign(args[1]||p.face),knock:!!args[2],native:e,grab:damageIsGrab(ctx,e,source),stop:ctx.ref.freeze,ranged:!!source.ranged,armored:!!source.armor,power:source.impactPower});}},
         ult(r,name){G.bus.emit('ult',{ent:p,id:r.kind+'_ult',name,heroId:r.kind});G.fx?.cutin?.(r.kind,name,()=>{});},
         action(a){ctx.trace.actions.push({tick:ctx.ref.clock,...a});}
       });
@@ -51456,7 +51600,7 @@ function dogRig(type){
   const flying=type==='vampire', horse=type==='mountedArcher';
   const lift=flying?0:horse?.8:1.17;
   rider.root.position.y=lift;
-  const decor=new T.Group();root.add(decor,rider.root);
+  const decor=new T.Group(),body=new T.Group();root.add(body);body.add(decor,rider.root);
   if(flying){
     for(const s of [-1,1]){
       b.add(g.cone(.48,.9,3),'#3a194c',[-.24,.86,s*.62],[s*Math.PI/2,0,0],[.7,1,1.1]);
@@ -51481,7 +51625,7 @@ function dogRig(type){
     }
   }
   const mat=G.look.vmat({instance:true}), mesh=b.mesh({material:mat});decor.add(mesh);
-  return {root,height:flying?1.65:lift+1.65,update(e){
+  return {root,kit:{body,rider},height:flying?1.65:lift+1.65,update(e){
     decor.rotation.y=e.face<0?Math.PI:0;
     decor.rotation.x=flying?Math.sin(G.time.tick*.24)*.14:0;
     rider.update(e);
@@ -52529,14 +52673,14 @@ G.adventurePaths={load,clear,get current(){return current;},debug:()=>({root,own
 
 }
 </script>
-<script>(function(){'use strict';const BUILD="0a5c5effd7e7c527658f8156318e34ece8ebba4385eb2d52a155e6b9201cfebb",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
+<script>(function(){'use strict';const BUILD="cc4c27399f8476602f3861558f4d21e03d7bc9cec00da79b838e1bb596c4a3da",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
 let status='保存状態を確認しています。';const short=v=>v.slice(0,8),node=(tag,parent,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;};
 function say(text){status=text;if(panel?.status)panel.status.textContent=text;sync();}
 function sync(){if(!button)return;const hide=!!G&&(G.cham?.isOpen||G.sceneName==='play'&&!G.paused&&!G.scenes.play?.over);if(button.hidden!==hide)button.hidden=hide;button.textContent=(latest&&latest!==BUILD||waitingVersion&&waitingVersion!==BUILD||savedVersion&&savedVersion!==BUILD)?'アプリ・更新あり':'アプリ';}
 function controls(){G?.ui?.touch?.release?.();G?.coop?.clearInputs?.();const t=G?.input?.touch;if(t)for(const k in t)t[k]=typeof t[k]==='boolean'?false:0;G?.input?.clear();G?.commands?.reset?.();}
 function close(){controls();panel?.root.remove();panel=null;if(resume){resume=false;G?.scenes?.play?.pause(false);}sync();}
 function action(parent,text,fn){const b=node('button',parent,text);b.type='button';b.onclick=()=>Promise.resolve().then(fn).catch(()=>say('操作を完了できませんでした。接続を確認して、もう一度お試しください。'));return b;}
-function open(){if(G?.cham?.isOpen)return;close();controls();resume=!!G&&G.sceneName==='play'&&!G.paused;if(resume)G.scenes.play.pause(true);const root=node('section',document.body);root.className='innu-app-panel';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','アプリと更新');const card=node('div',root);node('h2',card,'イッヌのアプリ');node('p',card,'敵の退場・段差の通行・大型トラップを修正した版です。古い保存版が残っている場合は更新してください。');const line=node('p',card,status);node('p',card,'本体 v'+short(BUILD)+(navigator.standalone||window.matchMedia?.('(display-mode: standalone)').matches?' · ホーム画面から起動中':''));panel={root,status:line};
+function open(){if(G?.cham?.isOpen)return;close();controls();resume=!!G&&G.sceneName==='play'&&!G.paused;if(resume)G.scenes.play.pause(true);const root=node('section',document.body);root.className='innu-app-panel';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','アプリと更新');const card=node('div',root);node('h2',card,'イッヌのアプリ');node('p',card,'カートゥーン風の被弾リアクションと、6体のボスの新しい姿を追加した版です。古い保存版が残っている場合は更新してください。');const line=node('p',card,status);node('p',card,'本体 v'+short(BUILD)+(navigator.standalone||window.matchMedia?.('(display-mode: standalone)').matches?' · ホーム画面から起動中':''));panel={root,status:line};
  action(card,'更新を確認',check);action(card,'オフライン保存をやり直す',repair);action(card,G?.sceneName==='play'?'タイトルへ戻って更新（プレイ終了）':'配信版を読み直す',update);
  if(deferred)action(card,'ホーム画面に追加',async()=>{const prompt=deferred;deferred=null;await prompt.prompt();await prompt.userChoice;open();});
  action(card,'ホーム画面への追加方法'+(G?.sceneName==='play'?'（プレイ終了）':''),()=>navigate('install.html'));

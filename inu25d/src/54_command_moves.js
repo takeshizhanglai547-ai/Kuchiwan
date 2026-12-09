@@ -168,11 +168,11 @@ if(G.publishedFactory){
           args[0]=G.frenzy?.limit(e.target,args[0])??args[0];
           const power=d?.ultMove||d?.finisher||args[3]?3:args[2]||d?.special?2:1;
           source.armor=!!p.companion||G.combat.absorbStagger(e.target,power,damageIsGrab(ctx,e,source),{projectile:source.ranged,armorBreak:!source.ranged&&!!(d?.ultMove||ctx.ref.player.state==='ult')});
-          source.bossArmor=source.armor&&!!e.target.def?.boss;
+          source.impactPower=power;source.bossArmor=source.armor&&!!e.target.def?.boss;
           source.noStop=!!p.companion||source.bossArmor||G.bossDefense?.ranged(e.target,{projectile:source.ranged,grab:damageIsGrab(ctx,e,source)});
           return true;},
         hit(e,dmg,args,source){ctx.trace.hits.push({tick:ctx.ref.clock,target:e.target?.id,damage:dmg,requested:args[0]});
-          if(e.target&&!e.protected){if(!source.armor){if(G.coop?.enabled)e.target._publishedOwner=p;e.controlled=true;}if(dmg>0)G.combat.publishedHit(e.target,dmg,{src:p,dir:Math.sign(args[1]||p.face),knock:!!args[2],native:e,grab:damageIsGrab(ctx,e,source),stop:ctx.ref.freeze});}},
+          if(e.target&&!e.protected){if(!source.armor){if(G.coop?.enabled)e.target._publishedOwner=p;e.controlled=true;}if(dmg>0)G.combat.publishedHit(e.target,dmg,{src:p,dir:Math.sign(args[1]||p.face),knock:!!args[2],native:e,grab:damageIsGrab(ctx,e,source),stop:ctx.ref.freeze,ranged:!!source.ranged,armored:!!source.armor,power:source.impactPower});}},
         ult(r,name){G.bus.emit('ult',{ent:p,id:r.kind+'_ult',name,heroId:r.kind});G.fx?.cutin?.(r.kind,name,()=>{});},
         action(a){ctx.trace.actions.push({tick:ctx.ref.clock,...a});}
       });

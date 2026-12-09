@@ -75,7 +75,7 @@ G.combat = {
     if(G.story?.blocked)return;
     const e=info.native,src=info.src;t.hp=Math.max(0,e.hp);t.hpShowT=180;t.flashT=t.def?.boss?2:6;
     G.frenzy?.observe(t);
-    const d={src,target:t,x:t.x,y:t.y+t.height*.55,z:t.z,dmg:amount,kind:info.knock?'blunt':'slash',power:info.knock?2:1,dir:info.dir,grab:!!info.grab};
+    const d={src,target:t,x:t.x,y:t.y+t.height*.55,z:t.z,dmg:amount,kind:info.knock?'blunt':'slash',power:info.power||(info.knock?2:1),dir:info.dir,grab:!!info.grab,ranged:!!info.ranged,armored:!!info.armored,launch:!!info.knock};
     G.bus.emit('hit',d);G.game?.onHeroHit?.(src,t,amount,info);
     if(t.hp>0&&t.def?.onHurt)t.def.onHurt(t,d);
     // The reference can intentionally replace hitStop later in the same action.
@@ -243,7 +243,7 @@ function damage(t, amount, info){
   if(t.hp<=0||!(armored&&t.def?.boss)&&!G.bossDefense?.ranged(t,info))G.hitStop = Math.max(G.hitStop, stop + (t.hp<=0 ? 3 : 0));
   const power = info.power || 1;
   if(G.cam){ G.cam.shake(Math.min(6, 0.8 + dmg*0.12 + (power-1)*1.2), 8 + power*3); if(dmg>=22 || power>=3) G.cam.kick(0.6, 10); }
-  G.bus.emit('hit', { src, target:t, x, y, z, dmg, kind:info.kind||'blunt', power, dir, crit:!!info.crit });
+  G.bus.emit('hit', { src, target:t, x, y, z, dmg, kind:info.kind||'blunt', power, dir, crit:!!info.crit,grab:!!info.grab,ranged:!!(info.ranged||info.projectile),armored:!!armored,launch:launchReq });
   if(t.team===0){G.ailments?.hit(t,info.status,src);G.bus.emit('hurt', { ent:t, dmg });}
   if(src && src.team===0 && t.team===1 && G.game && G.game.onHeroHit) G.game.onHeroHit(src, t, dmg, info);
   if(info.coins && t.team===1 && G.pickups){ for(let i=0;i<info.coins;i++) G.pickups.spawn('coin', t.x, t.z, { burst:true }); }

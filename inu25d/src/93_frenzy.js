@@ -202,7 +202,7 @@ function dogRig(type){
   const flying=type==='vampire', horse=type==='mountedArcher';
   const lift=flying?0:horse?.8:1.17;
   rider.root.position.y=lift;
-  const decor=new T.Group();root.add(decor,rider.root);
+  const decor=new T.Group(),body=new T.Group();root.add(body);body.add(decor,rider.root);
   if(flying){
     for(const s of [-1,1]){
       b.add(g.cone(.48,.9,3),'#3a194c',[-.24,.86,s*.62],[s*Math.PI/2,0,0],[.7,1,1.1]);
@@ -227,7 +227,7 @@ function dogRig(type){
     }
   }
   const mat=G.look.vmat({instance:true}), mesh=b.mesh({material:mat});decor.add(mesh);
-  return {root,height:flying?1.65:lift+1.65,update(e){
+  return {root,kit:{body,rider},height:flying?1.65:lift+1.65,update(e){
     decor.rotation.y=e.face<0?Math.PI:0;
     decor.rotation.x=flying?Math.sin(G.time.tick*.24)*.14:0;
     rider.update(e);

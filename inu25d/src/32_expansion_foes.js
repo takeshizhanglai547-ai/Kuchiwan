@@ -110,7 +110,7 @@ function rig(type){if(type!=='sniper'&&type!=='skyarmor')return simpleRig(type);
  const beamGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),beamMat=new THREE.LineBasicMaterial({color:'#ff5664',transparent:true,opacity:.8,depthWrite:false}),beam=new THREE.Line(beamGeo,beamMat);beam.frustumCulled=false;root.add(beam);
  const ringGeo=new THREE.RingGeometry(.63,.76,32),ringMat=new THREE.MeshBasicMaterial({color:'#ff705f',transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}),ring=new THREE.Mesh(ringGeo,ringMat);ring.rotation.x=-HP;root.add(ring);beam.visible=ring.visible=false;
  const tip=new THREE.Vector3(),point=new THREE.Vector3();let alpha=1;
- const out={root,body:turn,beam,ring,mesh,face,nodes,skeleton,muzzle,height:1.65,radius:.43,modelVersion:2,modelVertices:bp.vertices,pose:null,
+ const out={root,body:turn,beam,ring,mesh,face,faceSets:bp.faces,nodes,skeleton,muzzle,height:1.65,radius:.43,modelVersion:2,modelVertices:bp.vertices,pose:null,
   update(e){const clock=G.time.tick,aim=e.aimPoint,aiming=!e.dead&&type==='sniper'&&!!e.pending,recoil=!e.dead&&type==='sniper'&&!!e.atk,recover=type==='skyarmor'&&e.skyPhase==='recover',flight=type==='skyarmor'&&e.skyPhase!=='recover',walking=e.state==='move'||Math.hypot(e.vx||0,e.vz||0)>.005;
    turn.rotation.set(0,e.face<0?-(PI-.62):-.62,0);flip.scale.z=e.face<0?-1:1;for(const b of bones)b.rotation.set(0,0,0);
    const swing=walking?Math.sin(clock*.19)*.43:0,breath=Math.sin(clock*.075)*.012;

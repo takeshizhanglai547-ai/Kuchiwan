@@ -85,7 +85,7 @@ function build(scale=1.85){
   white.emissive.set(pain?'#bda5ae':'#000000');white.emissiveIntensity=pain/14*.2;
   G.roundMoves.marks(e);
  };
- return {root,heroId:'621',st:{},shape:'bandaged621',kit:{body,arms:paws},height:2.58*size,radius:.85*size,update,
+ return {root,heroId:'621',st:{},shape:'bandaged621',kit:{body,arms:paws,faceGroups:{normal:eyes,hurt:hurtEyes}},height:2.58*size,radius:.85*size,update,
   referenceFeatures:['round-white-bandages','tan-floppy-ears','red-spirals','621-ear','antenna'],
   setAlpha(a){for(const m of owned){m.transparent=a<1;m.opacity=a;}},
   dispose(){root.removeFromParent();for(const m of owned)m.dispose();}};
