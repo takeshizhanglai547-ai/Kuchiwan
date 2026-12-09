@@ -26659,7 +26659,7 @@ return {
     const [commandLeft,commandRight]=_pubCommandBounds();
     const custom={p:player,actor:_pubHooks.actor?.(),enemies,damage:damageEnemy,launch:launchEnemy,left:commandLeft,right:commandRight,keys:K,pressed,clock:gf,weapon:WEAPONS[player.weapon],attack:beginAttack,shoot:(...args)=>{spawnProj(...args);return projectiles[projectiles.length-1];},projectiles,hooks:_pubHooks,rotation:rotationReady,consume:consumeCmd,cost:air=>ultCost(player,air),command:()=>dpReady(player.facing)?'dp':hadokenReady(player.facing)?'hadou':downUpReady()?'du':stingerReady(player.facing)?'dash':null,ult:(id,cost)=>{beginUlt(player,ATK[id].name);beginAttack(id);player.dim-=cost;player.invuln=Math.max(player.invuln,24);},ranged:_pubRangedDamage,walk:mx=>_pubHooks.walkX?.(player,mx,1,1)??mx*7.4,lane:air=>_pubHooks.laneMove?.(player,air)};
     const handled=G.kuroCombat?.step(custom)||G.horseArcher?.step(custom);
-    if(!handled)updatePlayer();G.horseArcher?.after(custom);saveInput(player.in);_pubReactions();
+    if(!handled)updatePlayer();G.horseArcher?.after(custom);saveInput(player.in);const restoreReactions=_pubHooks.reactionFrame?.();try{_pubReactions();}finally{restoreReactions?.();}
     for(const pr of projectiles)if(!previousProjectiles.has(pr)){if(grabbing&&!pr.gwScheduled)pr._pubGrab=true;_pubHooks.projectile?.(pr);}
     try{updateProjectiles();}finally{_pubActiveProjectile=null;}
     for(const h of hazards)if(!previousHazards.has(h)&&!h._pubOrigin)h._pubOrigin=_pubOrigin();

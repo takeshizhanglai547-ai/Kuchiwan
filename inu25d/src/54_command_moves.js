@@ -67,9 +67,9 @@ if(G.publishedFactory){
     if(e.dead&&!t.dead&&t.hp>0){e.hp=t.hp;e.maxHp=t.maxHp;e.dead=false;e.state='walk';e.controlled=false;t.publishedReactive=false;return;}
     t.hp=Math.max(0,e.hp);if(!e.controlled){if(!e.protected)t.x=e.x/S;return;}
     t._publishedController=p;
-    t.x=e.x/S;t.z=p.z+(e.y-p._publishedCtx.lane)/S;t.y=Math.max(ground(t.x,t.z),(p._publishedCtx.floor||0)+e.z/S);t.vx=e.vx/S;t.vy=-e.vz/S;
+    t.x=e.x/S;t.z=p.z+(e.y-p._publishedCtx.lane)/S;t.y=Math.max(G.platforms?.floorAt(t.x,t.z,Math.max(t.y,(p._publishedCtx.floor||0)+e.z/S)+.05)??ground(t.x,t.z),(p._publishedCtx.floor||0)+e.z/S);t.vx=e.vx/S;t.vy=-e.vz/S;
     t.face=e.facing;t.grabbedBy=e.grabbedBy;t.frozen=e.frozen||0;t.publishedReactive=!e.dead&&(e.state!=='walk'||e.frozen>0||e.stun>0);
-    t.onGround=t.y<=ground(t.x,t.z)+1e-6;if(t.flashT>0)t.flashT--;if(t.hpShowT>0)t.hpShowT--;
+    t.onGround=t.y<=(G.platforms?.floorAt(t.x,t.z,t.y+.05)??ground(t.x,t.z))+1e-6;if(t.flashT>0)t.flashT--;if(t.hpShowT>0)t.hpShowT--;
     if(['grabbed','hurt','down','air','blastoff'].includes(e.state)){G.combat.cancel(t);t.pending=null;t.atkArmor=false;}
     if(!t.dead){const st=e.grabbedBy?'grabbed':e.state==='air'?'down':e.state==='walk'?'idle':e.state;
       if(t.state!==st)G.setState(t,st);const anim=e.grabbedBy?'hurt':e.state==='air'||e.state==='down'?'down':e.state==='hurt'?'hurt':'idle';if(t.anim!==anim)G.setAnim(t,anim);}
@@ -119,6 +119,7 @@ if(G.publishedFactory){
         walkX(r,mx,slow,gmul){return ctx.referenceMovement?mx*7.4*slow*gmul*(r.spdMul||1):p.dead||r.hp<=0||G.ailments?.asleep(p)?0:G.input.x*p.spd*S*slow*walkBuff(r)*(G.horseArcher?.speed(r)||1)*(G.ailments?.speed(p)??1);},
         airX(r,mx){return ctx.referenceMovement?mx*7.4*(r.jDown?.3:1):mx===0||p.dead||r.hp<=0||G.ailments?.asleep(p)?0:G.input.x*p.spd*S*(r.jDown?.3:1)*walkBuff(r)*(G.horseArcher?.speed(r)||1)*(G.ailments?.speed(p)??1);},
         laneClamp(y){if(ctx.referenceMovement)return undefined;const b=G.stage?.bounds?.()||{};return ctx.lane+(G.U.clamp(p.z+(y-ctx.lane)/S,b.zmin??G.cfg.ZMIN,b.zmax??G.cfg.ZMAX)-p.z)*S;},
+        reactionFrame(){return !ctx.referenceMovement?G.platforms?.reactionFrame?.(p,ctx):null;},
         projectileFloor(pr){const x=pr.x/S,z=p.z+(pr.y-ctx.lane)/S,y=pr.zz/S+(ctx.floor||0);return ctx.referenceMovement?0:((G.platforms?.floorAt(x,z,Math.max(y,y-(pr.vzz||0)/S))??ground(x,z))-(ctx.floor||0))*S;},
         commandBounds(){const v=G.cam?.viewRange?.(),b=G.stage?.bounds?.();return v&&b?[Math.max(b.xmin*S+30,v[0]*S+30),Math.min(b.xmax*S-30,v[1]*S-30)]:null;},
         projectileOverlap(pr,e){if(ctx.referenceMovement||!G.terrain?.active)return Math.abs(e.x-pr.x)<e.w*.5+pr.r&&Math.abs(e.y-pr.y)<(pr.wave?44+pr.r*.3:pr.blast?62:30)&&(pr.blast?pr.zz<e.h+50:pr.zz<e.h);const t=e.target,y=pr.zz/S+(ctx.floor||0),z=p.z+(pr.y-ctx.lane)/S,r=pr.r/S;return !!t&&Math.abs(t.x-pr.x/S)<t.radius+r&&Math.abs(t.z-z)<(pr.wave?44+pr.r*.3:pr.blast?62:30)/S&&y+r>=t.y&&y-r<=t.y+t.height;},
@@ -231,10 +232,26 @@ if(G.publishedFactory){
       if(!t.dead&&t.hp<=0&&!t._frenzyShift&&!t.transforming)G.combat.publishedDefeat(t,{src:t.lastHitBy||G.player,dir:t.hurtDir||1});
       if(t.dead||!t.publishedReactive)return;
       const owner=t._publishedController||t._publishedOwner||G.world.ents.find(p=>p.published&&engines.get(p)?.foes.get(t)?.controlled);
-      if(owner&&!owner.dead&&!owner.removed&&engines.get(owner)?.foes.get(t)?.controlled)return;
+      if(owner&&!owner.dead&&!owner.removed&&engines.get(owner)?.foes.get(t)?.controlled){
+        const ctx=engines.get(owner),e=ctx.foes.get(t),r=ctx.ref.player;
+        // A live engine is insufficient ownership: landing/hurt can interrupt a
+        // grab. An idle holder must not keep an enemy grabbed indefinitely.
+        if(e.grabbedBy>0&&(r.grabEnemy!==e||['idle','walk','land','jump','hurt','down','dead','guard','charge','roll','jdodge'].includes(r.state))&&r._kuroCarry?.enemy!==e&&r._kuroThrow?.enemy!==e){P.releaseFoe(t);}
+        else return;
+      }
       t.publishedReactive=false;t.grabbedBy=0;delete t._publishedController;delete t._publishedOwner;
       if(t.state==='grabbed'||t.state==='hurt'||t.state==='down'){t.stun=0;G.setState(t,'idle');G.setAnim(t,'idle');}
       if(!t.intangible&&!t.burrowed&&!t._mobArrival&&!t._frenzyShift&&!t.transforming)t.rig?.setAlpha?.(1);
+    },
+    releaseFoe(t){
+      for(const p of new Set([t._publishedController,t._publishedOwner,...G.world.ents.filter(a=>a.published)])){
+        const ctx=engines.get(p),e=ctx?.foes.get(t);if(!e)continue;const r=ctx.ref.player;
+        if(r.grabEnemy===e){const state=r.state;r.state='grab';ctx.ref.gripControl('release');r.state=state;}
+        if(r._kuroCarry?.enemy===e)r._kuroCarry=null;if(r._kuroThrow?.enemy===e)r._kuroThrow=null;
+        e.controlled=false;e.grabbedBy=0;e.state='walk';e.frozen=e.stun=0;
+      }
+      t.grabbedBy=0;t.publishedReactive=false;delete t._publishedController;delete t._publishedOwner;
+      if(!t.dead){G.combat.cancel(t);t.pending=null;t.stun=0;G.setState(t,'idle');G.setAnim(t,'idle');}
     },
     releaseActor(p){G.elementalFx?.release(p);G.horseArcher?.release(p);const ctx=engines.get(p);if(!ctx)return;
       for(const [t,e]of ctx.foes)if(t._publishedController===p||t._publishedOwner===p||!t._publishedController&&!t._publishedOwner&&e.controlled){

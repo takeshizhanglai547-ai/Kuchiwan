@@ -22,7 +22,7 @@ function fixture(hero='inu'){
   vm.runInContext(source,env.c);G.published.attach(p);f.n=G.published.native(p);
  }
  if(process.env.RANGED_MUTATION==='counter-armour'){const steady=G.bossDefense.steady;G.bossDefense.steady=(e,info)=>e.def?.boss&&steady(e,info);}
- G.foes.init();G.fx.burst=()=>{};G.fx.text=()=>{};G.stage.bounds=()=>({xmin:0,xmax:200,zmin:-2.4,zmax:2});
+ G.foes.init();G.fx.burst=()=>{};G.fx.text=()=>{};f.stageBounds=G.stage.bounds.bind(G.stage);G.stage.bounds=()=>({xmin:0,xmax:200,zmin:-2.4,zmax:2});
  G.scenes.play.tick=()=>{
   if(G.hitStop>0){G.playerCtl.queue(p);G.hitStop--;return;}
   G.playerCtl.tick(p);

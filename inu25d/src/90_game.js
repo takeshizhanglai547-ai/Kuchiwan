@@ -304,6 +304,7 @@ const play = G.scenes.play = {
       if(e.flashT>0 && e.team!==1 && e!==p) e.flashT--;
       G.phys(e, (e.team===1 && !e.entered) ? null : bounds);
     }
+    G.encounterAccess?.tick?.(ents,bounds);
     separate(ents);G.coop?.afterCombat(this);if(this.over)return;
     stepRigs();
 

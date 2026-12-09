@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_companion_tactics,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zz_adventure_paths -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_companion_tactics,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zz_adventure_paths,99_zzz_encounter_access -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap">
@@ -5204,10 +5204,10 @@ function pivot(rig){if(rig._arrivalPivot)return rig._arrivalPivot;const p=new T.
 function mound(e){const root=new T.Group(),material=new T.MeshStandardMaterial({color:'#9e896f',roughness:1,transparent:true}),dirt=new T.Mesh(moundGeo,material),crack=new T.Mesh(crackGeo,material);dirt.scale.set(1.1,.23,1);crack.rotation.x=Math.PI/2;crack.position.y=.045;root.add(dirt,crack);root.position.set(e.x,e.y+.02,e.z);root.name='burrow-warning';G.scene.add(root);return {root,material};}
 function end(e){const s=e._mobArrival;if(!s)return;if(s.mound){s.mound.root.removeFromParent();s.mound.material.dispose();}s.pivot.position.y=0;e.gravScale=s.grav;e.noClamp=s.noClamp;e.intangible=false;e.rig.setAlpha?.(1);e.entered=true;e.inv=Math.max(e.inv||0,8);e.cool=Math.max(e.cool||0,22);e.state=e.dead?'ko':'idle';G.setAnim(e,e.dead?'ko':'idle');delete e._mobArrival;live.delete(e);}
 function release(e){const s=e._mobArrival;if(!s)return;const carrier=s.carrier;end(e);e.entrance='drop';e.state='spawn';e.onGround=false;e.hittableSpawn=true;e.vy=-.03;if(carrier&&!carrier.dead&&!carrier.removed){carrier._airDelivery=null;carrier._carrierExit=0;}}
-function start(e,kind){const s=e._mobArrival={kind,age:0,grav:e.gravScale,noClamp:e.noClamp,home:{x:e.x,z:e.z},pivot:pivot(e.rig)};e.intangible=true;e.inv=0;e.vx=e.vy=e.vz=0;e.gravScale=0;e.noClamp=true;e.entered=false;e.rig.setAlpha?.(1);live.add(e);
+function start(e,kind){const s=e._mobArrival={kind,age:0,grav:e.gravScale,noClamp:e.noClamp,home:{x:e.x,z:e.z,y:e.y},pivot:pivot(e.rig)};e.intangible=true;e.inv=0;e.vx=e.vy=e.vz=0;e.gravScale=0;e.noClamp=true;e.entered=false;e.rig.setAlpha?.(1);live.add(e);
  if(kind==='burrow'){s.mound=mound(e);s.pivot.position.y=-e.height;}
  else if(kind==='front'||kind==='back'){s.fromZ=kind==='front'?G.cfg.ZMAX+2.4:G.cfg.ZMIN-2.4;e.z=s.fromZ;G.setAnim(e,'run');}
- else if(kind==='carry'){const carrier=F.spawn('flyer',e.x-e.face*3,e.z,{entrance:'ready',airCarrier:true});s.carrier=carrier;if(carrier){carrier._airDelivery=e;carrier.ignoreForClear=true;carrier.gravScale=0;carrier.noClamp=true;carrier.y=4.6;carrier.onGround=false;carrier.state='airDelivery';carrier.entered=true;carrier.inv=0;carrier.intangible=false;e.y=carrier.y-e.height-.08;G.setAnim(carrier,'run');}else release(e);}
+ else if(kind==='carry'){const carrier=F.spawn('flyer',e.x-e.face*3,e.z,{entrance:'ready',airCarrier:true});s.carrier=carrier;if(carrier){carrier._airDelivery=e;carrier.ignoreForClear=true;carrier.gravScale=0;carrier.noClamp=true;carrier.y=Math.max(4.6,s.home.y+e.height+2.2);s.flightY=carrier.y;carrier.onGround=false;carrier.state='airDelivery';carrier.entered=true;carrier.inv=0;carrier.intangible=false;e.y=carrier.y-e.height-.08;G.setAnim(carrier,'run');}else release(e);}
 }
 const spawn=F.spawn,tick=F.tick;F.spawn=function(type,x,z,opts){const e=spawn.call(this,type,x,z,opts);if(e&&!e.def.boss&&!opts?.airCarrier&&['carry','front','back','burrow'].includes(opts?.entrance))start(e,opts.entrance);return e;};
 F.tick=function(e){if(e._airDelivery){const passenger=e._airDelivery;if(passenger.dead||passenger.removed||!passenger._mobArrival){e._airDelivery=null;e._carrierExit=0;}else{e.vx=e.vy=e.vz=0;return;}}
@@ -5215,7 +5215,7 @@ F.tick=function(e){if(e._airDelivery){const passenger=e._airDelivery;if(passenge
  const s=e._mobArrival;if(!s)return tick.call(this,e);if(e.dead){end(e);return tick.call(this,e);}s.age++;e.stateT++;e.vx=e.vy=e.vz=0;
  if(s.kind==='burrow'){const u=G.U.clamp((s.age-16)/34,0,1);s.pivot.position.y=-e.height*(1-u);s.mound.material.opacity=1-u*.85;s.mound.root.scale.setScalar(1+Math.sin(s.age*.36)*.04);if(s.age%10===0)G.fx?.burst?.('dust',e.x,.06,e.z,{count:3,scale:.5});if(s.age>=50)end(e);}
  else if(s.kind==='front'||s.kind==='back'){const u=G.U.clamp(s.age/48,0,1);e.z=G.U.lerp(s.fromZ,s.home.z,u);if(s.age>=48)end(e);}
- else if(s.kind==='carry'){const c=s.carrier;if(!c||c.dead||c.removed){release(e);return;}const u=G.U.clamp(s.age/52,0,1);c.x=G.U.lerp(s.home.x-e.face*3,s.home.x,u);c.z=s.home.z;c.y=4.6-u*1.9;e.x=c.x;e.z=c.z;e.y=c.y-e.height-.08;e.onGround=false;if(s.age>=52)release(e);}
+ else if(s.kind==='carry'){const c=s.carrier;if(!c||c.dead||c.removed){release(e);return;}const u=G.U.clamp(s.age/52,0,1);c.x=G.U.lerp(s.home.x-e.face*3,s.home.x,u);c.z=s.home.z;c.y=G.U.lerp(s.flightY,s.home.y+e.height+.50,u);e.x=c.x;e.z=c.z;e.y=c.y-e.height-.08;e.onGround=false;if(s.age>=52)release(e);}
 };
 G.bus.on('scene',()=>{for(const e of [...live]){const c=e._mobArrival?.carrier;end(e);if(c&&!c.dead&&!c.removed)G.world.remove(c);}});
 G.enemyArrivals={choose,start,end,live};
@@ -41242,7 +41242,7 @@ return {
     const [commandLeft,commandRight]=_pubCommandBounds();
     const custom={p:player,actor:_pubHooks.actor?.(),enemies,damage:damageEnemy,launch:launchEnemy,left:commandLeft,right:commandRight,keys:K,pressed,clock:gf,weapon:WEAPONS[player.weapon],attack:beginAttack,shoot:(...args)=>{spawnProj(...args);return projectiles[projectiles.length-1];},projectiles,hooks:_pubHooks,rotation:rotationReady,consume:consumeCmd,cost:air=>ultCost(player,air),command:()=>dpReady(player.facing)?'dp':hadokenReady(player.facing)?'hadou':downUpReady()?'du':stingerReady(player.facing)?'dash':null,ult:(id,cost)=>{beginUlt(player,ATK[id].name);beginAttack(id);player.dim-=cost;player.invuln=Math.max(player.invuln,24);},ranged:_pubRangedDamage,walk:mx=>_pubHooks.walkX?.(player,mx,1,1)??mx*7.4,lane:air=>_pubHooks.laneMove?.(player,air)};
     const handled=G.kuroCombat?.step(custom)||G.horseArcher?.step(custom);
-    if(!handled)updatePlayer();G.horseArcher?.after(custom);saveInput(player.in);_pubReactions();
+    if(!handled)updatePlayer();G.horseArcher?.after(custom);saveInput(player.in);const restoreReactions=_pubHooks.reactionFrame?.();try{_pubReactions();}finally{restoreReactions?.();}
     for(const pr of projectiles)if(!previousProjectiles.has(pr)){if(grabbing&&!pr.gwScheduled)pr._pubGrab=true;_pubHooks.projectile?.(pr);}
     try{updateProjectiles();}finally{_pubActiveProjectile=null;}
     for(const h of hazards)if(!previousHazards.has(h)&&!h._pubOrigin)h._pubOrigin=_pubOrigin();
@@ -43063,9 +43063,9 @@ if(G.publishedFactory){
     if(e.dead&&!t.dead&&t.hp>0){e.hp=t.hp;e.maxHp=t.maxHp;e.dead=false;e.state='walk';e.controlled=false;t.publishedReactive=false;return;}
     t.hp=Math.max(0,e.hp);if(!e.controlled){if(!e.protected)t.x=e.x/S;return;}
     t._publishedController=p;
-    t.x=e.x/S;t.z=p.z+(e.y-p._publishedCtx.lane)/S;t.y=Math.max(ground(t.x,t.z),(p._publishedCtx.floor||0)+e.z/S);t.vx=e.vx/S;t.vy=-e.vz/S;
+    t.x=e.x/S;t.z=p.z+(e.y-p._publishedCtx.lane)/S;t.y=Math.max(G.platforms?.floorAt(t.x,t.z,Math.max(t.y,(p._publishedCtx.floor||0)+e.z/S)+.05)??ground(t.x,t.z),(p._publishedCtx.floor||0)+e.z/S);t.vx=e.vx/S;t.vy=-e.vz/S;
     t.face=e.facing;t.grabbedBy=e.grabbedBy;t.frozen=e.frozen||0;t.publishedReactive=!e.dead&&(e.state!=='walk'||e.frozen>0||e.stun>0);
-    t.onGround=t.y<=ground(t.x,t.z)+1e-6;if(t.flashT>0)t.flashT--;if(t.hpShowT>0)t.hpShowT--;
+    t.onGround=t.y<=(G.platforms?.floorAt(t.x,t.z,t.y+.05)??ground(t.x,t.z))+1e-6;if(t.flashT>0)t.flashT--;if(t.hpShowT>0)t.hpShowT--;
     if(['grabbed','hurt','down','air','blastoff'].includes(e.state)){G.combat.cancel(t);t.pending=null;t.atkArmor=false;}
     if(!t.dead){const st=e.grabbedBy?'grabbed':e.state==='air'?'down':e.state==='walk'?'idle':e.state;
       if(t.state!==st)G.setState(t,st);const anim=e.grabbedBy?'hurt':e.state==='air'||e.state==='down'?'down':e.state==='hurt'?'hurt':'idle';if(t.anim!==anim)G.setAnim(t,anim);}
@@ -43115,6 +43115,7 @@ if(G.publishedFactory){
         walkX(r,mx,slow,gmul){return ctx.referenceMovement?mx*7.4*slow*gmul*(r.spdMul||1):p.dead||r.hp<=0||G.ailments?.asleep(p)?0:G.input.x*p.spd*S*slow*walkBuff(r)*(G.horseArcher?.speed(r)||1)*(G.ailments?.speed(p)??1);},
         airX(r,mx){return ctx.referenceMovement?mx*7.4*(r.jDown?.3:1):mx===0||p.dead||r.hp<=0||G.ailments?.asleep(p)?0:G.input.x*p.spd*S*(r.jDown?.3:1)*walkBuff(r)*(G.horseArcher?.speed(r)||1)*(G.ailments?.speed(p)??1);},
         laneClamp(y){if(ctx.referenceMovement)return undefined;const b=G.stage?.bounds?.()||{};return ctx.lane+(G.U.clamp(p.z+(y-ctx.lane)/S,b.zmin??G.cfg.ZMIN,b.zmax??G.cfg.ZMAX)-p.z)*S;},
+        reactionFrame(){return !ctx.referenceMovement?G.platforms?.reactionFrame?.(p,ctx):null;},
         projectileFloor(pr){const x=pr.x/S,z=p.z+(pr.y-ctx.lane)/S,y=pr.zz/S+(ctx.floor||0);return ctx.referenceMovement?0:((G.platforms?.floorAt(x,z,Math.max(y,y-(pr.vzz||0)/S))??ground(x,z))-(ctx.floor||0))*S;},
         commandBounds(){const v=G.cam?.viewRange?.(),b=G.stage?.bounds?.();return v&&b?[Math.max(b.xmin*S+30,v[0]*S+30),Math.min(b.xmax*S-30,v[1]*S-30)]:null;},
         projectileOverlap(pr,e){if(ctx.referenceMovement||!G.terrain?.active)return Math.abs(e.x-pr.x)<e.w*.5+pr.r&&Math.abs(e.y-pr.y)<(pr.wave?44+pr.r*.3:pr.blast?62:30)&&(pr.blast?pr.zz<e.h+50:pr.zz<e.h);const t=e.target,y=pr.zz/S+(ctx.floor||0),z=p.z+(pr.y-ctx.lane)/S,r=pr.r/S;return !!t&&Math.abs(t.x-pr.x/S)<t.radius+r&&Math.abs(t.z-z)<(pr.wave?44+pr.r*.3:pr.blast?62:30)/S&&y+r>=t.y&&y-r<=t.y+t.height;},
@@ -43227,10 +43228,26 @@ if(G.publishedFactory){
       if(!t.dead&&t.hp<=0&&!t._frenzyShift&&!t.transforming)G.combat.publishedDefeat(t,{src:t.lastHitBy||G.player,dir:t.hurtDir||1});
       if(t.dead||!t.publishedReactive)return;
       const owner=t._publishedController||t._publishedOwner||G.world.ents.find(p=>p.published&&engines.get(p)?.foes.get(t)?.controlled);
-      if(owner&&!owner.dead&&!owner.removed&&engines.get(owner)?.foes.get(t)?.controlled)return;
+      if(owner&&!owner.dead&&!owner.removed&&engines.get(owner)?.foes.get(t)?.controlled){
+        const ctx=engines.get(owner),e=ctx.foes.get(t),r=ctx.ref.player;
+        // A live engine is insufficient ownership: landing/hurt can interrupt a
+        // grab. An idle holder must not keep an enemy grabbed indefinitely.
+        if(e.grabbedBy>0&&(r.grabEnemy!==e||['idle','walk','land','jump','hurt','down','dead','guard','charge','roll','jdodge'].includes(r.state))&&r._kuroCarry?.enemy!==e&&r._kuroThrow?.enemy!==e){P.releaseFoe(t);}
+        else return;
+      }
       t.publishedReactive=false;t.grabbedBy=0;delete t._publishedController;delete t._publishedOwner;
       if(t.state==='grabbed'||t.state==='hurt'||t.state==='down'){t.stun=0;G.setState(t,'idle');G.setAnim(t,'idle');}
       if(!t.intangible&&!t.burrowed&&!t._mobArrival&&!t._frenzyShift&&!t.transforming)t.rig?.setAlpha?.(1);
+    },
+    releaseFoe(t){
+      for(const p of new Set([t._publishedController,t._publishedOwner,...G.world.ents.filter(a=>a.published)])){
+        const ctx=engines.get(p),e=ctx?.foes.get(t);if(!e)continue;const r=ctx.ref.player;
+        if(r.grabEnemy===e){const state=r.state;r.state='grab';ctx.ref.gripControl('release');r.state=state;}
+        if(r._kuroCarry?.enemy===e)r._kuroCarry=null;if(r._kuroThrow?.enemy===e)r._kuroThrow=null;
+        e.controlled=false;e.grabbedBy=0;e.state='walk';e.frozen=e.stun=0;
+      }
+      t.grabbedBy=0;t.publishedReactive=false;delete t._publishedController;delete t._publishedOwner;
+      if(!t.dead){G.combat.cancel(t);t.pending=null;t.stun=0;G.setState(t,'idle');G.setAnim(t,'idle');}
     },
     releaseActor(p){G.elementalFx?.release(p);G.horseArcher?.release(p);const ctx=engines.get(p);if(!ctx)return;
       for(const [t,e]of ctx.foes)if(t._publishedController===p||t._publishedOwner===p||!t._publishedController&&!t._publishedOwner&&e.controlled){
@@ -51021,6 +51038,7 @@ const play = G.scenes.play = {
       if(e.flashT>0 && e.team!==1 && e!==p) e.flashT--;
       G.phys(e, (e.team===1 && !e.entered) ? null : bounds);
     }
+    G.encounterAccess?.tick?.(ents,bounds);
     separate(ents);G.coop?.afterCombat(this);if(this.over)return;
     stepRigs();
 
@@ -52458,9 +52476,30 @@ function native(p,ctx,old){if(!current||ctx.referenceMovement)return;const r=ctx
  for(const q of current.platforms)if(inside(q,e.x,e.z)&&q.y>=floor){if(was&&supporting===q){floor=q.y;landing=q;}else if(descending&&old.y>=q.y-.035&&worldY<=q.y+.045){floor=q.y;landing=q;}}
  const carry=was&&supporting&&landing===supporting;
  if(carry)r.z=(floor-ctx.floor)*60;
- else if(landing&&descending){r.z=(floor-ctx.floor)*60;r.vz=0;if(r.atk?.def.kuroVault){r._kuroVaultLanded=true;}else{r.state='land';r.landT=r.landMax=9;r.atk=null;}r.djUsed=false;r.jAtk=0;r.jDown=false;r.jDrop=false;r.jHammer=false;r.tumble=false;G.bus.emit('land',{ent:p,hard:old.y-floor>.8});}
+ else if(landing&&descending){r.z=(floor-ctx.floor)*60;r.vz=0;
+  // Acquiring a support while already grounded is not a new landing. In
+  // particular, never replace a live grab/throw with land and strand its victim.
+  const touchdown=!old.onGround||old.y-floor>.08;
+  if(r.atk?.def.kuroVault){r._kuroVaultLanded=true;}
+  else if(touchdown&&['jump','idle','walk','land'].includes(r.state)&&!r.grabEnemy&&!r._kuroCarry&&!r._kuroThrow){r.state='land';r.landT=r.landMax=9;r.atk=null;r.djUsed=false;r.jAtk=0;r.jDown=false;r.jDrop=false;r.jHammer=false;r.tumble=false;}
+  if(touchdown)G.bus.emit('land',{ent:p,hard:old.y-floor>.8});}
  else if(was&&ctx.floor>floor+.12){r.state='jump';r.atk=null;r.vz=0;r.djUsed=false;}
  ctx.surfaceFloor=floor;ctx.surfaceAdjusted=true;p.supportSurface=landing?.id||null;
+}
+// The native reaction integrator uses zero as the floor. Rebase each controlled
+// foe around its OWN support just for that integrator, then restore world height
+// before projectile/attack collision. A hero changing height cannot sink victims.
+function reactionFrame(p,ctx){if(!current)return null;const saved=[];
+ for(const [t,e]of ctx.foes){if(!e.controlled||e.grabbedBy||t.dead||t.removed||e.protected)continue;
+  const old={x:t.x,y:t.y,z:t.z},floor=floorAt(t.x,t.z,Math.max(t.y,ctx.floor+e.z/60)+.06),offset=(floor-ctx.floor)*60;
+  e.z-=offset;saved.push({t,e,old,offset});
+ }
+ if(!saved.length)return null;return()=>{const bounds=G.stage.bounds();for(const {t,e,old,offset}of saved){e.z+=offset;if(t.dead||t.removed||e.dead)continue;
+   const v={x:e.x/60,y:ctx.floor+e.z/60,z:p.z+(e.y-ctx.lane)/60,radius:t.radius,dead:false};block(v,old);
+   if(t.entered&&!t.noClamp){const x=G.U.clamp(v.x,bounds.xmin+t.radius,bounds.xmax-t.radius);if(x!==v.x&&Math.sign(e.vx)===Math.sign(v.x-x))e.vx=-e.vx*.65;v.x=x;v.z=G.U.clamp(v.z,G.cfg.ZMIN,G.cfg.ZMAX);}
+   const floor=floorAt(v.x,v.z,Math.max(old.y,v.y)+.06);if(v.y<floor+.005&&e.vz>=0){v.y=floor;e.vz=0;if(e.state==='air'||e.state==='pounce'){e.state='down';e.downTimer=t.def?.boss?18:46;}}
+   e.x=v.x*60;e.y=ctx.lane+(v.z-p.z)*60;e.z=(v.y-ctx.floor)*60;
+  }};
 }
 function addMesh(geo,material=meshMat,parent=root){const o=new T.Mesh(geo,material);owned.push(geo);o.castShadow=o.receiveShadow=true;parent.add(o);return o;}
 function platformArt(p){const c=colors[current.lap],b=G.look.builder(),g=G.look.geo,metal=current.lap===3||current.lap===6,flora=current.lap===2||current.lap===8,top=c[0];
@@ -52509,7 +52548,7 @@ function tick(){if(!current||G.paused||G.hitStop>0||G.story?.blocked||G.game.cut
 const oldLoad=G.stage.load,oldUnload=G.stage.unload,oldTick=G.stage.tick;G.stage.load=function(...a){const out=oldLoad.apply(this,a);load();return out;};G.stage.unload=function(){clear();return oldUnload.call(this);};G.stage.tick=function(){oldTick.call(this);tick();};
 const shouldJump=base.shouldJump;base.shouldJump=function(p){return shouldJump(p)||!!current&&current.platforms.some(q=>q.solid&&q.y>p.y+.18&&(q.x-p.x)*p.face>0&&(q.x-p.x)*p.face<q.w/2+1.35&&Math.abs(q.z-p.z)<q.d/2+.2);};
 const foeTick=G.foes.tick;G.foes.tick=function(e){const out=foeTick.call(this,e);if(current&&!e.dead&&e.onGround&&!e.atk&&!e.pending&&base.shouldJump(e)){e.vy=.19;e.onGround=false;}return out;};
-G.bus.on('scene',d=>{if(d.name!=='play')clear();});G.platforms={floorAt,block,native,load,clear,tick,get current(){return current;},profiles};
+G.bus.on('scene',d=>{if(d.name!=='play')clear();});G.platforms={floorAt,block,native,reactionFrame,load,clear,tick,get current(){return current;},profiles};
 })();
 
 
@@ -52661,6 +52700,50 @@ function load(){clear();current=G.platforms.current;if(!current||!G.terrain.acti
 }
 const stageLoad=G.stage.load,unload=G.stage.unload;G.stage.load=function(...args){clear();const out=stageLoad.apply(this,args);load();return out;};G.stage.unload=function(){clear();return unload.call(this);};G.bus.on('scene',e=>{if(e.name!=='play')clear();});
 G.adventurePaths={load,clear,get current(){return current;},debug:()=>({root,owned})};
+})();
+
+
+// ===== 99_zzz_encounter_access.js =====
+// Keep living opponents visible and reachable. Recovery preserves HP; a fight
+// still requires defeating every real opponent and draining its spawn queue.
+(function(){'use strict';const G=window.G,born=new WeakMap(),away=new WeakMap(),gravity=new WeakMap(),orphanHide=new WeakMap();
+function observe(rig){if(!rig||rig._accessObserved)return rig;rig._accessObserved=true;rig._accessAlpha=1;
+ const materials=new Set();rig.root.traverse(o=>{if(o.isMesh&&!o.userData.isOutline&&o.geometry?.getAttribute('color'))for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.isMeshStandardMaterial)materials.add(m);});rig._accessMaterials=[...materials].map(m=>({m,opacity:m.opacity,transparent:m.transparent}));
+ const alpha=rig.setAlpha?.bind(rig);rig.setAlpha=function(a){rig._accessAlpha=a;return alpha?.(a);};return rig;}
+const build=G.foes.build;G.foes.build=function(...args){return observe(build.apply(this,args));};
+G.bus.on('foeSpawn',({ent})=>{born.set(ent,G.time.tick);gravity.set(ent,ent.gravScale);});
+function hidden(e){return e.intangible||e.burrowed||e._mobArrival||e._frenzyShift||e.transforming||e._phaseEventHold;}
+function solidFloor(e){let y=G.crossings?.groundAt(e.x,e.z,G.terrain?.heightAt(e.x,e.z)||0)??0;
+ for(const p of G.platforms?.current?.platforms||[])if(p.solid&&!p.off&&Math.abs(e.x-p.x)<p.w/2&&Math.abs(e.z-p.z)<p.d/2)y=Math.max(y,p.y);return y;
+}
+function visible(e){const r=observe(e.rig);if(!r||hidden(e))return;const lostMaterial=r._accessMaterials.some(s=>s.opacity>.1&&s.m.opacity<.05);
+ if(r._accessAlpha!==1||r.root.visible===false||lostMaterial){r.setAlpha?.(1);r.root.visible=true;for(const s of r._accessMaterials){s.m.opacity=s.opacity;if(s.m.transparent!==s.transparent){s.m.transparent=s.transparent;s.m.needsUpdate=true;}}}
+ if(r._arrivalPivot)r._arrivalPivot.position.y=0;
+}
+function restore(e,bounds,reason){const hp=e.hp;G.enemyArrivals?.end(e);G.published?.releaseFoe?.(e);
+ e.intangible=e.burrowed=false;e.shadowAlpha=null;e.noClamp=false;e.entered=true;e.entrance='ready';e.gravScale=gravity.get(e)??1;e.vx=e.vy=e.vz=0;e.inv=18;e.cool=Math.max(24,e.cool||0);
+ e.x=G.U.clamp(e.x,bounds.xmin+e.radius+.12,bounds.xmax-e.radius-.12);e.z=G.U.clamp(e.z,G.cfg.ZMIN+.15,G.cfg.ZMAX-.15);
+ let floor=G.platforms?.floorAt(e.x,e.z,Infinity)??0;
+ if(floor<0){const ps=(G.platforms?.current?.platforms||[]).filter(p=>!p.off&&p.x>=bounds.xmin&&p.x<=bounds.xmax).sort((a,b)=>Math.hypot(a.x-e.x,a.z-e.z)-Math.hypot(b.x-e.x,b.z-e.z));if(ps[0]){e.x=ps[0].x;e.z=ps[0].z;floor=ps[0].y;}else{e.x=G.player.x;e.z=G.player.z;floor=G.platforms?.floorAt(e.x,e.z,Infinity)??0;}}
+ e.y=Math.max(0,floor);e.px=e.x;e.py=e.y;e.pz=e.z;e.onGround=true;e.hp=hp;visible(e);away.delete(e);born.set(e,G.time.tick);
+ G.fx?.burst?.('poof',e.x,e.y+.5,e.z,{count:5,scale:.65});G.bus.emit('foeAccessRecovered',{ent:e,reason});
+}
+function tick(ents,bounds){if(!bounds||G._arena||G.paused||G.story?.blocked)return;
+ for(const e of ents){if(e.team!==1||e.dead||e.removed||e.removeMe||e.hp<=0||e.ignoreForClear||!e.rig)continue;
+  const birth=born.get(e)??G.time.tick;if(!born.has(e))born.set(e,birth);
+  // Do not expose legitimate burrowing, delivery or boss transformations.
+  if(e._mobArrival){if(G.time.tick-birth>180)restore(e,bounds,'unfinished-arrival');continue;}
+  if(e.burrowed){if((e.underT||0)>300)restore(e,bounds,'unfinished-burrow');continue;}
+  if(e.intangible&&!e._arrival&&!e._frenzyShift&&!e.transforming&&!e._phaseEventHold&&!e.atk&&!e.pending&&e.state!=='spawn'){const n=(orphanHide.get(e)||0)+1;orphanHide.set(e,n);if(n>120)restore(e,bounds,'unowned-hidden-state');continue;}else orphanHide.delete(e);
+  if(hidden(e)||e.grabbedBy||e._airDelivery||e._carrierExit!=null)continue;
+  visible(e);
+  const solid=solidFloor(e);if(solid<0&&e.y<-.8){restore(e,bounds,'fallen-off-route');continue;}if(e.y<solid-.08){restore(e,bounds,'inside-solid-ground');continue;}
+  const outside=e.x<bounds.xmin-e.radius||e.x>bounds.xmax+e.radius;
+  const inaccessible=outside&&!e.pending&&!e.atk&&!e.signaturePose&&!e._mechaJet;
+  if(inaccessible){const n=(away.get(e)||0)+1;away.set(e,n);if(n>180)restore(e,bounds,'unreachable-entry');}else away.delete(e);
+ }
+}
+G.encounterAccess={tick,visible,restore,solidFloor};
 })();
 
 

@@ -34,9 +34,30 @@ function native(p,ctx,old){if(!current||ctx.referenceMovement)return;const r=ctx
  for(const q of current.platforms)if(inside(q,e.x,e.z)&&q.y>=floor){if(was&&supporting===q){floor=q.y;landing=q;}else if(descending&&old.y>=q.y-.035&&worldY<=q.y+.045){floor=q.y;landing=q;}}
  const carry=was&&supporting&&landing===supporting;
  if(carry)r.z=(floor-ctx.floor)*60;
- else if(landing&&descending){r.z=(floor-ctx.floor)*60;r.vz=0;if(r.atk?.def.kuroVault){r._kuroVaultLanded=true;}else{r.state='land';r.landT=r.landMax=9;r.atk=null;}r.djUsed=false;r.jAtk=0;r.jDown=false;r.jDrop=false;r.jHammer=false;r.tumble=false;G.bus.emit('land',{ent:p,hard:old.y-floor>.8});}
+ else if(landing&&descending){r.z=(floor-ctx.floor)*60;r.vz=0;
+  // Acquiring a support while already grounded is not a new landing. In
+  // particular, never replace a live grab/throw with land and strand its victim.
+  const touchdown=!old.onGround||old.y-floor>.08;
+  if(r.atk?.def.kuroVault){r._kuroVaultLanded=true;}
+  else if(touchdown&&['jump','idle','walk','land'].includes(r.state)&&!r.grabEnemy&&!r._kuroCarry&&!r._kuroThrow){r.state='land';r.landT=r.landMax=9;r.atk=null;r.djUsed=false;r.jAtk=0;r.jDown=false;r.jDrop=false;r.jHammer=false;r.tumble=false;}
+  if(touchdown)G.bus.emit('land',{ent:p,hard:old.y-floor>.8});}
  else if(was&&ctx.floor>floor+.12){r.state='jump';r.atk=null;r.vz=0;r.djUsed=false;}
  ctx.surfaceFloor=floor;ctx.surfaceAdjusted=true;p.supportSurface=landing?.id||null;
+}
+// The native reaction integrator uses zero as the floor. Rebase each controlled
+// foe around its OWN support just for that integrator, then restore world height
+// before projectile/attack collision. A hero changing height cannot sink victims.
+function reactionFrame(p,ctx){if(!current)return null;const saved=[];
+ for(const [t,e]of ctx.foes){if(!e.controlled||e.grabbedBy||t.dead||t.removed||e.protected)continue;
+  const old={x:t.x,y:t.y,z:t.z},floor=floorAt(t.x,t.z,Math.max(t.y,ctx.floor+e.z/60)+.06),offset=(floor-ctx.floor)*60;
+  e.z-=offset;saved.push({t,e,old,offset});
+ }
+ if(!saved.length)return null;return()=>{const bounds=G.stage.bounds();for(const {t,e,old,offset}of saved){e.z+=offset;if(t.dead||t.removed||e.dead)continue;
+   const v={x:e.x/60,y:ctx.floor+e.z/60,z:p.z+(e.y-ctx.lane)/60,radius:t.radius,dead:false};block(v,old);
+   if(t.entered&&!t.noClamp){const x=G.U.clamp(v.x,bounds.xmin+t.radius,bounds.xmax-t.radius);if(x!==v.x&&Math.sign(e.vx)===Math.sign(v.x-x))e.vx=-e.vx*.65;v.x=x;v.z=G.U.clamp(v.z,G.cfg.ZMIN,G.cfg.ZMAX);}
+   const floor=floorAt(v.x,v.z,Math.max(old.y,v.y)+.06);if(v.y<floor+.005&&e.vz>=0){v.y=floor;e.vz=0;if(e.state==='air'||e.state==='pounce'){e.state='down';e.downTimer=t.def?.boss?18:46;}}
+   e.x=v.x*60;e.y=ctx.lane+(v.z-p.z)*60;e.z=(v.y-ctx.floor)*60;
+  }};
 }
 function addMesh(geo,material=meshMat,parent=root){const o=new T.Mesh(geo,material);owned.push(geo);o.castShadow=o.receiveShadow=true;parent.add(o);return o;}
 function platformArt(p){const c=colors[current.lap],b=G.look.builder(),g=G.look.geo,metal=current.lap===3||current.lap===6,flora=current.lap===2||current.lap===8,top=c[0];
@@ -85,5 +106,5 @@ function tick(){if(!current||G.paused||G.hitStop>0||G.story?.blocked||G.game.cut
 const oldLoad=G.stage.load,oldUnload=G.stage.unload,oldTick=G.stage.tick;G.stage.load=function(...a){const out=oldLoad.apply(this,a);load();return out;};G.stage.unload=function(){clear();return oldUnload.call(this);};G.stage.tick=function(){oldTick.call(this);tick();};
 const shouldJump=base.shouldJump;base.shouldJump=function(p){return shouldJump(p)||!!current&&current.platforms.some(q=>q.solid&&q.y>p.y+.18&&(q.x-p.x)*p.face>0&&(q.x-p.x)*p.face<q.w/2+1.35&&Math.abs(q.z-p.z)<q.d/2+.2);};
 const foeTick=G.foes.tick;G.foes.tick=function(e){const out=foeTick.call(this,e);if(current&&!e.dead&&e.onGround&&!e.atk&&!e.pending&&base.shouldJump(e)){e.vy=.19;e.onGround=false;}return out;};
-G.bus.on('scene',d=>{if(d.name!=='play')clear();});G.platforms={floorAt,block,native,load,clear,tick,get current(){return current;},profiles};
+G.bus.on('scene',d=>{if(d.name!=='play')clear();});G.platforms={floorAt,block,native,reactionFrame,load,clear,tick,get current(){return current;},profiles};
 })();

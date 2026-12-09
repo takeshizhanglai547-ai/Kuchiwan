@@ -1,0 +1,41 @@
+// Keep living opponents visible and reachable. Recovery preserves HP; a fight
+// still requires defeating every real opponent and draining its spawn queue.
+(function(){'use strict';const G=window.G,born=new WeakMap(),away=new WeakMap(),gravity=new WeakMap(),orphanHide=new WeakMap();
+function observe(rig){if(!rig||rig._accessObserved)return rig;rig._accessObserved=true;rig._accessAlpha=1;
+ const materials=new Set();rig.root.traverse(o=>{if(o.isMesh&&!o.userData.isOutline&&o.geometry?.getAttribute('color'))for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.isMeshStandardMaterial)materials.add(m);});rig._accessMaterials=[...materials].map(m=>({m,opacity:m.opacity,transparent:m.transparent}));
+ const alpha=rig.setAlpha?.bind(rig);rig.setAlpha=function(a){rig._accessAlpha=a;return alpha?.(a);};return rig;}
+const build=G.foes.build;G.foes.build=function(...args){return observe(build.apply(this,args));};
+G.bus.on('foeSpawn',({ent})=>{born.set(ent,G.time.tick);gravity.set(ent,ent.gravScale);});
+function hidden(e){return e.intangible||e.burrowed||e._mobArrival||e._frenzyShift||e.transforming||e._phaseEventHold;}
+function solidFloor(e){let y=G.crossings?.groundAt(e.x,e.z,G.terrain?.heightAt(e.x,e.z)||0)??0;
+ for(const p of G.platforms?.current?.platforms||[])if(p.solid&&!p.off&&Math.abs(e.x-p.x)<p.w/2&&Math.abs(e.z-p.z)<p.d/2)y=Math.max(y,p.y);return y;
+}
+function visible(e){const r=observe(e.rig);if(!r||hidden(e))return;const lostMaterial=r._accessMaterials.some(s=>s.opacity>.1&&s.m.opacity<.05);
+ if(r._accessAlpha!==1||r.root.visible===false||lostMaterial){r.setAlpha?.(1);r.root.visible=true;for(const s of r._accessMaterials){s.m.opacity=s.opacity;if(s.m.transparent!==s.transparent){s.m.transparent=s.transparent;s.m.needsUpdate=true;}}}
+ if(r._arrivalPivot)r._arrivalPivot.position.y=0;
+}
+function restore(e,bounds,reason){const hp=e.hp;G.enemyArrivals?.end(e);G.published?.releaseFoe?.(e);
+ e.intangible=e.burrowed=false;e.shadowAlpha=null;e.noClamp=false;e.entered=true;e.entrance='ready';e.gravScale=gravity.get(e)??1;e.vx=e.vy=e.vz=0;e.inv=18;e.cool=Math.max(24,e.cool||0);
+ e.x=G.U.clamp(e.x,bounds.xmin+e.radius+.12,bounds.xmax-e.radius-.12);e.z=G.U.clamp(e.z,G.cfg.ZMIN+.15,G.cfg.ZMAX-.15);
+ let floor=G.platforms?.floorAt(e.x,e.z,Infinity)??0;
+ if(floor<0){const ps=(G.platforms?.current?.platforms||[]).filter(p=>!p.off&&p.x>=bounds.xmin&&p.x<=bounds.xmax).sort((a,b)=>Math.hypot(a.x-e.x,a.z-e.z)-Math.hypot(b.x-e.x,b.z-e.z));if(ps[0]){e.x=ps[0].x;e.z=ps[0].z;floor=ps[0].y;}else{e.x=G.player.x;e.z=G.player.z;floor=G.platforms?.floorAt(e.x,e.z,Infinity)??0;}}
+ e.y=Math.max(0,floor);e.px=e.x;e.py=e.y;e.pz=e.z;e.onGround=true;e.hp=hp;visible(e);away.delete(e);born.set(e,G.time.tick);
+ G.fx?.burst?.('poof',e.x,e.y+.5,e.z,{count:5,scale:.65});G.bus.emit('foeAccessRecovered',{ent:e,reason});
+}
+function tick(ents,bounds){if(!bounds||G._arena||G.paused||G.story?.blocked)return;
+ for(const e of ents){if(e.team!==1||e.dead||e.removed||e.removeMe||e.hp<=0||e.ignoreForClear||!e.rig)continue;
+  const birth=born.get(e)??G.time.tick;if(!born.has(e))born.set(e,birth);
+  // Do not expose legitimate burrowing, delivery or boss transformations.
+  if(e._mobArrival){if(G.time.tick-birth>180)restore(e,bounds,'unfinished-arrival');continue;}
+  if(e.burrowed){if((e.underT||0)>300)restore(e,bounds,'unfinished-burrow');continue;}
+  if(e.intangible&&!e._arrival&&!e._frenzyShift&&!e.transforming&&!e._phaseEventHold&&!e.atk&&!e.pending&&e.state!=='spawn'){const n=(orphanHide.get(e)||0)+1;orphanHide.set(e,n);if(n>120)restore(e,bounds,'unowned-hidden-state');continue;}else orphanHide.delete(e);
+  if(hidden(e)||e.grabbedBy||e._airDelivery||e._carrierExit!=null)continue;
+  visible(e);
+  const solid=solidFloor(e);if(solid<0&&e.y<-.8){restore(e,bounds,'fallen-off-route');continue;}if(e.y<solid-.08){restore(e,bounds,'inside-solid-ground');continue;}
+  const outside=e.x<bounds.xmin-e.radius||e.x>bounds.xmax+e.radius;
+  const inaccessible=outside&&!e.pending&&!e.atk&&!e.signaturePose&&!e._mechaJet;
+  if(inaccessible){const n=(away.get(e)||0)+1;away.set(e,n);if(n>180)restore(e,bounds,'unreachable-entry');}else away.delete(e);
+ }
+}
+G.encounterAccess={tick,visible,restore,solidFloor};
+})();

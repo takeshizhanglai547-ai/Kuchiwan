@@ -1,0 +1,6 @@
+'use strict';const vm=require('node:vm'),{fixture:base}=require('./adventure_repair_harness.cjs'),{readModule}=require('./input_cpu.cjs');
+function fixture(hero='inu',index=0,width=7.2){const f=base(hero),{G,env}=f,c=env.c;G.stage.bounds=f.stageBounds;c.location={hash:'#test'};c.localStorage={getItem(){return null;},setItem(){}};G.ui={banner(){},bossBar(){},show(){},hide(){},hideAll(){},frame(){},touch:{show(){},release(){}}};G.heroes.portrait=()=>null;G.fx.worldFrozen=false;
+ let code=readModule('90_game.js').replace(/G\.boot\(\);\r?\n\}\)\(\);/,'})();');vm.runInContext(code,c,{filename:'90_game.js'});vm.runInContext(readModule('99_zzz_encounter_access.js'),c);G.cam.usableW=()=>width;G.cam.viewRange=()=>G.stage.st.locked?[G.stage.st.lockA-.3,G.stage.st.lockB+.3]:[G.player.x-width/2,G.player.x+width/2];G.debug.play(hero,index,'hard');G.story.reset();return {...f,p:G.player,n:G.published.native(G.player)};}
+function place(f,x,z=0,y=0){const {p,n}=f;p.x=p.px=x;p.z=p.pz=z;p.y=p.py=y;p._publishedCtx.floor=y;p._publishedCtx.surfaceFloor=null;p._publishedCtx.surfaceAdjusted=false;n.player.x=x*60;n.player.z=0;n.player.vz=n.player.vx=0;n.player.state='idle';p.onGround=true;}
+function step(f,count=1){for(let i=0;i<count;i++){f.G.story.reset();f.G.game.cutinT=0;f.G.hitStop=0;f.p.inv=f.n.player.invuln=999999;f.step();}}
+module.exports={fixture,place,step};
