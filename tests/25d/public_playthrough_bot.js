@@ -40,7 +40,7 @@ function audit(){
  }
  for(const g of gates){if(g.stage!==G.game.stageIndex||g.crossed)continue;if(p.x>g.lockB+.15){g.crossed=true;g.crossTick=steps;row.crossed.push({index:g.index,x:p.x,boundary:g.lockB,tick:steps});}else if(steps-g.end>3000&&!G.stage.done)fail('cannot-cross-cleared-gate',{...g,x:p.x});}
  if(r?.state==='grab'&&r.grabEnemy?.target?.def?.boss&&!held){const e=r.grabEnemy.target;held={boss:e,player:p,direction:'hero-to-boss',start:steps,released:null,resumed:false};grips.push(held);row.grabs.push(held);}
- for(const g of grips){if(g.boss.removed||g.boss.dead){if(!g.resumed)g.endedByDefeat=!!g.boss.dead;continue;}
+ for(const g of grips){if(g.boss.removed||g.boss.dead){if(!g.resumed)g.endedByDefeat=!!g.boss.dead;if(held===g)held=null;continue;}
   const n=G.published.native(g.player)?.player,inHold=g.direction==='hero-to-boss'?g.boss.grabbedBy>0||n?.grabEnemy?.target===g.boss:g.boss._bossVictim===g.player;
   if(!inHold&&g.released==null){g.released=steps;g.lastAtk=g.boss.atk;g.lastPending=g.boss.pending;if(held===g)held=null;if(opts.fault==='frozen-boss'&&!faulted){faulted=true;const tick=G.foes.tick;G.foes.tick=function(e){if(e===g.boss&&!e.dead)return;return tick.call(this,e);};}}
   if(g.released!=null&&!g.resumed){const a=g.boss.atk;if(a&&a!==g.lastAtk){if(g.resumeCandidate?.a===a&&a.t-g.resumeCandidate.t>=4){g.resumed=true;g.resumeTick=steps;g.resumedAttack=a.def.id||a.def.name;}else if(g.resumeCandidate?.a!==a)g.resumeCandidate={a,t:a.t};}
