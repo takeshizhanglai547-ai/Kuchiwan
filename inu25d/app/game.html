@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_companion_tactics,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zz_adventure_paths,99_zzz_encounter_access -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,86_cham_shop,87_companions,88_companion_tactics,88_equipment_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zz_adventure_paths,99_zzz_encounter_access -->
 
 
 
@@ -34,7 +34,7 @@
   @keyframes bootdot { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
   @media (prefers-reduced-motion: reduce){ #boot .dots span { animation:none; } }
 </style>
-<meta name="innu-app-build" content="76cb2454d5376e3bab765499c577e09d76a43edfd70602470a370bd2bc434771"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
+<meta name="innu-app-build" content="b67c8c9ca20cf1461285e2e0e8025adabbdf007420cb16add87b5283d93b76bd"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
@@ -3093,7 +3093,20 @@ function tickSpawn(e){
   G.setState(e, 'idle'); G.setAnim(e, 'idle');
 }
 
-const PUP_THANKS=['ありがとう！','助かったワン！','元気になったよ、ありがとう！','たすけてくれて ありがとう！'];
+const PUP_THANKS=[
+ 'ありがとう！','助かったワン！','元気になったよ、ありがとう！','たすけてくれて ありがとう！',
+ 'わあ、しっぽが また動くワン！','こわい夢が さめたよ。ありがとう！',
+ 'ただいま、いつものぼく！ ありがとうワン！','肉球まで ぽかぽかだワン！',
+ 'おうちで ぎゅっとしてもらうワン！','きみの勇気、忘れないワン！',
+ 'ぴょんぴょん！ もう元気だワン！','お耳も しっぽも 元どおり！ ありがとう！',
+ 'こんどは ぼくが誰かを助けるワン！','帰ったら おやつを半分こするワン！',
+ 'あれれ、おなかが ぐう。助かったワン！','もう悪いことしないよ。約束だワン！',
+ '笑顔のままで 帰れるワン！','みんなに きみのこと話すワン！',
+ '涙をふいたら 出発だワン！','ありがとう！ きみに幸せがありますように！',
+ '前足も 後ろ足も かるいワン！','やさしい声、ちゃんと届いたワン！',
+ 'また会えたら 一緒に遊ぼうワン！','きみの帰り道も 晴れますようにワン！'
+];
+let rescueSerial=0;
 function tickKO(e){
   e.deadT = (e.deadT||0) + 1;
   if(e.def.onKOTick){ try { if(e.def.onKOTick(e)===true) return; } catch(err){ G.logError('onKOTick', err); } }
@@ -3132,9 +3145,10 @@ function tickKO(e){
     }
   }
   const age=e.rescueAt!=null?e.deadT-e.rescueAt:t-lie;
-  const wait=boss?88:72;
+  // Give the boss's longer farewell time to be read without pausing combat.
+  const wait=boss?180:84;
   if(age===9&&e.rescueAt!=null){
-    G.fx?.text?.(e.def.rescueLine||PUP_THANKS[e.id%PUP_THANKS.length],0,e.rig.height+.24,0,'say',{ent:e,life:wait+5});
+    G.fx?.text?.(G.defeatDialogue?.line(e)||e.def.rescueLine||PUP_THANKS[rescueSerial++%PUP_THANKS.length],0,e.rig.height+.24,0,'say',{ent:e,life:wait+5});
   }
   if(age===wait&&e.rescueAt!=null)G.setAnim(e,'run');
   if(age>=wait){
@@ -45408,7 +45422,7 @@ function buildCSS(){
   '.fxp.pow{font-size:clamp(20px,5.4vmin,42px)}',   // hit words (ドカッ！ぽんっ！…): smaller, one per spot, never over the hero
   '.fxp.big{font-size:clamp(40px,13vmin,128px);color:#fff;text-shadow:'+ringShadow(0.05,'var(--oc)',12)+','+ringShadow(0.1,'#3b2417',18)+','+ringShadow(0.075,'#3b2417',12)+',0 .12em 0 #3b2417}',
   '.fxp.info{font-size:clamp(15px,3.6vmin,24px);color:#5a3418;background:#fffdf6;border-radius:999px;padding:.4em .9em .35em;box-shadow:0 0 0 .16em #ffcf6a,0 .22em 0 .16em #c98a2a}',
-  '.fxp.say{font-size:clamp(15px,3.8vmin,26px);color:#4a2c14;background:#fff;border:.14em solid #3b2417;border-radius:1em;padding:.3em .7em;box-shadow:0 .15em 0 rgba(59,36,23,.35)}',
+  '.fxp.say{font-size:clamp(15px,3.8vmin,26px);white-space:normal;max-width:min(24em,calc(100vw - 24px));box-sizing:border-box;line-height:1.45;overflow-wrap:anywhere;color:#4a2c14;background:#fff;border:.14em solid #3b2417;border-radius:1em;padding:.3em .7em;box-shadow:0 .15em 0 rgba(59,36,23,.35)}',
   '.fxp.say::after{content:"";position:absolute;left:50%;bottom:-.5em;margin-left:-.4em;border-left:.4em solid transparent;border-right:.4em solid transparent;border-top:.5em solid #3b2417}',
   '.fxa{font-size:clamp(20px,4.8vmin,36px);width:1.45em;height:1.45em;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;' +
     'background:radial-gradient(circle at 35% 30%,#ffb08a 0%,#ff5a3a 55%,#e8322a 100%);border:.12em solid #3b2417;box-shadow:0 .1em 0 #3b2417;text-shadow:0 .06em 0 #7a1a0a}',
@@ -52227,6 +52241,76 @@ G.chapterDialogues={rows:stageRows,at:index=>stageRows[index],phase(boss,level){
 })();
 
 
+// ===== 99_defeat_dialogue.js =====
+// Destination-specific farewells belong to the rescued boss, not the hero's
+// victory screen. Snapshot the destination so a late puppy never borrows the
+// next stage's dialogue; reuse of a boss type still gets a different farewell.
+(function(){'use strict';const G=window.G;
+const farewells=[
+ '鉄爪より、きみの心が強かったワン。王都の門は、もうみんなのものだ！',
+ '土の下ばかり見ていたワン。夕焼けって、こんなにあたたかかったんだね。',
+ 'ひとり、ふたり、三兄弟！ 森のかくれんぼに、こんどはきみも入るワン！',
+ '右の頭も、左の頭も、真ん中も！ 三つそろって、ありがとうだワン！',
+ 'ぷるん！ 船酔いより闇が苦手だったワン。飛行艇の舵を返すよ！',
+ 'がお…じゃなくて、ありがとうワン！ 氷の山を、やさしい炎で照らすよ。',
+ '大帝の冠より、小さなしっぽが似合うワン。王国のみんなに、ごめんなさい。',
+ 'この刃は、もう仲間に向けぬワン。黒い鞘にも、守る約束を納めよう。',
+ 'あつつ、三つの鼻が真っ赤だワン！ 紅蓮の門は、仲直りの門にするぞ！',
+ '双鎌をおさめれば、花を傷つけず歩けるワン。花園を守り直そう。',
+ '蜜より甘い、やさしさですわン。働き蜂のみんなと、お礼の花束を作るわ！',
+ '糸にからまっていたのは、わたくしの心でしたわン。森の結び目もほどきます。',
+ '大顎もひと休みだワン。地底の道を、こんどは仲間の帰り道に掘ろう！',
+ '繭の中まで声が届いたワン。闇を脱いだ羽で、花の便りを運ぶね。',
+ 'ぴぽ！ 未知の友だち、発見だワン。この星の「ありがとう」を覚えたよ！',
+ '母艦、進路変更。攻撃から、お迎えへだワン！ 星の港まで送るよ。',
+ '分裂しても、ありがとうは一つにするワン。星図も、ちゃんと返すよ！',
+ '銀河の玉座より、みんなの輪がまぶしいワン。星の灯りを返そう。',
+ '雷まで、しょんぼりだワン。でも晴れ間の向こうへ、勇気ある者を祝福しよう！',
+ '荒波は、お礼のさざ波に変えるワン。海の道は、きみたちに開かれた！',
+ '暗い川にも、やさしい足音が届いたワン。帰りの灯籠を、ともしましょう。',
+ '三段の火線も、その勇気には届かぬワン。天守の火を、今こそ消そう。',
+ '一夜城より早く、心の壁が崩れたワン。金の扇で、帰り道をあおごう！',
+ '待っていたのは、こんな仲直りの好機だったかワン。葵の盾を下ろそう。',
+ '雨音より、きみの声がよく聞こえたワン。輿を下りて、自分の足で帰るよ。',
+ '霧が晴れれば、敵も同じ子犬だワン。塩も笑顔も、分け合おう。',
+ '風林火山、しばし休戦だワン！ 山道の仲間を、軍配で迎えに行こう。',
+ '二つの月より、きみの笑顔がまぶしいワン。二刀は、雪道の道しるべにしよう。',
+ '赤槍、納めるワン！ 真田丸の最後の旗は、仲直りの合図にするぞ。',
+ '三本の矢を束ねても、その絆にはかなわぬワン。潮の帰り道を守ろう。',
+ '総構えにも、心の抜け道はあったワン。小田原の大門を、みんなに開こう！',
+ '薩摩の炎も、今日はお礼のかがり火だワン。最後まで、よく来てくれた！',
+ '破砕腕、停止。ちいさな前足、起動だワン！ 廃都の仲間を迎えに行くよ。',
+ '兵器の組立は、もうおしまいだワン。工場で、おもちゃを作ってもいいかな？',
+ '迎撃解除。やさしい着陸、成功だワン！ 切れた線路も、みんなでつなごう。',
+ '炉心の火が、ぽかぽかに戻ったワン。もう誰かを、やけどさせたりしないよ。',
+ '義手もジェットも、お休みだワン。くるくる回るのは、うれしいしっぽだけだ！',
+ '同じ剣でも、守りたい気持ちは負けないねワン。苦い闇をほどいてくれて、ありがとう。',
+ '黒い肉球から、いつものぬくもりだワン！ 次の稽古は、仲良くやろうぜ！',
+ '闇色の星が、やさしい星に戻ったわン。こんどの魔法は、お礼の花吹雪よ。',
+ '黒鉄の壁を下ろすワン。ほんとうに守りたかったのは、きみたちだったんだ。',
+ 'いちばんのお宝は、戻った笑顔だワン。航海図は、おまけに返しておくよ！',
+ '黒桜が散ったあとにも、約束は残るワン。この刃は、帰る仲間を守ろう。',
+ '黒花火、撃ち止めだワン！ 港の夜には、お祝いの花火が似合うぜ。',
+ '…大剣を置いても、守る手は残るワン。この岬から、もう一度歩こう。',
+ '赤い海が、静かになったワン。６２１にも、みんなと帰る場所があるんだね。',
+ 'トゲを丸めて、まるいお礼だワン！ シッヌを運んだ、大きな羽根を持っていって。',
+ 'ばさばさ…もう追い風だワン。橋の向こうの補給路へ、きみたちを案内するよ！',
+ 'いち、に、さん…みんな子犬に戻ったワン！ 赤傘軍団、お礼の整列だ！',
+ '身代わりの殻から出してくれて、ありがとうワン！ スネイルの最後の糸は、白い円環へ！',
+ '兄さん…ぼくだよ、シッヌだよ。声が届いたワン。今度こそ、一緒に帰ろう。'
+];
+if(farewells.length!==G.stages.length)throw Error('Missing destination farewell');
+farewells.forEach((line,index)=>{const row=G.chapterDialogues?.at(index);if(row)row.defeat=line;});
+G.bus.on('foeSpawn',({ent})=>{if(ent.def?.boss)ent._defeatStage=G.stage?.index>=0?G.stage.index:G.game?.stageIndex;});
+G.defeatDialogue={farewells,line(e){if(!e?.def?.boss)return null;const index=e._defeatStage??G.game?.stageIndex,stage=G.stages[index];
+ if(stage?.boss?.type===e.type)return farewells[index];
+ if(e.type==='kosodoro')return index===1?'ぬすんだ力、ぜんぶ返すワン！ 夕焼け色のごめんなさいだワン。':'黒いお宝より、帰れるおうちだワン。もう盗まないって約束するよ！';
+ if(e.type==='kuroinu')return '王座への道、譲るワン。この刃で、城から帰る仲間を守っておこう。';
+ return e.def.rescueLine||'闇がほどけたワン。こんどは、みんなを守るために力を使うよ！';
+}};
+})();
+
+
 // ===== 99_proverbs.js =====
 // One contextual saying per destination. Meanings are short original child-
 // facing explanations; the boss speaks in character without pausing combat.
@@ -52778,7 +52862,7 @@ G.encounterAccess={tick,visible,restore,solidFloor};
 
 }
 </script>
-<script>(function(){'use strict';const BUILD="76cb2454d5376e3bab765499c577e09d76a43edfd70602470a370bd2bc434771",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
+<script>(function(){'use strict';const BUILD="b67c8c9ca20cf1461285e2e0e8025adabbdf007420cb16add87b5283d93b76bd",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
 let status='保存状態を確認しています。';const short=v=>v.slice(0,8),node=(tag,parent,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;};
 function say(text){status=text;if(panel?.status)panel.status.textContent=text;sync();}
 function sync(){if(!button)return;const hide=!!G&&(G.cham?.isOpen||G.sceneName==='play'&&!G.paused&&!G.scenes.play?.over);if(button.hidden!==hide)button.hidden=hide;button.textContent=(latest&&latest!==BUILD||waitingVersion&&waitingVersion!==BUILD||savedVersion&&savedVersion!==BUILD)?'アプリ・更新あり':'アプリ';}

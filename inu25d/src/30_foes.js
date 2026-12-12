@@ -270,7 +270,20 @@ function tickSpawn(e){
   G.setState(e, 'idle'); G.setAnim(e, 'idle');
 }
 
-const PUP_THANKS=['ありがとう！','助かったワン！','元気になったよ、ありがとう！','たすけてくれて ありがとう！'];
+const PUP_THANKS=[
+ 'ありがとう！','助かったワン！','元気になったよ、ありがとう！','たすけてくれて ありがとう！',
+ 'わあ、しっぽが また動くワン！','こわい夢が さめたよ。ありがとう！',
+ 'ただいま、いつものぼく！ ありがとうワン！','肉球まで ぽかぽかだワン！',
+ 'おうちで ぎゅっとしてもらうワン！','きみの勇気、忘れないワン！',
+ 'ぴょんぴょん！ もう元気だワン！','お耳も しっぽも 元どおり！ ありがとう！',
+ 'こんどは ぼくが誰かを助けるワン！','帰ったら おやつを半分こするワン！',
+ 'あれれ、おなかが ぐう。助かったワン！','もう悪いことしないよ。約束だワン！',
+ '笑顔のままで 帰れるワン！','みんなに きみのこと話すワン！',
+ '涙をふいたら 出発だワン！','ありがとう！ きみに幸せがありますように！',
+ '前足も 後ろ足も かるいワン！','やさしい声、ちゃんと届いたワン！',
+ 'また会えたら 一緒に遊ぼうワン！','きみの帰り道も 晴れますようにワン！'
+];
+let rescueSerial=0;
 function tickKO(e){
   e.deadT = (e.deadT||0) + 1;
   if(e.def.onKOTick){ try { if(e.def.onKOTick(e)===true) return; } catch(err){ G.logError('onKOTick', err); } }
@@ -309,9 +322,10 @@ function tickKO(e){
     }
   }
   const age=e.rescueAt!=null?e.deadT-e.rescueAt:t-lie;
-  const wait=boss?88:72;
+  // Give the boss's longer farewell time to be read without pausing combat.
+  const wait=boss?180:84;
   if(age===9&&e.rescueAt!=null){
-    G.fx?.text?.(e.def.rescueLine||PUP_THANKS[e.id%PUP_THANKS.length],0,e.rig.height+.24,0,'say',{ent:e,life:wait+5});
+    G.fx?.text?.(G.defeatDialogue?.line(e)||e.def.rescueLine||PUP_THANKS[rescueSerial++%PUP_THANKS.length],0,e.rig.height+.24,0,'say',{ent:e,life:wait+5});
   }
   if(age===wait&&e.rescueAt!=null)G.setAnim(e,'run');
   if(age>=wait){
