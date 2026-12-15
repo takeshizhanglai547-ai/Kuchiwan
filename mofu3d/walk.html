@@ -3,10 +3,13 @@
 <meta name="theme-color" content="#8dd6fa"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>もふもふイッヌ 3D　ほしのしずく島　のんびり島</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="welcome.css?v=300">
+<link rel="icon" href="data:,">
 <body>
+<div id="playframe">
 <canvas id="world"></canvas>
 <div id="loading">ほしのしずく島へ　おでかけ中…</div>
-<div id="hud"><a href="index.html" style="pointer-events:auto;position:absolute;top:36%;left:1%;background:#fff1cd;border:2px solid #72402e;border-radius:2em;padding:.4em .94em;color:#593324;text-decoration:none;font-size:min(1em,3vw)">バトルへ</a>
+<div id="hud"><a href="index.html?v=300" style="pointer-events:auto;position:absolute;top:36%;left:1%;background:#fff1cd;border:2px solid #72402e;border-radius:2em;padding:.4em .94em;color:#593324;text-decoration:none;font-size:min(1em,3vw)">バトルへ</a>
  <div id="status">
   <button id="face" aria-label="なかまをえらぶ"><img id="photo"><b>↺</b></button>
   <div id="stats"><div id="who"></div><div id="hearts"></div><div id="gauge"><i></i></div></div>
@@ -22,6 +25,7 @@
  <div id="toast"></div>
 </div>
 <div id="shade" hidden><section id="panel"></section></div>
+</div>
 <script>
 const $=s=>document.getElementById(s), clamp=(a,l=0,h=1)=>Math.max(l,Math.min(h,a)),mix=(a,b,t)=>a+(b-a)*t,TAU=Math.PI*2;
 window.G={cfg:{TICK:1/60},quality:{tier:1},U:{TAU,clamp,lerp:mix,approach:(v,t,s)=>v+clamp(t-v,-s,s),bump:(t,a,b)=>Math.sin(clamp((t-a)/(b-a))*Math.PI)},bus:{on(){},emit(){}},logError:console.error};
@@ -31,5 +35,6 @@ window.addEventListener('error',()=>{if(!$('loading').hidden)$('loading').textCo
 <script src="engine/10_look.js"></script>
 <script src="engine/20_heroes.js"></script>
 <script src="island.js"></script>
-<script src="quest.js"></script>
+<script src="music.js?v=300"></script>
+<script src="quest.js?v=300"></script>
 </body></html>

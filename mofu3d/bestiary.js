@@ -92,7 +92,7 @@ function beginWave(){
   });
   if(wave>1)toast('第 '+wave+' 波　'+pack.length+'ひき！',1.35)
  }else{
-  spawn(0,center.x,center.z-4.6,true);
+  spawn(0,center.x,center.z-4.6,true);music.set('boss');
   p.hp=Math.min(maxHP(),p.hp+Math.ceil(maxHP()*.25));
   toast(region.lord+' が あらわれた！',2)
  }

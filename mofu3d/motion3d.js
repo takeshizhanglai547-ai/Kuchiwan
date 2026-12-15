@@ -11,13 +11,16 @@ function collide(p){
  }
 }
 function camera(dt){
- let portrait=innerHeight>innerWidth;
- zoom=mix(zoom,started?1:0,1-Math.exp(-3*dt));
- let pitch=mix(.128,tilt,zoom),r=mix(4.54,7.7,zoom)+(portrait?.95:0);
+ const portrait=cam.aspect<1;
+ const span=clamp((1.15-cam.aspect)/.68);
+ const range=(data.range??1);
+ let pitch=clamp(tilt+.135*span,.24+.17*span,1.08);
+ let r=(9.05+5.2*span)*[.83,1,1.23][range];
+ if(portrait)r=Math.max(r,(range===2?8.9:7.3)/(2*cam.aspect*Math.tan(cam.fov*PI/360)));
  let dx=sin(angle),dz=cos(angle);
  camY=mix(camY,p.y-(p.grounded?0:clamp((p.y-floorAt(p.x,p.z))*.69,0,1.3)),1-Math.exp(-10*dt));
  const danger=boss&&!boss.dead?1:0;r+=danger*1.48;
- let h=camY+mix(.96,.79,zoom)+danger*.37;
+ let h=camY+.88+danger*.37;
  let minPitch=pitch;
  for(let i=.18;i<1.05;i+=.1){
   let x=p.x+r*i*dx,z=p.z+r*i*dz,top=ground(x,z)+.5;
