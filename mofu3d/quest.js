@@ -56,10 +56,10 @@ for(const [id,label,s,x,y,a,b] of spec){
 }
 let audioCtx,noise;
 function unlock(){
- if(data.quiet||!(window.AudioContext||window.webkitAudioContext))return;
+ if(!(window.AudioContext||window.webkitAudioContext))return;
  if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();noise=audioCtx.createBuffer(1,audioCtx.sampleRate*.7,audioCtx.sampleRate);
  const a=noise.getChannelData(0);for(let j=0;j<a.length;j++)a[j]=Math.random()*2-1}
- if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})
+ if(audioCtx.state==='suspended'||audioCtx.state==='interrupted')audioCtx.resume().catch(()=>{})
 }
 // Short filtered noise bursts for rustles, steps, splashes and impacts.
 function sound(type){
@@ -301,9 +301,9 @@ function home(x,z){
  p.landOn=null;p.x=x;p.z=z;p.y=floorAt(x,z);p.vy=0;p.grounded=true;p.dir=PI/2;p.act=null;camY=p.y;angle=0;tilt=.36;data.savePos=[x,z];save()
 }
 function camera(dt){
- let portrait=innerHeight>innerWidth;
+ let portrait=cam.aspect<1;
  zoom=mix(zoom,started?1:0,1-Math.exp(-3*dt));
- let pitch=mix(data.win?.063:.128,tilt,zoom),r=mix(4.54,6.38,zoom)+(portrait?.95:0);
+ let pitch=mix(data.win?.063:portrait?.4:.24,tilt+(portrait?.22:.09),zoom),r=mix(data.win?5.2:portrait?10.2:6.5,portrait?13.6:8.84,zoom)*[.83,1,1.23][data.range??1];
  let dx=sin(angle),dz=cos(angle);
  camY=mix(camY,p.y-(p.grounded?0:clamp((p.y-floorAt(p.x,p.z))*.69,0,1.3)),1-Math.exp(-10*dt));
  const danger=visibleFoe(boss)?clamp((12-dist(p,boss))/5):0;r+=danger*2.1;
@@ -478,8 +478,8 @@ function help(){
  panel('help','<h2>あそびかた</h2><p class="hint">左を なぞって いどう。右を なぞって 見まわそう。<br>なかまに 近づくと「はなす」が 出るよ。<br>こうげきを おしたままで れんぞくわざ！<br>赤いわっかは ジャンプか「よける」で かわせるよ。<br>星をひろうと ハートが かいふく。水色のゲージが いっぱいに なったら「おうぎ」だよ。</p><small>移動　WASD・矢印　／　視点　Q・E・ドラッグ<br>こうげき　J・Z　／　ジャンプ　I・スペース　／　よける　K・X<br>ひっさつ　H・C　／　おうぎ　O・V　／　はなす　L・Enter<br>ちず　M　／　メニュー　Esc</small><div class="row">'+btn('もどる','menu',true)+'</div>',{menu})
 }
 function menu(){
- panel('menu','<h2>もふもふイッヌ 3D</h2><p>ほしのしずく島</p><div class="row">'+btn('つづける','back',true)+btn('ちず','map')+btn('なかま','party')+btn('あそびかた','help')+btn('むずかしさ　'+(data.soft?'やさしい':'ふつう'),'diff')+btn('大きな画面','full')+btn('はじめから','reset')+'</div><small>'+(data.soft?'やさしい　ハートが 少しずつ もどるよ。<br>':'')+(saved?'このブラウザに 自動で きろくするよ。':'このブラウザでは きろくできないよ。')+'</small>',{
-  party,map:mapPanel,help,diff:()=>{data.soft=!data.soft;save();menu()},
+ panel('menu','<h2>もふもふイッヌ 3D</h2><p>ほしのしずく島</p><div class="row">'+btn('つづける','back',true)+btn('ちず','map')+btn('なかま','party')+btn('あそびかた','help')+btn('むずかしさ　'+(data.soft?'やさしい':'ふつう'),'diff')+btn('カメラ　'+['近め','標準','広め'][data.range??1],'range')+btn('BGM　'+music.text,'music')+btn('大きな画面','full')+btn('はじめから','reset')+'</div><small>'+(data.soft?'やさしい　ハートが 少しずつ もどるよ。<br>':'')+(saved?'このブラウザに 自動で きろくするよ。':'このブラウザでは きろくできないよ。')+'</small>',{
+  party,map:mapPanel,help,range:()=>{data.range=((data.range??1)+1)%3;save();menu()},music:()=>{music.cycle();menu()},diff:()=>{data.soft=!data.soft;save();menu()},
   full:async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();resume()}catch{resume();toast('このブラウザでは 全画面に できないよ')}},
   reset:()=>panel('reset','<h2>きろくを けす？</h2><p>星と なかまの きろくも きえるよ。</p><div class="row">'+btn('やめる','no',true)+btn('けして はじめる','yes')+'</div>',{no:menu,yes:()=>{try{localStorage.removeItem(key)}catch{}location.reload()}})
  })
@@ -535,10 +535,11 @@ function stickTo(x,z){
 canvas.onpointerdown=e=>{
  if(paused)return;
  canvas.setPointerCapture(e.pointerId);
- if(e.clientX<innerWidth*.46&&stick.id===null){
+ if(e.clientX-canvas.getBoundingClientRect().left<canvas.clientWidth*.46&&stick.id===null){
   const el=$('joystick'),w=el.offsetWidth,b=el.getBoundingClientRect(),x=b.x+w*.5,z=b.y+w*.5,near=hypot(x-e.clientX,z-e.clientY)<w*.67;
   stick.id=e.pointerId;stick.ox=near?x:e.clientX;stick.oz=near?z:e.clientY;joyRadius=w*.285;
-  el.style.left=stick.ox-w*.5+'px';el.style.top=stick.oz-w*.5+'px';stickTo(e.clientX,e.clientY)
+  const rect=canvas.getBoundingClientRect();stick.ox=clamp(stick.ox,rect.left+w/2,rect.right-w/2);stick.oz=clamp(stick.oz,rect.top+w/2,rect.bottom-w/2);
+  el.style.left=stick.ox-w*.5-rect.left+'px';el.style.top=stick.oz-w*.5-rect.top+'px';stickTo(e.clientX,e.clientY)
  }else if(drag.id===null)Object.assign(drag,{id:e.pointerId,x:e.clientX,y:e.clientY})
 };
 canvas.onpointermove=e=>{
@@ -574,10 +575,18 @@ function record(){
 addEventListener('blur',clearInput);addEventListener('pagehide',record);
 document.addEventListener('visibilitychange',()=>{clearInput();if(document.hidden){record();if(!paused&&started)menu()}});
 function size(){
- clearInput();renderer.setPixelRatio(Math.min(devicePixelRatio||1,2,Math.sqrt(2200000/(innerWidth*innerHeight))));
- renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?55:46;cam.updateProjectionMatrix()
+ const vv=window.visualViewport,root=$('playframe');
+ const w=Math.max(1,Math.floor(vv?.width||innerWidth)),h=Math.max(1,Math.floor(vv?.height||innerHeight));
+ root.style.left=(vv?.offsetLeft||0)+'px';root.style.top=(vv?.offsetTop||0)+'px';
+ if(root.style.width===w+'px'&&root.style.height===h+'px')return;
+ if(root.style.width!==w+'px')clearInput();
+ root.style.width=w+'px';root.style.height=h+'px';
+ root.style.setProperty('--x1',w/100+'px');root.style.setProperty('--y1',h/100+'px');
+ root.classList.toggle('portrait',w<h);root.classList.toggle('short',w>=h&&h<530);
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,2,Math.sqrt(1800000/(w*h))));
+ renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=cam.aspect<1?60:49;cam.updateProjectionMatrix()
 }
-addEventListener('resize',size);size();camY=p.y;
+window.visualViewport?.addEventListener('scroll',size);window.visualViewport?.addEventListener('resize',size);addEventListener('resize',size);size();camY=p.y;
 function frame(dt){
  time+=dt;
  if(hitStop>0)hitStop-=dt;
@@ -587,7 +596,7 @@ function frame(dt){
   }
   collect();updateFX(dt)
  }
- camera(dt);friends(dt);companions(dt);ui(dt);
+ camera(dt);friends(dt);companions(dt);ui(dt);music.set(visibleFoe(boss)&&dist(p,boss)<13?'boss':'lobby');
  if((autoTime+=dt)>3){record();autoTime=0}
  renderer.render(scene,cam)
 }

@@ -7,10 +7,12 @@ function stickTo(x,z){
 canvas.onpointerdown=e=>{
  if(paused)return;
  canvas.setPointerCapture(e.pointerId);
- if(e.clientX<innerWidth*.46&&stick.id===null){
+ if(e.clientX-canvas.getBoundingClientRect().left<canvas.clientWidth*.46&&stick.id===null){
   const el=$('joystick'),w=el.offsetWidth,b=el.getBoundingClientRect(),x=b.x+w*.5,z=b.y+w*.5,near=hypot(x-e.clientX,z-e.clientY)<w*.67;
   stick.id=e.pointerId;stick.ox=near?x:e.clientX;stick.oz=near?z:e.clientY;joyRadius=w*.285;
-  el.style.left=stick.ox-w*.5+'px';el.style.top=stick.oz-w*.5+'px';stickTo(e.clientX,e.clientY)
+  const rect=canvas.getBoundingClientRect();
+  stick.ox=clamp(stick.ox,rect.left+w/2,rect.right-w/2);stick.oz=clamp(stick.oz,rect.top+w/2,rect.bottom-w/2);
+  el.style.left=stick.ox-w*.5-rect.left+'px';el.style.top=stick.oz-w*.5-rect.top+'px';stickTo(e.clientX,e.clientY)
  }else if(drag.id===null)Object.assign(drag,{id:e.pointerId,x:e.clientX,y:e.clientY})
 };
 canvas.onpointermove=e=>{
@@ -33,6 +35,7 @@ const bindings={ShiftLeft:'dash',ShiftRight:'dash',KeyZ:'hit',KeyJ:'hit',Space:'
 addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
  const k=e.code;
+ if(front.state!=='game'){front.key(k,e);return}
  if(k==='Escape'&&(won||down))return;
  if(k==='Escape'){if(paused)resume();else menu();return}
  if(paused){if(k==='Enter'&&mode==='talk')resume();if(k==='KeyM'&&mode==='map')resume();return}

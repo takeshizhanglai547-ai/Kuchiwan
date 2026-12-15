@@ -3,12 +3,14 @@
 <meta name="theme-color" content="#8dd6fa"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>もふもふイッヌ 3D　ほしのしずく島 〜七つの試練〜</title>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="arena.css?v=210">
+<link rel="stylesheet" href="arena.css?v=300">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='27'%3E🐾%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="welcome.css?v=300">
 <body>
+<div id="playframe">
 <canvas id="world"></canvas>
 <div id="loading">ほしのしずく島へ　おでかけ中…</div>
-<div id="hud">
+<div id="hud" hidden>
  <div id="status">
   <button id="face" aria-label="なかまをえらぶ"><img id="photo"><b>↺</b></button>
   <div id="stats"><div id="who"></div><div id="hearts"></div><div id="mana"><i></i></div><div id="gauge"><i></i></div></div>
@@ -24,7 +26,31 @@
 <div id="waypoint" hidden>▲</div><div id="combo"></div><div id="hints"></div><div id="moves"></div><div id="markers"></div>
  <div id="toast"></div>
 </div>
+<div id="foyer" hidden>
+  <button id="musicBtn"></button>
+  <section id="splash">
+   <div id="emblem" aria-label="もふもふイッヌ 3D　ほしのしずく島　七つの試練"></div>
+   <div class="startGroup"><button class="sunBtn" id="playBtn">ぼうけんを はじめる</button>
+   <div id="titleHint">ほしのしずく島</div></div>
+  </section>
+  <section id="selectHero" hidden>
+   <button id="homeBtn" aria-label="もどる">‹</button>
+   <h1 id="chooseTitle">なかまを えらぼう</h1>
+   <button id="prev" class="cycle" aria-label="前のキャラ">‹</button>
+   <button id="next" class="cycle" aria-label="次のキャラ">›</button>
+   <div id="pickCard">
+    <div id="portraits"></div>
+    <div id="heroInfo">
+     <div class="nameRow"><span id="className"></span><strong id="heroName"></strong></div>
+     <div id="abilities"></div>
+     <div id="trait"></div><div id="skillName"></div>
+    </div>
+    <button class="sunBtn" id="launch">この子で 出発！</button>
+   </div>
+  </section>
+</div>
 <div id="shade" hidden><section id="panel"></section></div>
+</div>
 <script>
 const $=s=>document.getElementById(s), clamp=(a,l=0,h=1)=>Math.max(l,Math.min(h,a)),mix=(a,b,t)=>a+(b-a)*t,TAU=Math.PI*2;
 window.G={cfg:{TICK:1/60},quality:{tier:1},U:{TAU,clamp,lerp:mix,approach:(v,t,s)=>v+clamp(t-v,-s,s),bump:(t,a,b)=>Math.sin(clamp((t-a)/(b-a))*Math.PI)},bus:{on(){},emit(){}},logError:console.error};
@@ -33,14 +59,16 @@ window.addEventListener('error',()=>{if(!$('loading').hidden)$('loading').textCo
 <script src="engine/three.min.js"></script>
 <script src="engine/10_look.js"></script>
 <script src="engine/20_heroes.js"></script>
-<script src="engine/motion.js?v=210"></script>
-<script src="campaign.js?v=210"></script>
-<script src="arena.js?v=210"></script>
-<script src="helpers.js?v=210"></script>
-<script src="motion3d.js?v=210"></script>
-<script src="bestiary.js?v=210"></script>
-<script src="action.js?v=210"></script>
-<script src="interface.js?v=210"></script>
-<script src="controls.js?v=210"></script>
-<script src="loop.js?v=210"></script>
+<script src="engine/motion.js?v=300"></script>
+<script src="campaign.js?v=300"></script>
+<script src="arena.js?v=300"></script>
+<script src="helpers.js?v=300"></script>
+<script src="motion3d.js?v=300"></script>
+<script src="bestiary.js?v=300"></script>
+<script src="action.js?v=300"></script>
+<script src="interface.js?v=300"></script>
+<script src="controls.js?v=300"></script>
+<script src="music.js?v=300"></script>
+<script src="welcome.js?v=300"></script>
+<script src="loop.js?v=300"></script>
 </body></html>

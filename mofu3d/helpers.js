@@ -34,10 +34,10 @@ for(const [id,label,s,x,y,a,b] of spec){
 }
 let audioCtx,noise;
 function unlock(){
- if(data.quiet||!(window.AudioContext||window.webkitAudioContext))return;
+ if(!(window.AudioContext||window.webkitAudioContext))return;
  if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();noise=audioCtx.createBuffer(1,audioCtx.sampleRate*.7,audioCtx.sampleRate);
  const a=noise.getChannelData(0);for(let j=0;j<a.length;j++)a[j]=Math.random()*2-1}
- if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})
+ if(audioCtx.state==='suspended'||audioCtx.state==='interrupted')audioCtx.resume().catch(()=>{})
 }
 // Short filtered noise bursts for rustles, steps, splashes and impacts.
 function sound(type){

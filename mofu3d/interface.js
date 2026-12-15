@@ -1,13 +1,7 @@
 'use strict';
 const menuRow=(...buttons)=>'<div class="row">'+buttons.join('')+'</div>';
-function travel(n){data.stage=n;save();location.reload()}
-function party(){
- let actions={},cards=roles.map(([job,desc,hp,attack,spd],i)=>{
-  actions[i]=()=>{equip(i);save();resume();toast(names[i]+' に こうたい！',1)};
-  return btn('<img src="'+faces[i]+'"><b>'+names[i]+'</b><small>'+job+'　HP '+hp+'<br>攻撃 '+attack+'　速さ '+spd.toFixed(1)+'</small><span>'+desc+'</span>',i,i===data.hero).replace('class="','class="choice ')
- });
- panel('party','<h2>なかまを えらぼう</h2>'+menuRow(...cards)+'<small>体力の割合と装備は引き継ぐよ。数値は装備なしのとき。</small>',actions)
-}
+function travel(n){data.stage=n;save();try{sessionStorage.setItem('mofu.start','1')}catch{}location.reload()}
+function party(){front.choose(true)}
 function commands(){
  let h='',acts={};
  const add=(slot,air)=>{
@@ -56,7 +50,7 @@ function help(){
  panel('help','<h2>バトルのコツ</h2><p class="hint">左で移動、右をなぞって見まわすよ。オレンジのダッシュは長押しで走り続けるよ。<br>こうげき長押しで連続技。矢印とこうげきでコマンド技。赤い輪はジャンプか回避！ 当たる直前によけると、約1.5秒間の攻撃がすべて会心に。 ボスの黄色いゲージをためて攻めよう。<br>顔で仲間交代。かばんで装備と強化。水色は奥義、紫はヌコの魔力。魔力は通常弾を当てても回復するよ。</p><small>WASD・矢印で移動　Q/E・ドラッグで視点<br>J/Z 攻撃　Shift ダッシュ　Space/I ジャンプ　K/X 回避<br>H/C 必殺　O/V 奥義　M 地図　P 仲間　B 装備　T 技　Esc メニュー</small>'+menuRow(btn('もどる','menu',true)),{menu})
 }
 function menu(){
- panel('menu','<h2>ほしのしずく島　七つの試練</h2><p>'+region.name+'</p><small>'+region.hint+'</small>'+menuRow(btn('つづける','back',true),btn('ステージ','stage'),btn('なかま','party'),btn('わざ','cmd'),btn('そうび','inv'),btn('あそびかた','help'),btn('むずかしさ　'+(data.soft?'やさしい':'ふつう'),'diff'),btn('のんびり島','walk'),btn('やり直す','again'))+'<small>'+(saved?'装備とクリアしたステージは自動で保存。':'このブラウザでは きろくできないよ。')+'<br>「のんびり島」で前の探索版に行けるよ。</small>',{help,party,cmd:commands,stage:mapPanel,inv:()=>inventory(),walk:()=>location.href='walk.html',diff:()=>{data.soft=!data.soft;save();menu()},again:()=>travel(stage)})
+ panel('menu','<h2>ほしのしずく島　七つの試練</h2><p>'+region.name+'</p><small>'+region.hint+'</small>'+menuRow(btn('つづける','back',true),btn('ステージ','stage'),btn('なかま','party'),btn('カメラ　'+['近め','標準','広め'][data.range??1],'range'),btn('BGM　'+music.text,'music'),btn('効果音　'+(data.quiet?'オフ':'オン'),'fx'),btn('わざ','cmd'),btn('そうび','inv'),btn('あそびかた','help'),btn('むずかしさ　'+(data.soft?'やさしい':'ふつう'),'diff'),btn('のんびり島','walk'),btn('やり直す','again'),btn('タイトルへ','title'))+'<small>'+(saved?'装備とクリアしたステージは自動で保存。':'このブラウザでは きろくできないよ。')+'<br>BGM　シューマン『子供のためのアルバム』より<br>「のんびり島」で前の探索版に行けるよ。</small>',{help,party,range:()=>{data.range=((data.range??1)+1)%3;save();menu()},music:()=>{music.cycle();menu()},fx:()=>{$('sound').click();menu()},title:()=>front.title(),cmd:commands,stage:mapPanel,inv:()=>inventory(),walk:()=>location.href='walk.html?v=300',diff:()=>{data.soft=!data.soft;save();menu()},again:()=>travel(stage)})
 }
 function finishStage(){
  const gifts=drops.splice(0);for(const d of gifts)pickDrop(d);
