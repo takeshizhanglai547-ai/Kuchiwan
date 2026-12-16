@@ -1,0 +1,11 @@
+#hitArt{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#hud .number{font-size:1.48em;animation:popNumber .24s cubic-bezier(.16,.8,.32,1.22);filter:drop-shadow(0 2px 1px #64294652)}
+#hud .number.critical{font-size:1.88em;-webkit-text-stroke:.16em #8e341b}
+@keyframes popNumber{0%{scale:.54;rotate:-8deg}48%{scale:1.26;rotate:4deg}100%{scale:1;rotate:0deg}}
+#hud .foehp,#hud #boss div{position:absolute;isolation:isolate}
+#hud #boss div{position:relative}
+#hud .foehp:before,#hud #boss div:before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--lag,100%);background:#ffdb66;border-radius:2em;transition:width .36s .14s ease-out}
+#hud .foehp i,#hud #boss i{position:relative}
+@media(prefers-reduced-motion:reduce){#hud .number{animation:none}}
+#playframe #hud.rescuing #toast{top:auto;bottom:31%;font-size:.94em}
+@media(orientation:landscape){#playframe #hud.rescuing #toast{bottom:19%;max-width:38%}}

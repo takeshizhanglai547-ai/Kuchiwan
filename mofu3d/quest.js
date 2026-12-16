@@ -119,12 +119,7 @@ function burst(x,y,z,c=0xffe039,n=12){
 function ripple(x,y,z,r,c,d=.36){
  let o=mesh(scene,'ring',c,x,y,z,.2);o.rotation.x=-PI/2;swings.push({o,r,d,t:0})
 }
-function arc(){
- const pivot=group();pivot.position.set(p.x,p.y+.69,p.z);pivot.rotation.y=p.dir;
- const g=new T.RingGeometry(.81,1,44,1,-1.28,2.56),mat=new T.MeshBasicMaterial({color:p.chain%2?0xfff9d3:0x98faff,transparent:true,side:T.DoubleSide,depthWrite:false});
- const o=new T.Mesh(g,mat);pivot.add(o);o.rotation.x=PI/2;pivot.rotateX([.25,-.26,-.89,.67,1.13][p.chain]||.2);
- swings.push({o,r:1.85,d:.23,t:0,pivot})
-}
+function arc(){impact.ribbon()}
 function updateFX(dt){
  for(let i=particles.length-1;i>=0;i--){
   const a=particles[i];a.life-=dt;a.vy-=10*dt;a.o.position.x+=a.vx*dt;a.o.position.z+=a.vz*dt;a.o.position.y+=a.vy*dt;a.o.scale.setScalar(Math.max(0,a.life*.24));a.o.rotation.y=angle;a.o.rotation.z+=dt*4;
@@ -132,7 +127,7 @@ function updateFX(dt){
  }
  for(let i=swings.length-1;i>=0;i--){
   let a=swings[i],k=clamp((a.t+=dt)/a.d);a.o.scale.setScalar(a.r*(.4+.6*Math.sin(k*PI/2)));
-  if(a.pivot){a.o.material.opacity=1-k*k;a.o.rotation.z=(k-.5)*1.6}else a.o.scale.z=.18;
+  if(a.pivot){a.o.material.opacity=1-k*k;a.o.rotation.y=(k-.43)*(a.reverse?-1:1)*1.92}else a.o.scale.z=.18;
   if(k>=1){scene.remove(a.pivot||a.o);if(a.pivot){a.o.geometry.dispose();a.o.material.dispose()}swings.splice(i,1)}
  }
 }
@@ -168,7 +163,7 @@ function start(action){
  if(action==='roll'){
   if(p.act?.name==='dodge')return;
   if(v.v>.08)p.dir=v.dir;
-  p.act={name:'dodge',t:0,d:.38};p.inv=.46;p.queue=0;sound('swish');return
+  p.act={name:'dodge',t:0,d:.38};p.inv=.46;p.queue=0;impact.dodge(true);sound('swish');return
  }
  if(p.act){if(action==='hit')p.queue=.35;return}
  if(action==='special'&&p.cool>0)return toast('あと '+Math.ceil(p.cool)+' びょうで つかえるよ',1);
@@ -186,19 +181,19 @@ function start(action){
 }
 function hurt(e,n){
  if(!visibleFoe(e))return;
- e.hp-=n;e.flash=.13;e.stun=e.boss?0:.25;p.power=clamp(p.power+9,0,100);shake=.105;hitStop=.042;
- burst(e.x,e.y+.7*e.s,e.z,0xffb433,10);sound('hit');
+ if(impact.nice())n=Math.ceil(n*1.65);e.hp-=n;e.flash=.13;e.stun=e.boss?0:.25;p.power=clamp(p.power+9,0,100);impact.strike(e,n>=4?'heavy':'basic',impact.nice());
  if(e.hp<=0){
-  e.dead=true;e.warn.visible=false;burst(e.x,e.y+1,e.z,0xff85b3,27);
+  e.dead=true;e.warn.visible=false;rescues.start(e,true);
   if(!e.boss){
    data.clouds|=1<<e.id;save();toast(data.clouds===7?'お花が さいたよ！ シマに はなそう':'お花が さいたよ　'+progress(0)+' / 3')
   }else{
-   data.win=true;mark=-1;save();victory()
+   data.win=true;mark=-1;save();impact.release();pendingThanks=true
   }
  }
 }
 function damage(){
- if(p.inv>0)return;
+ if(impact.nice())return;
+ if(p.inv>0){impact.activate();return}
  p.inv=data.soft?3:1.5;p.hp--;p.power=Math.min(100,p.power+13);shake=.23;sound('hit');p.act={name:'hurt',t:0,d:.3};p.queue=0;
  if(!p.hp){
   home(0,22);p.hp=6;p.inv=4;p.power=100;toast('ちょっと ひとやすみ。ハートも おうぎも まんたん！',3)
@@ -216,9 +211,9 @@ function swing(a){
   hurt(e,ult?11:special?6:p.chain===4?4:data.hero===3?3:2)
  }
 }
-function battle(dt){
+function battle(playerDt,dt){
  for(let j=shots.length-1;j>=0;j--){
-  const a=shots[j];a.life-=dt;a.x+=cos(a.dir)*dt*14;a.z-=sin(a.dir)*dt*14;
+  const dt=playerDt,a=shots[j];a.life-=dt;a.x+=cos(a.dir)*dt*14;a.z-=sin(a.dir)*dt*14;
   a.o.position.set(a.x,floorAt(a.x,a.z)+.86,a.z);a.o.rotation.z+=dt*9;a.o.rotation.y=angle;
   for(let e of enemies)if(visibleFoe(e)&&!a.hit.has(e)&&dist(a,e)<.48+e.s*.68){a.hit.add(e);hurt(e,a.n)}
   if(a.life<0){scene.remove(a.o);shots.splice(j,1)}
@@ -226,7 +221,7 @@ function battle(dt){
  for(let e of enemies){
   const d=dist(e,p);e.warn.visible=false;e.o.visible=e.shadow.visible=visibleFoe(e)&&d<32;
   if(!e.o.visible)continue;
-  e.wait-=dt;e.flash-=dt;e.stun-=dt;
+  e.wait-=dt;e.flash-=playerDt;e.stun-=dt;
   const r=e.boss?(e.hp<17?4.7:3.9):1.96;
   if(e.wind>0){
    e.wind-=dt;e.warn.visible=true;e.warn.position.set(e.x,e.y+.16,e.z);e.warn.scale.set(r,r,.22);
@@ -243,8 +238,12 @@ function battle(dt){
    }
    e.dir=turn(e.dir,a,clamp(dt*8))
   }
-  e.y=floorAt(e.x,e.z);e.o.position.set(e.x,e.y+.085*abs(sin(time*3+e.id)),e.z);e.o.rotation.y=e.dir+PI/2;
-  e.body.scale.y=e.flash>0?.69:e.wind>0?.74+.08*sin(time*24):1+.055*sin(time*6);e.body.rotation.z=e.flash>0?.27:0;placeShade(e.shadow,e.x,e.z,e.y)
+  if(e.kx||e.kz){
+   e.x+=e.kx*dt;e.z+=e.kz*dt;
+   e.kx*=Math.pow(.87,dt*60);e.kz*=Math.pow(.87,dt*60)
+  }
+  e.y=floorAt(e.x,e.z);e.o.position.set(e.x,e.y+.085*abs(sin(impact.enemyTime*3+e.id)),e.z);e.o.rotation.y=e.dir+PI/2;
+  e.body.scale.set(e.flash>0?1.16:1,e.flash>0?.69:e.wind>0?.74+.08*sin(impact.enemyTime*24):1+.055*sin(impact.enemyTime*6),1);e.body.rotation.z=e.flash>0?.27:0;placeShade(e.shadow,e.x,e.z,e.y)
  }
 }
 function move(dt){
@@ -286,7 +285,7 @@ function move(dt){
  p.vy-=21*dt;p.y+=p.vy*dt;
  let y=floorAt(p.x,p.z,p.y);
  if(p.y<=y||(p.grounded&&p.y<y+.42)){
-  if(!p.grounded&&p.vy< -3)burst(p.x,y+.05,p.z,0xffefbc,4);
+  if(!p.grounded&&p.vy< -3){impact.land();burst(p.x,y+.05,p.z,0xffefbc,4)}
   p.y=y;p.vy=0;p.grounded=true;p.landOn=null
  }else p.grounded=false;
  if(s>.3&&p.grounded&&(stepTime-=dt)<=0){
@@ -295,7 +294,7 @@ function move(dt){
  if(data.soft&&p.hp<6&&(boost-=dt)<=0){p.hp++;boost=5}
  pose(hero,p.x,p.y,p.z,p.dir,a?a.name:!p.grounded?p.vy>0?'jump':'fall':s>.2?'run':'idle',dt,1,
  {vx:s/90,vy:p.vy/60,animT:a?a.t*60:time*60,animLen:a?a.d*60:0,animHit:.35,flashT:p.inv>.6&&sin(time*26)>0?1:0});
- placeShade(playerShadow,p.x,p.z,y);playerShadow.scale.setScalar(.74-.095*(p.y-y))
+ impact.stance(dt);placeShade(playerShadow,p.x,p.z,y);playerShadow.scale.setScalar(.74-.095*(p.y-y))
 }
 function home(x,z){
  p.landOn=null;p.x=x;p.z=z;p.y=floorAt(x,z);p.vy=0;p.grounded=true;p.dir=PI/2;p.act=null;camY=p.y;angle=0;tilt=.36;data.savePos=[x,z];save()
@@ -315,7 +314,7 @@ function camera(dt){
   minPitch=Math.max(minPitch,Math.atan2(top-h,r*i))
  }
  camera.extra=mix(camera.extra||0,clamp(minPitch-pitch,0,1.21-pitch),1-Math.exp(-dt*12));pitch+=camera.extra;
- shake=Math.max(0,shake-dt);
+ shake=data.lightFX?0:Math.max(0,shake-dt);
  cam.position.set(p.x+dx*r*cos(pitch)+shake*.23*sin(time*122),h+sin(pitch)*r+shake*.125*cos(time*99),p.z+dz*r*cos(pitch));
  focus.value.set(p.x,p.y+.69,p.z);cam.rotation.set(-pitch,angle,0,'YXZ');cam.updateMatrixWorld();atmosphere(time,p.x,p.z)
 }
@@ -478,8 +477,8 @@ function help(){
  panel('help','<h2>あそびかた</h2><p class="hint">左を なぞって いどう。右を なぞって 見まわそう。<br>なかまに 近づくと「はなす」が 出るよ。<br>こうげきを おしたままで れんぞくわざ！<br>赤いわっかは ジャンプか「よける」で かわせるよ。<br>星をひろうと ハートが かいふく。水色のゲージが いっぱいに なったら「おうぎ」だよ。</p><small>移動　WASD・矢印　／　視点　Q・E・ドラッグ<br>こうげき　J・Z　／　ジャンプ　I・スペース　／　よける　K・X<br>ひっさつ　H・C　／　おうぎ　O・V　／　はなす　L・Enter<br>ちず　M　／　メニュー　Esc</small><div class="row">'+btn('もどる','menu',true)+'</div>',{menu})
 }
 function menu(){
- panel('menu','<h2>もふもふイッヌ 3D</h2><p>ほしのしずく島</p><div class="row">'+btn('つづける','back',true)+btn('ちず','map')+btn('なかま','party')+btn('あそびかた','help')+btn('むずかしさ　'+(data.soft?'やさしい':'ふつう'),'diff')+btn('カメラ　'+['近め','標準','広め'][data.range??1],'range')+btn('BGM　'+music.text,'music')+btn('大きな画面','full')+btn('はじめから','reset')+'</div><small>'+(data.soft?'やさしい　ハートが 少しずつ もどるよ。<br>':'')+(saved?'このブラウザに 自動で きろくするよ。':'このブラウザでは きろくできないよ。')+'</small>',{
-  party,map:mapPanel,help,range:()=>{data.range=((data.range??1)+1)%3;save();menu()},music:()=>{music.cycle();menu()},diff:()=>{data.soft=!data.soft;save();menu()},
+ panel('menu','<h2>もふもふイッヌ 3D</h2><p>ほしのしずく島</p><div class="row">'+btn('つづける','back',true)+btn('ちず','map')+btn('なかま','party')+btn('あそびかた','help')+btn('むずかしさ　'+(data.soft?'やさしい':'ふつう'),'diff')+btn('カメラ　'+['近め','標準','広め'][data.range??1],'range')+btn('BGM　'+music.text,'music')+btn('画面ゆれ　'+(data.lightFX?'なし':'あり'),'light')+btn('大きな画面','full')+btn('はじめから','reset')+'</div><small>'+(data.soft?'やさしい　ハートが 少しずつ もどるよ。<br>':'')+(saved?'このブラウザに 自動で きろくするよ。':'このブラウザでは きろくできないよ。')+'</small>',{
+  party,map:mapPanel,help,light:()=>{data.lightFX=!data.lightFX;save();menu()},range:()=>{data.range=((data.range??1)+1)%3;save();menu()},music:()=>{music.cycle();menu()},diff:()=>{data.soft=!data.soft;save();menu()},
   full:async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();resume()}catch{resume();toast('このブラウザでは 全画面に できないよ')}},
   reset:()=>panel('reset','<h2>きろくを けす？</h2><p>星と なかまの きろくも きえるよ。</p><div class="row">'+btn('やめる','no',true)+btn('けして はじめる','yes')+'</div>',{no:menu,yes:()=>{try{localStorage.removeItem(key)}catch{}location.reload()}})
  })
@@ -587,16 +586,13 @@ function size(){
  renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=cam.aspect<1?60:49;cam.updateProjectionMatrix()
 }
 window.visualViewport?.addEventListener('scroll',size);window.visualViewport?.addEventListener('resize',size);addEventListener('resize',size);size();camY=p.y;
+let pendingThanks=false;
 function frame(dt){
- time+=dt;
- if(hitStop>0)hitStop-=dt;
- else{
-  for(let t=dt;t>.000001;){
-   const s=Math.min(1/60,t);move(s);battle(s);t-=s;if(paused)break
-  }
-  collect();updateFX(dt)
- }
- camera(dt);friends(dt);companions(dt);ui(dt);music.set(visibleFoe(boss)&&dist(p,boss)<13?'boss':'lobby');
+ const live=impact.advance(dt,s=>{
+  const world=impact.step(s);move(s);battle(s,world);
+  if(pendingThanks&&!rescues.live.length){pendingThanks=false;victory()}
+ });
+ collect();camera(live);impact.cameraKick();friends(live);companions(live);ui(dt);impact.draw(dt);music.set(visibleFoe(boss)&&dist(p,boss)<13?'boss':'lobby');
  if((autoTime+=dt)>3){record();autoTime=0}
  renderer.render(scene,cam)
 }
