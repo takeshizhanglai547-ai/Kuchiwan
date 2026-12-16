@@ -47,10 +47,10 @@ function mapPanel(){
  panel('map','<h2>七つの試練　'+(data.loop+1)+'周目</h2><div class="routes">'+h+'</div><small>行き先を選ぶと 第１波から。装備と星は残るよ。<br>'+region.hint+'</small>',acts)
 }
 function help(){
- panel('help','<h2>バトルのコツ</h2><p class="hint">左で移動、右をなぞって見まわすよ。オレンジのダッシュは長押しで走り続けるよ。<br>こうげき長押しで連続技。矢印とこうげきでコマンド技。赤い輪はジャンプか回避！ 当たる直前によけると、約1.5秒間の攻撃がすべて会心に。 ボスの黄色いゲージをためて攻めよう。<br>顔で仲間交代。かばんで装備と強化。水色は奥義、紫はヌコの魔力。魔力は通常弾を当てても回復するよ。</p><small>WASD・矢印で移動　Q/E・ドラッグで視点<br>J/Z 攻撃　Shift ダッシュ　Space/I ジャンプ　K/X 回避<br>H/C 必殺　O/V 奥義　M 地図　P 仲間　B 装備　T 技　Esc メニュー</small>'+menuRow(btn('もどる','menu',true)),{menu})
+ panel('help','<h2>バトルのコツ</h2><p class="hint">左で移動、右をなぞって見まわすよ。オレンジのダッシュは長押しで走り続けるよ。<br>こうげき長押しで連続技。矢印とこうげきでコマンド技。赤い輪はジャンプか回避！ 当たる直前によけたら「ナイス！」。約2.2秒、敵や敵の弾がゆっくりに。無敵で攻撃はすべて会心だよ。 ボスの黄色いゲージをためて攻めよう。<br>顔で仲間交代。かばんで装備と強化。水色は奥義、紫はヌコの魔力。魔力は通常弾を当てても回復するよ。</p><small>WASD・矢印で移動　Q/E・ドラッグで視点<br>J/Z 攻撃　Shift ダッシュ　Space/I ジャンプ　K/X 回避<br>H/C 必殺　O/V 奥義　M 地図　P 仲間　B 装備　T 技　Esc メニュー</small>'+menuRow(btn('もどる','menu',true)),{menu})
 }
 function menu(){
- panel('menu','<h2>ほしのしずく島　七つの試練</h2><p>'+region.name+'</p><small>'+region.hint+'</small>'+menuRow(btn('つづける','back',true),btn('ステージ','stage'),btn('なかま','party'),btn('カメラ　'+['近め','標準','広め'][data.range??1],'range'),btn('BGM　'+music.text,'music'),btn('効果音　'+(data.quiet?'オフ':'オン'),'fx'),btn('わざ','cmd'),btn('そうび','inv'),btn('あそびかた','help'),btn('むずかしさ　'+(data.soft?'やさしい':'ふつう'),'diff'),btn('のんびり島','walk'),btn('やり直す','again'),btn('タイトルへ','title'))+'<small>'+(saved?'装備とクリアしたステージは自動で保存。':'このブラウザでは きろくできないよ。')+'<br>BGM　シューマン『子供のためのアルバム』より<br>「のんびり島」で前の探索版に行けるよ。</small>',{help,party,range:()=>{data.range=((data.range??1)+1)%3;save();menu()},music:()=>{music.cycle();menu()},fx:()=>{$('sound').click();menu()},title:()=>front.title(),cmd:commands,stage:mapPanel,inv:()=>inventory(),walk:()=>location.href='walk.html?v=300',diff:()=>{data.soft=!data.soft;save();menu()},again:()=>travel(stage)})
+ panel('menu','<h2>ほしのしずく島　七つの試練</h2><p>'+region.name+'</p><small>'+region.hint+'</small>'+menuRow(btn('つづける','back',true),btn('ステージ','stage'),btn('なかま','party'),btn('カメラ　'+['近め','標準','広め'][data.range??1],'range'),btn('BGM　'+music.text,'music'),btn('画面ゆれ　'+(data.lightFX?'なし':'あり'),'light'),btn('効果音　'+(data.quiet?'オフ':'オン'),'fx'),btn('わざ','cmd'),btn('そうび','inv'),btn('あそびかた','help'),btn('むずかしさ　'+(data.soft?'やさしい':'ふつう'),'diff'),btn('のんびり島','walk'),btn('やり直す','again'),btn('タイトルへ','title'))+'<small>'+(saved?'装備とクリアしたステージは自動で保存。':'このブラウザでは きろくできないよ。')+'<br>BGM　シューマン『子供のためのアルバム』より<br>「のんびり島」で前の探索版に行けるよ。</small>',{help,party,light:()=>{data.lightFX=!data.lightFX;save();menu()},range:()=>{data.range=((data.range??1)+1)%3;save();menu()},music:()=>{music.cycle();menu()},fx:()=>{$('sound').click();menu()},title:()=>front.title(),cmd:commands,stage:mapPanel,inv:()=>inventory(),walk:()=>location.href='walk.html?v=410',diff:()=>{data.soft=!data.soft;save();menu()},again:()=>travel(stage)})
 }
 function finishStage(){
  const gifts=drops.splice(0);for(const d of gifts)pickDrop(d);
@@ -89,11 +89,13 @@ function ui(dt){
   $('special').classList.toggle('dim',p.cool>0||mp&&p.mp<46);
   $('special').lastElementChild.textContent=p.cool>0?Math.ceil(p.cool):'';
   $('ult').classList.toggle('dim',p.power<100);$('dash').classList.toggle('running',runningDash());
+  if(combo>=2&&$('combo').textContent!==combo+' HIT!')impact.pulse($('combo'));
   $('combo').textContent=combo>=2?combo+' HIT!':'';
   $('boss').style.display=isBoss?'block':'none';
   if(isBoss){
-   $('boss').querySelector('b').textContent=boss.broken?'ブレイク！':(boss.ward>0?'変身中　':boss.phase?'本気！ ':'')+region.lord;
+   $('boss').querySelector('b').textContent=boss.broken?'ブレイク！':(boss.ward>0&&!impact.nice()?'変身中　':boss.phase?'本気！ ':'')+region.lord;
    $('boss').querySelector('i').style.width=100*boss.hp/boss.max+'%';
+   $('boss').querySelector('div').style.setProperty('--lag',100*boss.hp/boss.max+'%');
    $('boss').style.setProperty('--break',clamp(boss.guard/(boss.max*.42))*100+'%')
   }
   $('hints').hidden=started;$('hints').textContent=stage?region.hint:'左でいどう　右で見まわす　顔でこうたい'
@@ -112,8 +114,8 @@ function ui(dt){
  if((infoTime-=dt)<=0)$('toast').style.opacity=0;
  for(let e of enemies)if(!e.dead&&!e.big){
   project(e.bar,e.x,e.root.position.y+1.73,e.z,started);
-  e.bar.firstChild.style.width=clamp(e.hp/e.max)*100+'%';
-  e.bar.classList.toggle('warn',e.wind>0)
+  e.bar.firstChild.style.width=clamp(e.hp/e.max)*100+'%';e.bar.style.setProperty('--lag',e.bar.firstChild.style.width);
+  e.bar.classList.toggle('warn',e.wind>0&&!impact.nice())
  }
  for(let i=popups.length-1;i>=0;i--){
   let f=popups[i];f.life-=dt;

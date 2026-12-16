@@ -28,7 +28,7 @@ function camera(dt){
   minPitch=Math.max(minPitch,Math.atan2(top-h,r*i))
  }
  camera.extra=mix(camera.extra||0,clamp(minPitch-pitch,0,1.21-pitch),1-Math.exp(-dt*12));pitch+=camera.extra;
- shake=Math.max(0,shake-dt);
+ shake=data.lightFX?0:Math.max(0,shake-dt);
  cam.position.set(p.x+dx*r*cos(pitch)+shake*.23*sin(time*122),h+sin(pitch)*r+shake*.125*cos(time*99),p.z+dz*r*cos(pitch));
  focus.value.set(p.x,p.y+.69,p.z);cam.rotation.set(-pitch,angle,0,'YXZ');cam.updateMatrixWorld();atmosphere(time,p.x,p.z)
 }

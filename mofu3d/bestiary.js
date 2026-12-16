@@ -168,10 +168,11 @@ function fireFoe(e){
 }
 function think(e,dt){
  const d=dist(p,e);
- for(let k of ['wait','stun','freeze','flash','broken'])e[k]=Math.max(0,e[k]-dt);
+ for(let k of ['wait','stun','freeze','broken'])e[k]=Math.max(0,e[k]-dt);
+ e.flash=Math.max(0,e.flash-dt/impact.scale);
  let v=0,extra=0;
  if(e.big){
-  e.armorTime-=dt;e.ward=Math.max(0,e.ward-dt);
+  e.armorTime-=dt;e.ward=Math.max(0,e.ward-dt/impact.scale);
   if(e.phase&&!e.broken&&(e.powerDelay-=dt)<=0){
    signature(e);e.powerDelay=data.soft?10.5:7.5
   }
@@ -195,7 +196,7 @@ function think(e,dt){
   }
  }
  v*=e.freeze?.36:1;
- e.x+=(cos(e.dir)*v+e.kx)*dt;e.z+=(-sin(e.dir)*v+e.kz)*dt;e.kx*=.87;e.kz*=.87;
+ e.x+=(cos(e.dir)*v+e.kx)*dt;e.z+=(-sin(e.dir)*v+e.kz)*dt;const drag=Math.pow(.87,dt*60);e.kx*=drag;e.kz*=drag;
  e.v-=dt*18;e.lift=Math.max(0,e.lift+e.v*dt);if(e.lift===0)e.v=0;
  for(const b of enemies)if(b!==e&&!b.dead){
   const gap=dist(e,b),m=.56*(b.s+e.s);
@@ -208,17 +209,19 @@ function think(e,dt){
   e.x+=cos(a)*dt*1.94;e.z-=sin(a)*dt*1.94;
   collide(e);bound(e)
  }
- e.y=floorAt(e.x,e.z);const hop=sin(time*6+e.offset);
+ e.y=floorAt(e.x,e.z);const hop=sin(impact.enemyTime*6+e.offset);
  e.root.position.set(e.x,e.y+extra+e.lift+(e.type==='bee'||e.type==='bat'?.48+hop*.1:abs(hop)*.086),e.z);e.root.rotation.y=e.dir+PI/2;
- e.body.scale.y=e.broken?.57:e.flash?.72:e.wind>0?.82+.1*sin(time*25):1+.047*hop;
- e.body.rotation.z=e.broken?.31:e.flash?.18:hop*.045;
- const u=e.body.material.userData;u.uFlash.value=e.flash?.65:0;
- u.uTint.value.set(e.ward>0?0xffd550:e.freeze?0x6bdfff:e.wind>0?0xff755f:e.phase?0xffbded:0xffffff);
+ e.reaction=Math.max(0,(e.reaction||0)-dt*5.9);
+ const squash=e.reaction*cos((1-e.reaction)*6.28);
+ e.body.scale.set(1+.19*squash,e.broken?.57:e.wind>0?.82+.1*sin(impact.enemyTime*25):1+.047*hop-.27*squash,1+.1*squash);
+ e.body.rotation.z=e.broken?.31:hop*.045+.21*squash;
+ const u=e.body.material.userData;u.uFlash.value=.61*clamp(e.flash/.1);
+ u.uTint.value.set(e.ward>0&&!impact.nice()?0xffd550:e.freeze?0x6bdfff:e.wind>0?0xff755f:e.phase?0xffbded:0xffffff);
  placeShade(e.shadow,e.x,e.z,e.y)
 }
-function hazards(dt){
+function hazards(playerDt,worldDt=playerDt*impact.scale){
  for(let i=bolts.length-1;i>=0;i--){
-  const a=bolts[i];a.life-=dt;a.x+=cos(a.dir)*a.v*dt;a.z-=sin(a.dir)*a.v*dt;
+  const a=bolts[i],dt=a.enemy?worldDt:playerDt;a.life-=dt;a.x+=cos(a.dir)*a.v*dt;a.z-=sin(a.dir)*a.v*dt;
   a.o.position.set(a.x,floorAt(a.x,a.z)+.76,a.z);
   if(['arrow','electric'].includes(a.style))a.o.rotation.y=a.dir;else{a.o.rotation.y=angle;a.o.rotation.z+=dt*7}
   if(solids.some(b=>dist(a,b)<b.r+.045))a.life=0;
@@ -226,10 +229,11 @@ function hazards(dt){
   if(a.life>0&&!a.enemy)for(const e of enemies)if(!e.dead&&!a.hit.has(e)&&dist(e,a)<.63*e.s+.3){
    hurt(e,a.n,a.style);a.hit.add(e);if(!a.pierce){a.life=0;break}
   }
+  if(won)return;
   if(a.life<=0){scene.remove(a.o);bolts.splice(i,1)}
  }
  for(let i=zones.length-1;i>=0;i--){
-  const a=zones[i],stop=a.owner?.dead||a.owner?.broken>0;a.t-=dt;
+  const a=zones[i],dt=a.mode==='magic'?playerDt:worldDt,stop=a.owner?.dead||a.owner?.broken>0;a.t-=dt;
   const r=a.safe?mix(a.r,a.safe,clamp(1-a.t/a.d)):mix(0,a.r,clamp(1-a.t/a.d));a.o.scale.set(r,r,.19);
   a.ring.material.opacity=.81+sin(a.t*16)*.18;
   if(a.t>0&&!stop)continue;
@@ -238,11 +242,12 @@ function hazards(dt){
    if(a.mode==='hit'&&d<a.r&&d>=a.safe&&p.y-floorAt(p.x,p.z)<.9)damage(a.amount);
    if(a.mode==='heal')for(let e of enemies)if(!e.dead&&dist(e,a)<a.r)e.hp=Math.min(e.max,e.hp+a.amount);
    if(a.mode==='magic')for(let e of enemies)if(!e.dead&&dist(e,a)<a.r+e.s*.49)hurt(e,a.amount,'magic');
+   if(won)return;
    boundsFlash(a.x,a.z,a.r,a.c);burst(a.x,floorAt(a.x,a.z)+.32,a.z,a.c,6)
   }
   vanishZone(a);zones.splice(i,1)
  }
- if(stage===4&&(volcano-=dt)<=0){
+ if(stage===4&&(volcano-=worldDt)<=0){
   volcano=3;for(let i of [-1,1])for(let j of [-1,1])zone(i*4,j*4,2.24,1.03,'hit',14)
  }
 }

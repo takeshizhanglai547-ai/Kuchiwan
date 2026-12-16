@@ -63,12 +63,7 @@ function burst(x,y,z,c=0xffe039,n=12){
 function ripple(x,y,z,r,c,d=.36){
  let o=mesh(scene,'ring',c,x,y,z,.2);o.rotation.x=-PI/2;swings.push({o,r,d,t:0})
 }
-function arc(){
- const pivot=group();pivot.position.set(p.x,p.y+.69,p.z);pivot.rotation.y=p.dir;
- const g=new T.RingGeometry(.81,1,44,1,-1.28,2.56),mat=new T.MeshBasicMaterial({color:p.chain%2?0xfff9d3:0x98faff,transparent:true,side:T.DoubleSide,depthWrite:false});
- const o=new T.Mesh(g,mat);pivot.add(o);o.rotation.x=PI/2;pivot.rotateX([.25,-.26,-.89,.67,1.13][p.chain]||.2);
- swings.push({o,r:1.85,d:.23,t:0,pivot})
-}
+function arc(){impact.ribbon()}
 function updateFX(dt){
  for(let i=particles.length-1;i>=0;i--){
   const a=particles[i];a.life-=dt;a.vy-=10*dt;a.o.position.x+=a.vx*dt;a.o.position.z+=a.vz*dt;a.o.position.y+=a.vy*dt;a.o.scale.setScalar(Math.max(0,a.life*.24));a.o.rotation.y=angle;a.o.rotation.z+=dt*4;
@@ -76,7 +71,7 @@ function updateFX(dt){
  }
  for(let i=swings.length-1;i>=0;i--){
   let a=swings[i],k=clamp((a.t+=dt)/a.d);a.o.scale.setScalar(a.r*(.4+.6*Math.sin(k*PI/2)));
-  if(a.pivot){a.o.material.opacity=1-k*k;a.o.rotation.z=(k-.5)*1.6}else a.o.scale.z=.18;
+  if(a.pivot){a.o.material.opacity=1-k*k;a.o.rotation.y=(k-.43)*(a.reverse?-1:1)*1.92}else a.o.scale.z=.18;
   if(k>=1){scene.remove(a.pivot||a.o);if(a.pivot){a.o.geometry.dispose();a.o.material.dispose()}swings.splice(i,1)}
  }
 }

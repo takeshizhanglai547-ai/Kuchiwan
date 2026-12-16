@@ -3,13 +3,14 @@
 <meta name="theme-color" content="#8dd6fa"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>もふもふイッヌ 3D　ほしのしずく島　のんびり島</title>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="welcome.css?v=300">
+<link rel="stylesheet" href="impact.css?v=410">
+<link rel="stylesheet" href="welcome.css?v=410">
 <link rel="icon" href="data:,">
 <body>
 <div id="playframe">
 <canvas id="world"></canvas>
 <div id="loading">ほしのしずく島へ　おでかけ中…</div>
-<div id="hud"><a href="index.html?v=300" style="pointer-events:auto;position:absolute;top:36%;left:1%;background:#fff1cd;border:2px solid #72402e;border-radius:2em;padding:.4em .94em;color:#593324;text-decoration:none;font-size:min(1em,3vw)">バトルへ</a>
+<div id="hud"><a href="index.html?v=410" style="pointer-events:auto;position:absolute;top:36%;left:1%;background:#fff1cd;border:2px solid #72402e;border-radius:2em;padding:.4em .94em;color:#593324;text-decoration:none;font-size:min(1em,3vw)">バトルへ</a>
  <div id="status">
   <button id="face" aria-label="なかまをえらぶ"><img id="photo"><b>↺</b></button>
   <div id="stats"><div id="who"></div><div id="hearts"></div><div id="gauge"><i></i></div></div>
@@ -35,6 +36,8 @@ window.addEventListener('error',()=>{if(!$('loading').hidden)$('loading').textCo
 <script src="engine/10_look.js"></script>
 <script src="engine/20_heroes.js"></script>
 <script src="island.js"></script>
-<script src="music.js?v=300"></script>
-<script src="quest.js?v=300"></script>
+<script src="music.js?v=410"></script>
+<script src="rescue.js?v=410"></script>
+<script src="impact.js?v=410"></script>
+<script src="quest.js?v=410"></script>
 </body></html>

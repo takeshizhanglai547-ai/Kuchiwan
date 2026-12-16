@@ -24,17 +24,12 @@ window.visualViewport?.addEventListener('scroll',size);
 addEventListener('pageshow',size);addEventListener('blur',clearInput);
 document.addEventListener('visibilitychange',()=>{clearInput();if(document.hidden&&started&&!paused&&!won&&!down&&front.state==='game')menu()});
 function frame(dt){
- time+=dt;
- if(hitStop>0)hitStop-=dt;
- else{
-  for(let t=dt;t>.000001&&!paused;t-=1/60)simulate(Math.min(1/60,t));
-  updateFX(dt)
- }
+ const live=impact.advance(dt,simulate);
  if(started&&!down&&!won&&drag.id===null&&vector().v<.14&&!keys.has('KeyQ')&&!keys.has('KeyE')){
   const e=aim(14);
-  if(e&&time>autoFace&&dist(e,p)>1.55)angle=turn(angle,PI/2-toward(p,e),clamp(dt*1.5))
+  if(e&&time>autoFace&&dist(e,p)>1.55)angle=turn(angle,PI/2-toward(p,e),clamp(live*1.5))
  }
- camera(dt);ui(dt);renderer.render(scene,cam)
+ camera(live);impact.cameraKick();ui(dt);renderer.render(scene,cam);impact.draw(dt)
 }
 function loop(now){
  const dt=clamp((now-last)/1000,.001,.075);last=now;

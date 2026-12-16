@@ -118,7 +118,7 @@ const front=(()=>{
  function display(next){
   state=next;clearInput();paused=next!=='game';$('shade').hidden=true;
   $('foyer').hidden=next==='game';$('splash').hidden=next!=='title';$('selectHero').hidden=next!=='pick';
-  $('hud').hidden=next!=='game';$('musicBtn').textContent='BGM　'+music.text;
+  $('hitArt').hidden=next!=='game';$('hud').hidden=next!=='game';$('musicBtn').textContent='BGM　'+music.text;
   $('foyer').classList.toggle('picking',next==='pick');
   layout()
  }

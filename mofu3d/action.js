@@ -37,6 +37,7 @@ function reward(big){
  return a
 }
 function pickDrop(d){
+ impact.token(d);
  data.coins+=d.big?25:3+stage;
  p.hp=Math.min(maxHP(),p.hp+(d.big?20:data.soft?6:2));p.mp=Math.min(100,p.mp+9);
  if(d.rare)d.item=reward(d.big);if(d.big)bossPrize=d.item;
@@ -97,7 +98,7 @@ function start(action,slot=null,auto=false){
  if(action==='roll'){
   if(p.roll>0||p.act?.action==='ult')return;
   if(v.v>.08)p.dir=v.dir;
-  p.act={name:'dodge',t:0,d:.37};p.inv=Math.max(.45,p.inv);p.ex=p.ez=0;p.roll=.58;queued=null;sound('swish');return
+  p.act={name:'dodge',t:0,d:.37};p.inv=Math.max(.45,p.inv);p.ex=p.ez=0;p.roll=.58;queued=null;impact.dodge();sound('swish');return
  }
  if(action==='hit'&&slot===null)slot=auto?'':command();
  if(p.act){
@@ -134,11 +135,11 @@ function start(action,slot=null,auto=false){
  queued=null;sound(tech||special||ult?'wave':'swish')
 }
 function numberAt(x,y,z,value,c){
- const el=document.createElement('b');el.className='number';el.textContent=value;el.style.color=c;
+ const el=document.createElement('b');el.className='number'+(String(value).endsWith('!')?' critical':'');el.textContent=value;el.style.color=c;
  $('markers').append(el);popups.push({el,x:x+rand(-.3,.3),y,z,life:.76})
 }
 function hurt(e,amount,style=''){
- if(e.dead||won||down||e.ward>0)return;
+ if(e.dead||won||down||e.ward>0&&!impact.nice())return;
  const crit=p.counter>0||Math.random()<.07+effect(0)*.037;
  let n=amount*(crit?1.65:1)*(data.hero===1?1+Math.min(combo,24)*.021:1);
  const front=cos(toward(e,p)-e.dir)>.28;
@@ -158,25 +159,23 @@ function hurt(e,amount,style=''){
  if(style==='basic')p.mp=Math.min(100,p.mp+9);
  p.hp=Math.min(maxHP(),p.hp+effect(3)*.12);
  numberAt(e.x,e.y+e.s*1.22,e.z,n+(crit?'!':''),crit?'#ffde21':'white');
- shake=.076;hitStop=style==='heavy'?.045:.018;
- burst(e.x,e.y+.75,e.z,style==='frost'?0x79ffff:0xffc339,6);sound('hit');
+ impact.strike(e,style,crit);
  if(e.hp<=0){
-  e.dead=true;e.bar.remove();scene.remove(e.root,e.shadow);e.body.material.dispose();data.kills++;
-  treasure(e);burst(e.x,e.y+1,e.z,region.color,18);
-  if(e.big){won=true;for(const other of enemies)if(alive(other)){other.dead=true;scene.remove(other.root,other.shadow);other.bar.remove();other.body.material.dispose()}}
+  e.dead=true;e.bar.remove();rescues.start(e);data.kills++;
+  treasure(e);
+  if(e.big){
+   $('toast').style.opacity=0;infoTime=0;
+   won=true;impact.release();music.set('lobby');
+   for(const other of enemies)if(alive(other)){other.dead=true;other.bar.remove();rescues.start(other)}
+   for(const b of bolts.splice(0))scene.remove(b.o);
+   for(const a of zones.splice(0))vanishZone(a)
+  }
   save()
  }
 }
 function damage(n){
- if(won||down)return;
- if(p.inv>0){
-  if(p.act?.name==='dodge'&&p.act.t<.225&&!p.act.perfect){
-   p.act.perfect=true;p.counter=1.55;p.power=Math.min(100,p.power+18);p.mp=Math.min(100,p.mp+15);
-   p.cool=Math.max(0,p.cool-1.5);boundsFlash(p.x,p.z,2.4,0x73ffdf);
-   toast('ぴったり回避！ いま反撃しよう',1.14);sound('pop')
-  }
-  return
- }
+ if(won||down||impact.nice())return;
+ if(p.inv>0){impact.activate();return}
  p.inv=data.soft?1.65:.82;
  const loss=Math.round(n*(1+.22*data.loop)*(data.soft?.51:1)*(data.hero===3?.83:1));p.hp=Math.max(0,p.hp-loss);
  numberAt(p.x,p.y+1.52,p.z,'−'+loss,'#ff8875');combo=0;shake=.17;sound('hit');
@@ -267,7 +266,7 @@ function move(dt){
  if(keys.has('KeyQ')||keys.has('KeyE'))autoFace=time+2;
  if(keys.has('KeyQ'))angle-=dt*2.54;if(keys.has('KeyE'))angle+=dt*2.54;
  if(v.v>.13&&!started){started=true;p.dir=v.dir}
- for(const k of ['inv','combo','cool','roll','counter'])p[k]=Math.max(0,p[k]-dt);
+ for(const k of ['inv','combo','cool','roll'])p[k]=Math.max(0,p[k]-dt);
  p.mp=Math.min(100,p.mp+dt*(5+effect(1)*1.5));
  if(data.soft)p.hp=Math.min(maxHP(),p.hp+dt*2.1);
  if(!p.act){
@@ -307,7 +306,7 @@ function move(dt){
  p.vy-=22.5*dt;p.y+=dt*p.vy;
  let y=floorAt(p.x,p.z,p.y);
  if(p.y<y||p.grounded&&p.y<y+.34){
-  if(!p.grounded&&p.vy< -4)burst(p.x,y+.05,p.z,0xffefbc,4);
+  if(!p.grounded&&p.vy< -4){impact.land();burst(p.x,y+.05,p.z,0xffefbc,6)}
   p.y=y;p.vy=0;p.grounded=true
  }else p.grounded=false;
  if(s>.3&&p.grounded&&(stepTime-=dt)<=0){
@@ -318,25 +317,27 @@ function move(dt){
  const anim=won?'cheer':down?'dizzy':a?a.name:!p.grounded?p.vy>0?'jump':'fall':s>.2?'run':'idle';
  pose(hero,p.x,p.y,p.z,p.dir,anim,dt,1,{vx:s/92,vy:p.vy/60,animT:a?a.t*60:time*60,animLen:a?a.d*60:0,animHit:.33,flashT:p.inv>.5&&sin(time*24)>0?1:0,...motion(a)});
  if(running&&!a&&s>1)hero.n.hips.rotation.z-=.16;
+ impact.stance(dt);
  placeShade(playerShadow,p.x,p.z,y);playerShadow.scale.setScalar(.79-.083*(p.y-y))
 }
 function simulate(dt){
+ const enemyDt=impact.step(dt);
  if(!won&&!down){
   move(dt);
   if(started){
    clock+=dt;
    if((comboTime-=dt)<=0)combo=0;
-   for(const e of enemies)if(!e.dead)think(e,dt);
-   hazards(dt);
+   for(const e of enemies)if(!e.dead)think(e,enemyDt);
+   if(!won)hazards(dt,enemyDt);
    if(!won&&!down&&!enemies.some(alive)){
-    if(!delay)delay=1.64;
+    if(!delay){delay=2.47;impact.release()}
     if((delay-=dt)<=0)beginWave()
    }
   }
  }else{
   delay+=dt;
   pose(hero,p.x,p.y,p.z,p.dir,won?'cheer':'dizzy',dt);
-  if(delay>1.14){if(won)finishStage();else retryPanel()}
+  if(won?delay>1.14&&!rescues.live.length:delay>1.14){if(won)finishStage();else retryPanel()}
  }
  collect(dt)
 }
