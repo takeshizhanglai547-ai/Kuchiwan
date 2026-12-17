@@ -59,7 +59,7 @@ function drive(){neutral();const p=G.player,r=G.published.native(p).player,t=G.i
  if(G.scenes.play.resultShown){menuTicks+=4;if(menuTicks<16)return;
   if(!row.end){row.end=steps;row.ticks=steps-row.start;row.grabs=row.grabs.map(g=>({type:g.boss.type,direction:g.direction,start:g.start,released:g.released,resumed:g.resumed,resumeTick:g.resumeTick,resumedAttack:g.resumedAttack,endedByDefeat:g.endedByDefeat}));
    const missing=row.waves.filter(w=>w.end==null);if(missing.length)fail('missing-wave-clear',missing);const uncrossed=gates.filter(g=>g.stage===row.stage&&!g.crossed);if(uncrossed.length)fail('cleared-gate-not-walked-through',uncrossed);const bossType=G.stage.info.boss.type;if(!row.bossSpeech.some(s=>s.type===bossType))fail('missing-boss-farewell',{stage:row.stage,type:bossType});
-   if(row.stage>=(opts.lastStage??50)){finished=true;return;}}
+   if(row.stage>=(opts.lastStage??G.stages.length-1)){finished=true;return;}}
   if(G.cham.isOpen){if(!row.shopped){row.shopped=true;const own=G.camp.catalog(p).filter(w=>w.owner===p.type&&!w.owned).sort((a,b)=>(b.dmg||1)-(a.dmg||1));for(const w of own){const result=G.camp.purchase(p,w.id);if(result.ok){row.purchases.push(w.id);break;}}G.cham.refresh();}click('.cham-finish');}
   else if(!click('#iu .stages button','へ出発'))click('#iu .result button','チャム');return;
  }

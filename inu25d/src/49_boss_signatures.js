@@ -13,7 +13,13 @@ const entries=[
  ['lap7Boss1','闇聖剣・黒き天翔','holy','wave','#bf9bcf'],['lap7Boss2','黒肉球・百裂走破','paws','shadow','#c9a3c1'],['lap7Boss3','黒星魔法・炎旋の大渦','vortex','flame','#cf9bd7'],['lap7Boss4','黒鉄槌・断崖落とし','hammer','ball','#bba6b2'],['lap7Boss5','黒怪盗・カードの迷宮','cards','card','#ac9dc5'],['lap7Boss6','黒桜・裏返る居合い','blackcross','wave','#c19cc7'],['lap7Boss7','黒保安官・交差爆撃','barrage','grenade','#c5a3b1'],['lap7Boss8','黒大剣・闇を割る巨刃','greatsword','wave','#b3a0c5'],['lap7Boss9','６２１・赤い海の共鳴','coral','coral','#f099a2'],
  ['lap8Boss1','センザン流・超高速トゲ玉乱舞','spinball','wave','#d8c69b'],['lap8Boss2','犬鳥・翼の連続急降下','bird','feather','#b6d1de'],['lap8Boss3','雑魚アーミー・キノコ大行進','army','snailSpore','#dca8aa'],['lap8Boss4','スネイル・偽王の召喚回廊','portal','shadow','#c9b2df'],['lap8Boss5','シッヌ・白夜双星連撃','twins','star','#ebc2e8']
 ];
-const groups={roll:['spinball','stag'],leap:['pounce','bounce','crusher','hammer','lance'],rush:['tide','shield','chariot','paws','volcano'],cross:['cross','blackcross','flip','twin','holy','greatsword','twins'],flight:['flight','interceptor','jet','bird','orbit'],summon:['bees','cavalry','army','portal'],zones:['web','gravity','cells','storm','gates','vortex','cards'],volley:['mirrors','heads','crown','scythes','moon','lantern','rifles','fans','arrows','constellation','factory','furnace','barrage','coral','burrow']};
+if(G.tales)entries.push(
+ ['lap9Boss1','鬼ヶ島の大だんご祭り','dumplings','candy','#ff9d79'],
+ ['lap9Boss2','足柄山・天下の大一番','sumo','rock','#eabe78'],
+ ['lap9Boss3','千年の潮騒・真珠の舞','pearls','ball','#8fe1de'],
+ ['lap9Boss4','月の舟・竹林渡り','crescent','star','#e8d3ff'],
+ ['lap9Boss5','花咲かの奇跡・五弁の桜','sakura','heart','#ffa8cf']);
+const groups={roll:['spinball','stag'],leap:['sumo','pounce','bounce','crusher','hammer','lance'],rush:['tide','shield','chariot','paws','volcano'],cross:['crescent','cross','blackcross','flip','twin','holy','greatsword','twins'],flight:['flight','interceptor','jet','bird','orbit'],summon:['bees','cavalry','army','portal'],zones:['sakura','web','gravity','cells','storm','gates','vortex','cards'],volley:['mirrors','heads','crown','scythes','moon','lantern','rifles','fans','arrows','constellation','factory','furnace','barrage','coral','burrow']};
 const ringGeo=new T.RingGeometry(.82,1,32);
 function category(style){return Object.entries(groups).find(([,list])=>list.includes(style))?.[0]||'volley';}
 function clear(e){const s=e._signatureState;if(s?.mark){s.mark.removeFromParent();s.material.dispose();s.geometry?.dispose();}delete e._signatureState;delete e.signaturePose;active.delete(e);}
@@ -22,6 +28,12 @@ function prepare(e,spec){clear(e);const b=limits(),p=H.target(e)||G.player,cat=c
  if(cat==='roll'||cat==='flight'){for(let i=0;i<6;i++)points.push({x:i%2?b.a:b.b,z:i%3===0?b.z0:i%3===1?b.z1:0});}
  else if(cat==='cross'||cat==='rush'){for(let i=0;i<4;i++)points.push({x:i%2?b.a:b.b,z:i%2?b.z1:b.z0});}
  else for(let i=0;i<5;i++)points.push({x:G.U.clamp(p.x+(i-2)*(spec.style==='gates'?1.8:1.3),b.a,b.b),z:G.U.clamp(p.z+(i%2?.8:-.8),b.z0,b.z1)});
+ if(spec.style==='sakura')points.forEach((q,i)=>{
+  const a=i*PI*.4-PI*.5;
+  q.x=G.U.clamp(p.x+Math.cos(a)*1.72,b.a,b.b);
+  q.z=G.U.clamp(p.z+Math.sin(a)*1.12,b.z0,b.z1);
+ });
+ if(spec.style==='sakura')points.push({x:p.x,z:p.z});
  const mark=new T.Group(),material=new T.MeshBasicMaterial({color:spec.color,transparent:true,opacity:.5,side:T.DoubleSide,depthWrite:false});mark.name='signature-route-'+e.type;
  for(const point of points){const m=new T.Mesh(ringGeo,material);m.rotation.x=-PI/2;m.position.set(point.x,.035,point.z);m.scale.setScalar(cat==='zones'?.75:.48);mark.add(m);}
  G.scene.add(mark);const s=e._signatureState={spec,cat,b,points,mark,material,start:{x:e.x,z:e.z,y:e.y},aim:{x:p.x,z:p.z},warnings:0};active.add(e);return s;
@@ -29,7 +41,10 @@ function prepare(e,spec){clear(e);const b=limits(),p=H.target(e)||G.player,cat=c
 function area(e,x,y,z,r,zr,damage,height=1.5){G.combat.area({owner:e,x,y,z,r,zr,y0:-.15,y1:height,dmg:damage,power:2,dur:3,up:.13,kind:'blunt'});}
 function fire(e,s,angle,damage=12,speed=.25,kind=s.spec.shot){const isGrenade=kind==='grenade',p=H.target(e),aimY=s.cat==='flight'&&p?G.U.clamp((p.y+.55-e.y-.85)/Math.max(1,Math.hypot(p.x-e.x,p.z-e.z))*speed,-.22,.16):0;G.combat.shoot({owner:e,kind,x:e.x+Math.cos(angle)*.4,y:e.y+.85,z:e.z+Math.sin(angle)*.4,vx:Math.cos(angle)*speed,vz:Math.sin(angle)*speed,vy:isGrenade?.13:aimY,grav:isGrenade?-.009:0,dmg:damage,r:kind==='beam'?.22:.32,life:isGrenade?95:120,power:2,boom:isGrenade?{r:1.05,dmg:13,power:2,fx:'flame'}:null,color:s.spec.color});}
 function particle(e,s,kind='windRibbon'){G.fx?.burst?.(kind,e.x,e.y+.6,e.z,{count:4,color:s.spec.color,scale:.8});}
-function execute(e,t,spec){const s=e._signatureState||prepare(e,spec),p=H.target(e)||G.player;if(!p)return;
+function execute(e,t,spec){
+ // Recovery frames must not rebuild the telegraph cleared at the end of the move.
+ if(t>134)return;
+ const s=e._signatureState||prepare(e,spec),p=H.target(e)||G.player;if(!p)return;
  const n=spec.seed,cat=s.cat,points=s.points;e.vx=e.vz=0;
  if(t===0){s.mark.visible=true;G.bus.emit('bossSignatureStart',{boss:e,name:spec.name});}
  if(t<12)return;
@@ -51,7 +66,7 @@ function execute(e,t,spec){const s=e._signatureState||prepare(e,spec),p=H.target
   if(q===19&&['twin','holy','greatsword','twins','chariot'].includes(spec.style)){const a=Math.atan2(p.z-e.z,p.x-e.x);fire(e,s,a,14,.31);if(spec.style==='twin'||spec.style==='chariot')for(const d of [-.18,.18])fire(e,s,a+d,10,.26);}if(q===20&&spec.style==='volcano')G.elementalFx?.firePillar(e.x,0,e.z,{height:2.8,life:24});
  }else if(cat==='zones'){
   if(spec.style==='web')e.y=1.7+Math.sin(t*.05)*.15;
-  for(let i=0;i<points.length;i++)if(t===22+i*17){const q=points[(i+n)%points.length],fireStyle=['vortex'].includes(spec.style),light=spec.style==='storm';
+  for(let i=0;i<points.length;i++)if(t===22+i*17){const q=points[spec.style==='sakura'?i:(i+n)%points.length],fireStyle=['vortex'].includes(spec.style),light=spec.style==='storm';
    if(light)G.elementalFx?.lightning(q.x,0,q.z,{color:spec.color});else if(fireStyle){G.elementalFx?.firePillar(q.x,0,q.z,{height:3.5,life:32});G.elementalFx?.emit('tornado',q.x,0,q.z,{radius:1,life:34});}else G.fx?.burst?.(spec.style==='gates'?'dustRing':'magic',q.x,.2,q.z,{scale:1.2,color:spec.color});
    area(e,q.x,0,q.z,spec.style==='gates'?1.15:.85,.7,18,light?6:fireStyle?3.8:1.2);if(spec.style==='cards')fire(e,s,Math.atan2(p.z-e.z,p.x-e.x)+i*.13,10,.19);}
  }else if(cat==='summon'){
@@ -65,9 +80,14 @@ function execute(e,t,spec){const s=e._signatureState||prepare(e,spec),p=H.target
    particle(e,s,'magic');}
   if(spec.style==='burrow'){e.signaturePose={kind:'burrow',angle:0};if(t===46){e.x=points[4].x;e.z=points[4].z;particle(e,s,'dustRing');}if(t===53)area(e,e.x,0,e.z,1.2,.9,19,2.3);}
  }
+ if(spec.style==='dumplings'&&t===51)for(const a of [-.34,0,.34])fire(e,s,Math.atan2(p.z-e.z,p.x-e.x)+a,13,.28,'star');
+ if(spec.style==='sumo'&&(t-12)%30===27&&t<103)for(const a of [0,PI])fire(e,s,a,14,.21,'rock');
+ if(spec.style==='pearls'&&t<109&&t%26===0)for(let d=0;d<6;d++)fire(e,s,t*.009+PI*d/3,12,.14);
+ if(spec.style==='crescent'&&t<108&&(t-12)%24===18)fire(e,s,Math.atan2(p.z-e.z,p.x-e.x),15,.26);
+ if(spec.style==='sakura'&&t===107)G.fx?.burst?.('hearts',s.aim.x,.45,s.aim.z,{count:16,scale:1.2});
  if(t>=120){const u=G.U.clamp((t-120)/15,0,1);e.y*=1-u;e.vy=0;if(t===134){e.y=0;e.onGround=true;clear(e);}}
 }
-const catalog=new Map();entries.forEach(([type,name,style,shot,color],seed)=>{const spec={type,name,style,shot,color,seed},m={id:type+'Signature',name,signature:true,signatureStyle:style,pose:['roll','flight'].includes(category(style))?'spin':category(style)==='zones'||category(style)==='volley'||category(style)==='summon'?'cast':category(style)==='leap'?'slam':'rush',anim:category(style)==='volley'?'special':'attack',windup:44+(seed%3)*4,len:136,recover:40,hits:[],fn:(e,t)=>execute(e,t,spec)};catalog.set(type,{spec,move:m});if(F.types[type])F.types[type].signatureMove=m;});
+const catalog=new Map();entries.forEach(([type,name,style,shot,color],seed)=>{const spec={type,name,style,shot,color,seed},m={id:type+'Signature',name,signature:true,signatureStyle:style,pose:['roll','flight'].includes(category(style))?'spin':category(style)==='zones'||category(style)==='volley'||category(style)==='summon'?'cast':category(style)==='leap'?'slam':'rush',anim:category(style)==='volley'?'special':'attack',windup:44+(seed%3)*4,len:136,recover:40,hits:[],onEnd:clear,fn:(e,t)=>execute(e,t,spec)};catalog.set(type,{spec,move:m});if(F.types[type])F.types[type].signatureMove=m;});
 for(const {spec,move}of catalog.values()){const cat=category(spec.style),times=cat==='leap'?[39,69,99]:cat==='cross'||cat==='rush'?[22,46,70,94]:cat==='summon'?[18,54]:cat==='zones'?[22,39,56,73,90]:cat==='roll'?[18,33,48,63,78,93]:cat==='flight'?[19,38,57,76,95,114]:Array.from({length:5},(_,i)=>18+i*(spec.style==='rifles'?19:spec.style==='factory'?11:22));move.motion=times.map(at=>({at,kind:cat==='summon'?'call':cat==='zones'?'zone':cat==='flight'||cat==='volley'?'shot':'hit'}));if(cat==='summon')move.pose='summon';}
 const spawn=F.spawn,tick=F.tick;F.spawn=function(type,...args){const e=spawn.call(this,type,...args);if(e&&catalog.has(type))e.signatureNext=G.time.tick+200+(catalog.get(type).spec.seed%4)*24;return e;};
 F.tick=function(e){const entry=catalog.get(e.type),idle=!e.dead&&!e.grabbedBy&&!e._arrival&&!e._frenzyShift&&!e.pending&&!e.atk&&['idle','move'].includes(e.state);

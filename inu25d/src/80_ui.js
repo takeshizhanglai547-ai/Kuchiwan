@@ -913,7 +913,7 @@ function buildStages(s){
     row.classList.toggle('world-painted',!!plate);
     if(plate){
       const path=s.list.map((_,i)=>{const [x,y]=pins[i];return (i?'L':'M')+(x*8)+' '+(y*4.8);}).join(' ');
-      row.innerHTML='<img alt="" draggable="false" src="'+plate+'"><svg class="world-path" viewBox="0 0 800 480" preserveAspectRatio="none" aria-hidden="true"><path d="'+path+'" fill="none" stroke="#6d4f62" stroke-width="10" stroke-opacity=".7" stroke-linecap="round" stroke-linejoin="round"/><path d="'+path+'" fill="none" stroke="#fff2cd" stroke-width="5" stroke-dasharray="4 8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      row.innerHTML='<img alt="" draggable="false" src="'+plate+'">'+(group.lap===9?'':'<svg class="world-path" viewBox="0 0 800 480" preserveAspectRatio="none" aria-hidden="true"><path d="'+path+'" fill="none" stroke="#6d4f62" stroke-width="10" stroke-opacity=".7" stroke-linecap="round" stroke-linejoin="round"/><path d="'+path+'" fill="none" stroke="#fff2cd" stroke-width="5" stroke-dasharray="4 8" stroke-linecap="round" stroke-linejoin="round"/></svg>');
     }
     s.els = [];
     s.list.forEach((st, i)=>{

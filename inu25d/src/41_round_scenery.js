@@ -2,6 +2,13 @@
 (function(){'use strict';
 const G=window.G,T=window.THREE,PI=Math.PI,TAU=PI*2;
 const routes={
+ tales:[
+  ['peachRiver','meadow','#73c4da','#c7ebde','#fff1c4','#ec9687',[19,48,79,109]],
+  ['ashigara','forest','#89aecd','#b3d4bb','#efddad','#d69b5b',[20,52,85,117]],
+  ['dragonCourt','crystal','#2e79a4','#66bbca','#c4eee1','#71cfbe',[21,50,82,113]],
+  ['bambooMoon','sengoku','#282a55','#716ea1','#fdc9ac','#e9c06a',[22,55,86,118]],
+  ['snowSakura','snow','#8395c9','#f9c3c3','#fff0c7','#f2a4b0',[20,53,89,124]]
+ ],
  snail:[
   ['thornwood','forest','#8fb7bd','#c1d6b5','#f0e1b9','#b7bd87',[20,49,78,107]],
   ['birdcliff','cobble','#9acbdd','#c5dfe1','#f6ead2','#b0bfdc',[21,51,82,112]],
@@ -61,9 +68,9 @@ const routes={
 };
 function theme(base,style,index){
  const [scene,ground,top,mid,bot,accent,marks]=routes[style][index];
- const space=style==='space',mecha=style==='mecha',dark=space||mecha||['web','burrow','styx','inferno','volcano','cocoon'].includes(scene);
+ const space=style==='space',mecha=style==='mecha',dark=space||mecha||scene==='bambooMoon'||['web','burrow','styx','inferno','volcano','cocoon'].includes(scene);
  const particles={...base.particles,a:accent,b:dark?'#fff0dc':'#fff4c9',
-   kind:scene==='rain'?'snow':space?'sparkle':scene==='flower'?'petal':scene==='snow'?'snow':'glow'};
+   kind:scene==='peachRiver'||scene==='snowSakura'?'petal':scene==='rain'?'snow':space?'sparkle':scene==='flower'?'petal':scene==='snow'?'snow':'glow'};
  if(scene==='rain')Object.assign(particles,{vel:[-.7,-2.2,.1],n:115,size:.13});
  if(space)Object.assign(particles,{vel:[-.45,.06,.01],n:100,add:1,twinkle:1});
  if(mecha)Object.assign(particles,{kind:'glow',vel:[-.32,.16,.04],n:65,size:.08,add:1,twinkle:1});
@@ -78,6 +85,11 @@ function theme(base,style,index){
 }
 function build(c,p,kit){
  const {journey:id,journeyAccent:a}=c.th,R=c.R;
+ if(c.def.journeyStyle==='tales'){
+  if(G.talesScenery&&G.sceneryCraft)return G.talesScenery(c,p,kit,G.sceneryCraft.geometry());
+  for(let x=0;x<c.L+8;x+=6)kit.tree(c,x,-7,1.15,a,'#926e58');
+  return;
+ }
  if(c.def.journeyStyle==='snail'){
   const mushroom=(x,z,s)=>{c.at(x);const y=c.h(x,z);c.S(p.cyl6,'#eadbc3',[x,y+.65*s,z],null,[.16*s,1.3*s,.16*s]);c.S(p.sph,id==='sporemarsh'?'#bb8eaf':'#bdaba3',[x,y+1.27*s,z],null,[.75*s,.31*s,.73*s]);for(let j=0;j<4;j++)c.S(p.sph,'#fff1d8',[x+Math.cos(j*PI/2)*.40*s,y+1.49*s,z+Math.sin(j*PI/2)*.40*s],null,.095*s);};
   const shell=(x,z,s)=>{c.at(x);const y=c.h(x,z);c.S(p.sph,id==='spiralcastle'?'#a28bb7':'#c3b3ac',[x,y+s,z],null,[1.0*s,1.04*s,.62*s]);for(let j=0;j<3;j++)c.S(p.ring,'#e3ccaa',[x,y+s,z+.62*s],null,[(.28+j*.24)*s,(.28+j*.24)*s,.45*s]);};

@@ -54,13 +54,14 @@ const rows=[
  ['シッヌ、ぼくは兄さんだ。闇の力ごと抱きしめて、きみを連れて帰る！','おかえり、シッヌ。今度は双子で、島のみんなの朝を守ろう。','兄さん…近づくな。ぼくを、止めてみろ！']
 ];
 const tails={shima:['こぶしで道を開くぞ！','最後は、仲直りの礼だ！'],nuko:['星の魔法で守るわ。','やさしい星を贈りましょう。'],guard8:['ここは、ぼくが盾になる。','みんなの無事がいちばんだ。'],watch:['仕掛けを見破ってみせるさ。','笑顔こそ、取り戻すお宝さ。'],wanden:['この刃で、闇だけを断つ。','刀をおさめ、ともに進もう。'],mack:['保安官の出番だぜ！','事件解決。仲間と次へ行くぜ！'],kuro:['…俺が前に出る。','守る場所が、また増えたな。']};
-const stageRows=G.stages.map((s,i)=>{const r=rows[i];if(!r)throw Error('Missing stage dialogue '+i);return {start:r[0],clear:r[1],boss:r[2],reply:r[0],title:s.name+' · 強敵との出会い'};});
+const stageRows=G.stages.map((s,i)=>{const r=s.tale?[s.intro,s.epilogue,s.tale.lesson[3]]:rows[i];if(!r)throw Error('Missing stage dialogue '+i);return {start:r[0],clear:r[1],boss:r[2],reply:r[0],title:s.name+' · 強敵との出会い'};});
 for(const [hero,h]of Object.entries(G.story.heroes))for(const [i,r]of stageRows.entries()){
  const pair=tails[hero]||['',''];h.start[i]=r.start+(pair[0]?' '+pair[0]:'');h.clear[i]=r.clear+(pair[1]?' '+pair[1]:'');
  if(i===50&&hero!=='inu')h.start[i]='シッヌ、きみの兄の声を聞いて！ この島から、必ず一緒に帰ろう。 '+pair[0];
 }
 const changes={bug:'羽と大鎌が開く、真の蟲の姿を見よ！',space:'増設した迎撃機構、全開だ！',sea:'海神の大きな背びれが、潮を変える！',war:'新しい軍旗と鎧で、陣を張り直す！',mecha:'義手と装甲、第二戦闘形態へ換装！',bitter:'闇の翼よ、もう一度この力を貸せ！',snail:'殻と召喚門よ、四天王の力を解放せよ！'};
 G.chapterDialogues={rows:stageRows,at:index=>stageRows[index],phase(boss,level){const s=G.stages[G.game?.stageIndex],style=boss.def.frenzyStyle;
+ if(boss.def.taleShape)return level===3?'いっせいに、春よ来い！ 千本桜の大満開だワン！':boss.def.frenzyLine;
  if(boss.def.snailShape==='shinru')return level===3?'白夜の第三形態…兄さん、ぼくの闇を止めて！':'白い毛よ、逆立て！ ダークワンワンフォース解放！';
  return (s?.name||boss.def.name)+'で、'+(level===3?'最後の姿を解放する！':changes[style]||'毛並みと爪を研ぎ直し、第二形態へ！');}};
 })();

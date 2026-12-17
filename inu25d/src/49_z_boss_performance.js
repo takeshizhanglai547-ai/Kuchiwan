@@ -5,13 +5,13 @@ const clamp=v=>G.U.clamp(v,0,1),ease=v=>{v=clamp(v);return v*v*(3-2*v);};
 function hash(s){let h=0;for(const c of s||'')h=(h*31+c.charCodeAt(0))>>>0;return h;}
 function profile(e,rig){const s=(rig.shape||'')+' '+e.type;
  if(rig.kit?.sword)return 'duelist';
- if(/shark/.test(s))return 'swimmer';if(/slime|bioCore|blob/.test(s))return 'elastic';
+ if(/reefTurtle|shark/.test(s))return 'swimmer';if(/slime|bioCore|blob/.test(s))return 'elastic';
  if(/arachne|spider|caterpillar|pangolin|stag/.test(s))return 'crawler';
  if(/queenBee|moth|dragon|dogbird|interceptor/.test(s))return 'winged';
  if(/ghost|greyKing|mothership|saucer|hades|bandaged621/.test(s))return 'hover';
  if(/artillery|starEmperor|masamune|mack|lap7Boss7/.test(s))return 'gunner';
- if(/crusher|forgeWarden|mechaEmperor|ieyasu|ujiyasu|yoshihiro|guard8|army|lap7Boss4/.test(s))return 'heavy';
- if(/zeus|snail|watch|nuko|emperor|hideyoshi|shingen|lap7Boss[35]/.test(s))return 'caster';return 'duelist';
+ if(/cedarBear|crusher|forgeWarden|mechaEmperor|ieyasu|ujiyasu|yoshihiro|guard8|army|lap7Boss4/.test(s))return 'heavy';
+ if(/moonHare|blossomShiro|zeus|snail|watch|nuko|emperor|hideyoshi|shingen|lap7Boss[35]/.test(s))return 'caster';return 'duelist';
 }
 function install(rig,e){if(!rig?.root||!e?.def?.boss||rig._bossPerformance||rig.rescued)return rig;rig._bossPerformance=true;
  const kit=rig.kit||{},n=rig.n||{},body=n.act||kit.body||kit.hips,arms=[],legs=[],heads=[],wings=[],tails=[],capes=[],weapons=[];

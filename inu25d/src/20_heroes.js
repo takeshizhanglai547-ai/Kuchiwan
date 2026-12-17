@@ -175,6 +175,11 @@ function buildCommon(D, T){
   // eye placement (used by the eye meshes built in buildEyes)
   D.a.eyeAz = T.eyeAz || 0.40; D.a.eyeEl = T.eyeEl==null ? -0.02 : T.eyeEl; D.a.eyeSize = T.eye || 0.05;
   D.a.eyeY = onHead(0, D.a.eyeEl, 0)[1];
+  // Keep the samurai's patch with his face even when replacing his topknot.
+  if(T.patchEye){
+    h.addM(geo.sphere(0.068,10,7), '#1a1a22', headM(D.a.eyeAz, D.a.eyeEl, 0.0, null, [1,0.9,0.3]));
+    h.add(geo.torus(L.headR*0.94, 0.014, 5, 30), '#1a1a22', [0, L.headC+0.07, 0], [HP+0.62,0,0], [1.03,1.08,1.0]);
+  }
 }
 
 // both eyes (+ expression variants) in one mesh each, pivot at eye height so scale.y blinks them
@@ -278,8 +283,6 @@ const DESIGN = {
       for(const z of [-.19,.19]){b.add(g.sphere(.1,12,8),'#fff0d0',[0,.28,z],null,[1.35,.5,.85]);b.add(g.rbox(.07,.10,.08,.014,2),'#b79573',[-.13,.08,z]);}
       b.add(g.cylinder(.085,.08,.31,12),'#866048',[-.23,.17,-.17],[.1,0,-.28]);for(let i=0;i<4;i++){b.add(g.cylinder(.008,.008,.46,6),'#d8b789',[-.28+i*.035,.34,-.18],[.1,0,-.28]);b.add(g.rbox(.018,.07,.035,.006,1),'#e2d4b4',[-.32+i*.035,.54,-.18],[.1,0,-.28]);}
       earsOf(D,'flop','#bd956d','#e0b4a0');tailOf(D,'fluff','#bc956d','#e9cca2');capeOf(D,'#a45f64',.37,.28,'#734c54');
-      h.add(g.sphere(.245,18,12),'#639c9c',[-.12,.56,0],null,[1,.40,1]);h.add(g.torus(.23,.030,8,24),'#e6d4ae',[-.12,.53,0],[Math.PI/2,0,0],[1,1,.85]);
-      h.add(g.cone(.165,.22,14),'#7cb3aa',[-.12,.70,0]);h.add(g.sphere(.06,12,8),'#e7c578',[-.12,.83,0]);for(let i=0;i<4;i++)h.add(g.sphere(.028,8,6),'#bd7976',[-.09-i*.025,.86-i*.045,.015],null,[1,1.2,1]);
       // A shaved-looking crown framed by a rear queue and two woven plaits.
       // The dark braid remains readable beside the soft tan dog ears.
       h.add(g.sphere(.27,16,10),'#493730',[-.16,.40,0],null,[.70,.23,1.05]);
@@ -289,6 +292,9 @@ const DESIGN = {
       }
       for(let i=0;i<9;i++)h.add(g.sphere(.046,10,7),i%2?'#4d392f':'#654839',[-.31-i*.017,.27-i*.063,(i%2?.016:-.016)],null,[.85,1.1,.85]);
       h.add(g.torus(.04,.012,6,12),'#e0bd79',[-.445,-.25,0],[Math.PI/2,0,0]);
+      D.underHat=h.build();
+      h.add(g.sphere(.245,18,12),'#639c9c',[-.12,.56,0],null,[1,.40,1]);h.add(g.torus(.23,.030,8,24),'#e6d4ae',[-.12,.53,0],[Math.PI/2,0,0],[1,1,.85]);
+      h.add(g.cone(.165,.22,14),'#7cb3aa',[-.12,.70,0]);h.add(g.sphere(.06,12,8),'#e7c578',[-.12,.83,0]);for(let i=0;i<4;i++)h.add(g.sphere(.028,8,6),'#bd7976',[-.09-i*.025,.86-i*.045,.015],null,[1,1.2,1]);
       const points=[[.08,-.18,0],[-.08,.02,0],[-.14,.25,0],[-.08,.50,0],[.08,.72,0]].map(p=>new THREE.Vector3(...p)),curve=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),28,.025,8,false);w.add(curve,'#a3744f');curve.dispose();
       w.add(g.cylinder(.007,.007,.90,6),'#f6e5b9',[.08,.27,0]);w.add(g.capsule(.036,.13,3,10),'#d6b574',[-.13,.25,0]);for(const y of [-.14,.67])w.add(g.torus(.029,.008,6,12),'#e7d093',[.05,y,0],[Math.PI/2,0,0]);D.a.tip=[.08,.72,0];D.a.wbase=[.08,-.18,0];
     }},
@@ -307,6 +313,7 @@ const DESIGN = {
         h.add(g.capsule(.012,.095,3,8),'#c49e9f',onHead(az,.05,.025),[0,.52,az]);
         h.add(g.capsule(.008,.032,3,8),'#63505b',onHead(az+.05,.12,.034),[0,0,.6]);
       }
+      D.underHat=h.build();
       h.add(g.cone(.125,.22,5),'#45404e',[-.17,.607,0],[0,0,-.44],[1.2,1,.9]);
       earsOf(D,'up','#403846','#ae8395');
       tailOf(D,'fluff','#3b3341','#746070');
@@ -409,6 +416,7 @@ const DESIGN = {
       b.add(geo.capsule(0.03,0.2,2,6), '#34426e', [0.16,0.16,0], [0.0,0,0]);
       for(const [az,el] of [[1.3,-0.05],[-1.3,-0.05],[0.95,-0.5],[-0.95,-0.5]])
         h.addM(geo.sphere(0.13,10,7), '#dd9850', headM(az, el, -0.06, null, [1,1,0.55]));             // fluffy cheek mane
+      D.underHat=h.build();
       h.add(geo.sphere(0.37,22,12), '#cfd6e2', [0, L.headC+0.13, 0], null, [1.0,0.6,1.06]);        // silver helmet
       h.add(geo.torus(0.345, 0.026, 6, 24), '#9aa6b8', [0, L.headC+0.1, 0], [HP,0,0], [1,1.08,1]);
       for(const [az,y,r] of [[0.0,0.3,0.05],[1.2,0.27,0.045],[-1.2,0.27,0.045],[Math.PI,0.3,0.05]])
@@ -462,8 +470,6 @@ const DESIGN = {
       h.add(geo.sphere(0.14,10,7), '#f4e8c4', [-0.02, L.headC+0.39, 0]);                          // topknot
       for(let i=0;i<5;i++){ const a = i/5*TAU; h.add(geo.sphere(0.07, 8, 6), '#fff3d6', [-0.02+Math.cos(a)*0.1, L.headC+0.42, Math.sin(a)*0.1]); }
       h.add(geo.torus(0.09, 0.022, 6, 12), '#8c2a24', [-0.02, L.headC+0.3, 0], [HP,0,0]);
-      h.addM(geo.sphere(0.068,10,7), '#1a1a22', headM(D.a.eyeAz, D.a.eyeEl, 0.0, null, [1,0.9,0.3]));  // eyepatch
-      h.add(geo.torus(L.headR*0.94, 0.014, 5, 30), '#1a1a22', [0, L.headC+0.07, 0], [HP+0.62,0,0], [1.03,1.08,1.0]);
       earsOf(D, 'curly', '#f4e8c4', '#e6d6a6');
       tailOf(D, 'pom', '#f4e8c4', '#e6d6a6');
       const w = part(D,'weapon');
@@ -487,6 +493,7 @@ const DESIGN = {
         h.addM(geo.sphere(0.1,10,7), '#d89a3e', headM(az, el, -0.05, null, [1,1,0.55]));                              // mane
       for(const s of [-1,1]) h.add(geo.sphere(0.075, 8, 6), '#d89a3e', onHead(s*1.25, 0.62, 0.0), [s*-0.6,0,0.3], [0.9,0.6,1.1]);
       // ten-gallon hat
+      D.underHat=h.build();
       const y = L.headC+0.25;
       h.add(geo.sphere(0.36,24,8), '#5c3c1e', [0, y, 0], [0,0,-0.1], [1,0.07,0.95]);
       h.add(geo.sphere(0.2,18,12), '#6e4a26', [-0.01, y+0.1, 0], [0,0,-0.1], [1,0.9,0.95]);
@@ -508,9 +515,11 @@ const PARTS = ['body','head','face','armL','armR','legL','legR','tail','earL','e
 function getModel(id){
   if(MODEL[id]) return MODEL[id];
   const T = DESIGN[id], D = { a:{}, T };
-  buildCommon(D, T); T.build(D); buildEyes(D, T);
-  const geos = {};
+  buildCommon(D, T);
+  const geos = {underHood:D.head.build()};
+  T.build(D); buildEyes(D, T);
   for(const k of PARTS){ if(D[k] && !D[k].empty){ geos[k] = D[k].build(); } }
+  geos.underHat = D.underHat || (id==='shima' ? geos.head : geos.underHood);
   geos.eyes = D.eyesGeo; geos.eyesX = D.xGeo; geos.eyesSq = D.sqGeo; geos.eyesHappy = D.happyGeo; geos.mouth = D.mouthGeo;
   for(const k in geos) geos[k].userData.shared = true;     // cached per hero, shared by every rig of that hero
   return (MODEL[id] = { geos, a:D.a, T });
@@ -610,7 +619,7 @@ function build(id, opts){
 
   const rig = {
     root, heroId:id, style:hero.weapon, earType:a.earType||null, height:1.25*scale + (T.halo?0.08:0), radius:0.42*scale, scale,
-    tip, base, mat,
+    tip, base, mat, underHat:gs.underHat, underHood:gs.underHood,
     n:{ mir, yaw, act, sq, hips, body, head, neck, legL, legR, armL, armR, handR, wpn, gem, eyeP, eyes, eyesX, eyesSq, eyesHappy,
         mouth, glasses, earL, earR, tail, cape, halo, stars },
     mouthC,
@@ -619,6 +628,7 @@ function build(id, opts){
     update(ent, dt){ updateRig(rig, ent, dt==null ? G.cfg.TICK : dt); },
     setAlpha(v){ setAlpha(rig, v); },
     dispose(){
+      rig.outfit?.clear();
       if(root.parent) root.parent.remove(root);
       mat.dispose();                                   // the only thing this rig created for itself (geometry is cached per hero)
       rig.disposed = true;
@@ -651,6 +661,7 @@ function setAlpha(rig, v){
   rig.hideShared = v < 0.45;
   for(const o of rig.outlines) o.visible = !fade && G.quality.tier < 2;
   for(const o of rig.sharedMeshes) o.visible = !rig.hideShared;
+  rig.outfit?.pose();
 }
 
 // ---------------------------------------------------------------- poses
@@ -1157,6 +1168,7 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
   ud.uFlash.value = (e.flashT||0) > 0 ? 0.85 : 0;
   const g = glow > 0 ? glow : 0;
   ud.uTint.value.setRGB(1 + 0.32*g, 1 + 0.26*g, 1 + 0.1*g);
+  rig.outfit?.pose();
 }
 
 // select-screen idle: each hero shows their personality (looping, frames T / free-running t)
@@ -1210,7 +1222,7 @@ function portrait(id, opts){
   const hero = BYID[id]; if(!hero) return null;
   const size = Math.max(32, Math.min(1024, opts.size|0 || 256)), expr = opts.expr || 'normal';
   const key = hero.id+'|'+size+'|'+expr+'|'+(opts.bg||'');
-  if(pCache[key]) return pCache[key];
+  if(!opts.wardrobe && pCache[key]) return pCache[key];
   const R = G.renderer; if(!R) return null;
   let url = null, rig = null;
   const prevRT = R.getRenderTarget(), prevA = R.getClearAlpha(), prevAuto = R.autoClear; R.getClearColor(_cc);
@@ -1239,6 +1251,7 @@ function portrait(id, opts){
       if(n.glasses){ n.glasses.position.set(-0.01,0.15,0); n.glasses.rotation.set(0,0,0.25); } }
     else if(expr==='hurt'){ n.eyes.visible = false; n.eyesSq.visible = true; n.mouth.visible = true; }
     else if(expr==='shout'){ n.mouth.visible = true; n.mouth.scale.set(1,1.1,1.1); }
+    if(opts.wardrobe) G.wardrobeVisual.dressPreview(rig, opts.wardrobe);
     pScene.add(rig.root);
     rig.root.updateMatrixWorld(true);
     // aim at the face from a 3/4 front view
@@ -1249,6 +1262,7 @@ function portrait(id, opts){
     _hv.y += 0.07*sc;
     pCam.position.copy(_hv).addScaledVector(_hf, dist);
     pCam.lookAt(_hv);
+    if(opts.wardrobe) G.wardrobeVisual.framePreview(rig, pCam);
     R.setRenderTarget(pRT);
     if(opts.bg){ R.setClearColor(opts.bg, 1); } else R.setClearColor(0x000000, 0);
     R.autoClear = true;
@@ -1264,7 +1278,7 @@ function portrait(id, opts){
     const cx = c.getContext('2d'); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
     cx.drawImage(big, 0, 0, size, size);
     url = c.toDataURL('image/png');
-    pCache[key] = url;
+    if(!opts.wardrobe) pCache[key] = url;
   } catch(err){ G.logError && G.logError('heroes.portrait '+id, err); }
   finally {
     R.setRenderTarget(prevRT); R.setClearColor(_cc, prevA); R.autoClear = prevAuto;

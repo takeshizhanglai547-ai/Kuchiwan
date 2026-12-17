@@ -1,7 +1,37 @@
 // Local, versioned shop/companion profile. Never modifies the original save key.
 (function(){'use strict';const G=window.G,KEY='inu25d_camp_v1',MAX=999999,ids=['inu','shima','nuko','guard8','watch','wanden','mack','kuro','genghis'];let state=null,runId='',nonce=0,busy=false,error='',unsupported=false;
 const copy=x=>JSON.parse(JSON.stringify(x)),integer=x=>Number.isFinite(x)?Math.max(0,Math.min(MAX,Math.floor(x))):0;
+// Everyone can wear an unlocked piece, but each hero and player seat keeps a
+// separate outfit. Only IDs are saved. Prices and defense come from this shop.
+const armorSlots=['head','chest','legs','cape'],slots=[...armorSlots,'costume'],stock=new Map();
+function garment(series,slot,color,trim,name,cost,defense=0){
+ const id=series+'_'+slot;
+ stock.set(id,Object.freeze({id,series,slot,color,trim,name,cost,defense}));
+}
+for(const [series,color,trim,items] of [
+ ['sprout','#71b687','#af7145',[['若葉の羽根ぼうし',55,2],['木の実の革よろい',75,3],['森歩きのすね当て',50,2],['そよ風のマント',45,1]]],
+ ['sakura','#e987a6','#943f60',[['花びらのかぶと',120,3],['桜武者の胴丸',165,5],['花結びのはかま',115,3],['花吹雪の羽織',90,2]]],
+ ['moon','#43589d','#cde5fa',[['三日月のかぶと',220,4],['月光の胸当て',285,7],['星くずの脚甲',230,5],['夜空のマント',185,3]]],
+ ['sun','#ce4650','#ffd36a',[['太陽の王冠',360,6],['日輪の王鎧',480,10],['王家の黄金脚甲',385,7],['あかつきの外套',320,5]]]
+])items.forEach((args,i)=>garment(series,armorSlots[i],color,trim,...args));
+garment('rabbit','costume','#ffcad9','#f18aa8','もちもちうさぎ',120);
+garment('bear','costume','#ad7652','#ffd9a0','はちみつぐま',150);
+garment('frog','costume','#88c96c','#fff0aa','雨ふりかえる',180);
+garment('fox','costume','#e68038','#fff1d5','こんこんきつね',210);
+function cleanWardrobe(saved){
+ const owned=[...stock.keys()].filter(id=>Array.isArray(saved?.owned)&&saved.owned.includes(id)),worn={};
+ for(const hero of ids)for(const seat of [0,1]){
+  const key=seat+':'+hero,entry=saved?.worn?.[key];
+  if(!entry)continue;
+  for(const slot of slots){
+   const id=entry[slot];
+   if(owned.includes(id)&&stock.get(id)?.slot===slot)(worn[key]??={})[slot]=id;
+  }
+ }
+ return {owned,worn};
+}
 function clean(s){const out={v:1,coins:integer(s?.coins),weapons:{},equipped:{},tools:Object.fromEntries(['potion','fullPotion','energy','manju'].map(id=>[id,Math.min(9,integer(s?.tools?.[id]))])),companions:s?.companions||{owned:[],party:[]},receipt:{run:typeof s?.receipt?.run==='string'?s.receipt.run.slice(0,100):'',credited:integer(s?.receipt?.credited)},drawSeq:integer(s?.drawSeq),lastDraw:s?.lastDraw||null};
+ out.wardrobe=cleanWardrobe(s?.wardrobe);
  for(const h of ids){out.weapons[h]=Array.isArray(s?.weapons?.[h])?[...new Set(s.weapons[h].filter(x=>typeof x==='string'&&x.length<70&&/^[a-zA-Z0-9_]+$/.test(x)&&!['__proto__','constructor','prototype'].includes(x)))].slice(0,128):[];for(const slot of [0,1]){const k=slot+':'+h,v=s?.equipped?.[k]??(slot===0?s?.equipped?.[h]:null);if(typeof v==='string'&&v.length<70&&/^[a-zA-Z0-9_]+$/.test(v)&&!['__proto__','constructor','prototype'].includes(v))out.equipped[k]=v;}}
  if(G.companions?.normalize)out.companions=G.companions.normalize(out.companions);const d=s?.lastDraw;out.lastDraw=d&&ids.includes(d.hero)?{hero:d.hero,duplicate:!!d.duplicate,refund:Math.min(90,integer(d.refund)),seq:integer(d.seq)}:null;return out;}
 function load(){if(state)return state;try{const raw=JSON.parse(localStorage.getItem(KEY)||'null');unsupported=Number(raw?.v)>1;state=clean(raw);}catch(_){state=clean(null);}return state;}
@@ -19,9 +49,49 @@ function useTool(p,id){if(busy||!toolUseAllowed(p)||p.dead)return {ok:false,reas
 const api=G.camp={key:KEY,players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
  beginRun(){runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)+'-'+(++nonce);},
  creditAtClear(){if(!G.scenes.play?.cleared)return false;if(!runId)this.beginRun();const s=load(),earned=integer(G.game?.coins),credited=s.receipt.run===runId?s.receipt.credited:0,delta=Math.max(0,earned-credited);if(!delta)return true;const next=copy(s);next.coins=integer(next.coins+delta);next.receipt={run:runId,credited:earned};return store(next);},
- apply(p){const s=load(),id=s.equipped[(p.coopSlot===1?1:0)+':'+p.type];if(id&&(s.weapons[p.type]||[]).includes(id)){const row=catalog(p).find(r=>r.id===id);if(row)G.published.native(p).equipStock(id,true);}G.equipmentVisual?.sync(p);},
+ apply(p){const s=load(),id=s.equipped[(p.coopSlot===1?1:0)+':'+p.type];if(id&&(s.weapons[p.type]||[]).includes(id)){const row=catalog(p).find(r=>r.id===id);if(row)G.published.native(p).equipStock(id,true);}G.equipmentVisual?.sync(p);G.wardrobeVisual?.sync(p);},
  draw(){if(busy||!G.scenes.play?.cleared||!G.companions?.roll)return {ok:false,reason:'今はガチャを使えません'};const s=load();if(s.coins<90)return {ok:false,reason:'90コインが必要です'};busy=true;try{const draw=G.companions.roll(copy(s.companions),Math.random()),next=copy(s);next.coins=integer(s.coins-90+(draw.refund||0));next.companions=draw.next;next.drawSeq=integer(next.drawSeq+1);next.lastDraw={hero:draw.hero,duplicate:!!draw.duplicate,refund:draw.refund||0,seq:next.drawSeq};if(!store(next))return {ok:false,reason:error};return {ok:true,...next.lastDraw,wallet:next.coins};}finally{busy=false;}},
  party(hero,slot=0){if(!G.scenes.play?.cleared||!G.companions)return {ok:false,reason:'編成はクリア後のお店でできます'};if(!Number.isInteger(slot)||slot<0||slot>=players().length)return {ok:false,reason:'同行先を確認してください'};const next=copy(load()),result=G.companions.equip(next.companions,hero,slot);if(result?.ok===false)return result;next.companions=result?.next||result;return store(clean(next))?{ok:true}:{ok:false,reason:error};},
  unparty(hero){if(!G.scenes.play?.cleared||!G.companions)return {ok:false,reason:'編成はクリア後のお店でできます'};const next=copy(load()),result=G.companions.unequip(next.companions,hero);next.companions=result?.next||result;return store(clean(next))?{ok:true}:{ok:false,reason:error};}
+};
+function wardrobeKey(p){
+ const seat=p.coopSlot??(G.coop?.enabled&&G.coop.players[1]===p?1:0);
+ return (seat===1?1:0)+':'+p.type;
+}
+function equipped(p){
+ const worn=p&&!p.companion?load().wardrobe.worn[wardrobeKey(p)]:null;
+ return Object.fromEntries(slots.map(slot=>[slot,stock.get(worn?.[slot])||null]));
+}
+function defense(p){
+ if(!p||p.companion)return 0;
+ const worn=load().wardrobe.worn[wardrobeKey(p)];
+ return worn?armorSlots.reduce((sum,slot)=>sum+(stock.get(worn[slot])?.defense||0),0):0;
+}
+function dress(p,id,action){
+ if(busy||!permitted(p)||!ids.includes(p?.type))return {ok:false,reason:'ステージクリア後に着替えられます'};
+ const s=load(),key=wardrobeKey(p),remove=action==='remove',saved=s.wardrobe.worn[key];
+ const item=stock.get(remove&&slots.includes(id)?saved?.[id]:id);
+ if(!item||remove&&item.slot!==id)return {ok:false,reason:'装備を確認してニャ'};
+ const owned=s.wardrobe.owned.includes(item.id);
+ if(!owned&&action!=='buy')return {ok:false,reason:'まだ持っていないニャ'};
+ const cost=owned?0:item.cost;
+ if(s.coins<cost)return {ok:false,reason:'あと '+(cost-s.coins)+' ¢ 必要だニャ'};
+ busy=true;
+ try{
+  const next=copy(s),w=next.wardrobe;
+  next.coins=s.coins-cost;
+  if(!owned)w.owned.push(item.id);
+  const outfit=w.worn[key]??={};
+  if(remove)delete outfit[item.slot];
+  else outfit[item.slot]=item.id;
+  if(!store(next))return {ok:false,reason:error};
+  try{G.wardrobeVisual?.sync(p);}catch(err){G.logError?.('wardrobe visual refresh',err);}
+  return {ok:true,cost,wallet:next.coins,defense:defense(p)};
+ }finally{busy=false;}
+}
+G.wardrobe={
+ catalog(p){const items=equipped(p),owned=load().wardrobe.owned;
+  return [...stock.values()].map(item=>({...item,owned:owned.includes(item.id),equipped:items[item.slot]===item}));},
+ equipped,defense,purchase:(p,id)=>dress(p,id,'buy'),equip:(p,id)=>dress(p,id,'equip'),unequip:(p,slot)=>dress(p,slot,'remove')
 };
 })();

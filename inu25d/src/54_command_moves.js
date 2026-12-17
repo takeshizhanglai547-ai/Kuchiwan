@@ -47,6 +47,15 @@ if(G.publishedFactory){
     if(r.level>oldLevel)G.bus.emit('levelUp',{ent:p,level:r.level,hpUp:p.maxHp-(p._lastMaxHp||p.maxHp)});
     p._lastMaxHp=p.maxHp;
   }
+  // The native fighter reads defMul only on accepted damage, after guard and
+  // reflection. Restore it before syncHero snapshots the next stage's stats.
+  function withArmor(p,r,resolveHit){
+    const percent=G.wardrobe?.defense(p)||0;
+    if(!percent)return resolveHit();
+    const base=r.defMul;
+    r.defMul=(base||1)*(100-percent)/100;
+    try{return resolveHit();}finally{r.defMul=base;}
+  }
   function sourceEnemy(p,ctx,t){let e=ctx.foes.get(t);if(G.coop?.enabled&&e&&t._publishedOwner!==p)e.controlled=false;
     if(!e){const proto=t.publishedType||({cerbe:'cerberus',slime:'slimeboss',emperor:'boss'}[t.type]||t.type);
       e=ctx.ref.enemy(proto,pixel(t.x*S),0,{key:t.id,def:{boss:!!t.def?.boss,w:t.radius*2*S,h:t.height*S,score:p.companion?0:(t.def?.xp||0)*10,
@@ -229,8 +238,8 @@ if(G.publishedFactory){
       if(G.story?.blocked)return false;
       const e=info.src?sourceEnemy(p,ctx,info.src):null;
       if(info.projectile){const q=info.projectile;const pr={x:q.x*S,y:ctx.lane+(q.z-p.z)*S,zz:(q.y-(ctx.floor||0))*S,r:q.r*S,vx:q.vx*S,vy:q.vz*S,vzz:q.vy*S,dmg:amount*(G.game?.diff?.foeDmg||1)/2,color:'#bfe9ff',owner:'enemy'};
-        const res=ctx.ref.incomingProjectile(pr);if(res==='reflect'){q.owner=p;q.team=0;q.vx=pr.vx/S;q.vz=pr.vy/S;q.vy=pr.vzz/S;q.dmg=pr.dmg;syncHero(p,ctx);return false;}}
-      else ctx.ref.receive(e,amount*(G.game?.diff?.foeDmg||1),{direct:!e,knock:info.power>=3,dir:info.dir,unblock:info.unblockable,zmax:100000});
+        const res=withArmor(p,r,()=>ctx.ref.incomingProjectile(pr));if(res==='reflect'){q.owner=p;q.team=0;q.vx=pr.vx/S;q.vz=pr.vy/S;q.vy=pr.vzz/S;q.dmg=pr.dmg;syncHero(p,ctx);return false;}}
+      else withArmor(p,r,()=>ctx.ref.receive(e,amount*(G.game?.diff?.foeDmg||1),{direct:!e,knock:info.power>=3,dir:info.dir,unblock:info.unblockable,zmax:100000}));
       const dmg=before-r.hp;if(dmg>0)G.kosodoro?.acceptedHit(p,dmg,{...info,src:info.src||info.projectile?.owner});syncHero(p,ctx);ctx.trace.hurt.push({tick:ctx.ref.clock,damage:dmg});G.hitStop=Math.max(G.hitStop,ctx.ref.freeze);
       if(r.state==='jdodge')G.bus.emit('dodge',{ent:p,just:true});
       if(dmg>0){G.ailments?.hit(p,info.status,info.src);G.input.clearEdges(true);ctx.ref.clearEdges();G.commandInputs?.reset(ctx);G.bus.emit('hurt',{ent:p,dmg});if(p.dead)G.bus.emit('heroKO',{ent:p});}

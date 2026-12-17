@@ -55,6 +55,7 @@ const farewells=[
  '身代わりの殻から出してくれて、ありがとうワン！ スネイルの最後の糸は、白い円環へ！',
  '兄さん…ぼくだよ、シッヌだよ。声が届いたワン。今度こそ、一緒に帰ろう。'
 ];
+for(const s of G.stages)if(s.tale)farewells.push(s.tale.farewell);
 if(farewells.length!==G.stages.length)throw Error('Missing destination farewell');
 farewells.forEach((line,index)=>{const row=G.chapterDialogues?.at(index);if(row)row.defeat=line;});
 G.bus.on('foeSpawn',({ent})=>{if(ent.def?.boss)ent._defeatStage=G.stage?.index>=0?G.stage.index:G.game?.stageIndex;});

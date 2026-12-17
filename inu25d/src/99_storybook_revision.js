@@ -13,6 +13,12 @@ const atlases=[
  ['bitter',37,[0,182,349,510,665,830,1001,1155,1334,1536],'@@STORY_ASSET:events-bitter-v3.webp@@'],
  ['snail',46,[0,306,613,920,1227,1536],'@@STORY_ASSET:events-snail-v3.webp@@']
 ];
+if(G.tales){
+ const start=G.stages.findIndex(s=>s.lap===9);
+ atlases.push(['tales',start,[0,307,614,921,1228,1536],'@@STORY_ASSET:events-tales-v3.webp@@']);
+ G.mapArt[9]='@@STORY_ASSET:tales-map.webp@@';
+ G.mapPins[9]=[[15,68],[32,32],[49,69],[70,32],[86,69]];
+}
 const frames=[];for(const [chapter,start,bounds,src]of atlases)for(let i=0;i<bounds.length-1;i++)for(const clear of [false,true]){
  const rect=[(clear?512:0)+4,bounds[i]+4,504,bounds[i+1]-bounds[i]-8];
  frames.push({stage:start+i,clear,chapter,src,rect,ratio:rect[2]/rect[3],id:'story-v3-'+(start+i)+'-'+(clear?'clear':'start')});
@@ -37,6 +43,7 @@ const voices={
 };
 for(const hero of ids)for(let i=0;i<G.stages.length;i++){
  const voice=voices[hero],h=G.story.heroes[hero],s=G.stages[i],word=G.proverbs.at(i);
+ if(s.tale&&hero==='inu'){[h.start[i],h.clear[i]]=s.tale.lines;continue;}
  h.start[i]=voice.start[i%3](s.name);h.clear[i]=voice.clear[i%2](word.term);
 }
 const reunions={

@@ -54,6 +54,7 @@ const rows=[
  ['他人のふんどしで相撲を取る','たにんのふんどしですもうをとる','他人の力やものを使い、自分の利益を得ること。','部下の力で勝つのが「他人のふんどしで相撲を取る」だワン。ふふ、手は汚さぬ！'],
  ['心が通う','こころがかよう','お互いの気持ちがよく分かり合うこと。','「心が通う」なら……ぼくを止めてみて、兄さん。まだ、声は聞こえるワン。']
 ];
+for(const s of G.stages)if(s.tale)rows.push(s.tale.lesson);
 const lessons=rows.map(([term,reading,meaning,quote],stage)=>({term,reading,meaning,quote,stage,boss:G.stages[stage]?.boss?.type}));
 for(const lesson of lessons){const row=G.chapterDialogues.at(lesson.stage);if(row)row.boss=lesson.quote;}
 G.proverbs={lessons,at:stage=>lessons[stage]||null};

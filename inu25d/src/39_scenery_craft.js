@@ -13,6 +13,7 @@ function geometry(){if(cache.ready)return cache;cache.ready=true;
  return cache;}
 function family(d){return d.journeyStyle||({airship:'island',sengoku:'war',onibattle:'war',forest:'wood',cave:'crystal',snow:'snow',castle:'castle'}[d.theme.scenery]||'town');}
 function build(c,p,kit){const q=geometry(),fam=family(c.def),id=c.th.journey||c.th.scenery,R=c.R,accent=c.th.journeyAccent||({town:'#cb8c9d',dusk:'#b98bba',castle:'#a78ac2'}[id]||'#a6c5b2');
+ if(fam==='tales')return G.talesScenery(c,p,kit,q);
  const palettes={town:['#f1dfc4','#b97586','#88738a','#a0bd99'],wood:['#cabaa4','#667c86','#9ca2c1','#879c8f'],crystal:['#b1b3ce','#6a668b','#b1d5dc','#82849c'],snow:['#d6e1e9','#879bb0','#eaf3ee','#99b3cb'],castle:['#b9a6c5','#797099','#e4c799','#8f7b9a'],bug:['#d7c6a2','#a991a2','#f3d7bd','#93af85'],space:['#b5c6df','#596f93','#a1e2ec','#8a8ab8'],sea:['#d1e8e1','#75a8b2','#e5d5b3','#91c5b6'],war:['#e4d3b9','#687b8e','#b77a78','#b2b292'],mecha:['#8b9daa','#4b606e','#e7b47f','#7a879c'],island:['#f0ddc3','#7cabb1','#dba7a9','#8cbca4'],snail:['#d8c7d0','#9584a6','#f0d5b4','#a8bdac']};const pal=(palettes[fam]||palettes.town).map((v,i)=>'#'+new T.Color(v).lerp(new T.Color(i===2?accent:c.th.sky.mid),i===2?.18:.07).getHexString());
  function add(g,col,x,y,z,s,r,layer='S'){c.at(x);c[layer](g,col,[x,y,z],r||null,s);}
  function box(col,x,y,z,w,h,d,r){add(p.rbox2,col,x,y,z,[w,h,d],r);}
