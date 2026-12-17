@@ -443,7 +443,7 @@ G.bus.on('ko', (d)=>{ const e = d.ent; if(e && e.def && G.player){ game.addXp(Ma
 G.bus.on('bossIntro', (d)=>{
   const boss = d && d.boss;
   if(G.ui && G.ui.bossBar && boss) try { G.ui.bossBar(boss); } catch(_){}
-  banner(d.name || 'ボス', d.title || '', 140);
+  if(!d.boss?.def?.taleShape)banner(d.name || 'ボス', d.title || '', 140);
   bgm(d.bgm || G.audio?.bossTrack?.(game.stageIndex,boss?.type,boss?.form) || (boss && boss.type==='emperor' ? 'final' : 'boss'));
   if(boss){ G.cam.focus(boss.x, 1.4 + (boss.height||2)*0.3, boss.z, 70, 3); G.cam.zoom = boss.height>2.5 ? -2 : -1; }
 });

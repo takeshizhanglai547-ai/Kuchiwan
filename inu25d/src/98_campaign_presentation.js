@@ -14,7 +14,8 @@ function entrance(b){
  const index=G.game?.stageIndex,row=G.chapterDialogues?.at(index),script=row?{...row,reply:G.story?.heroes[G.game?.heroId]?.start[index]||row.reply}:row;
  b._arrival={age:0,scale:b.rig.root.scale.clone(),y:b.y,gravity:b.gravScale,intangible:b.intangible,inv:b.inv,script};
  b.intangible=true;b.inv=180;b.gravScale=0;b.vx=b.vz=b.vy=0;b.entered=true;G.setState(b,'bossArrival');G.setAnim(b,'roar',90);arrivals.add(b);
- if(G.ui?.banner)G.ui.banner(b.def.entranceTitle||b.def.name,b.def.title||'運命の強敵、登場！',110);
+ // The illustrated arrival card already names the storyteller. Give the proverb its own turn.
+ if(!b.def.taleShape&&G.ui?.banner)G.ui.banner(b.def.entranceTitle||b.def.name,b.def.title||'運命の強敵、登場！',110);
  if(document.body){removeCard();card=document.createElement('aside');card.className='inu-boss-arrival';card.setAttribute('aria-label',b.def.name+'の登場');
   const name=document.createElement('strong');name.textContent=b.def.name;card.append(name);
   const text=document.createElement('p');text.textContent=script?.boss||b.def.introLine||'ここから先は、通さないワン！';card.append(text);
@@ -28,8 +29,8 @@ const foeTick=G.foes.tick;G.foes.tick=function(b){const a=b._arrival;
  if(a&&!b.dead){a.age++;b.vx=b.vz=b.vy=0;b.inv=180;b.intangible=true;
   b.rig.root.scale.copy(a.scale).multiplyScalar(.70+.30*Math.min(1,a.age/30));
   b.y=Math.max(0,a.y)+Math.max(0,1-a.age/32)*(b.def.snailShape==='dogbird'?2.2:.45);
-  if(a.age===16)G.foes.h.say(b,a.script?.boss||b.def.introLine||'この場所を、渡しはしない！');
-  if(a.age===48&&G.player)G.fx?.text?.(a.script?.reply||b.def.heroEntranceReply||'その先で待つ仲間を、必ず助ける！',G.player.x,G.player.y+1.6,G.player.z,'say',{life:125});
+  if(a.age===(b.def.taleShape?90:16))G.foes.h.say(b,a.script?.boss||b.def.introLine||'この場所を、渡しはしない！');
+  if(a.age===48&&!b.def.taleShape&&G.player)G.fx?.text?.(a.script?.reply||b.def.heroEntranceReply||'その先で待つ仲間を、必ず助ける！',G.player.x,G.player.y+1.6,G.player.z,'say',{life:125});
   if(a.age===65)G.fx?.burst?.('shock',b.x,.12,b.z,{color:b.def.frenzyColor||'#d5b6e4',scale:2});
   if(a.age>=90){b.rig.root.scale.copy(a.scale);b.y=a.y;b.gravScale=a.gravity;b.intangible=a.intangible;b.inv=a.inv;b.cool=22;G.setState(b,'idle');G.setAnim(b,'idle');delete b._arrival;arrivals.delete(b);removeCard();G.bus.emit('bossEntranceReady',{boss:b});}
   return;

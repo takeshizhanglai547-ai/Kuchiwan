@@ -15,7 +15,7 @@ if(require.main===module){
  for(let i=0;i<56;i++){const p=G.proverbs.at(i);assert(p.term&&p.reading&&p.meaning&&p.quote);assert.equal(G.chapterDialogues.at(i).boss,p.quote);assert(p.quote.includes(p.term));terms.add(p.term);}
  assert.equal(terms.size,56);assert.match(G.proverbs.at(20).meaning,/自分/);assert(!/ためにならない/.test(G.proverbs.at(20).meaning));assert.match(G.proverbs.at(37).meaning,/幸運|よい|良い/);assert.match(G.proverbs.at(37).meaning,/災|困|悪い/);
  // Real arrival controller, attached speech and no story pause during battle.
- let said=[];G.fx.text=(text,x,y,z,style)=>{if(style==='say')said.push(text);};for(const i of [0,9,14,18,21,32,37,45,46,49,50,51,52,53,54,55]){G.game.stageIndex=i;const b=G.foes.spawn(G.stages[i].boss.type,8,0,{entrance:'ready'});b.state='idle';b.entered=true;G.bus.emit('bossIntro',{boss:b});for(let t=0;t<16;t++)G.foes.tick(b);assert(said.includes(G.proverbs.at(i).quote));assert(!G.story.blocked);G.bus.emit('scene',{});G.world.remove(b);}
+ let said=[];G.fx.text=(text,x,y,z,style)=>{if(style==='say')said.push(text);};for(const i of [0,9,14,18,21,32,37,45,46,49,50,51,52,53,54,55]){G.game.stageIndex=i;const b=G.foes.spawn(G.stages[i].boss.type,8,0,{entrance:'ready'});b.state='idle';b.entered=true;G.bus.emit('bossIntro',{boss:b});for(let t=0;t<(i>=51?90:16);t++)G.foes.tick(b);assert(said.includes(G.proverbs.at(i).quote));assert(!G.story.blocked);G.bus.emit('scene',{});G.world.remove(b);}
  console.log('PASS 112 unique crops and actual opening/clear DOM scenes; 504 hero lines per phase; 56 dog-voice proverbs/readings/meanings; live arrivals');
 }
 module.exports={fixture};
