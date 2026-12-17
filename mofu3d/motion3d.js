@@ -1,5 +1,6 @@
 function collide(p){
  for(let o of solids){
+  if(abs(p.x-o.x)>o.r+.34||abs(p.z-o.z)>o.r+.34)continue;
   let dx=p.x-o.x,dz=p.z-o.z,d=hypot(dx,dz),r=o.r+.33;
   if(d<r&&d>.0001){p.x=o.x+r*dx/d;p.z=o.z+r*dz/d}
  }
@@ -14,8 +15,9 @@ function camera(dt){
  const portrait=cam.aspect<1;
  const span=clamp((1.15-cam.aspect)/.68);
  const range=(data.range??1);
- let pitch=clamp(tilt+.135*span,.24+.17*span,1.08);
- let r=(9.05+5.2*span)*[.83,1,1.23][range];
+ camera.explore=mix(camera.explore||0,aim(12)?0:1,1-Math.exp(-dt*3));
+ let pitch=clamp(tilt+.135*span-camera.explore*.19,.24+.17*span,1.08);
+ let r=(10.05+5.2*span)*[.83,1,1.23][range];
  if(portrait)r=Math.max(r,(range===2?8.9:7.3)/(2*cam.aspect*Math.tan(cam.fov*PI/360)));
  let dx=sin(angle),dz=cos(angle);
  camY=mix(camY,p.y-(p.grounded?0:clamp((p.y-floorAt(p.x,p.z))*.69,0,1.3)),1-Math.exp(-10*dt));

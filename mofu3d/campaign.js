@@ -22,12 +22,43 @@ const regions=[
  {name:'星ふる氷の庭',lord:'雪ぎつね ユキネ',hint:'氷の上は滑るよ。柱を盾にして、分身の弾をかわそう。',grass:'#b6ecff',fog:0xb9d3ff,sky:'.59,.72,1.08',color:0x7acaff,rocks:[[-5,-4,1.36],[5,4,1.36]],waves:[[9,4,6,9,2],[7,6,6,2,9,4]],pattern:['burst','blink','cross','fan']},
  {name:'虹のおしろ',lord:'星くも王 モック',hint:'外から迫る光の輪はジャンプ！ 後半は連続攻撃に気をつけて。',grass:'#b6a5eb',fog:0xd1befc,sky:'.75,.61,1.08',color:0xe692ff,rocks:[[-6,0,1],[6,0,1]],waves:[[6,7,8,3,5],[9,8,5,6,7,4],[6,1,4,8,3,5,0]],pattern:['call','cross','dash','ring','seeds','burst','pounce']}
 ];
-const region=regions[stage],center={x:0,z:stage?0:15},radius=stage?10.8:9;
-const poly=(r,n=32)=>Array.from({length:n+1},(_,i)=>[r*Math.sin(i*TAU/n),r*Math.cos(i*TAU/n)]);
-region.paths=[poly(8.5),[[0,14],[0,0],[0,-15]]];
-if(stage===2)region.paths=[[[0,-14],[-7,-7],[-7,5],[0,12],[7,5],[7,-7],[0,-14]],[[-9,4],[9,4]],[[-9,-5],[9,-5]]];
-if(stage===1)region.paths.push([[-9,-6],[-2,-4],[3,2],[9,5]],[[-7,6],[0,-1],[6,-6]]);
-if(stage>=3)region.paths.push(poly(4),[[-11,0],[11,0]]);
+const region=regions[stage];
+const layouts=[
+ [[0,15],[-44,-13],[43,6],[0,-46]],
+ [[0,26],[-39,8],[29,-32],[-21,-46]],
+ [[-9,19],[42,27],[-36,-27],[8,-39]],
+ [[0,30],[46,-5],[-48,4],[0,0]],
+ [[0,32],[-36,-28],[41,-21],[0,0]],
+ [[0,27],[44,15],[-35,-38],[0,0]],
+ [[0,24],[-45,-14],[46,-16],[0,-45]]
+];
+const landmarks=[
+ ['風の丘','花の里','月の塔'],['花見の坂','桜の宿','月見台'],['川の市','潮の港','泉の森'],
+ ['きのこ村','胞子の崖','森の庵'],['蜜の宿','火吹き峠','琥珀の塔'],['雪の村','氷の庭','星見台'],['虹の宿','雲の森','光の塔']
+];
+const camps=layouts[stage].map(([x,z],i)=>({x,z,i,name:landmarks[stage][i]||'王の門'}));
+const [startCamp,west,east,keep]=camps;
+const pt=o=>[o.x,o.z];
+const routes=[[pt(startCamp),[startCamp.x,55],[-23,48],[-49,28],pt(west)],
+ [pt(startCamp),[0,0],pt(keep)],[pt(west),[-17,3],pt(startCamp),[21,9],pt(east)],
+ [pt(west),[-42,-37],pt(keep),[35,-43],pt(east)],
+ [pt(east),[50,28],[28,47],[startCamp.x,55]],[[0,0],pt(east)],[[0,0],pt(west)]];
+if(stage===2)routes.push([[-45,4],[49,4]],[[-43,-5],[35,-5]]);
+const coast=(x,z)=>Math.hypot(x,z)+4*Math.sin(x*.14+stage)+3*Math.cos(z*.16-stage)+2*Math.sin((x+z)*.22);
+// Blend the regional landforms into the approaches to the forts.
+function relief(x,z){
+ const h=sin(.085*x+stage)*cos(.086*z-stage),ridge=sin(.12*x+.061*z);
+ switch(stage){
+  case 1:return 2.8*(1+h)+1.6*ridge;
+  case 2:return .4+.35*h;
+  case 3:return 1.55*(2+Math.tanh(4*h)+Math.tanh(4*ridge));
+  case 4:return 5.8*Math.exp(-((x+17)**2+(z+16)**2)/342)+2*(1+ridge);
+  case 5:return 1.9*(1+Math.tanh(3*ridge))+.9*(1+h);
+  case 6:return 4.5*clamp((-z+12)/43)+1.1*h;
+  default:return 2.2*(1+h)
+ }
+}
+const checkpoint=()=>data.trails?.[stage]||0;
 function fieldHeight(x,z){
  let y=1.14+.16*sin(x*.43)*cos(z*.4);
  if(stage===2)return mix(-.4,1.22,clamp((riverDist(x,z)-1.75)/2.08));
@@ -44,10 +75,7 @@ function paintField(c){
    for(let j=0;j<7;j++)patch(s*(4.9+j*.71),.24*cos(j*1.88),.29,.29,'#ffe5d7')
   }
  }
- for(let i=0;i<230;i++){
-  const a=i*.18,d=10.86+sin(i)*.2;patch(sin(a)*d,cos(a)*d,.12,.12,'#fff5c6')
- }
- if(stage===6){
+  if(stage===6){
   for(let j=0;j<4;j++){
    c.beginPath();c.arc(0,0,3.7+j*.146,0,TAU);c.strokeStyle=['#f2959c','#ffea85','#76e5c9','#bca0ea'][j];c.lineWidth=.16;c.stroke()
   }
@@ -62,11 +90,7 @@ function paintField(c){
  }
 }
 function buildField(){
- for(let j=0;j<100;j++){
-  const theta=TAU*j/100,x=cos(theta)*radius,z=center.z+sin(theta)*radius;
-  add('small',j%5===0?gold:0xfffbd5,x,floorAt(x,z)+.08,z,.071,j%5===0?.19:.069,.071)
- }
- if(!stage)return;
+  if(!stage)return;
  if(stage===4||stage===5)for(const i of [-1,1])for(const j of [-1,1]){
   const x=4*i,z=4*j;
   for(let k=0;k<13;k++){
@@ -92,7 +116,7 @@ function buildField(){
   }
  }
  for(let i=0;i<26;i++){
-  let a=TAU*i/26,x=sin(a)*13,z=cos(a)*13;
+  let a=TAU*i/26,x=sin(a)*(17+i%5*8),z=cos(a)*(18+i%7*6);if(road(x,z)<4||camps.some(q=>hypot(x-q.x,z-q.z)<10)||ground(x,z)<.3)continue;
   if(abs(x)<2.8)continue;
   if(stage===1)tree(x,z,1.2,1);
   if(stage===2||stage===6){
@@ -101,6 +125,7 @@ function buildField(){
   }
   if(stage===3||stage===4||stage===5){
    const y=ground(x,z),s=1.2+sin(i*3.71)*.28;
+   solid(x,z,(stage===3?.61:1.85)*s,4.7*s);canopy=[x,z,y+4.7*s,2.9*s];
    if(stage===3){
     add('pole',cream,x,y+1.56*s,z,.61*s,3.21*s,.61*s);
     add('s',i%2?0xff5364:0xffa345,x,y+3.2*s,z,1.98*s,1.44*s,1.98*s);
@@ -109,6 +134,7 @@ function buildField(){
     add('cone',stage===4?0x994651:0x6292d5,x,y+1,z,2.95*s,6.3*s,2.95*s);
     add('cone',stage===4?0xff9851:0xf1fbff,x,y+3.05*s,z,1.16*s,2.4*s,1.16*s)
    }
+   canopy=null
   }
  }
  for(const i of [-1,1])for(const j of [-1,1]){
@@ -121,8 +147,5 @@ function buildField(){
    add('stone',region.color,x,y+2.11,z,.53,.79,.53);canopy=null
   }
  }
- for(let i=0;i<14;i++){
-  const x=sin(i*TAU/14)*11.28,z=cos(i*TAU/14)*11.28;
-  flag(x,floorAt(x,z),z,region.color,1.15)
- }
+
 }

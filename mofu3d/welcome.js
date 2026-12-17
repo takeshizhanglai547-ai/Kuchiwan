@@ -125,7 +125,7 @@ const front=(()=>{
  function title(){
   if(wave>0){location.reload();return}
   display('title');music.set('lobby');
-  $('playBtn').textContent=data.kills||data.cleared?'つづきから あそぶ':'ぼうけんを はじめる';
+  $('playBtn').textContent=data.kills||data.cleared||checkpoint()?'つづきから あそぶ':'ぼうけんを はじめる';
   $('titleHint').textContent='第 '+(stage+1)+' ステージ　'+region.name;
  }
  function select(i){
