@@ -1,6 +1,6 @@
 'use strict';
 let time=0,paused=false,mode='',infoTime=0,angle=0,tilt=.54,started=false,zoom=0,hitStop=0,shake=0,dashHeld=false,dashGrace=0,queued=null,lastDir='',combo=0,comboTime=0,serial=0,comboMax=0,sprint=0,autoFace=0;
-const p={x:0,z:center.z+7,y:floorAt(0,center.z+7),dir:-1.2,vy:0,grounded:true,speed:0,hp:0,counter:0,power:30,mp:100,inv:0,cool:0,chain:0,combo:0,act:null,roll:0,ex:0,ez:0};
+const p={x:startCamp.x,z:startCamp.z+8,y:floorAt(startCamp.x,startCamp.z+8),dir:-1.2,vy:0,grounded:true,speed:0,hp:0,counter:0,power:30,mp:100,inv:0,cool:0,chain:0,combo:0,act:null,roll:0,ex:0,ez:0};
 let hero,camY=p.y,playerShadow=shadow(.78);
 const faces=heroes.map(id=>G.heroes.portrait(id,{size:144}));
 const tiers=['ふつう','上質','レア','伝説'],slots=['牙','お守り','くつ'],prefix=['若葉','月光','流星','夕焼け','白雪','虹色'],extras=['会心率','魔力回復','奥義回収','HP吸収','必殺短縮','追加攻撃'],hues=['#795640','#167458','#4450b9','#ac5200'];
@@ -166,7 +166,7 @@ function hurt(e,amount,style=''){
   if(e.big){
    $('toast').style.opacity=0;infoTime=0;
    won=true;impact.release();music.set('lobby');
-   for(const other of enemies)if(alive(other)){other.dead=true;other.bar.remove();rescues.start(other)}
+   for(const other of enemies)if(alive(other)&&!other.patrol){other.dead=true;other.bar.remove();rescues.start(other)}
    for(const b of bolts.splice(0))scene.remove(b.o);
    for(const a of zones.splice(0))vanishZone(a)
   }
@@ -183,7 +183,7 @@ function damage(n){
  if(!p.hp){down=true;delay=0;p.act=null}
 }
 function slash(r,n,style='heavy',all=true){
- arc();for(let e of enemies)if(alive(e)&&dist(e,p)<r+e.s*.53&&(all||cos(toward(p,e)-p.dir)>.1))hurt(e,n,style)
+ arc();wild.hit(p,r,n,all);for(let e of enemies)if(alive(e)&&dist(e,p)<r+e.s*.53&&(all||cos(toward(p,e)-p.dir)>.1))hurt(e,n,style)
 }
 function shoot(n,count,style,spread=.19,pierce=false){
  for(let i=0;i<count;i++)projectile(p.x,p.z,p.dir+spread*(i-(count-1)*.5),style==='arrow'||style==='electric'?20:15,n,style,false,1.14,pierce)
@@ -321,18 +321,16 @@ function move(dt){
  placeShade(playerShadow,p.x,p.z,y);playerShadow.scale.setScalar(.79-.083*(p.y-y))
 }
 function simulate(dt){
- const enemyDt=impact.step(dt);
+ const enemyDt=impact.step(dt);wild.tick(dt);
  if(!won&&!down){
   move(dt);
+  if(!started)for(const e of enemies)if(alive(e)&&e.root.visible)poseFoe(e,0,0);
   if(started){
    clock+=dt;
    if((comboTime-=dt)<=0)combo=0;
    for(const e of enemies)if(!e.dead)think(e,enemyDt);
    if(!won)hazards(dt,enemyDt);
-   if(!won&&!down&&!enemies.some(alive)){
-    if(!delay){delay=2.47;impact.release()}
-    if((delay-=dt)<=0)beginWave()
-   }
+   if(!won&&!down)wild.check();
   }
  }else{
   delay+=dt;
