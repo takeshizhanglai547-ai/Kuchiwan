@@ -57,7 +57,12 @@ const products={
 function merchandise(row,family){
  const color=/^#[0-9a-f]{3,8}$/i.test(row.col||'')?row.col:'#eab5c7';
  const bottle={potion:'#ed97ad',fullPotion:'#ad9cd6',energy:'#e8b75d'}[row.id];
- const art=bottle?`<path d="M56 26h24v14q21 11 21 27 0 17-17 17H52q-17 0-17-17 0-16 21-27z" fill="#fff6ea"/><path d="M39 64q15-8 30-2 16 6 29 0v7q-3 11-15 11H54q-13 0-15-11z" fill="${bottle}"/><rect x="53" y="20" width="30" height="10" rx="3" fill="#b78d71"/><path d="M57 50q6-5 12 0m-19 5v11" fill="none" stroke="#fff"/>`:products[family==='cane'?'pole':family]||products.sword;
+ const blade={
+  dagger:'<path d="M50 68L76 38L104 29L95 56L66 81Z" fill="#e9fcff"/><path d="M59 75L104 29L95 56L66 81Z" fill="#78aec6"/><path d="M54 73L34 91L26 82L47 64" fill="#82472f"/><path d="M34 52Q53 81 81 83L75 91Q44 87 29 59Z" fill="#ffca61"/><circle cx="54" cy="73" r="6" fill="#58dfcc"/>',
+  rapier:'<path d="M43 71L120 9L52 79Z" fill="#f1ffff"/><path d="M47 75L25 94L20 88L40 67Z" fill="#433249"/><path d="M29 48Q43 80 75 88Q66 99 37 82Q19 65 29 48Z" fill="#edc47b"/><path d="M22 91Q3 64 31 59Q71 42 57 77Q51 91 36 81" stroke="#ffdf88" stroke-width="4" fill="none"/><circle cx="44" cy="72" r="5" fill="#ab74e4"/>',
+  bow:'<path d="M10 31Q74 2 85 32Q122 36 114 96L104 76Q107 48 74 42Q65 16 28 35Z" fill="currentColor"/><path d="M10 31L114 96M31 90L109 15" fill="none" stroke="#ffe7ad"/><path d="M109 15L102 36L89 24Z" fill="#ecffff"/>'
+ };
+ const art=bottle?`<path d="M56 26h24v14q21 11 21 27 0 17-17 17H52q-17 0-17-17 0-16 21-27z" fill="#fff6ea"/><path d="M39 64q15-8 30-2 16 6 29 0v7q-3 11-15 11H54q-13 0-15-11z" fill="${bottle}"/><rect x="53" y="20" width="30" height="10" rx="3" fill="#b78d71"/><path d="M57 50q6-5 12 0m-19 5v11" fill="none" stroke="#fff"/>`:blade[row.id]||blade[family]||products[family==='cane'?'pole':family]||products.sword;
  const tint=bottle||color;
  const variation=String(row.id||'').split('').reduce((sum,c)=>sum+c.charCodeAt(0),0);
  return `<svg viewBox="0 0 140 105" aria-hidden="true"><ellipse cx="70" cy="88" rx="46" ry="9" fill="#8f625a" opacity=".18"/><g style="color:${tint}" stroke="#775564" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" transform="rotate(${variation%9-4} 70 50)">${art}</g><path d="M112 22l3-7 2 7 7 2-7 2-2 7-3-7-6-2z" fill="#fff2c9" opacity=".83"/></svg>`;

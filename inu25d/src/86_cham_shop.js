@@ -40,20 +40,22 @@ function renderRows(){const s=active;if(!s)return;s.list.replaceChildren();s.wal
  s.count.textContent=(HERO[kind]||kind)+'の '+rows.length+' 品 / 装備できる武器 '+all.length+' 品';
  if(!rows.length){element('p',s.list,s.filter==='owned'?'武器庫はまだ空だニャ。専用の武器から選んでね。':'この分類には武器がないニャ。');return;}
  for(const row of rows){const card=element('article',s.list);card.className='cham-item';card.dataset.weaponId=row.id;
-  showMerchandise(card,row,G.equipmentVisual?.family?.(row)||'sword',row.owned?'持っている':'おすすめ');
+  showMerchandise(card,row,G.equipmentVisual?.family?.(row)||'sword',row.owned?'持っている':'');
   card.classList?.toggle?.('is-worn',!!row.equipped);
-  const top=element('div',card);top.className='cham-item-top';element('h3',top,row.name);const price=element('strong',top,row.equipped?'装備中':row.owned?'武器庫・持替え無料':row.cost+' ¢');price.className='cham-price';
+  const top=element('div',card);top.className='cham-item-top';element('h3',top,row.name);const price=element('strong',top,row.equipped?'装備中':row.owned?'持替え無料':row.cost+' ¢');price.className='cham-price';
   const values=G.weaponArts?.stats(row)||row,h=G.handles?.find(row.owner||row.who,row.id);
-  element('p',card,(HERO[row.owner||row.who]||row.owner||row.who||'専用')+'　攻撃 ×'+Number(values.dmg||1).toFixed(2)+'　吹き飛ばし ×'+Number(row.kb||1).toFixed(2));
+  element('p',card,'攻撃 ×'+Number(values.dmg||1).toFixed(2)+'　吹飛 ×'+Number(row.kb||1).toFixed(2));
   if(G.weaponArts)element('div',card,G.weaponArts.label(row)).className='cham-trait';
   if(h){
    const line=element('div',card);line.className='cham-handling';
    for(const [label,value] of [[h.speed?'射程':'リーチ',h.reach?(h.reach/60).toFixed(2)+'m':'画面端'],['前隙',h.start+'F'],['後隙',h.end+'F']]){
     const cell=element('span',line,label);element('b',cell,value);
    }
-   element('small',card,'通常攻撃の初段　60F ＝ 1秒');
+
   }
-  const moves=element('p',card);moves.className='cham-moves';moves.textContent='地上奥義：'+(row.ultName||'キャラ本来の技')+' / 空中奥義：'+(row.airName||'キャラ本来の技');
+  const detail=element('details',card);element('summary',detail,'奥義・使い方');
+  element('small',detail,'性能は通常攻撃の初段。60F ＝ 1秒');
+  const moves=element('p',detail);moves.className='cham-moves';moves.textContent='地上奥義：'+(row.ultName||'キャラ本来の技')+' / 空中奥義：'+(row.airName||'キャラ本来の技');
   const buy=button(card,row.equipped?'装備中':row.owned?'無料で持ち替える':'購入して装備',row.owned?'equip':'buy',()=>transact(row));buy.dataset.weaponId=row.id;buy.dataset.chamEquipped=row.equipped?'1':'0';buy.disabled=!!row.equipped;
  }
 }
@@ -118,7 +120,7 @@ function open(options,inventory=false){
   const cat=button(header,'','cham-greet',()=>message('いらっしゃいニャ！　防具も着ぐるみも試着できるよ。'));cat.className='cham-cat';cat.setAttribute('aria-label','猫の店主チャムに話しかける');
   cat.innerHTML='<svg viewBox="0 0 150 124"><g stroke="#684452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M104 109Q142 112 137 90Q135 81 129 87" fill="none" stroke-width="9"/><path d="M46 111Q40 81 74 76Q109 78 103 111Z" fill="#fff1db"/><path d="M57 92Q76 99 94 91L101 114H49Z" fill="#ffafc8"/><path d="M34 44L32 15Q34 9 42 15L63 27Q75 23 88 28L109 13Q115 10 117 18L116 48Q127 61 118 76Q104 92 74 91Q38 92 27 74Q20 61 34 44Z" fill="#fff0d5"/><path d="M40 35L39 21L53 31M98 31L110 22L110 36" fill="#f5abc2" stroke="none"/><path d="M59 54v4m33-4v4M71 65q5 5 10 0m-5 3q-3 8-9 4m9-4q3 8 9 4" fill="none"/><path d="M34 64l-12-2m13 8l-11 3m92-9l13-2m-13 8l12 3" fill="none" stroke-width="2"/><circle cx="46" cy="69" r="6" fill="#ffbdc8" stroke="none"/><circle cx="105" cy="69" r="6" fill="#ffbdc8" stroke="none"/><circle cx="76" cy="99" r="5" fill="#ffd57a"/></g></svg>';
  }
- if(!inventory)element('div',header,'猫の店主 チャム  ·  王国の小さなお店').className='cham-kicker';
+ if(!inventory)element('div',header,'王 国 御 用 達　✦　道 具 店').className='cham-kicker';
  element('h2',header,inventory?'道具袋 — 一時停止中':'チャムのアイテムショップ');element('p',header,inventory?'所持している道具を使えます。閉じると一時停止画面に戻ります。':'おつかれさまニャ！　コインはみんなで共有、装備は仲間ごとに選べるよ。');
  const tabs=element('div',header);tabs.className='cham-toolbar cham-tabs';const tabButtons={};
  function tab(id,label,hint){
@@ -140,7 +142,7 @@ function open(options,inventory=false){
  players.forEach((p,i)=>{const option=element('option',pick,'P'+(i+1)+' '+(HERO[p.type||p.kind]||p.type||p.kind));option.value=String(i);});
  let flabel=null,filter=null;if(!inventory){flabel=element('label',tools,'表示 ');filter=element('select',flabel);filter.dataset.chamFilter='1';filter.setAttribute('aria-label','武器の分類');for(const [value,label]of [['own','専用の武器'],['all','装備できるすべて'],['owned','武器庫']]){const option=element('option',filter,label);option.value=value;}}
  const coin=element('strong',tools);coin.className='cham-wallet';coin.hidden=inventory;const count=element('p',card);count.className='cham-count';const list=element('div',card);list.className='cham-list';list.setAttribute('aria-label','武器の品ぞろえ');
- const footer=element('footer',card),msg=element('p',footer,inventory?'使う相手と道具を選んでください。操作中も戦闘は一時停止しています。':'武器の奥義も見比べて、仲間に合うものを選んでニャ。');msg.className='cham-message';msg.setAttribute('aria-live','polite');const cancel=button(footer,inventory?'道具袋を閉じる':'結果に戻る','cancel',()=>close(false));let finish=null;if(!inventory){finish=button(footer,'買い物を終えて次へ','finish',()=>close(true));finish.className='cham-finish';}
+ const footer=element('footer',card),msg=element('p',footer,inventory?'使う相手と道具を選んでください。操作中も戦闘は一時停止しています。':'いらっしゃい！ 気になる品を選んでニャ。');msg.className='cham-message';msg.setAttribute('aria-live','polite');const cancel=button(footer,inventory?'道具袋を閉じる':'結果に戻る','cancel',()=>close(false));let finish=null;if(!inventory){finish=button(footer,'買い物を終えて次へ','finish',()=>close(true));finish.className='cham-finish';}
  active={root,card,message:msg,list,count,wallet:coin,players,index:0,filter:'own',tab:inventory?'tools':'weapons',inventory,tabs:tabButtons,playerTools:[plabel],weaponTools:flabel?[flabel]:[],busy:false,priorPaused,scene,focus,onDone:typeof opt.onDone==='function'?opt.onDone:null,done:false};
  pick.onchange=()=>{if(!active||active.busy)return;active.index=Math.max(0,Math.min(players.length-1,Number(pick.value)||0));active.tryOn=null;renderRows();message(active.tab==='tools'?'選んだプレイヤーが道具の使用対象だニャ。':'選んだ仲間の装備を見ているニャ。');};
  if(filter)filter.onchange=()=>{if(!active||active.busy)return;active.filter=['own','all','owned'].includes(filter.value)?filter.value:'own';renderRows();};

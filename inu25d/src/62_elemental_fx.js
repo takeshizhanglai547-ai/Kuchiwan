@@ -15,7 +15,7 @@ const flameGeo=flameGeometry(),helixGeo=helix(),funnelGeo=new T.CylinderGeometry
 const emberGeo=new T.BufferGeometry(),emberPositions=[];for(let i=0;i<28;i++){const a=i*2.39996,r=.12+(i%7)*.08;emberPositions.push(Math.cos(a)*r,(i*.137)%1,Math.sin(a)*r);}emberGeo.setAttribute('position',new T.Float32BufferAttribute(emberPositions,3));
 const lightningGeo=[0,1,2].map(seed=>{const paths=[];const pts=[];for(let i=0;i<=14;i++)pts.push(new T.Vector3(i===0||i===14?0:Math.sin(i*5.7+seed)*.25,7-i*.5,Math.cos(i*3+seed)*.06));paths.push(pts);
  for(const [side,at]of [[-1,4],[1,8]]){const start=pts[at];paths.push([start.clone(),new T.Vector3(side*.55,start.y-.4,.04),new T.Vector3(side*.36,start.y-.85,.08),new T.Vector3(side*.97,start.y-1.5,0)]);}
- return paths.map(p=>[.10,.060,.025].map(radius=>new T.TubeGeometry(new T.CatmullRomCurve3(p, false,'centripetal'),p.length*3,radius,5,false)));});
+ return paths.map(p=>[.088,.044,.021].map(radius=>new T.TubeGeometry(new T.CatmullRomCurve3(p, false,'centripetal'),p.length*3,radius,5,false)));});
 function basic(color,alpha=1){return new T.MeshBasicMaterial({color,transparent:alpha<1,opacity:alpha,depthWrite:false,side:T.DoubleSide});}
 const noiseShader=`float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),f.x),f.y);}float fbm(vec2 p){return noise(p)*.57+noise(p*2.03+7.1)*.28+noise(p*4.07-3.4)*.15;}`;
 function fireMaterial(color,core){return new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,uniforms:{time:{value:0},alpha:{value:.96},tint:{value:new T.Color(color)},core:{value:core?1:0}},
@@ -31,6 +31,7 @@ function create(kind,x,y,z,options={}){const root=new T.Group();root.name='eleme
  else if(kind==='tornado'){const teal=material(basic('#399b9c',.28)),white=material(basic('#e5fff5',.90)),mint=material(basic('#75d8cd',.78));add(funnelGeo,teal);for(let i=0;i<3;i++){const ribbon=add(helixGeo,i%2?white:mint);ribbon.rotation.y=i*PI*2/3;}
   for(let i=0;i<8;i++){const leaf=add(chipGeo,i%2?mint:white);leaf.userData.debris=i;}root.scale.set(options.radius||1.3,options.height||4.3,options.radius||1.3);}
  else if(kind==='lightning'){const blue=material(basic(options.color||'#649bff',.90)),white=material(basic('#fffef4')),ink=material(basic('#4d5e9c',.50));const variant=lightningGeo[Math.abs(Math.round(x*3))%3];
+  ink.blending=T.AdditiveBlending;blue.blending=T.AdditiveBlending;
   white.transparent=true;for(const layers of variant){add(layers[0],ink);add(layers[1],blue).renderOrder=19;add(layers[2],white).renderOrder=21;}const ground=add(discGeo,blue);ground.rotation.x=-PI/2;ground.name='lightning-ground-impact';ground.position.y=.08;e.ground=ground;}
  else if(kind==='beam'){const glow=material(beamMaterial(options.color||'#75dbff',0)),rim=material(beamMaterial(options.color||'#75dbff',1)),core=material(beamMaterial('#fffef2',2));for(const [m,r]of [[glow,1],[rim,.66],[core,.30]]){const beam=add(rayGeo,m);beam.scale.set(1,r,r);}root.scale.set(options.length||8,options.radius||.32,options.radius||.32);root.rotation.y=options.dir<0?PI:0;}
  G.bus.emit('elementStart',{effect:e});return e;
@@ -41,12 +42,12 @@ function emit(kind,x,y,z,options={}){const cell=kind+':'+Math.round(x*4)+':'+Mat
 function firePillar(x,y,z,o){return emit('fire',x,y+(y<.1?(G.terrain?.heightAt(x,z)||0):0),z,{height:4.2,radius:1.15,life:34,...o});}
 function lightning(x,y,z,o){const base=y+(G.terrain?.heightAt(x,z)||0);return emit('lightning',x,base,z,{life:19,y:base,...o});}
 function animate(e,ticks){e.age+=ticks;if(e.age<e.life)G.bus.emit('elementPulse',{effect:e});const k=e.age/e.life,fade=G.U.clamp((1-k)*4,0,1),rise=G.U.clamp(e.age/4,0,1);
- if(e.kind==='fire'){for(const [i,m]of e.materials.entries()){if(m.uniforms){m.uniforms.time.value=e.age/60;m.uniforms.alpha.value=(i?.96:.68)*fade;}else m.opacity=.8*fade;}e.embers.position.y=(e.age*.008)% .23;e.embers.rotation.y=e.age*.025;e.root.scale.y=(e.options.height||4.2)*(.65+.35*rise)*(1-(1-fade)*.3);}
- else if(e.kind==='tornado'){e.root.rotation.y=e.age*.16;for(const m of e.materials)m.opacity=(m.color.getHex()===0x399b9c?.12:.86)*fade;for(const [j,mesh]of e.meshes.entries()){if(j>=1&&j<=3){mesh.rotation.y=e.age*(j%2?.15:-.13)+j*2.1;mesh.rotation.z=Math.sin(e.age*.10+j)*.045;}
+ if(e.kind==='fire'){for(const [i,m]of e.materials.entries()){if(m.uniforms?.time){m.uniforms.time.value=e.age/60;m.uniforms.alpha.value=(i?.96:.68)*fade;}else m.opacity=.8*fade;}e.embers.position.y=(e.age*.008)% .23;e.embers.rotation.y=e.age*.025;e.root.scale.y=(e.options.height||4.2)*(.65+.35*rise)*(1-(1-fade)*.3);}
+ else if(e.kind==='tornado'){e.root.rotation.y=e.age*.16;for(const m of e.materials)if(m.color)m.opacity=(m.color.getHex()===0x399b9c?.12:.86)*fade;for(const [j,mesh]of e.meshes.entries()){if(j>=1&&j<=3){mesh.rotation.y=e.age*(j%2?.15:-.13)+j*2.1;mesh.rotation.z=Math.sin(e.age*.10+j)*.045;}
    const i=mesh.userData.debris;if(i!=null){const a=e.age*.23+i*2.3,y=((i*.13+e.age*.013)%1),r=.22+y*.75;mesh.position.set(Math.cos(a)*r,y,Math.sin(a)*r);mesh.rotation.set(a,i,a*.5);mesh.scale.setScalar(.35);}}
   const beat=Math.floor(e.age/6);if(e.windBeat!==beat){e.windBeat=beat;for(let i=0;i<3;i++)burst.call(G.fx,'windRibbon',e.root.position.x,.45+i*.9,e.root.position.z,{color:'#d7fff0',scale:.8+i*.15,count:2});}}
- else if(e.kind==='lightning'){const down=G.U.clamp(e.age/3,.03,1);e.root.scale.y=down;e.root.position.y=(e.options.y||0)+7*(1-down);for(const m of e.materials)m.opacity=fade*(e.age%7<5?1:.35);if(e.ground)e.ground.visible=e.age>=3;}
- else for(const m of e.materials){m.uniforms.time.value=e.age/60;m.uniforms.alpha.value=fade;}
+ else if(e.kind==='lightning'){const down=G.U.clamp(e.age/3,.03,1);e.root.scale.y=down;e.root.position.y=(e.options.y||0)+7*(1-down);for(const m of e.materials)m.opacity=fade*(e.age%7<5?1:.35)*(m===e.materials[0]?.38:1);if(e.ground)e.ground.visible=e.age>=3;}
+ else if(e.kind==='beam')for(const m of e.materials){m.uniforms.time.value=e.age/60;m.uniforms.alpha.value=fade;}
  return k<1;
 }
 function native(p,list,raw,lane,S){const active=new Set();
@@ -63,6 +64,7 @@ function native(p,list,raw,lane,S){const active=new Set();
  for(const [key,e]of hazards)if(e.owner===p&&!active.has(key)){dispose(e);hazards.delete(key);}
 }
 function zone(actor,ev,loc,color,signature){if(!loc)return false;const {x,z}=loc;
+ if(ev.fx==='ice'||signature==='ice'||signature==='frost'){emit('ice',x,G.terrain?.heightAt(x,z)||0,z,{life:32,radius:ev.r||1});return true;}
  if(ev.fx==='thunder'||signature==='lightning'){lightning(x,0,z,{color});return true;}
  if(ev.box){const across=ev.zr>ev.r,height=ev.y1||1.2,e=emit('beam',across?x:x-ev.r,height*.5,across?z+ev.zr:z,{color,length:(across?ev.zr:ev.r)*2,radius:across?ev.r:ev.zr,life:ev.linger||13});if(e){e.root.scale.y=height*.5;if(across)e.root.rotation.y=PI/2;}return true;}
  if(ev.fx==='flame'||signature==='fire'){firePillar(x,.04,z,{height:Math.max(3,ev.y1||3),radius:Math.min(1.5,ev.r||1),color});return true;}
@@ -72,7 +74,7 @@ function projectile(){const e=create('beam',0,0,0,{length:1,radius:.25,color:'#f
  const handle={obj:e.root,update(p){if(dead)return;e.root.position.set(p.x||0,p.y||0,p.z||0);v.set(p.vx??.3,p.vy||0,p.vz||0);const speed=v.length(),length=Math.min(3.7,.2+(p.age||0)*speed);e.root.scale.setScalar(1);e.root.quaternion.setFromUnitVectors(axis,v.normalize());ray.position.x=-length;ray.scale.set(length,(p.r||.3)*1.4,(p.r||.3)*1.4);for(const m of e.materials)m.uniforms.time.value=(p.age||0)/60;},dispose(){if(dead)return;dead=true;dispose(e);rays.delete(handle);}};rays.add(handle);return handle;
 }
 const burst=G.fx.burst,makeProjectile=G.fx.makeProjectile,frame=G.fx.frame,clear=G.fx.clear;
-G.fx.burst=function(kind,x,y,z,o={}){if(kind==='flame'&&y<.5&&(o.scale||1)>=1){firePillar(x,Math.max(.04,y),z,{height:2.8*(o.scale||1),radius:.6*(o.scale||1),color:o.color});return;}const out=burst.call(this,kind,x,y,z,o);if(kind==='thunder')lightning(x,0,z,{color:o.color});return out;};
+G.fx.burst=function(kind,x,y,z,o={}){if(kind==='ice')emit('ice',x,Math.max(y-.45,0),z,{life:29,radius:Math.min(1.4,o.scale||1)});if(kind==='flame'&&y<.5&&(o.scale||1)>=1){firePillar(x,Math.max(.04,y),z,{height:2.8*(o.scale||1),radius:.6*(o.scale||1),color:o.color});return;}const out=burst.call(this,kind,x,y,z,o);if(kind==='thunder')lightning(x,0,z,{color:o.color});return out;};
 G.fx.makeProjectile=kind=>kind==='beam'?projectile():makeProjectile?.(kind);
 function cleanup(){for(const e of timed)dispose(e);timed.length=0;for(const e of hazards.values())dispose(e);hazards.clear();for(const ray of [...rays])ray.dispose();recent.clear();}
 G.fx.frame=function(dt=1/60){frame?.(dt);if(G.fx.worldFrozen||G.paused||G.hitStop>0||G.game?.cutinT>0||G.story?.blocked)return;const ticks=dt*60*Math.max(.4,Math.min(1,G.timeScale||1));for(let i=timed.length-1;i>=0;i--)if(!animate(timed[i],ticks)){dispose(timed[i]);timed.splice(i,1);}for(const [key,e]of hazards){if(e.lease!=null)e.lease-=ticks;if(e.owner?.removed||e.owner?.dead||e.lease<=0||!animate(e,ticks)){dispose(e);hazards.delete(key);}}};

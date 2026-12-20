@@ -39,4 +39,39 @@ window.G.marketStyle=`
 .cham-market .cham-card header{padding:7px 10px}
 .cham-market .cham-card .cham-item-top{flex-wrap:wrap}}
 @media(max-height:450px){.cham-market .cham-card header{border:0;padding:4px 10px}.cham-market .cham-card .cham-tabs{padding:0}.cham-market .cham-tabs button{min-height:30px;padding:2px}.cham-market .cham-card .cham-count{padding-block:2px}}
+
+.cham-shop.cham-market{background:#0c1219e8;color:#38251d}
+.cham-market .cham-card{border:1px solid #e2b363;box-shadow:0 0 0 3px #392818,0 10px 50px #0009;background:#191e26;border-radius:15px}
+.cham-market .cham-card header{position:relative;background:#182028;color:#ffedc3;border:0;padding:0 10px 7px}
+.cham-market header:before{content:'';display:block;margin:0 -10px 6px;height:clamp(86px,13vh,145px);background:linear-gradient(90deg,#150d0bf2,transparent 68%),url('@@STORY_ASSET:cham-atelier.webp@@') 66% 48%/cover;border-bottom:2px solid #ca9957}
+.cham-market header .cham-cat{position:absolute;top:0;right:5%;width:30%;height:clamp(80px,12vh,140px);background:none;border:0;box-shadow:none}
+.cham-market header .cham-cat svg{display:none}
+.cham-market .cham-card header h2,.cham-market header .cham-kicker{display:block;position:absolute;left:15px;top:14px;margin:0;color:#ffe2a5;text-shadow:0 1px 4px #100703;pointer-events:none}
+.cham-market .cham-card header h2{top:36px;color:#fff4d1;font-size:clamp(17px,4.6vw,26px);letter-spacing:0}
+.cham-market .cham-card .cham-tabs{background:#10161c;border:1px solid #806344;border-radius:9px}
+.cham-market .cham-tabs button{color:#f6dfb3;font-size:14px;border-radius:7px}
+.cham-market .cham-tabs button[aria-pressed=true]{background:linear-gradient(#ffdf91,#dfaa52);color:#37210a;box-shadow:0 0 12px #ffc56135}
+.cham-market .cham-toolbar label{color:#f7e2c2}
+.cham-market .cham-toolbar select{background:#28343d;color:#fff5de;border:1px solid #867350;border-radius:7px}
+.cham-market .cham-toolbar .cham-wallet{color:#ffdc80;background:#302517;border:1px solid #cfa15c}
+.cham-market .cham-card .cham-count{background:#27353c;color:#f3e6ca;border-color:#a48150}
+.cham-market .cham-list{background:linear-gradient(110deg,#3c2a22,#171a23);gap:12px}
+.cham-market .cham-list .cham-item{border-radius:11px;background:linear-gradient(115deg,#fffbef,#f4e6c9);border:1px solid #deb878;box-shadow:inset 0 0 0 3px #fff9e277,0 3px 5px #10090066}
+.cham-market .cham-list .cham-item.is-worn{background:#e6f4ec;border-color:#7de6c9}
+.cham-market .cham-list .cham-item .cham-display{background:radial-gradient(ellipse,#71828a,#233342 78%);box-shadow:inset 0 0 0 2px #c89a55}
+.cham-market .cham-display small:empty{display:none}
+.cham-market .cham-item .cham-price{color:#633506;background:#ffe4a8}
+.cham-market .cham-item h3{color:#382316;font-size:17px}
+.cham-market .cham-item .cham-trait{color:#1e574b;background:none;padding:0}
+.cham-market .cham-handling{grid-template-columns:1.24fr 1fr 1fr;margin:1px 0;gap:1px;border-radius:7px;overflow:hidden;background:#d8c5a6}
+.cham-market .cham-handling span{border-radius:0;background:#fffaf0;color:#725534}
+.cham-market .cham-handling b{color:#273b42}
+.cham-market .cham-item details{grid-column:1/-1;font-size:14px;color:#5e4227}
+.cham-market summary{cursor:pointer;padding:7px 3px;font-weight:700}
+.cham-market .cham-card footer{background:#17242b;border-color:#b8915a}
+.cham-market .cham-card footer .cham-message{color:#ffedcc}
+.cham-market .cham-list .cham-item button:not(:disabled),.cham-market .cham-card .cham-finish{background:linear-gradient(#237168,#124740);color:white;border:1px solid #c6a76b}
+.cham-market .cham-card footer button:not(.cham-finish){background:#303b45;color:#ffe9c1;border-color:#b8915a}
+.cham-market .cham-list>p{color:#fff1c8}
+@media(max-height:590px){.cham-market header:before,.cham-market header .cham-cat,.cham-market .cham-card header h2,.cham-market header .cham-kicker{display:none}.cham-market .cham-card header{padding-top:4px}}
 `;

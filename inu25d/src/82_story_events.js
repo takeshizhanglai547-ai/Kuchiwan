@@ -266,7 +266,12 @@ G.story={heroes:HEROES,bosses:BOSSES,history,
  tick(){if(!active)return;if(active.actor)G.cam?.focus?.(active.actor.x,1.2+(active.actor.height||1.3)*.35,active.actor.z,2,1.2);if(G.input.btn.pause?.pressed){this.pause(!paused);return;}if(paused)return;
   active.age++;if(active.actor?.rig){active.actor.animT++;active.actor.rig.update?.(active.actor,G.cfg.TICK);}
   paint();},
- skip(){if(!active||paused||active.age<30)return false;finish();return true;},
+ skip(){if(!active||paused||active.age<30)return false;
+  if(G.travelBook&&panel&&parts&&['intro','clear'].includes(active.kind)){
+   if(!parts.journal){parts.skip.classList.remove('continue');parts.journal=G.travelBook.show(panel,active,stage);return false;}
+   if(!parts.journal.advance())return false;
+  }
+  finish();return true;},
  pause(on){if(!active)return false;paused=!!on;G.audio?.pause?.(paused||!!G.paused);clearInput();paint();return true;},reset,
  pose(rig,e,Q,rest){if(!active||(active.kind==='boss'||active.kind==='form')||e!==active.actor)return null;const def=(active.kind==='intro'?START_POSE:CLEAR_POSE)[hero];if(!def)return null;
   const blend=Math.min(1,active.age/28),sway=Math.sin(active.age*.06)*.035;
@@ -274,7 +279,7 @@ G.story={heroes:HEROES,bosses:BOSSES,history,
   Q.nod=(Q.nod||0)+sway;Q.sq=Q.y=Q.fx=0;if(hero==='shima'){Q.lLz=.25*Math.sin(active.age*.12);Q.lRz=-Q.lLz;}if(hero==='nuko')Q.twist=.25*Math.sin(active.age*.035);if(hero==='mack')Q.wz+=(active.age>75?Math.sin(Math.min(1,(active.age-75)/40)*Math.PI*2):0);
   rig.st.storyPose={kind:active.kind,hero,age:active.age};return {id:'story-'+hero+'-'+active.kind,eyes:active.kind==='clear'?'happy':'open'};}
 };
-window.addEventListener('keydown',e=>{if(!active)return;if(e.code==='Tab'){e.preventDefault();e.stopImmediatePropagation();if(parts)(parts.skip.disabled||document.activeElement===parts.skip?parts.pause:parts.skip).focus();return;}e.stopImmediatePropagation();e.preventDefault();if(e.repeat)return;
+window.addEventListener('keydown',e=>{if(!active)return;if(parts?.journal&&!parts.journal.done&&!['KeyP','Escape'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();if(!paused&&!e.repeat)parts.journal.key(e.code);return;}if(e.code==='Tab'){e.preventDefault();e.stopImmediatePropagation();if(parts)(parts.skip.disabled||document.activeElement===parts.skip?parts.pause:parts.skip).focus();return;}e.stopImmediatePropagation();e.preventDefault();if(e.repeat)return;
  if(e.code==='KeyP'||e.code==='Escape')G.story.pause(!paused);else if(e.code==='Enter'||e.code==='Space')G.story.skip();},true);
 G.bus.on('bossPhase',d=>G.story.bossPhase(d.boss,d.phase));
 G.bus.on('stageStart',d=>G.story.beginStage(G.game.heroId,d.index,!!G._arena));
