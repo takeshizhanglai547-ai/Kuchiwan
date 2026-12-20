@@ -1120,7 +1120,7 @@ function bossFrame(dt){
   // instead of ending in "…"; measured only when the name or the screen width changes
   // the title uses d.shortTitle, else drops its leading words (「ワンワンていこく だい6のしょう」→「だい6のしょう」).
   // Width comes from G.view (kept by the core on resize): reading the DOM here every frame forced a style recalc
-  const full = d.name || e.name || 'ボス', title = d.title || e.title || '', vw = (G.view && G.view.w) || 0;
+  const full = d.name || e.name || 'ボス', title = G.encounterArts?.partner(e)?'相棒　'+e.tagMate.def.name+'　'+Math.ceil(e.tagMate.hp):d.title || e.title || '', vw = (G.view && G.view.w) || 0;
   if(boss.full!==full || boss.fullT!==title || boss.fitW!==vw){
     boss.full = full; boss.fullT = title; boss.fitW = vw;
     bossPlace();
@@ -1155,7 +1155,7 @@ function foeBarsFrame(dt){
   fbAny = false;
   for(let i=0;i<ents.length;i++){
     const e = ents[i];
-    if(e.team!==1 || e.dead || !(e.hpShowT>0) || (e.def && e.def.boss) || e===boss.ent) continue;
+    if(e.team!==1 || e.dead || !(e.hpShowT>0) || (e.def && e.def.boss&&!e.tagMate) || e===boss.ent) continue;
     let slot = null;
     for(const s of fbs) if(s.ent===e){ slot = s; break; }
     if(!slot){ for(const s of fbs) if(!s.ent){ slot = s; slot.ent = e; slot.fv = -1; break; } }

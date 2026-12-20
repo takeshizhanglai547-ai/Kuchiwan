@@ -875,9 +875,24 @@ function resolveSec(S, name, depth){
 }
 function splitBars(str){ return String(str).split('|'); }
 const compiled = {};
+// Mozart K.265, Thema, upper voice. Breitkopf & Härtel, Mozarts Werke,
+// Serie XXI, no. 36, p.1 (IMSLP56885). Chamber music box adaptation.
+// Each digit is one quarter note. Zero sustains the previous note.
+SONGS.cham={bpm:106,key:60,mode:'major',mix:{lead:.37,m2:.32},room:{beats:.5,fb:.09,wet:.13}};
+function musicBox(S){
+ const a='1155665044332210',b='5544332055443320';
+ const notes=a+a+b+a+b+a,steps=[],scale=[0,72,74,76,77,79,81,83];
+ for(let j=0;j<notes.length;j++){
+  if(notes[j]==='0')continue;
+  const soft=j>=32&&j<64;
+  steps[j*2]=[{c:soft?'m2':'lead',i:soft?'pizz':'glock',m:scale[notes[j]]-(soft?12:0),v:j%2?.54:.66,d:notes[j+1]==='0'?3.6:1.7}];
+ }
+ return {name:'cham',S,spb:2,bpb:2,stepDur:30/S.bpm,L:notes.length*2,loop:true,loopStart:0,steps,warn:[],bars:notes.length/2,swing:0};
+}
 function compileSong(name){
   if(compiled[name]) return compiled[name];
   const S = SONGS[name]; if(!S) return null;
+  if(name==='cham')return compiled[name]=musicBox(S);
   const spb = S.spb||4, bpb = S.bpb||4, SB = spb*bpb;
   const stepDur = 60/S.bpm/spb, beat = 60/S.bpm;
   const tpb = spb===3 ? SB : bpb*2, tokSteps = SB/tpb;     // 伴奏・ベースの1文字 = 8分

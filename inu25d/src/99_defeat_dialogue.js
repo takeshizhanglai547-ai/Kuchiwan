@@ -60,6 +60,7 @@ if(farewells.length!==G.stages.length)throw Error('Missing destination farewell'
 farewells.forEach((line,index)=>{const row=G.chapterDialogues?.at(index);if(row)row.defeat=line;});
 G.bus.on('foeSpawn',({ent})=>{if(ent.def?.boss)ent._defeatStage=G.stage?.index>=0?G.stage.index:G.game?.stageIndex;});
 G.defeatDialogue={farewells,line(e){if(!e?.def?.boss)return null;const index=e._defeatStage??G.game?.stageIndex,stage=G.stages[index];
+ if(e.tagFarewell)return e.tagFarewell;
  if(stage?.boss?.type===e.type)return farewells[index];
  if(e.type==='kosodoro')return index===1?'ぬすんだ力、ぜんぶ返すワン！ 夕焼け色のごめんなさいだワン。':'黒いお宝より、帰れるおうちだワン。もう盗まないって約束するよ！';
  if(e.type==='kuroinu')return '王座への道、譲るワン。この刃で、城から帰る仲間を守っておこう。';

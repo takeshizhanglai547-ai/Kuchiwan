@@ -12,7 +12,7 @@ function wallet(){const n=G.camp?.wallet?.();return Number.isSafeInteger(n)&&n>=
 function focusables(root){return Array.from(root.querySelectorAll('button,select')).filter(e=>{if(e.disabled)return false;for(let n=e;n&&n!==root;n=n.parentElement||n.parent)if(n.hidden)return false;return true;});}
 function message(text){if(active){active.message.textContent=text;active.message.setAttribute('role','status');}}
 function setBusy(on){if(!active)return;active.busy=on;for(const e of active.root.querySelectorAll('button,select'))e.disabled=on||e.dataset.chamEquipped==='1'||e.dataset.chamBlocked==='1';}
-function close(finished,force){const s=active;if(!s||s.busy&&!force)return false;active=null;s.root.remove();clearControls();
+function close(finished,force){const s=active;if(!s||s.busy&&!force)return false;active=null;if(!s.inventory&&G.sceneName===s.scene){G.audio?.bgm?.(null);G.audio?.pause?.(s.priorPaused);}s.root.remove();clearControls();
  if(G.sceneName===s.scene){if(G.sceneName==='play'&&G.scenes.play?.pause)G.scenes.play.pause(s.priorPaused);else G.paused=s.priorPaused;}
  if(s.focus?.isConnected!==false)s.focus?.focus?.();if(finished&&!s.done){s.done=true;try{G.camp?.save?.();}catch(e){G.logError?.('cham.save',e);}try{s.onDone?.();}catch(e){G.logError?.('cham.onDone',e);}}
  return true;}
@@ -41,8 +41,11 @@ function renderRows(){const s=active;if(!s)return;s.list.replaceChildren();s.wal
  if(!rows.length){element('p',s.list,s.filter==='owned'?'武器庫はまだ空だニャ。専用の武器から選んでね。':'この分類には武器がないニャ。');return;}
  for(const row of rows){const card=element('article',s.list);card.className='cham-item';card.dataset.weaponId=row.id;
   showMerchandise(card,row,G.equipmentVisual?.family?.(row)||'sword',row.owned?'持っている':'おすすめ');
+  card.classList?.toggle?.('is-worn',!!row.equipped);
   const top=element('div',card);top.className='cham-item-top';element('h3',top,row.name);const price=element('strong',top,row.equipped?'装備中':row.owned?'武器庫・持替え無料':row.cost+' ¢');price.className='cham-price';
-  element('p',card,(HERO[row.owner||row.who]||row.owner||row.who||'専用')+' / 攻撃 ×'+Number(row.dmg||1).toFixed(2)+'　間合い ×'+Number(row.reach||1).toFixed(2)+'　吹き飛ばし ×'+Number(row.kb||1).toFixed(2));
+  const values=G.weaponArts?.stats(row)||row;
+  element('p',card,(HERO[row.owner||row.who]||row.owner||row.who||'専用')+'　攻撃 ×'+Number(values.dmg||1).toFixed(2)+(row.id==='kusarigama2'?'　間合い 画面端':'　間合い ×'+Number(values.reach||1).toFixed(2))+'　吹き飛ばし ×'+Number(row.kb||1).toFixed(2));
+  if(G.weaponArts)element('div',card,G.weaponArts.label(row)).className='cham-trait';
   const moves=element('p',card);moves.className='cham-moves';moves.textContent='地上奥義：'+(row.ultName||'キャラ本来の技')+' / 空中奥義：'+(row.airName||'キャラ本来の技');
   const buy=button(card,row.equipped?'装備中':row.owned?'無料で持ち替える':'購入して装備',row.owned?'equip':'buy',()=>transact(row));buy.dataset.weaponId=row.id;buy.dataset.chamEquipped=row.equipped?'1':'0';buy.disabled=!!row.equipped;
  }
@@ -78,6 +81,7 @@ function open(options,inventory=false){
  if(active||!G.camp?.players||!document.body||(inventory?(!G.camp.toolCatalog||!G.camp.useTool):(!G.camp.catalog||!G.camp.purchase||!G.camp.equip)))return false;
  const opt=inventory?{}:options||{},priorPaused=!!G.paused,scene=G.sceneName,focus=document.activeElement;clearControls();
  if(scene==='play'&&G.scenes.play?.pause)G.scenes.play.pause(true);else G.paused=true;
+ if(!inventory){G.audio?.unlock?.();G.audio?.bgm?.('cham');G.audio?.pause?.(false);}
  const root=element('section',document.body);root.className=inventory?'cham-shop':'cham-shop cham-market';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',inventory?'一時停止中の道具袋':'アイテムショップ チャム');
  const css=element('style',root);css.textContent='.cham-shop{position:fixed;inset:0;z-index:12500;display:grid;place-items:center;background:#142838e8;color:#243a4a;font:15px/1.45 system-ui,sans-serif;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));box-sizing:border-box;touch-action:pan-y}.cham-shop *{box-sizing:border-box}.cham-shop .cham-card{width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border:3px solid #d9b26b;border-radius:22px;background:#fff8e9;box-shadow:0 15px 70px #0007}.cham-shop header,.cham-shop footer{padding:12px 18px;background:#f2dfb8}.cham-shop h2{font-size:clamp(20px,3vmin,28px);margin:0}.cham-shop header p{margin:4px 0 8px}.cham-shop .cham-toolbar,.cham-shop footer{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.cham-shop label{display:flex;gap:6px;align-items:center}.cham-shop button,.cham-shop select{font:inherit;color:#1d3748;min-height:44px;border:2px solid #b8985e;border-radius:10px;padding:7px 12px;background:#fff;touch-action:manipulation}.cham-shop button{cursor:pointer;font-weight:700}.cham-shop button:disabled{opacity:.62;cursor:default}.cham-shop button:focus-visible,.cham-shop select:focus-visible{outline:4px solid #398faa;outline-offset:1px}.cham-shop .cham-wallet{margin-left:auto;font-weight:800;color:#775016;white-space:nowrap}.cham-shop .cham-count{margin:0;padding:7px 18px;background:#fff1d4;font-size:13px}.cham-shop .cham-list{overflow:auto;overscroll-behavior:contain;padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-height:70px;touch-action:pan-y}.cham-shop .cham-gacha{grid-column:1/-1}.cham-shop .cham-item{border:1px solid #d7c59f;border-radius:13px;padding:12px;background:#fffdfa;min-width:0}.cham-shop .cham-item-top{display:flex;gap:8px;align-items:start;justify-content:space-between}.cham-shop h3{margin:0;font-size:17px}.cham-shop .cham-price{white-space:nowrap;color:#885b13;font-size:13px}.cham-shop .cham-item p{font-size:12px;margin:7px 0;overflow-wrap:anywhere}.cham-shop .cham-moves{color:#526579}.cham-shop .cham-item button{width:100%}.cham-shop .cham-message{flex:1 1 180px;margin:0;font-size:13px}.cham-shop .cham-finish{background:#245b63;color:white;border-color:#245b63}@media(max-width:620px){.cham-shop .cham-list{grid-template-columns:1fr}.cham-shop header,.cham-shop footer{padding:9px 11px}.cham-shop .cham-wallet{margin-left:0}.cham-shop .cham-card{border-radius:14px}}@media(max-height:470px){.cham-shop{padding:4px 8px}.cham-shop header{padding:5px 10px}.cham-shop header p{display:none}.cham-shop h2{font-size:20px}.cham-shop footer{padding:5px 10px}.cham-shop .cham-count{padding:3px 10px}.cham-shop .cham-list{padding:7px;gap:7px}.cham-shop .cham-item{padding:8px}.cham-shop .cham-list{grid-template-columns:repeat(2,minmax(0,1fr))}}';
  if(!inventory)css.textContent+=`
@@ -101,6 +105,7 @@ function open(options,inventory=false){
  @media(max-height:480px){.cham-market .cham-display{min-height:50px}.cham-market .cham-display svg{height:58px}.cham-market .cham-kicker{display:none}.cham-market .cham-toolbar{margin-top:3px}}
  `;
  if(!inventory&&G.wardrobeShop)css.textContent+=G.wardrobeShop.css;
+ if(!inventory)css.textContent+=G.marketStyle||'';
  const card=element('div',root);card.className='cham-card';const header=element('header',card);
  if(!inventory){
   const cat=button(header,'','cham-greet',()=>message('いらっしゃいニャ！　防具も着ぐるみも試着できるよ。'));cat.className='cham-cat';cat.setAttribute('aria-label','猫の店主チャムに話しかける');

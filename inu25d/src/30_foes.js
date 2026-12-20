@@ -122,7 +122,7 @@ G.foes = {
     G.bus.on('scene', ()=> {tokens.clear();nextSquadAttack=-1;lastSquadAttacker=null;});
     // when a boss is purified every helper still standing gives up (safety net for types that ignore e.scared)
     G.bus.on('bossDown', (d)=>{
-      const b = d && d.boss; let k = 0;
+      const b = d && d.boss; if(G.encounterArts?.partner(b))return; let k = 0;
       for(const e of G.world.ents){ if(e.team===1 && !e.dead && e!==b && !(e.def && e.def.boss)){ e.scared = true; e.ignoreForClear = true; e.giveUpT = 30 + (k++)*10; e.pending = null; e.atk = null; h.release(e); } }
     });
   },
@@ -250,6 +250,7 @@ G.foes = {
         }
       }
     }
+    if(G.encounterArts?.act(e))return;
     if(def.ai){ try { def.ai(e); } catch(err){ G.logError('ai '+e.type, err); e.cool = 30; } }
     else defaultAI(e);
   },

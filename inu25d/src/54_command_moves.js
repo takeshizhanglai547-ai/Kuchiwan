@@ -116,7 +116,7 @@ if(G.publishedFactory){
   }
   function props(p,ctx,a){const r=ctx.ref.player;
     if(a&&a.t>=a.def.act[0]&&a.t<=a.def.act[1]&&a.def.dmg>0){
-      a.propHits||=new Map();const d=a.def,reach=d.reach/S;
+      a.propHits||=new Map();const d=a.def,reach=d.castChain?G.weaponArts.range(p,a):d.reach/S;
       for(const t of G.world.ents){if(t.team!==2||t.dead||t.removed)continue;
         const last=a.propHits.get(t.id);if(last!=null&&(!d.multi||ctx.ref.clock-last<(d.multiGap||8)))continue;
         const dx=(t.x-p.x)*p.face;if((d.omni?Math.abs(dx)>reach+t.radius:dx<-Math.max(16/S,reach*.32)-t.radius||dx>reach+t.radius)||Math.abs(t.z-p.z)>(d.hh||48)/S||t.y+t.height<p.y||t.y>p.y+(d.hh||80)/S)continue;
@@ -162,6 +162,7 @@ if(G.publishedFactory){
           // The original test used the enemy centre only. In 3D a sword can
           // visibly cross the near side of a large body without reaching it.
           const radius=(e.target?.radius||0)*S,dx=(e.x-r.x)*r.facing;
+          if(d.castChain)return dx>=-radius&&dx<=G.weaponArts.range(p,r.atk)*S+radius&&Math.abs(e.y-r.y)<=hh+radius*.5;
           return Math.abs(e.y-r.y)<=hh+radius*.5&&(d.omni?Math.abs(dx)<=reach+radius:
             dx>=Math.min(-p.radius*S,reach*.45-Math.max(16,reach*(d.shoulder?.95:.32))-radius)&&dx<=reach*1.45+radius);
         },
@@ -213,7 +214,7 @@ if(G.publishedFactory){
       const bounds=G.stage?.bounds?.();ctx.ref.setBounds(Math.max(0,(G.cam?.viewRange?.()[0]||0)*S),bounds?(bounds.xmax-p.radius)*S:undefined);input(p,ctx);
       const living=new Set(G.world.ents.filter(t=>t.team===1&&!t.removed&&!t.dead));
       for(const t of living){G.bossDefense?.prepare?.(t);sourceEnemy(p,ctx,t);}for(const [t,e]of ctx.foes)if(!living.has(t)){ctx.ref.forget(e);ctx.foes.delete(t);}
-      if(!G.ailments?.asleep(p))G.commandInputs?.before(p,ctx);const surfacePrev={x:p.x,z:p.z,y:p.y,onGround:p.onGround};ctx.ref.step();G.platforms?.native(p,ctx,surfacePrev);G.commands.stickRot=ctx.ref.player.in.stickRot;
+      if(!G.ailments?.asleep(p))G.commandInputs?.before(p,ctx);const surfacePrev={x:p.x,z:p.z,y:p.y,onGround:p.onGround};ctx.ref.step();if(!ctx.referenceMovement&&r.state==='attack')G.weaponArts?.tune(r.atk,r);G.platforms?.native(p,ctx,surfacePrev);G.commands.stickRot=ctx.ref.player.in.stickRot;
       const grip=r.grabbedByEnemy;
       if(grip?.owner&&grip.escapeMash>=5)ctx.ref.releaseEnemyHold(grip.owner);
       const a=r.state==='attack'?r.atk:null;

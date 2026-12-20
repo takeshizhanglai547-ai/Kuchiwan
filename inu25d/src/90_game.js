@@ -448,6 +448,8 @@ G.bus.on('bossIntro', (d)=>{
   if(boss){ G.cam.focus(boss.x, 1.4 + (boss.height||2)*0.3, boss.z, 70, 3); G.cam.zoom = boss.height>2.5 ? -2 : -1; }
 });
 G.bus.on('bossDown', (d)=>{
+  const survivor=G.encounterArts?.partner(d.boss);
+  if(survivor){G.ui?.bossBar?.(survivor);return;}
   if(G.ui && G.ui.bossBar) try { G.ui.bossBar(null); } catch(_){}
   G.cam.zoom = 0;
 });

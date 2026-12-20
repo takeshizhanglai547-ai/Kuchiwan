@@ -11,7 +11,7 @@ function sample(e){
  const id=(m.id||'')+' '+(m.name||''),pose=m.pose||'',kind=event.kind;
  const mode=/Cavalry$/.test(e.type)?'shoot':/beam|laser|breath|flame|光線|火炎|ビーム|コーラル/i.test(id)?'energy':kind==='shot'||/shoot|throw|cast/.test(pose)||m.proj?.length?'shoot':
   /slam|hammer|quake|pound|衝撃|ハンマー/.test(id+' '+pose)?'slam':pose==='spin'||/spin|旋|回転/.test(id)?'spin':
-  /spear|lance|槍/.test(id)?'thrust':kind==='dash'||pose==='rush'?'rush':kind==='call'?'summon':'slash';
+  pose==='thrust'||/spear|lance|槍/.test(id)?'thrust':kind==='dash'||pose==='rush'?'rush':kind==='call'?'summon':'slash';
  const times=[...new Set(events.map(q=>q.at))].sort((a,b)=>a-b),j=times.indexOf(at),left=j>0?(times[j-1]+at)/2:null,right=j>=0&&j<times.length-1?(at+times[j+1])/2:at+22;
  const lead=Math.min(5,left==null?5:Math.max(1,(at-left)*.45)),trail=Math.min(3,Math.max(1,(right-at)*.3));
  const delta=t-at,preparation=left==null?1:ease((t-left)/Math.max(1,at-lead-left)),stroke=ease((delta+lead)/(lead+trail));
@@ -75,6 +75,21 @@ function install(rig,e){
    if(v.mode==='thrust'&&front)arm.position.x+=.22*after;
   }
   for(const [i,leg]of legs.entries()){leg.rotation.z=(i%2?1:-1)*(.22*w-.32*after);leg.rotation.x+=(i%2?1:-1)*.10*after;}
+  // Alternate the leading shoulder and plant the opposite foot on contact.
+  const side=v.index%2?-1:1,turn=side*(after-w);
+  if(body){
+   if(v.mode==='rush'){body.rotation.z-=.32*after;body.rotation.x+=.18*w;}
+   if(slam){body.rotation.z+=.29*w-.36*after;body.position.y-=.07*h;}
+   if(swing||cast)body.rotation.y+=turn*(cast?.23:.41);
+  }
+  arms.forEach((arm,i)=>{
+   const leading=(i+v.index)%2===0;
+   if(v.mode==='rush')arm.rotation.z+=leading?1.35*after:-.82*after;
+   if(v.mode==='spin')arm.rotation.x+=(i%2?1:-1)*1.16*a;
+   if(cast){arm.rotation.z+=leading?.85*w+.42*h:-.5*after;arm.rotation.y+=turn*.30;}
+   if(v.mode==='thrust')arm.rotation.z+=leading?.87*h:-.62*h;
+  });
+  legs.forEach((leg,i)=>{if(v.mode==='rush'||slam||swing)leg.rotation.z+=(i%2?1:-1)*turn*.35;});
   for(const weapon of weapons){
    const handHeld=arms.some(arm=>{let p=weapon.parent;while(p){if(p===arm)return true;p=p.parent;}return false;});
    weapon.rotation.z=handHeld?(cast?-.18*w+.09*h:.15*w-.18*after):cast?-.65*w+.12*h:slam?1.65*w-1.9*after:stroke;

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zz_adventure_paths,99_zzz_encounter_access -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zy_encounter_arts,99_zz_adventure_paths,99_zzz_encounter_access -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap">
@@ -2233,6 +2233,7 @@ function updateRig(rig, e, dt, first){
   const archerDedicated=!damagePose&&G.horseArcher?.pose(rig,e,Q,rest);
   const publishedDedicated=!damagePose&&!inuDedicated&&!kuroDedicated&&!archerDedicated&&G.publishedMotion?G.publishedMotion.pose(rig,e,Q,rest):null;
   const dedicated=damagePose||archerDedicated||kuroDedicated||inuDedicated||publishedDedicated;
+  if(e.published&&!damagePose)G.weaponArts?.pose(e,Q);
   if(e.published)G.heroCombatFx?.accent?.(e,e.publishedMotion,Q,dedicated);
   st.inuPose=inuDedicated||null;st.pubPose=publishedDedicated||null;
   if(dedicated){oneshot=true;tpl=dedicated.id;eyes=dedicated.eyes||'open';glow=dedicated.glow||0;}
@@ -2292,6 +2293,7 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
   n.legL.rotation.set(P.lLx, 0, P.lLz);
   n.legR.rotation.set(-P.lRx, 0, P.lRz);
   if(n.wpn) n.wpn.rotation.set(P.wx, P.wy, -HP + P.wz + P.wspin);
+  if(e.published)G.weaponArts?.draw(e,rig);
   // weapon trail anchor: kicks move tip/base to the right foot
   const kick = rig.style==='fist' && st.tpl && KICKS[st.tpl];
   const tipPar = kick ? rig.footTip : rig.tipHome;
@@ -2952,7 +2954,7 @@ G.foes = {
     G.bus.on('scene', ()=> {tokens.clear();nextSquadAttack=-1;lastSquadAttacker=null;});
     // when a boss is purified every helper still standing gives up (safety net for types that ignore e.scared)
     G.bus.on('bossDown', (d)=>{
-      const b = d && d.boss; let k = 0;
+      const b = d && d.boss; if(G.encounterArts?.partner(b))return; let k = 0;
       for(const e of G.world.ents){ if(e.team===1 && !e.dead && e!==b && !(e.def && e.def.boss)){ e.scared = true; e.ignoreForClear = true; e.giveUpT = 30 + (k++)*10; e.pending = null; e.atk = null; h.release(e); } }
     });
   },
@@ -3080,6 +3082,7 @@ G.foes = {
         }
       }
     }
+    if(G.encounterArts?.act(e))return;
     if(def.ai){ try { def.ai(e); } catch(err){ G.logError('ai '+e.type, err); e.cool = 30; } }
     else defaultAI(e);
   },
@@ -10833,6 +10836,8 @@ function bindBus(){
   G.bus.on('bossDown', (d)=>{
     const a = st.active; if(!a || (a.kind!=='boss' && a.kind!=='mid')) return;
     const b = d && d.boss;
+    const survivor=G.encounterArts?.partner(b);
+    if(survivor){a.ent=survivor;a.down=false;a.goneT=a.doneT=0;return;}
     if(!b || b===a.ent || isBossEnt(b)) a.down = true;
   });
   G.bus.on('quality', applyParticleQuality);
@@ -14714,7 +14719,7 @@ function sample(e){
  const id=(m.id||'')+' '+(m.name||''),pose=m.pose||'',kind=event.kind;
  const mode=/Cavalry$/.test(e.type)?'shoot':/beam|laser|breath|flame|光線|火炎|ビーム|コーラル/i.test(id)?'energy':kind==='shot'||/shoot|throw|cast/.test(pose)||m.proj?.length?'shoot':
   /slam|hammer|quake|pound|衝撃|ハンマー/.test(id+' '+pose)?'slam':pose==='spin'||/spin|旋|回転/.test(id)?'spin':
-  /spear|lance|槍/.test(id)?'thrust':kind==='dash'||pose==='rush'?'rush':kind==='call'?'summon':'slash';
+  pose==='thrust'||/spear|lance|槍/.test(id)?'thrust':kind==='dash'||pose==='rush'?'rush':kind==='call'?'summon':'slash';
  const times=[...new Set(events.map(q=>q.at))].sort((a,b)=>a-b),j=times.indexOf(at),left=j>0?(times[j-1]+at)/2:null,right=j>=0&&j<times.length-1?(at+times[j+1])/2:at+22;
  const lead=Math.min(5,left==null?5:Math.max(1,(at-left)*.45)),trail=Math.min(3,Math.max(1,(right-at)*.3));
  const delta=t-at,preparation=left==null?1:ease((t-left)/Math.max(1,at-lead-left)),stroke=ease((delta+lead)/(lead+trail));
@@ -14778,6 +14783,21 @@ function install(rig,e){
    if(v.mode==='thrust'&&front)arm.position.x+=.22*after;
   }
   for(const [i,leg]of legs.entries()){leg.rotation.z=(i%2?1:-1)*(.22*w-.32*after);leg.rotation.x+=(i%2?1:-1)*.10*after;}
+  // Alternate the leading shoulder and plant the opposite foot on contact.
+  const side=v.index%2?-1:1,turn=side*(after-w);
+  if(body){
+   if(v.mode==='rush'){body.rotation.z-=.32*after;body.rotation.x+=.18*w;}
+   if(slam){body.rotation.z+=.29*w-.36*after;body.position.y-=.07*h;}
+   if(swing||cast)body.rotation.y+=turn*(cast?.23:.41);
+  }
+  arms.forEach((arm,i)=>{
+   const leading=(i+v.index)%2===0;
+   if(v.mode==='rush')arm.rotation.z+=leading?1.35*after:-.82*after;
+   if(v.mode==='spin')arm.rotation.x+=(i%2?1:-1)*1.16*a;
+   if(cast){arm.rotation.z+=leading?.85*w+.42*h:-.5*after;arm.rotation.y+=turn*.30;}
+   if(v.mode==='thrust')arm.rotation.z+=leading?.87*h:-.62*h;
+  });
+  legs.forEach((leg,i)=>{if(v.mode==='rush'||slam||swing)leg.rotation.z+=(i%2?1:-1)*turn*.35;});
   for(const weapon of weapons){
    const handHeld=arms.some(arm=>{let p=weapon.parent;while(p){if(p===arm)return true;p=p.parent;}return false;});
    weapon.rotation.z=handHeld?(cast?-.18*w+.09*h:.15*w-.18*after):cast?-.65*w+.12*h:slam?1.65*w-1.9*after:stroke;
@@ -44092,7 +44112,7 @@ if(G.publishedFactory){
   }
   function props(p,ctx,a){const r=ctx.ref.player;
     if(a&&a.t>=a.def.act[0]&&a.t<=a.def.act[1]&&a.def.dmg>0){
-      a.propHits||=new Map();const d=a.def,reach=d.reach/S;
+      a.propHits||=new Map();const d=a.def,reach=d.castChain?G.weaponArts.range(p,a):d.reach/S;
       for(const t of G.world.ents){if(t.team!==2||t.dead||t.removed)continue;
         const last=a.propHits.get(t.id);if(last!=null&&(!d.multi||ctx.ref.clock-last<(d.multiGap||8)))continue;
         const dx=(t.x-p.x)*p.face;if((d.omni?Math.abs(dx)>reach+t.radius:dx<-Math.max(16/S,reach*.32)-t.radius||dx>reach+t.radius)||Math.abs(t.z-p.z)>(d.hh||48)/S||t.y+t.height<p.y||t.y>p.y+(d.hh||80)/S)continue;
@@ -44138,6 +44158,7 @@ if(G.publishedFactory){
           // The original test used the enemy centre only. In 3D a sword can
           // visibly cross the near side of a large body without reaching it.
           const radius=(e.target?.radius||0)*S,dx=(e.x-r.x)*r.facing;
+          if(d.castChain)return dx>=-radius&&dx<=G.weaponArts.range(p,r.atk)*S+radius&&Math.abs(e.y-r.y)<=hh+radius*.5;
           return Math.abs(e.y-r.y)<=hh+radius*.5&&(d.omni?Math.abs(dx)<=reach+radius:
             dx>=Math.min(-p.radius*S,reach*.45-Math.max(16,reach*(d.shoulder?.95:.32))-radius)&&dx<=reach*1.45+radius);
         },
@@ -44189,7 +44210,7 @@ if(G.publishedFactory){
       const bounds=G.stage?.bounds?.();ctx.ref.setBounds(Math.max(0,(G.cam?.viewRange?.()[0]||0)*S),bounds?(bounds.xmax-p.radius)*S:undefined);input(p,ctx);
       const living=new Set(G.world.ents.filter(t=>t.team===1&&!t.removed&&!t.dead));
       for(const t of living){G.bossDefense?.prepare?.(t);sourceEnemy(p,ctx,t);}for(const [t,e]of ctx.foes)if(!living.has(t)){ctx.ref.forget(e);ctx.foes.delete(t);}
-      if(!G.ailments?.asleep(p))G.commandInputs?.before(p,ctx);const surfacePrev={x:p.x,z:p.z,y:p.y,onGround:p.onGround};ctx.ref.step();G.platforms?.native(p,ctx,surfacePrev);G.commands.stickRot=ctx.ref.player.in.stickRot;
+      if(!G.ailments?.asleep(p))G.commandInputs?.before(p,ctx);const surfacePrev={x:p.x,z:p.z,y:p.y,onGround:p.onGround};ctx.ref.step();if(!ctx.referenceMovement&&r.state==='attack')G.weaponArts?.tune(r.atk,r);G.platforms?.native(p,ctx,surfacePrev);G.commands.stickRot=ctx.ref.player.in.stickRot;
       const grip=r.grabbedByEnemy;
       if(grip?.owner&&grip.escapeMash>=5)ctx.ref.releaseEnemyHold(grip.owner);
       const a=r.state==='attack'?r.atk:null;
@@ -48152,9 +48173,24 @@ function resolveSec(S, name, depth){
 }
 function splitBars(str){ return String(str).split('|'); }
 const compiled = {};
+// Mozart K.265, Thema, upper voice. Breitkopf & Härtel, Mozarts Werke,
+// Serie XXI, no. 36, p.1 (IMSLP56885). Chamber music box adaptation.
+// Each digit is one quarter note. Zero sustains the previous note.
+SONGS.cham={bpm:106,key:60,mode:'major',mix:{lead:.37,m2:.32},room:{beats:.5,fb:.09,wet:.13}};
+function musicBox(S){
+ const a='1155665044332210',b='5544332055443320';
+ const notes=a+a+b+a+b+a,steps=[],scale=[0,72,74,76,77,79,81,83];
+ for(let j=0;j<notes.length;j++){
+  if(notes[j]==='0')continue;
+  const soft=j>=32&&j<64;
+  steps[j*2]=[{c:soft?'m2':'lead',i:soft?'pizz':'glock',m:scale[notes[j]]-(soft?12:0),v:j%2?.54:.66,d:notes[j+1]==='0'?3.6:1.7}];
+ }
+ return {name:'cham',S,spb:2,bpb:2,stepDur:30/S.bpm,L:notes.length*2,loop:true,loopStart:0,steps,warn:[],bars:notes.length/2,swing:0};
+}
 function compileSong(name){
   if(compiled[name]) return compiled[name];
   const S = SONGS[name]; if(!S) return null;
+  if(name==='cham')return compiled[name]=musicBox(S);
   const spb = S.spb||4, bpb = S.bpb||4, SB = spb*bpb;
   const stepDur = 60/S.bpm/spb, beat = 60/S.bpm;
   const tpb = spb===3 ? SB : bpb*2, tokSteps = SB/tpb;     // 伴奏・ベースの1文字 = 8分
@@ -50387,7 +50423,7 @@ function bossFrame(dt){
   // instead of ending in "…"; measured only when the name or the screen width changes
   // the title uses d.shortTitle, else drops its leading words (「ワンワンていこく だい6のしょう」→「だい6のしょう」).
   // Width comes from G.view (kept by the core on resize): reading the DOM here every frame forced a style recalc
-  const full = d.name || e.name || 'ボス', title = d.title || e.title || '', vw = (G.view && G.view.w) || 0;
+  const full = d.name || e.name || 'ボス', title = G.encounterArts?.partner(e)?'相棒　'+e.tagMate.def.name+'　'+Math.ceil(e.tagMate.hp):d.title || e.title || '', vw = (G.view && G.view.w) || 0;
   if(boss.full!==full || boss.fullT!==title || boss.fitW!==vw){
     boss.full = full; boss.fullT = title; boss.fitW = vw;
     bossPlace();
@@ -50422,7 +50458,7 @@ function foeBarsFrame(dt){
   fbAny = false;
   for(let i=0;i<ents.length;i++){
     const e = ents[i];
-    if(e.team!==1 || e.dead || !(e.hpShowT>0) || (e.def && e.def.boss) || e===boss.ent) continue;
+    if(e.team!==1 || e.dead || !(e.hpShowT>0) || (e.def && e.def.boss&&!e.tagMate) || e===boss.ent) continue;
     let slot = null;
     for(const s of fbs) if(s.ent===e){ slot = s; break; }
     if(!slot){ for(const s of fbs) if(!s.ent){ slot = s; slot.ent = e; slot.fv = -1; break; } }
@@ -51713,7 +51749,7 @@ function wallet(){const n=G.camp?.wallet?.();return Number.isSafeInteger(n)&&n>=
 function focusables(root){return Array.from(root.querySelectorAll('button,select')).filter(e=>{if(e.disabled)return false;for(let n=e;n&&n!==root;n=n.parentElement||n.parent)if(n.hidden)return false;return true;});}
 function message(text){if(active){active.message.textContent=text;active.message.setAttribute('role','status');}}
 function setBusy(on){if(!active)return;active.busy=on;for(const e of active.root.querySelectorAll('button,select'))e.disabled=on||e.dataset.chamEquipped==='1'||e.dataset.chamBlocked==='1';}
-function close(finished,force){const s=active;if(!s||s.busy&&!force)return false;active=null;s.root.remove();clearControls();
+function close(finished,force){const s=active;if(!s||s.busy&&!force)return false;active=null;if(!s.inventory&&G.sceneName===s.scene){G.audio?.bgm?.(null);G.audio?.pause?.(s.priorPaused);}s.root.remove();clearControls();
  if(G.sceneName===s.scene){if(G.sceneName==='play'&&G.scenes.play?.pause)G.scenes.play.pause(s.priorPaused);else G.paused=s.priorPaused;}
  if(s.focus?.isConnected!==false)s.focus?.focus?.();if(finished&&!s.done){s.done=true;try{G.camp?.save?.();}catch(e){G.logError?.('cham.save',e);}try{s.onDone?.();}catch(e){G.logError?.('cham.onDone',e);}}
  return true;}
@@ -51742,8 +51778,11 @@ function renderRows(){const s=active;if(!s)return;s.list.replaceChildren();s.wal
  if(!rows.length){element('p',s.list,s.filter==='owned'?'武器庫はまだ空だニャ。専用の武器から選んでね。':'この分類には武器がないニャ。');return;}
  for(const row of rows){const card=element('article',s.list);card.className='cham-item';card.dataset.weaponId=row.id;
   showMerchandise(card,row,G.equipmentVisual?.family?.(row)||'sword',row.owned?'持っている':'おすすめ');
+  card.classList?.toggle?.('is-worn',!!row.equipped);
   const top=element('div',card);top.className='cham-item-top';element('h3',top,row.name);const price=element('strong',top,row.equipped?'装備中':row.owned?'武器庫・持替え無料':row.cost+' ¢');price.className='cham-price';
-  element('p',card,(HERO[row.owner||row.who]||row.owner||row.who||'専用')+' / 攻撃 ×'+Number(row.dmg||1).toFixed(2)+'　間合い ×'+Number(row.reach||1).toFixed(2)+'　吹き飛ばし ×'+Number(row.kb||1).toFixed(2));
+  const values=G.weaponArts?.stats(row)||row;
+  element('p',card,(HERO[row.owner||row.who]||row.owner||row.who||'専用')+'　攻撃 ×'+Number(values.dmg||1).toFixed(2)+(row.id==='kusarigama2'?'　間合い 画面端':'　間合い ×'+Number(values.reach||1).toFixed(2))+'　吹き飛ばし ×'+Number(row.kb||1).toFixed(2));
+  if(G.weaponArts)element('div',card,G.weaponArts.label(row)).className='cham-trait';
   const moves=element('p',card);moves.className='cham-moves';moves.textContent='地上奥義：'+(row.ultName||'キャラ本来の技')+' / 空中奥義：'+(row.airName||'キャラ本来の技');
   const buy=button(card,row.equipped?'装備中':row.owned?'無料で持ち替える':'購入して装備',row.owned?'equip':'buy',()=>transact(row));buy.dataset.weaponId=row.id;buy.dataset.chamEquipped=row.equipped?'1':'0';buy.disabled=!!row.equipped;
  }
@@ -51779,6 +51818,7 @@ function open(options,inventory=false){
  if(active||!G.camp?.players||!document.body||(inventory?(!G.camp.toolCatalog||!G.camp.useTool):(!G.camp.catalog||!G.camp.purchase||!G.camp.equip)))return false;
  const opt=inventory?{}:options||{},priorPaused=!!G.paused,scene=G.sceneName,focus=document.activeElement;clearControls();
  if(scene==='play'&&G.scenes.play?.pause)G.scenes.play.pause(true);else G.paused=true;
+ if(!inventory){G.audio?.unlock?.();G.audio?.bgm?.('cham');G.audio?.pause?.(false);}
  const root=element('section',document.body);root.className=inventory?'cham-shop':'cham-shop cham-market';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',inventory?'一時停止中の道具袋':'アイテムショップ チャム');
  const css=element('style',root);css.textContent='.cham-shop{position:fixed;inset:0;z-index:12500;display:grid;place-items:center;background:#142838e8;color:#243a4a;font:15px/1.45 system-ui,sans-serif;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));box-sizing:border-box;touch-action:pan-y}.cham-shop *{box-sizing:border-box}.cham-shop .cham-card{width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border:3px solid #d9b26b;border-radius:22px;background:#fff8e9;box-shadow:0 15px 70px #0007}.cham-shop header,.cham-shop footer{padding:12px 18px;background:#f2dfb8}.cham-shop h2{font-size:clamp(20px,3vmin,28px);margin:0}.cham-shop header p{margin:4px 0 8px}.cham-shop .cham-toolbar,.cham-shop footer{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.cham-shop label{display:flex;gap:6px;align-items:center}.cham-shop button,.cham-shop select{font:inherit;color:#1d3748;min-height:44px;border:2px solid #b8985e;border-radius:10px;padding:7px 12px;background:#fff;touch-action:manipulation}.cham-shop button{cursor:pointer;font-weight:700}.cham-shop button:disabled{opacity:.62;cursor:default}.cham-shop button:focus-visible,.cham-shop select:focus-visible{outline:4px solid #398faa;outline-offset:1px}.cham-shop .cham-wallet{margin-left:auto;font-weight:800;color:#775016;white-space:nowrap}.cham-shop .cham-count{margin:0;padding:7px 18px;background:#fff1d4;font-size:13px}.cham-shop .cham-list{overflow:auto;overscroll-behavior:contain;padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-height:70px;touch-action:pan-y}.cham-shop .cham-gacha{grid-column:1/-1}.cham-shop .cham-item{border:1px solid #d7c59f;border-radius:13px;padding:12px;background:#fffdfa;min-width:0}.cham-shop .cham-item-top{display:flex;gap:8px;align-items:start;justify-content:space-between}.cham-shop h3{margin:0;font-size:17px}.cham-shop .cham-price{white-space:nowrap;color:#885b13;font-size:13px}.cham-shop .cham-item p{font-size:12px;margin:7px 0;overflow-wrap:anywhere}.cham-shop .cham-moves{color:#526579}.cham-shop .cham-item button{width:100%}.cham-shop .cham-message{flex:1 1 180px;margin:0;font-size:13px}.cham-shop .cham-finish{background:#245b63;color:white;border-color:#245b63}@media(max-width:620px){.cham-shop .cham-list{grid-template-columns:1fr}.cham-shop header,.cham-shop footer{padding:9px 11px}.cham-shop .cham-wallet{margin-left:0}.cham-shop .cham-card{border-radius:14px}}@media(max-height:470px){.cham-shop{padding:4px 8px}.cham-shop header{padding:5px 10px}.cham-shop header p{display:none}.cham-shop h2{font-size:20px}.cham-shop footer{padding:5px 10px}.cham-shop .cham-count{padding:3px 10px}.cham-shop .cham-list{padding:7px;gap:7px}.cham-shop .cham-item{padding:8px}.cham-shop .cham-list{grid-template-columns:repeat(2,minmax(0,1fr))}}';
  if(!inventory)css.textContent+=`
@@ -51802,6 +51842,7 @@ function open(options,inventory=false){
  @media(max-height:480px){.cham-market .cham-display{min-height:50px}.cham-market .cham-display svg{height:58px}.cham-market .cham-kicker{display:none}.cham-market .cham-toolbar{margin-top:3px}}
  `;
  if(!inventory&&G.wardrobeShop)css.textContent+=G.wardrobeShop.css;
+ if(!inventory)css.textContent+=G.marketStyle||'';
  const card=element('div',root);card.className='cham-card';const header=element('header',card);
  if(!inventory){
   const cat=button(header,'','cham-greet',()=>message('いらっしゃいニャ！　防具も着ぐるみも試着できるよ。'));cat.className='cham-cat';cat.setAttribute('aria-label','猫の店主チャムに話しかける');
@@ -51839,6 +51880,46 @@ window.addEventListener('keydown',e=>{if(!active)return;e.stopImmediatePropagati
 G.bus?.on('scene',()=>{if(active)close(false,true);});
 G.cham={open:options=>open(options,false),openTools:()=>open(null,true),close:()=>close(false),catalog,toolCatalog,get isOpen(){return !!active;},get busy(){return !!active?.busy;},refresh(){if(active&&!active.busy)renderRows();}};
 })();
+
+
+// ===== 86_market_style.js =====
+// Shared by the fitting room and the shop shelves. Keep the pause bag separate.
+window.G.marketStyle=`
+.cham-shop.cham-market{background:radial-gradient(ellipse at top,#62516ac7,#24213ded);color:#493547}
+.cham-market .cham-card{background:#fffaf2;border:2px solid #fff2cf;box-shadow:0 0 0 3px #b46c74,0 18px 65px #28163170;border-radius:21px}
+.cham-market .cham-card header{background:linear-gradient(165deg,#fff7e7,#ffe5e8);border-top:7px solid transparent;border-image:repeating-linear-gradient(90deg,#b74c65 0 22px,#ffe9c8 22px 44px) 7}
+.cham-market .cham-kicker{color:#895958;letter-spacing:.1em}
+.cham-market .cham-card h2{font-family:serif;font-weight:900;color:#743148;letter-spacing:.04em}
+.cham-market .cham-card .cham-tabs{padding:4px;background:#f4d6cf;border-radius:15px;gap:3px}
+.cham-market .cham-tabs button{background:transparent;border-color:transparent;color:#72384a;min-height:40px;font-weight:700}
+.cham-market .cham-tabs button[aria-pressed=true]{background:#863951;color:white;box-shadow:0 2px 4px #57213744}
+.cham-market .cham-card .cham-count{background:#fffbf2;color:#644847;border-bottom:1px solid #ecd7bf;font-weight:600}
+.cham-market .cham-list{background:radial-gradient(#edddc9 1px,transparent 1px) 0 0/14px 14px,#fbefdc;scroll-padding-block:14px}
+.cham-market .cham-list .cham-item{background:#fffefb;border:1px solid #e2c9b4;box-shadow:0 3px 0 #e9cfb4;border-radius:17px;display:flex;flex-direction:column;gap:7px;padding:12px}
+.cham-market .cham-item .cham-display{background:radial-gradient(ellipse at 50% 75%,#fffce7,#ffe5c2);border:none;border-radius:12px;box-shadow:inset 0 -5px #d49965;margin:0}
+.cham-market .cham-display small{bottom:auto;top:5px;left:5px;background:#865036;color:white;padding:2px 7px;border-radius:12px;font-size:11px}
+.cham-market .cham-list .is-worn{border-color:#348971;background:#f5fffa}
+.cham-market .is-worn .cham-display{background:linear-gradient(#d9f2ec,#fff9d4)}
+.cham-market .is-worn small{background:#26725d}
+.cham-market .cham-item .cham-price{color:#865219;background:#fff3cf;padding:3px 7px;border-radius:9px;font-size:13px}
+.cham-market .cham-item h3{font-size:16px;margin:0;color:#56364a}
+.cham-market .cham-item p{font-size:13px;margin:0;color:#624d57;line-height:1.55}
+.cham-market .cham-item .cham-trait{font-size:14px;font-weight:bold;color:#256152;background:#e9f6ed;padding:6px 9px;border-radius:8px}
+.cham-market .cham-list .cham-item button:not(:disabled),.cham-market .cham-card .cham-finish{background:#913b54;color:white;border-color:#803248;border-radius:12px}
+.cham-market .cham-item[data-weapon-id] button{margin-top:auto}
+.cham-market .cham-card footer{background:#ffefe7;border-top:1px solid #eccfc0}
+.cham-market .cham-message{color:#774254}
+@media(max-width:540px){.cham-market .cham-card .cham-list:not(.cham-dressing){grid-template-columns:1fr;gap:10px;padding:10px}
+.cham-market .cham-list .cham-item[data-weapon-id]{display:grid;grid-template-columns:28% 1fr;align-items:center;gap:6px 10px}
+.cham-market .cham-item[data-weapon-id] .cham-display{grid-row:1/4;min-height:105px}
+.cham-market .cham-item[data-weapon-id] .cham-display svg{max-width:95%;margin-top:12px}
+.cham-market .cham-item[data-weapon-id] .cham-moves,.cham-market .cham-item[data-weapon-id] button{grid-column:1/-1}
+.cham-market .cham-card .cham-tabs{padding:2px}
+.cham-market .cham-card .cham-wallet:before{content:""}
+.cham-market .cham-card header{padding:7px 10px}
+.cham-market .cham-card .cham-item-top{flex-wrap:wrap}}
+@media(max-height:450px){.cham-market .cham-card header{border:0;padding:4px 10px}.cham-market .cham-card .cham-tabs{padding:0}.cham-market .cham-tabs button{min-height:30px;padding:2px}.cham-market .cham-card .cham-count{padding-block:2px}}
+`;
 
 
 // ===== 87_companions.js =====
@@ -52034,7 +52115,7 @@ function blueprint(hero,w){const key=hero+':'+w.id;if(assets.has(key))return ass
  const geo=b.build();geo.userData.shared=true;geo.userData.equipmentId=id;geo.computeBoundingBox();const item={key,geo,family:f,id,refs:0};
  if(assets.size>=MAX)for(const [k,v]of assets)if(!v.refs){v.geo.dispose();assets.delete(k);break;}assets.set(key,item);return item;
 }
-function clear(p){const v=live.get(p);if(!v)return;v.root.parent?.remove(v.root);v.mat.dispose();v.asset.refs--;for(const [o,visible]of v.hidden)o.visible=visible&&!(v.rig.hideShared&&o.material!==v.rig.mat);live.delete(p);}
+function clear(p){const v=live.get(p);if(!v)return;v.root.parent?.remove(v.root);v.instances?.dispose();v.mat.dispose();v.asset.refs--;for(const [o,visible]of v.hidden)o.visible=visible&&!(v.rig.hideShared&&o.material!==v.rig.mat);live.delete(p);}
 function sync(p){const rig=p?.rig,ref=p&&G.published?.native?.(p);if(!rig||rig.disposed||!ref?.equipmentCatalog){clear(p);return null;}let rows=catalogs.get(p.type);if(!rows){rows=new Map(ref.equipmentCatalog().map(w=>[w.id,w]));catalogs.set(p.type,rows);}const w=rows.get(ref.player.weapon),current=live.get(p);
  if(!w||w.default){clear(p);return null;}if(current&&(current.id!==w.id||current.rig!==rig))clear(p);let v=live.get(p);
  if(!v){const parent=rig.n?.wpn||rig.n?.handR||rig.n?.armR;if(!parent)return null;const hidden=[];if(rig.n.wpn)rig.n.wpn.traverse(o=>{if(o.isMesh)hidden.push([o,o.visible]);});const asset=blueprint(p.type,w),root=new T.Group(),mat=G.look.vmat({instance:true,rough:.42,metal:.16}),mesh=new T.Mesh(asset.geo,mat);root.name='equipped-'+w.id;root.userData.equipmentId=w.id;root.userData.family=asset.family;root.add(mesh);mesh.castShadow=true;const outline=G.look.outline(mesh,.012);parent.add(root);asset.refs++;v={id:w.id,rig,root,mat,mesh,outline,asset,hidden};live.set(p,v);}
@@ -52423,6 +52504,129 @@ G.wardrobeVisual={
     camera.lookAt(target);
   }
 };
+})();
+
+
+// ===== 88_weapon_arts.js =====
+// Read the real fighter attack clock. Wind-up and recovery belong to this
+// instance only: never mutate the reference moves or another player's gear.
+(function(){'use strict';
+const G=window.G,T=window.THREE,PI=Math.PI,C=t=>Math.max(0,Math.min(1,t)),ease=t=>C(t)**2*(3-2*C(t));
+const styles={
+ snipe:['sniper railgun laserrifle coilgun crossbow','照準を絞る高速弾',1,1,4],
+ volley:['minigun smg gatling2 nailgun','連射・反動を抑える',1,1,-1],
+ shell:['grenadel plasma bombsatchel flamethr flamer autoshot','重い一発・広い弾道',1,1,3],
+ frost:['icerod gravrod mirrorw crystal','結晶をかざす広域魔法',1.1,1.05,1],
+ rune:['bell grimoire bloomrod censer tarot voodoo','両手で広げる魔法陣',1.04,1,2],
+ comet:['flamerod orb thunderod starbow','速い魔力の放出',1.12,1,1],
+ thrust:['rapier estoc lance yari pilebunker','踏み込み突き',1.23,.91,0],
+ quick:['kodachi wakizashi gladius kali tekko jitte emeici nunchaku2 lockpick','速い切り返し',.95,.91,-2],
+ great:['gsword zweihander claymore otachi nodachi zanbatou2 pillar anchor breaker wreckball chui','溜めて叩き割る',1.12,1.27,7],
+ sweep:['naginata2 nagamaki guandao bostaff shaolin ironfan tessen2 dadao broom','横薙ぎ・奥まで届く',1.07,1.08,3],
+ draw:['iaito shirasaya katana tachi muramasa canesword','抜き打ちの一閃',1.13,1.14,3],
+ tether:['whipchain whip rope grapple fishhook meteorh sansetsu urumi yoyo','しなる遠打ち',1.36,1,4],
+ hook:['khopesh hookswd sickle','かぎ爪で引き斬り',1.04,1.12,1],
+ power:['bshield ironfist ramplate junkarm jackdrill turbine magnetarm chainsaw','体重を乗せた押し込み',1,1.13,3],
+ castChain:['kusarigama2','分銅を画面端まで投げる。戻す間は隙が大きい',1,1.12,15]
+};
+const names={gun:'反動を受けて発射',magic:'魔力を練って放つ',fan:'回転投げ',gadget:'低い姿勢で投げる',sword:'大きく振り抜く',bow:'弦を引き絞る',cane:'手首を返す',katana:'袈裟斬り'};
+const table=new Map();
+for(const [s,[ids]]of Object.entries(styles))for(const id of ids.split(' '))table.set(id,s);
+function style(w){return table.get(w.id)||G.equipmentVisual.family(w);}
+function stats(w){
+ const k=style(w),v=styles[k];
+ if(!v)return w;
+ return {...w,dmg:w.dmg*v[3],reach:w.reach*v[2]};
+}
+function label(w){const k=style(w);return styles[k]?.[1]||names[k]||'踏み込んで振り抜く';}
+function tune(a,r){
+ if(!a?.armory||a.artSet)return;
+ a.artSet=true;
+ const k=style(a.armory),d=a.def,v=styles[k];if(!v||!d.act)return;
+ const chain=k==='castChain',long=a.armory.ultimate;
+ const delay=k==='snipe'?3:chain?(long?10:12):k==='great'?5:k==='draw'?3:0;
+ const recover=long&&!chain?0:v[4];
+ a.def={...d,act:[d.act[0]+delay,d.act[1]+delay+(chain?4:0)],dur:Math.max(d.act[1]+delay+3,d.dur+delay+recover),
+   reach:d.reach*v[2],hh:(d.hh||48)*(k==='frost'||k==='rune'||k==='sweep'?1.48:k==='thrust'?.84:1),
+   pshot:d.pshot?{...d.pshot,speed:(d.pshot.speed||10)*({snipe:1.32,comet:1.2,shell:.91}[k]||1),r:(d.pshot.r||10)*({shell:1.28,rune:1.24,frost:1.15}[k]||1)}:d.pshot,
+   dmg:d.dmg?Math.max(1,Math.round(d.dmg*v[3])):d.dmg,castChain:chain};
+}
+function extension(m){
+ const [a,b]=m.def.act;
+ return ease((m.t-a+2)/6)*(1-ease((m.t-b)/Math.max(1,m.def.dur-b-2)));
+}
+function range(p,m){
+ const [left,right]=G.cam?.viewRange?.()||[p.x-9,p.x+9];
+ const max=Math.max(.65,p.face>0?right-p.x:p.x-left);
+ return .62+(max-.62)*extension(m);
+}
+function pose(e,q){
+ const m=e.publishedMotion,d=m?.def;
+ if(!d?.act||!Number.isFinite(m.t)||!d.dur||!e.rig?.n)return;
+ const k=m.armory?style(m.armory):({inu:'sword',wanden:'draw',kuro:'great',mack:'gun',nuko:'magic',genghis:'bow',shima:'quick',watch:'cane',guard8:'power'})[e.type];
+ const [a,b]=d.act,t=m.t,prep=ease(t/Math.max(1,a-1)),follow=ease((t-a+2)/Math.max(3,Math.min(9,b-a+3))),rest=1-ease((t-b)/Math.max(1,d.dur-b));
+ const weight=rest*prep,swing=weight*(2*follow-1),strike=weight*Math.sin(follow*PI),reverse=(d.combo===2||d.from>d.to)?-1:1;
+ if(d.castChain){
+  const cast=extension(m),wind=t/Math.max(1,a)*PI*2,coil=(1-cast)*weight;
+  q.aRz=1.42*cast+(.96+.96*Math.cos(wind))*coil;q.aRy=-.4*cast+.8*coil*Math.sin(wind);
+  q.wz=-1.34*cast+coil*Math.cos(wind);q.twist=.57*cast-.49*coil;
+  q.aLz=.45+1.24*coil-.65*cast;q.lean+=.30*cast-.13*coil;q.lLz+=.27*weight;q.lRz-=.25*weight;
+  return;
+ }
+ const kick=d.kick||/kick|slide|throw|grab/i.test(m.id);
+ if(kick)return;
+ const recoil=['snipe','shell','volley','rune','comet','frost','gun','bow','magic','gadget'].includes(k);
+ const heavy=k==='great'||k==='power',thrust=k==='thrust',wide=['draw','sweep','tether','fan'].includes(k);
+ const power=heavy?1.24:k==='quick'?.67:1;
+ q.lean+=power*(recoil?-.15*strike:.16*swing);q.twist+=reverse*(wide?.68:.33)*swing;
+ q.aLz+=weight*.31-swing*.46;q.lLz+=.17*weight;q.lRz-=.19*weight;
+ if(recoil){
+  if(k==='snipe'){q.aLz+=weight*.9;q.lean+=.22*weight;q.aRy-=.35*weight;}
+  if(k==='volley')q.aRy+=.17*Math.sin(t*1.55);
+  if(k==='shell'){q.lean-=.24*strike;q.aRz+=.46*strike;}
+  if(k==='rune'){q.aLx+=.85*weight;q.aRx+=.76*weight;q.wspin+=2*PI*follow;}
+  if(k==='comet')q.aRz-=.64*swing;
+  if(k==='frost')q.aLz+=1.24*weight;
+  q.aRz+=.30*(weight-strike);q.aRy+=.26*swing;q.wz+=.3*strike;return;}
+ if(thrust){q.aRz+=(1.5-q.aRz)*strike;q.wz+=(-1.5-q.wz)*strike;q.lean+=strike*.16;return;}
+ q.aRx+=.23*weight;q.aRy+=reverse*(wide?.86:.35)*swing;
+ q.aRz-=reverse*power*(wide?.40:.68)*swing;
+ q.wz-=reverse*power*.44*swing;q.nod+=.09*swing;
+ if(k==='hook')q.aRz+=.75*follow*rest;
+}
+const dummy=new T.Object3D(),origin=new T.Vector3(),point=new T.Vector3(),prev=new T.Vector3(),axis=new T.Vector3(1,0,0),pointDirection=new T.Vector3(),delta=new T.Vector3();
+function draw(p,rig){
+ const m=p.publishedMotion,v=G.equipmentVisual?.inspect(p);
+ if(!v||v.id!=='kusarigama2'||v.rig!==rig)return;
+ const active=!!m?.def?.castChain&&!p.dead;
+ if(v.links)v.links.visible=active;
+ v.mesh.visible=!active;
+ if(!active)return;
+ if(!v.links){
+  const group=v.links=new T.Group();group.name='nowaki-chain';v.root.add(group);
+  const g=G.look.geo,mat=G.look.mat('#718498',{metal:.6}),links=v.instances=new T.InstancedMesh(g.torus(1,.21,5,10),mat,100);
+  links.frustumCulled=false;group.add(links);
+  const weight=v.weight=new T.Group();group.add(weight);
+  weight.add(new T.Mesh(g.sphere(.155,13,9),G.look.mat('#3e455e')));
+  weight.add(new T.Mesh(g.torus(.158,.025,6,16),G.look.mat('#ffcb64')));
+  const hook=new T.Mesh(g.torus(.235,.043,6,22,PI*1.32),G.look.mat('#b7e8ff'));hook.position.x=.13;weight.add(hook);
+  const handle=new T.Mesh(g.cylinder(.043,.043,.48,9),G.look.mat('#755138'));group.add(handle);
+ }
+ const group=v.links,u=extension(m),reach=range(p,m),theta=PI*2*m.t/m.act[0];
+ group.updateWorldMatrix(true,false);group.getWorldPosition(origin);
+ const x=reach*p.face-(origin.x-rig.root.position.x),y=.82+p.y-origin.y;
+ const dx=x+(1-u)*(.88*Math.cos(theta)*p.face-.62*p.face+origin.x-rig.root.position.x),dy=y*u+(1-u)*.84*Math.sin(theta);
+ const count=Math.min(100,Math.max(8,Math.ceil(Math.hypot(dx,dy)/.142)));v.instances.count=count;
+ prev.set(0,0,0);
+ for(let j=1;j<=count;j++){
+  const t=j/count;point.copy(origin);point.x+=dx*t;point.y+=dy*t+(.64*u-.21)*Math.sin(t*PI);group.worldToLocal(point);
+  delta.subVectors(point,prev);dummy.position.lerpVectors(prev,point,.5);
+  dummy.quaternion.setFromUnitVectors(axis,pointDirection.copy(delta).normalize());dummy.rotateX(j%2?.99:0);
+  dummy.scale.set(delta.length()*.65,.052,.05);dummy.updateMatrix();v.instances.setMatrixAt(j-1,dummy.matrix);prev.copy(point);
+ }
+ v.instances.instanceMatrix.needsUpdate=true;v.weight.position.copy(point);v.weight.rotation.z=theta;
+}
+G.weaponArts={pose,tune,draw,label,range,stats};
 })();
 
 
@@ -52937,6 +53141,8 @@ G.bus.on('bossIntro', (d)=>{
   if(boss){ G.cam.focus(boss.x, 1.4 + (boss.height||2)*0.3, boss.z, 70, 3); G.cam.zoom = boss.height>2.5 ? -2 : -1; }
 });
 G.bus.on('bossDown', (d)=>{
+  const survivor=G.encounterArts?.partner(d.boss);
+  if(survivor){G.ui?.bossBar?.(survivor);return;}
   if(G.ui && G.ui.bossBar) try { G.ui.bossBar(null); } catch(_){}
   G.cam.zoom = 0;
 });
@@ -54063,6 +54269,7 @@ if(farewells.length!==G.stages.length)throw Error('Missing destination farewell'
 farewells.forEach((line,index)=>{const row=G.chapterDialogues?.at(index);if(row)row.defeat=line;});
 G.bus.on('foeSpawn',({ent})=>{if(ent.def?.boss)ent._defeatStage=G.stage?.index>=0?G.stage.index:G.game?.stageIndex;});
 G.defeatDialogue={farewells,line(e){if(!e?.def?.boss)return null;const index=e._defeatStage??G.game?.stageIndex,stage=G.stages[index];
+ if(e.tagFarewell)return e.tagFarewell;
  if(stage?.boss?.type===e.type)return farewells[index];
  if(e.type==='kosodoro')return index===1?'ぬすんだ力、ぜんぶ返すワン！ 夕焼け色のごめんなさいだワン。':'黒いお宝より、帰れるおうちだワン。もう盗まないって約束するよ！';
  if(e.type==='kuroinu')return '王座への道、譲るワン。この刃で、城から帰る仲間を守っておこう。';
@@ -54518,6 +54725,168 @@ const phys=G.phys;G.phys=function(e,bounds){phys.call(this,e,bounds);if(current&
 const jump=G.terrain.shouldJump;G.terrain.shouldJump=function(p){return jump(p)||!!current&&current.crossings.some(c=>{const edge=p.face>0?c.a:c.b,d=(edge-p.x)*p.face,mid=(c.a+c.b)/2;return d>0&&d<1.6||p.y>c.y-.1&&Math.abs(p.x-mid)<c.gap/2+1.0;});};
 const stageLoad=G.stage.load,unload=G.stage.unload;G.stage.load=function(...a){clear();const out=stageLoad.apply(this,a);load();return out;};G.stage.unload=function(){clear();return unload.call(this);};
 G.bus.on('scene',d=>{if(d.name!=='play')clear();});G.crossings={groundAt,pitAt,load,clear,get current(){return current;},get recovering(){return recovering;},debug:()=>({root,cuts,owned})};
+})();
+
+
+// ===== 99_zy_encounter_arts.js =====
+// The local guard uniform, stance and opening pattern follow the destination.
+// Modify individual actors only. The same soldier can visit multiple chapters.
+(function(){'use strict';
+const G=window.G,T=window.THREE,F=G.foes,H=F.h,PI=Math.PI;
+const palettes=['#e36060','#77a64e','#539dd9','#298e96','#a04354','#5e718c','#994e78','#9377bb','#c75037'];
+const ornaments=new Map();
+function dress(e,lap,ch,k){
+ const rig=e.rig;if(!rig?.root)return;
+ const key=lap+'-'+ch;
+ if(!ornaments.has(key)){
+  const b=G.look.builder(),g=G.look.geo,c=palettes[lap-1],rim=['#ffce67','#b4edeb','#ffe6eb','#fff4cb','#ff978f'][ch%5];
+  const ell=(col,x,y,z,w,h,a=0)=>b.add(g.sphere(1,10,7),col,[x,y,z],[0,0,a],[w,h,.063]);
+  const rod=(col,x,y,z,w,h,a=0)=>b.add(g.cylinder(w,w,h,8),col,[x,y,z],[0,0,a]);
+  for(const d of [-1,1]){
+   const x=d*.21;
+   if(k>=6){const a=(k-6)*.19;rod(c,x,.116,0,.039,.34,-d*a);ell(rim,x+d*.16*Math.sin(a),.256,0,.09,.079);for(let i=0;i<=k-6;i++)ell(c,x+d*(.064+i*.038),.12+i*.042,.02,.067,.032,d*.52);}
+   if(k===0){for(let j=0;j<3;j++)ell(j===1?rim:c,x+d*j*.062,.11+j*.034,0,.06,.174,-d*(.24+j*.44));}
+   if(k===1){rod(c,x,.12,0,.023,.30,-d*.4);ell(rim,x+d*.064,.27,0,.075,.071);}
+   if(k===2){b.add(g.cone(.089,.33,8),rim,[x,.16,0],[0,0,-d*.42]);rod(c,x,.064,0,.09,.066,-d*.42);}
+   if(k===3){b.add(g.box(.155,.28,.065),c,[x,.145,0],[0,0,-d*.48]);ell(rim,x,.17,.045,.048,.048);}
+   if(k===4){for(let j=0;j<5;j++){const a=j*PI*.4;ell(c,x+Math.sin(a)*.081,.135+Math.cos(a)*.081,0,.051,.09,-a);}ell(rim,x,.135,.05,.056,.054);}
+   if(k===5){ell(c,x,.08,0,.18,.125,-d*.37);ell(rim,x,.08,.043,.105,.073,-d*.37);}
+  }
+  ell(c,0,0,0,.285,.076);
+  for(let j=0;j<1+(ch-1)%3;j++)ell(rim,(j-(ch-1)%3*.5)*.075,.015,.047,.032,.042);
+  const geo=b.build();geo.userData.shared=true;ornaments.set(key,geo);
+ }
+ const mat=G.look.vmat({instance:true}),crest=new T.Mesh(ornaments.get(key),mat);
+ crest.name='crest-'+key;rig.root.add(crest);crest.scale.setScalar(e.height*.67);
+ const update=rig.update.bind(rig),dispose=rig.dispose?.bind(rig);
+ rig.update=(a,dt)=>{
+  update(a,dt);const v=rig.attackPose;
+  crest.visible=!a.dead&&!a.intangible&&!a.burrowed&&a.state!=='down'&&!a.grabbedBy;
+  crest.position.set(0,e.height*(.87+(v?.hit||0)*.028),0);
+  crest.rotation.z=.05*Math.sin(a.animT*.11)-.13*(v?.wind||0)*e.face;
+  mat.opacity=rig._accessAlpha??1;
+ };
+ rig.dispose=()=>{mat.dispose();dispose?.();};
+}
+const patterns=['旋回斬り','跳び込み','かち上げ','三つ矢','花火投げ','二段突き','返し扇','地走り','星降らし','大車輪','三連射'];
+function missile(e,p,kind,speed,dmg,angle=0,drop=false){
+ const a=Math.atan2(p.z-e.z,p.x-e.x)+angle;
+ const q={kind,x:e.x,y:e.y+.76,z:e.z,vx:Math.cos(a)*speed,vz:Math.sin(a)*speed,dmg,r:.29,life:90,power:2};
+ if(drop)Object.assign(q,{vy:-.055,grav:-.012,onGround:'die',boom:{fx:'flame',r:1.25,dmg,power:2}});
+ H.shoot(e,q);
+}
+function localMove(k,lap,ch){
+ const shot=[3,4,6,8,10].includes(k),heavy=k===2||k===7,speed=.17+ch*.007,damage=6+Math.min(lap,6)+ch%4;
+ const times=k===10?[7,15,23]:k===9?[6,13,20]:k===5?[8,19]:k===0?[9,21]:[k===1?15:12];
+ const m={id:'route-'+lap+'-'+ch,name:patterns[k],pose:['spin','rush','slam','cast','cast','thrust','cast','slam','cast','spin','cast'][k],anim:shot?'throw':'swipe',len:times.at(-1)+15,recover:36+ch%4*4,
+  motion:times.map(at=>({at,kind:shot?'shot':'hit'})),fn(e,t){
+   if(k===9&&t>=4&&t<=20)e.vx=e.face*.102;
+   if(k===1&&t===2){e.vy=.207;e.onGround=false;}
+   if(k===1&&t>=2&&t<=15)e.vx=e.face*.133;
+   if(k===5&&[5,16].includes(t))e.vx=e.face*.17;
+   if(!times.includes(t))return;
+   const p=H.target(e);if(!p)return;
+   if(k===6)H.shoot(e,{kind:'wave',x:e.x,y:e.y+.72,z:e.z,vx:e.face*.235,vz:0,life:56,returnAt:16,pierce:1,dmg:damage,r:.33});
+   else if(k===7){G.fx.burst('shock',e.x,.1,e.z,{scale:1.3});G.combat.area({owner:e,x:e.x+e.face*.95,z:e.z,y:e.y,y1:.45,r:1.43,zr:.92,dur:5,dmg:damage,power:2});}
+   else if(k===8)H.shoot(e,{kind:'star',x:p.x,y:3.35,z:p.z,vx:0,vz:0,vy:-.115,life:32,r:.34,dmg:damage});
+   else if(k===10)missile(e,p,'ball',speed,damage*.65,(t-15)*.018);
+   else if(k===3){for(const a of [-1,0,1])missile(e,p,lap===3?'beam':'arrow',speed,damage,a*(.11+ch*.009));}
+   else if(k===4)H.shoot(e,{kind:'grenade',x:e.x,y:e.y+.86,z:e.z,vx:(p.x-e.x)/31,vz:(p.z-e.z)/31,vy:.134,grav:-.011,life:44,dmg:damage,r:.29,boom:{r:1.1,dmg:damage,fx:'flame',power:2}});
+   else G.fx.burst(heavy?'shock':k===1?'dustRing':'slash',e.x+.6*e.face,e.y+.65,e.z,{dir:e.face,scale:1.05,color:palettes[lap-1]});
+  }};
+ if(!shot&&k!==7)m.hits=times.map(at=>({at,dur:4,x0:k===0||k===9?-1.22:-.1,x1:k===5?1.68:1.39,zr:k===0?.95:.59,y0:-.25,y1:heavy?2.45:1.45,dmg:times.length>1?Math.ceil(damage*.65):damage,power:heavy?2:1,kind:'blunt',up:heavy?.22:.07,kb:.12,stun:12}));
+ return m;
+}
+const profiles=new Map();
+G.bus.on('foeSpawn',({ent:e})=>{
+ const s=G.stage?.info;
+ if(!s||G._arena||e.def.boss||e.minion||e.def.terrainSentry||e.def.flightAI||e.type==='kosodoro'||/^(madPup|mystic|mikoshi|horseCrew|vampire)|Cavalry$/.test(e.type))return;
+ const lap=s.lap||1,ch=s.chapter||s.no,k=(lap+ch-2)%11;
+ if(!profiles.has(s))profiles.set(s,localMove(k,lap,ch));
+ e.localMove=profiles.get(s);
+ e.hp=e.maxHp=Math.max(1,Math.round(e.maxHp*(.94+.023*ch+(k===2?.17:0))));
+ e.atkMul=(e.atkMul||1)*(.97+ch*.02);
+ e.def={...e.def,spd:e.def.spd*(k===1?1.2:k===2?.88:1+ch*.012)};
+ dress(e,lap,ch,k);
+});
+const partners={lap2Boss4:['lap2Boss1','大あごと双鎌、今度は一緒に森を手入れするワン！'],lap5Boss7:['lap5Boss8','六文銭に誓って、次は二人で村を守るワン！'],lap7Boss1:['lap7Boss2','相棒の剣はもう怖くない。拳で握手だワン！']};
+const warp=new Set(['lap2Boss3','lap3Boss1','lap4Boss3','lap7Boss3','lap8Boss4','lap9Boss4']);
+const air=new Set(['lap2Boss5','lap3Boss2','lap6Boss3','lap8Boss2']);
+function partner(e){const b=e?.tagMate;return b&&!b.dead&&!b.removed&&b.hp>0?b:null;}
+G.bus.on('bossIntro',({boss:e,mid})=>{
+ if(mid||!e||e.tagMate)return;
+ if(warp.has(e.type))e.artRole='warp';
+ if(air.has(e.type))e.artRole='air';
+ const tag=partners[e.type];if(!tag)return;
+ const b=G.stage.bounds(),q=F.spawn(tag[0],G.U.clamp(e.x+1.45,b.xmin+.7,b.xmax-.7),1.25,{entrance:'ready',boss:true,face:-1});
+ q.entered=q.introDone=true;q.state='idle';q.cool=107;q.inv=87;q.tagFarewell=tag[1];
+ for(const [a,m,r]of [[e,q,.79],[q,e,.56]]){
+  a.hp=a.maxHp=Math.round(a.maxHp*r);a.tagMate=m;a.artRole='pair';a.hpShowT=99999;
+ }
+ e.tagLeader=true;
+});
+const charge=(id,pose,len,frames,fn)=>({id,name:id,pose,len,anim:pose==='cast'?'throw':'swipe',motion:frames.map(at=>({at,kind:pose==='cast'?'shot':'hit'})),recover:34,fn});
+function slide(e,p,t,from,to,flight){
+ const u=G.U.clamp((t-from)/(to-from),0,1);
+ const a=e.atk;
+ if(!a.line){const b=G.stage.bounds();a.line=[e.x,e.z,G.U.clamp(p.x+e.face*1.55,b.xmin+.6,b.xmax-.6),p.z];}
+ const [x,z,x2,z2]=a.line;
+ e.x=x+(x2-x)*u;e.z=z+(z2-z)*u;
+ if(flight)e.y=.18+2.1*(1-u)**2;
+ if(t%5===0){G.fx.burst('windRibbon',e.x,e.y+.4,e.z,{dir:e.face});G.combat.area({owner:e,x:e.x,y:e.y,z:e.z,r:1.04,zr:.72,y1:1.48,dmg:16,power:2,dur:2});}
+}
+const phase=charge('影渡り・挟撃','cast',57,[18,36],(e,t)=>{
+ const p=H.target(e);if(!p)return;
+ if(t===2){
+  const b=G.stage.bounds();G.fx.burst('smoke',e.x,.55,e.z);
+  const a=Math.max(b.xmin+.82,p.x-4.3),d=Math.min(b.xmax-.82,p.x+4.3);
+  e.x=Math.abs(a-p.x)>Math.abs(d-p.x)?a:d;e.z=p.z*.52;H.face(e,p);G.fx.burst('stars',e.x,.85,e.z,{scale:1.35});
+ }
+ if(t===18||t===36){H.face(e,p);for(const a of t===18?[-.22,0,.22]:[-.1,.1])missile(e,p,e.type==='lap9Boss4'?'star':'shadow',.245,15,a);}
+});
+const bombs=charge('雲上爆撃','cast',65,[10,27,44],(e,t)=>{
+ const p=H.target(e);if(!p)return;H.face(e,p);
+ if([10,27,44].includes(t))missile(e,p,'grenade',Math.min(.25,H.dist(e,p)/20),17,0,true);
+});
+const dive=charge('疾風急降下','rush',54,[19],(e,t)=>{
+ const p=H.target(e);if(!p)return;if(t>=4&&t<=24)slide(e,p,t,4,24,true);
+});
+const pincer=charge('双陣・切り込み','rush',43,[12],(e,t)=>{const p=H.target(e);if(p&&t>=5&&t<=21)slide(e,p,t,5,21,false);});
+const cover=charge('双陣・援護射撃','cast',49,[9,28],(e,t)=>{const p=H.target(e);if(p&&(t===9||t===28)){H.face(e,p);missile(e,p,'star',.246,14);}});
+function free(e){return !e.dead&&!e._arrival&&!e._frenzyShift&&!e.grabbedBy&&!e.transforming&&!e.pending&&!e.atk&&['idle','move'].includes(e.state)&&e.cool<=0&&!e._bossVictim;}
+function act(e){
+ if(!free(e)||!e.entered)return false;
+ const p=H.target(e);if(!p)return false;
+ if(e.localMove){
+  if(G.time.tick<(e.nextRegional||0)||H.dist(e,p)>(e.localMove.pose==='cast'?5.3:e.localMove.pose==='rush'?2.46:1.52)||Math.abs(e.z-p.z)>.62||!H.token(e))return false;
+  H.face(e,p);if(H.attack(e,e.localMove,27))e.nextRegional=G.time.tick+245;return true;
+ }
+ if(!e.artRole||G.time.tick<(e._bossRecoveryUntil||0))return false;
+ const mate=partner(e);
+ if(mate){
+  if(G.time.tick<(e.nextPair||0))return false;
+  if(!free(mate)){if((mate.cool<36||mate.atk||mate.pending)&&!mate.grabbedBy&&!mate._frenzyShift){H.walkTo(e,p.x+(e.tagLeader?-2:2),p.z);return true;}return false;}
+  const front=e.tagLeader!==!!e.pairSwap?e:mate,back=front===e?mate:e;
+  H.face(front,p);H.face(back,p);H.attack(front,pincer,35);H.attack(back,cover,22);
+  e.nextPair=mate.nextPair=G.time.tick+240;e.pairSwap=mate.pairSwap=!e.pairSwap;
+  G.bus.emit('pairAttack',{front,back});return true;
+ }
+ if(e.artRole==='pair')return false;
+ const n=e.artCycle||0;e.artCycle=n+1;
+ if(n%3===2)return false;
+ const m=e.artRole==='warp'?phase:n%3===0?bombs:dive;
+ H.face(e,p);return H.attack(e,m,30);
+}
+function fly(e){
+ if(e.artRole!=='air'||!e.entered||e.dead||e._arrival||e._frenzyShift||e.transforming||e.grabbedBy||e._bossVictim||e._signatureState||e.publishedReactive||['hurt','down','getup','ko'].includes(e.state))return;
+ const a=e.atk;if(a?.def===dive&&a.t>=4&&a.t<=24)return;
+ const cruise=e.pending?.def===bombs||a?.def===bombs||e.pending?.def===dive;
+ const y=cruise?2.21+Math.sin(G.time.tick*.08)*.24:.36+Math.sin(G.time.tick*.09)*.14;
+ e.y+=G.U.clamp(y-e.y,-.16,.12);e.vy=0;e.onGround=false;
+}
+const tick=F.tick;
+F.tick=function(e){const out=tick.call(this,e);fly(e);return out;};
+G.encounterArts={act,partner,profiles};
 })();
 
 

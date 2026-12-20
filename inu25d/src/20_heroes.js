@@ -1045,6 +1045,7 @@ function updateRig(rig, e, dt, first){
   const archerDedicated=!damagePose&&G.horseArcher?.pose(rig,e,Q,rest);
   const publishedDedicated=!damagePose&&!inuDedicated&&!kuroDedicated&&!archerDedicated&&G.publishedMotion?G.publishedMotion.pose(rig,e,Q,rest):null;
   const dedicated=damagePose||archerDedicated||kuroDedicated||inuDedicated||publishedDedicated;
+  if(e.published&&!damagePose)G.weaponArts?.pose(e,Q);
   if(e.published)G.heroCombatFx?.accent?.(e,e.publishedMotion,Q,dedicated);
   st.inuPose=inuDedicated||null;st.pubPose=publishedDedicated||null;
   if(dedicated){oneshot=true;tpl=dedicated.id;eyes=dedicated.eyes||'open';glow=dedicated.glow||0;}
@@ -1104,6 +1105,7 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
   n.legL.rotation.set(P.lLx, 0, P.lLz);
   n.legR.rotation.set(-P.lRx, 0, P.lRz);
   if(n.wpn) n.wpn.rotation.set(P.wx, P.wy, -HP + P.wz + P.wspin);
+  if(e.published)G.weaponArts?.draw(e,rig);
   // weapon trail anchor: kicks move tip/base to the right foot
   const kick = rig.style==='fist' && st.tpl && KICKS[st.tpl];
   const tipPar = kick ? rig.footTip : rig.tipHome;

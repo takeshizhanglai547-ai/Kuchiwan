@@ -1885,6 +1885,8 @@ function bindBus(){
   G.bus.on('bossDown', (d)=>{
     const a = st.active; if(!a || (a.kind!=='boss' && a.kind!=='mid')) return;
     const b = d && d.boss;
+    const survivor=G.encounterArts?.partner(b);
+    if(survivor){a.ent=survivor;a.down=false;a.goneT=a.doneT=0;return;}
     if(!b || b===a.ent || isBossEnt(b)) a.down = true;
   });
   G.bus.on('quality', applyParticleQuality);
