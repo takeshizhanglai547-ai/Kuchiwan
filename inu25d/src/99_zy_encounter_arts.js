@@ -88,11 +88,19 @@ G.bus.on('bossIntro',({boss:e,mid})=>{
  if(air.has(e.type))e.artRole='air';
  const tag=partners[e.type];if(!tag)return;
  const b=G.stage.bounds(),q=F.spawn(tag[0],G.U.clamp(e.x+1.45,b.xmin+.7,b.xmax-.7),1.25,{entrance:'ready',boss:true,face:-1});
- q.entered=q.introDone=true;q.state='idle';q.cool=107;q.inv=87;q.tagFarewell=tag[1];
+ q.entered=q.introDone=true;q.state='idle';q.cool=107;q.inv=100;q.intangible=true;q.waitForPair=true;q.tagFarewell=tag[1];
  for(const [a,m,r]of [[e,q,.79],[q,e,.56]]){
   a.hp=a.maxHp=Math.round(a.maxHp*r);a.tagMate=m;a.artRole='pair';a.hpShowT=99999;
  }
  e.tagLeader=true;
+});
+// Start together, before independent reactive moves can desynchronise the pair.
+G.bus.on('bossEntranceReady',({boss:e})=>{
+ const mate=partner(e);
+ if(!e?.tagLeader||!mate?.waitForPair)return;
+ mate.waitForPair=false;mate.intangible=false;mate.inv=0;
+ mate.cool=e.cool=0;
+ act(e);
 });
 const charge=(id,pose,len,frames,fn)=>({id,name:id,pose,len,anim:pose==='cast'?'throw':'swipe',motion:frames.map(at=>({at,kind:pose==='cast'?'shot':'hit'})),recover:34,fn});
 function slide(e,p,t,from,to,flight){
@@ -154,6 +162,11 @@ function fly(e){
  e.y+=G.U.clamp(y-e.y,-.16,.12);e.vy=0;e.onGround=false;
 }
 const tick=F.tick;
-F.tick=function(e){const out=tick.call(this,e);fly(e);return out;};
+F.tick=function(e){
+ if(e.waitForPair){
+  if(partner(e)?._arrival)return;
+  e.intangible=e.waitForPair=false;
+ }
+ const out=tick.call(this,e);fly(e);return out;};
 G.encounterArts={act,partner,profiles};
 })();

@@ -34,7 +34,7 @@
   @keyframes bootdot { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
   @media (prefers-reduced-motion: reduce){ #boot .dots span { animation:none; } }
 </style>
-<meta name="innu-app-build" content="78a01083e8d217295ddb8789465b7af742621f9c06800c3caff87c18b9925600"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
+<meta name="innu-app-build" content="46da84060926bc57f42404ff4edb8c95017ee4e5cdab254b8ece1f2a36c1c9da"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
@@ -54826,11 +54826,19 @@ G.bus.on('bossIntro',({boss:e,mid})=>{
  if(air.has(e.type))e.artRole='air';
  const tag=partners[e.type];if(!tag)return;
  const b=G.stage.bounds(),q=F.spawn(tag[0],G.U.clamp(e.x+1.45,b.xmin+.7,b.xmax-.7),1.25,{entrance:'ready',boss:true,face:-1});
- q.entered=q.introDone=true;q.state='idle';q.cool=107;q.inv=87;q.tagFarewell=tag[1];
+ q.entered=q.introDone=true;q.state='idle';q.cool=107;q.inv=100;q.intangible=true;q.waitForPair=true;q.tagFarewell=tag[1];
  for(const [a,m,r]of [[e,q,.79],[q,e,.56]]){
   a.hp=a.maxHp=Math.round(a.maxHp*r);a.tagMate=m;a.artRole='pair';a.hpShowT=99999;
  }
  e.tagLeader=true;
+});
+// Start together, before independent reactive moves can desynchronise the pair.
+G.bus.on('bossEntranceReady',({boss:e})=>{
+ const mate=partner(e);
+ if(!e?.tagLeader||!mate?.waitForPair)return;
+ mate.waitForPair=false;mate.intangible=false;mate.inv=0;
+ mate.cool=e.cool=0;
+ act(e);
 });
 const charge=(id,pose,len,frames,fn)=>({id,name:id,pose,len,anim:pose==='cast'?'throw':'swipe',motion:frames.map(at=>({at,kind:pose==='cast'?'shot':'hit'})),recover:34,fn});
 function slide(e,p,t,from,to,flight){
@@ -54892,7 +54900,12 @@ function fly(e){
  e.y+=G.U.clamp(y-e.y,-.16,.12);e.vy=0;e.onGround=false;
 }
 const tick=F.tick;
-F.tick=function(e){const out=tick.call(this,e);fly(e);return out;};
+F.tick=function(e){
+ if(e.waitForPair){
+  if(partner(e)?._arrival)return;
+  e.intangible=e.waitForPair=false;
+ }
+ const out=tick.call(this,e);fly(e);return out;};
 G.encounterArts={act,partner,profiles};
 })();
 
@@ -55006,7 +55019,7 @@ G.encounterAccess={tick,visible,restore,solidFloor};
 
 }
 </script>
-<script>(function(){'use strict';const BUILD="78a01083e8d217295ddb8789465b7af742621f9c06800c3caff87c18b9925600",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
+<script>(function(){'use strict';const BUILD="46da84060926bc57f42404ff4edb8c95017ee4e5cdab254b8ece1f2a36c1c9da",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
 let status='保存状態を確認しています。';const short=v=>v.slice(0,8),node=(tag,parent,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;};
 function say(text){status=text;if(panel?.status)panel.status.textContent=text;sync();}
 function sync(){if(!button)return;const hide=!!G&&(G.cham?.isOpen||G.sceneName==='play'&&!G.paused&&!G.scenes.play?.over);if(button.hidden!==hide)button.hidden=hide;button.textContent=(latest&&latest!==BUILD||waitingVersion&&waitingVersion!==BUILD||savedVersion&&savedVersion!==BUILD)?'アプリ・更新あり':'アプリ';}

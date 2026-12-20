@@ -56,8 +56,8 @@ for(const [i,role]of [[11,'warp'],[12,'pair'],[13,'air'],[15,'air'],[27,'pair'],
  for(let t=0;t<90;t++)G.foes.tick(b);
  assert.equal(b.artRole,role);b.cool=0;p.hp=p.maxHp;p.dead=false;
  const ally=G.encounterArts.partner(b);
- if(ally)ally.cool=0;
- const ox=b.x;assert(G.encounterArts.act(b));
+ const ox=b.x;
+ if(!ally)assert(G.encounterArts.act(b));
  if(role==='pair'){
   assert(ally?.pending&&b.pending&&ally.pending.def!==b.pending.def,'pair committed complementary moves');
   ally.dead=true;assert(!G.encounterArts.partner(b));G.world.remove(ally);
