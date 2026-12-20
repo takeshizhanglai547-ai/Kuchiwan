@@ -15,10 +15,15 @@ window.G.marketStyle=`
 .cham-market .cham-display small{bottom:auto;top:5px;left:5px;background:#865036;color:white;padding:2px 7px;border-radius:12px;font-size:11px}
 .cham-market .cham-list .is-worn{border-color:#348971;background:#f5fffa}
 .cham-market .is-worn .cham-display{background:linear-gradient(#d9f2ec,#fff9d4)}
-.cham-market .is-worn small{background:#26725d}
+.cham-market .is-worn .cham-display small{background:#26725d}
 .cham-market .cham-item .cham-price{color:#865219;background:#fff3cf;padding:3px 7px;border-radius:9px;font-size:13px}
 .cham-market .cham-item h3{font-size:16px;margin:0;color:#56364a}
 .cham-market .cham-item p{font-size:13px;margin:0;color:#624d57;line-height:1.55}
+.cham-handling,.cham-handling+small{grid-column:1/-1}
+.cham-handling{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:4px;margin:6px 0 2px;color:#694258;font-size:12px;text-align:center}
+.cham-handling span{background:#fff0df;border-radius:8px;padding:4px 0}
+.cham-handling b{display:block;color:#452c43;font-size:16px;font-variant-numeric:tabular-nums}
+.cham-handling+small{display:block;text-align:right;color:#755764;font-size:11px}
 .cham-market .cham-item .cham-trait{font-size:14px;font-weight:bold;color:#256152;background:#e9f6ed;padding:6px 9px;border-radius:8px}
 .cham-market .cham-list .cham-item button:not(:disabled),.cham-market .cham-card .cham-finish{background:#913b54;color:white;border-color:#803248;border-radius:12px}
 .cham-market .cham-item[data-weapon-id] button{margin-top:auto}

@@ -3,12 +3,12 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),{readModule}=re
 function include(f,...files){for(const file of files)vm.runInContext(readModule(file+'.js'),f.env.c,{filename:file});}
 {
  const f=require('./boss_combat_harness.cjs').fixture('wanden'),{G,n,p}=f;
- include(f,'88_equipment_visuals','88_weapon_arts');
+ include(f,'88_equipment_visuals','88_weapon_arts','88_weapon_handles');
  G.cam.viewRange=()=>[0,15];assert(n.equipStock('kusarigama2',true));
  const edge=f.spawn('wanhei',10),back=f.spawn('wanhei',-2),other=f.spawn('wanhei',7,2.3);
  const joints=[],reach=[];
  f.key('KeyJ');
- for(let t=0;t<50;t++){
+ for(let t=0;t<62;t++){
   f.step();f.key('KeyJ',false);p.rig.update(p,1/60);p.rig.root.updateMatrixWorld(true);
   joints.push(p.rig.n.armR.rotation.z);
   const v=G.equipmentVisual.inspect(p);

@@ -2,7 +2,7 @@
 const {spawnSync}=require('node:child_process'),path=require('node:path'),assert=require('node:assert/strict');
 for(const [file,from,to,expect] of [
  ['88_weapon_arts.js','return .62+(max-.62)*extension(m);','return 1;','distant enemy hit'],
- ['88_weapon_arts.js','1,1.12,15','1,1.12,0','committed recovery'],
+ ['88_weapon_handles.js','chain 0 16 22','chain 0 16 2','committed recovery'],
  ['99_zy_encounter_arts.js','(lap+ch-2)%11','0','move repeated in lap'],
  ['99_zy_encounter_arts.js','H.attack(back,cover,22)','H.stop(back)','pair committed complementary moves']
 ]){

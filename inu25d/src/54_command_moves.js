@@ -116,7 +116,7 @@ if(G.publishedFactory){
   }
   function props(p,ctx,a){const r=ctx.ref.player;
     if(a&&a.t>=a.def.act[0]&&a.t<=a.def.act[1]&&a.def.dmg>0){
-      a.propHits||=new Map();const d=a.def,reach=d.castChain?G.weaponArts.range(p,a):d.reach/S;
+      a.propHits||=new Map();const d=a.def,reach=d.castChain?G.weaponArts.range(p,a):(d.contactRange??d.reach)/S;
       for(const t of G.world.ents){if(t.team!==2||t.dead||t.removed)continue;
         const last=a.propHits.get(t.id);if(last!=null&&(!d.multi||ctx.ref.clock-last<(d.multiGap||8)))continue;
         const dx=(t.x-p.x)*p.face;if((d.omni?Math.abs(dx)>reach+t.radius:dx<-Math.max(16/S,reach*.32)-t.radius||dx>reach+t.radius)||Math.abs(t.z-p.z)>(d.hh||48)/S||t.y+t.height<p.y||t.y>p.y+(d.hh||80)/S)continue;
@@ -163,6 +163,7 @@ if(G.publishedFactory){
           // visibly cross the near side of a large body without reaching it.
           const radius=(e.target?.radius||0)*S,dx=(e.x-r.x)*r.facing;
           if(d.castChain)return dx>=-radius&&dx<=G.weaponArts.range(p,r.atk)*S+radius&&Math.abs(e.y-r.y)<=hh+radius*.5;
+          if(d.contactRange!=null)return Math.abs(e.y-r.y)<=hh+radius*.5&&dx>=(d.omni?-d.contactRange-radius:-p.radius*S)&&dx<=d.contactRange+radius;
           return Math.abs(e.y-r.y)<=hh+radius*.5&&(d.omni?Math.abs(dx)<=reach+radius:
             dx>=Math.min(-p.radius*S,reach*.45-Math.max(16,reach*(d.shoulder?.95:.32))-radius)&&dx<=reach*1.45+radius);
         },
@@ -176,7 +177,11 @@ if(G.publishedFactory){
         },
         bomb(x,y){G.heroCombatFx?.firePillar(x/S,p.z+(y-ctx.lane)/S);},
         explosion(x,y,r,color,pr){const z=p.z+(y-ctx.lane)/S;G.bus.emit('weaponExplosion',{ent:p,x:x/S,z,grenade:!!pr?.glKind||/^mkGrenade/.test(pr?._pubOrigin?.move||''),origin:pr?._pubOrigin});G.heroCombatFx?.explosion(x/S,z,r/S,color,pr?.glKind);},
-        projectile(pr){const r=ctx.ref.player;G.bus.emit('shoot',{ent:p,kind:pr.wave?'wave':pr.spike?'star':pr.blast?'firework':'ball',x:pr.x/S,y:pr.zz/S,z:p.z+(pr.y-ctx.lane)/S,
+        projectile(pr){const r=ctx.ref.player,d=r.atk?.def,h=d?.handling;
+          if(h?.speed&&(d.cast||d.revolver)&&pr._pubOrigin?.move===r.atk.type){
+            pr.vx=r.facing*h.speed;pr.life=Math.ceil((h.reach-Math.abs(pr.x-r.x))/h.speed);
+          }
+          G.bus.emit('shoot',{ent:p,kind:pr.wave?'wave':pr.spike?'star':pr.blast?'firework':'ball',x:pr.x/S,y:pr.zz/S,z:p.z+(pr.y-ctx.lane)/S,
           origin:pr._pubOrigin,grenade:pr.glKind,airborne:r.z>S*.45,downward:r.z>S*.45&&(pr.vzz<-.5||pr._pubOrigin?.down)});},
         beforeHit(e,args,source){if(!e.target)return true;const d=ctx.ref.player.atk?.def;
           source.ranged=!!source.projectile||!!source.hazard?._pubOrigin||!damageIsGrab(ctx,e,source)&&!!(d?.cast||d?.pshot||d?.nbeam||d?.flame||d?.mkBazooka||d?.mkGL||d?.mkSnipe||d?.mkShot||d?.mkGrenade||['fworks','nrailfire','mkflame','mkraid'].includes(ctx.ref.player.state));

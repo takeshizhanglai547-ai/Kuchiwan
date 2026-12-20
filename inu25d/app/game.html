@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zy_encounter_arts,99_zz_adventure_paths,99_zzz_encounter_access -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,88_weapon_handles,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zy_encounter_arts,99_zz_adventure_paths,99_zzz_encounter_access -->
 
 
 
@@ -34,7 +34,7 @@
   @keyframes bootdot { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
   @media (prefers-reduced-motion: reduce){ #boot .dots span { animation:none; } }
 </style>
-<meta name="innu-app-build" content="46da84060926bc57f42404ff4edb8c95017ee4e5cdab254b8ece1f2a36c1c9da"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
+<meta name="innu-app-build" content="4478dc24ad55b2288cb680fe48f45a594aa85eca8e2d265728d0e910155bfc91"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
@@ -44119,7 +44119,7 @@ if(G.publishedFactory){
   }
   function props(p,ctx,a){const r=ctx.ref.player;
     if(a&&a.t>=a.def.act[0]&&a.t<=a.def.act[1]&&a.def.dmg>0){
-      a.propHits||=new Map();const d=a.def,reach=d.castChain?G.weaponArts.range(p,a):d.reach/S;
+      a.propHits||=new Map();const d=a.def,reach=d.castChain?G.weaponArts.range(p,a):(d.contactRange??d.reach)/S;
       for(const t of G.world.ents){if(t.team!==2||t.dead||t.removed)continue;
         const last=a.propHits.get(t.id);if(last!=null&&(!d.multi||ctx.ref.clock-last<(d.multiGap||8)))continue;
         const dx=(t.x-p.x)*p.face;if((d.omni?Math.abs(dx)>reach+t.radius:dx<-Math.max(16/S,reach*.32)-t.radius||dx>reach+t.radius)||Math.abs(t.z-p.z)>(d.hh||48)/S||t.y+t.height<p.y||t.y>p.y+(d.hh||80)/S)continue;
@@ -44166,6 +44166,7 @@ if(G.publishedFactory){
           // visibly cross the near side of a large body without reaching it.
           const radius=(e.target?.radius||0)*S,dx=(e.x-r.x)*r.facing;
           if(d.castChain)return dx>=-radius&&dx<=G.weaponArts.range(p,r.atk)*S+radius&&Math.abs(e.y-r.y)<=hh+radius*.5;
+          if(d.contactRange!=null)return Math.abs(e.y-r.y)<=hh+radius*.5&&dx>=(d.omni?-d.contactRange-radius:-p.radius*S)&&dx<=d.contactRange+radius;
           return Math.abs(e.y-r.y)<=hh+radius*.5&&(d.omni?Math.abs(dx)<=reach+radius:
             dx>=Math.min(-p.radius*S,reach*.45-Math.max(16,reach*(d.shoulder?.95:.32))-radius)&&dx<=reach*1.45+radius);
         },
@@ -44179,7 +44180,11 @@ if(G.publishedFactory){
         },
         bomb(x,y){G.heroCombatFx?.firePillar(x/S,p.z+(y-ctx.lane)/S);},
         explosion(x,y,r,color,pr){const z=p.z+(y-ctx.lane)/S;G.bus.emit('weaponExplosion',{ent:p,x:x/S,z,grenade:!!pr?.glKind||/^mkGrenade/.test(pr?._pubOrigin?.move||''),origin:pr?._pubOrigin});G.heroCombatFx?.explosion(x/S,z,r/S,color,pr?.glKind);},
-        projectile(pr){const r=ctx.ref.player;G.bus.emit('shoot',{ent:p,kind:pr.wave?'wave':pr.spike?'star':pr.blast?'firework':'ball',x:pr.x/S,y:pr.zz/S,z:p.z+(pr.y-ctx.lane)/S,
+        projectile(pr){const r=ctx.ref.player,d=r.atk?.def,h=d?.handling;
+          if(h?.speed&&(d.cast||d.revolver)&&pr._pubOrigin?.move===r.atk.type){
+            pr.vx=r.facing*h.speed;pr.life=Math.ceil((h.reach-Math.abs(pr.x-r.x))/h.speed);
+          }
+          G.bus.emit('shoot',{ent:p,kind:pr.wave?'wave':pr.spike?'star':pr.blast?'firework':'ball',x:pr.x/S,y:pr.zz/S,z:p.z+(pr.y-ctx.lane)/S,
           origin:pr._pubOrigin,grenade:pr.glKind,airborne:r.z>S*.45,downward:r.z>S*.45&&(pr.vzz<-.5||pr._pubOrigin?.down)});},
         beforeHit(e,args,source){if(!e.target)return true;const d=ctx.ref.player.atk?.def;
           source.ranged=!!source.projectile||!!source.hazard?._pubOrigin||!damageIsGrab(ctx,e,source)&&!!(d?.cast||d?.pshot||d?.nbeam||d?.flame||d?.mkBazooka||d?.mkGL||d?.mkSnipe||d?.mkShot||d?.mkGrenade||['fworks','nrailfire','mkflame','mkraid'].includes(ctx.ref.player.state));
@@ -45263,9 +45268,9 @@ function strike(ctx,a,r,damage,gap,ranged=false){const p=ctx.p;a.gwHits||=new Ma
 function origin(a){return {hero:'genghis',state:'attack',move:a.type,air:!!a.air,down:!!a.def.gwDownward};}
 function spawn(ctx,x,y,vx,vy,options,kind,from){if(ctx.projectiles.length>=64)return null;const q=ctx.shoot(x,y,vx,vy,{owner:'player',r:7,life:115,noLaunch:true,nostop:true,...options});if(q){q.gwKind=kind;q._pubOrigin=from||q._pubOrigin;q.gwBorn=ctx.clock;q.gwHits=new Set();}return q;}
 function shoot(ctx,a){const p=ctx.p,d=a.def,mounted=riding(p),originZ=p.z+(mounted?88:d.low?21:55),target=ctx.enemies.filter(e=>!e.dead&&!e.protected&&(e.x-p.x)*p.facing>20&&Math.abs(e.y-p.y)<90).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
- const velocity=d.element==='thunder'?24:12.2,frames=target?Math.max(6,Math.abs(target.x-p.x)/velocity):20,vy=target?clamp((target.y-p.y)/frames,-2.6,2.6):0,vertical=d.downArrow?-15:d.fire?-6.8:d.high?5.2:d.air?-4.5:target?clamp((target.z+(target.target?.height*S||target.h)*.48-originZ)/frames,-3.4,3.4):0,fan=d.fan||1;
+ const velocity=d.handling?.speed||(d.element==='thunder'?24:12.2),frames=target?Math.max(6,Math.abs(target.x-p.x)/velocity):20,vy=target?clamp((target.y-p.y)/frames,-2.6,2.6):0,vertical=d.downArrow?-15:d.fire?-6.8:d.high?5.2:d.air?-4.5:target?clamp((target.z+(target.target?.height*S||target.h)*.48-originZ)/frames,-3.4,3.4):0,fan=d.fan||1;
  for(let i=0;i<fan;i++){const spread=i-(fan-1)/2,kind=d.element==='thunder'?'thunder':d.fire?'fire':d.downArrow?'down':null;
-  const q=spawn(ctx,p.x+p.facing*(d.downArrow?5:34),p.y,p.facing*(d.downArrow?.3:d.fire?7.4+i*1.4:velocity),vy+spread*(d.fire?2.0:1.7),{zz:originZ,vzz:vertical+(d.high?spread*1.1:d.fire?-i*.55:0),dmg:Math.round(d.damage*(a.scale||(p.atkMul||1)*(ctx.weapon?.dmg||1)*(a.evo||1))),color:d.element==='thunder'?'#a2efff':d.fire?'#ffb26c':C,pierce:!!d.pierce,r:d.element==='thunder'?12:7,life:d.element==='thunder'?54:100,grav:d.fire?.20:0},kind,origin(a));if(q?.gwKind==='fire')q.gwFireDamage=Math.max(2,Math.round(3*(a.scale||1)));
+  const q=spawn(ctx,p.x+p.facing*(d.downArrow?5:34),p.y,p.facing*(d.downArrow?.3:d.fire?7.4+i*1.4:velocity),vy+spread*(d.fire?2.0:1.7),{zz:originZ,vzz:vertical+(d.high?spread*1.1:d.fire?-i*.55:0),dmg:Math.round(d.damage*(a.scale||(p.atkMul||1)*(ctx.weapon?.dmg||1)*(a.evo||1))),color:d.element==='thunder'?'#a2efff':d.fire?'#ffb26c':C,pierce:!!d.pierce,r:d.element==='thunder'?12:7,life:d.handling?.speed?Math.ceil((d.handling.reach-34)/velocity):d.element==='thunder'?54:100,grav:d.fire?.20:0},kind,origin(a));if(q?.gwKind==='fire')q.gwFireDamage=Math.max(2,Math.round(3*(a.scale||1)));
  }
  G.bus.emit('bowRelease',{ent:ctx.actor,mounted,ultimate:!!d.ultMove,element:d.element|| (d.fire?'fire':null)});
 }
@@ -51787,9 +51792,16 @@ function renderRows(){const s=active;if(!s)return;s.list.replaceChildren();s.wal
   showMerchandise(card,row,G.equipmentVisual?.family?.(row)||'sword',row.owned?'持っている':'おすすめ');
   card.classList?.toggle?.('is-worn',!!row.equipped);
   const top=element('div',card);top.className='cham-item-top';element('h3',top,row.name);const price=element('strong',top,row.equipped?'装備中':row.owned?'武器庫・持替え無料':row.cost+' ¢');price.className='cham-price';
-  const values=G.weaponArts?.stats(row)||row;
-  element('p',card,(HERO[row.owner||row.who]||row.owner||row.who||'専用')+'　攻撃 ×'+Number(values.dmg||1).toFixed(2)+(row.id==='kusarigama2'?'　間合い 画面端':'　間合い ×'+Number(values.reach||1).toFixed(2))+'　吹き飛ばし ×'+Number(row.kb||1).toFixed(2));
+  const values=G.weaponArts?.stats(row)||row,h=G.handles?.find(row.owner||row.who,row.id);
+  element('p',card,(HERO[row.owner||row.who]||row.owner||row.who||'専用')+'　攻撃 ×'+Number(values.dmg||1).toFixed(2)+'　吹き飛ばし ×'+Number(row.kb||1).toFixed(2));
   if(G.weaponArts)element('div',card,G.weaponArts.label(row)).className='cham-trait';
+  if(h){
+   const line=element('div',card);line.className='cham-handling';
+   for(const [label,value] of [[h.speed?'射程':'リーチ',h.reach?(h.reach/60).toFixed(2)+'m':'画面端'],['前隙',h.start+'F'],['後隙',h.end+'F']]){
+    const cell=element('span',line,label);element('b',cell,value);
+   }
+   element('small',card,'通常攻撃の初段　60F ＝ 1秒');
+  }
   const moves=element('p',card);moves.className='cham-moves';moves.textContent='地上奥義：'+(row.ultName||'キャラ本来の技')+' / 空中奥義：'+(row.airName||'キャラ本来の技');
   const buy=button(card,row.equipped?'装備中':row.owned?'無料で持ち替える':'購入して装備',row.owned?'equip':'buy',()=>transact(row));buy.dataset.weaponId=row.id;buy.dataset.chamEquipped=row.equipped?'1':'0';buy.disabled=!!row.equipped;
  }
@@ -51907,10 +51919,15 @@ window.G.marketStyle=`
 .cham-market .cham-display small{bottom:auto;top:5px;left:5px;background:#865036;color:white;padding:2px 7px;border-radius:12px;font-size:11px}
 .cham-market .cham-list .is-worn{border-color:#348971;background:#f5fffa}
 .cham-market .is-worn .cham-display{background:linear-gradient(#d9f2ec,#fff9d4)}
-.cham-market .is-worn small{background:#26725d}
+.cham-market .is-worn .cham-display small{background:#26725d}
 .cham-market .cham-item .cham-price{color:#865219;background:#fff3cf;padding:3px 7px;border-radius:9px;font-size:13px}
 .cham-market .cham-item h3{font-size:16px;margin:0;color:#56364a}
 .cham-market .cham-item p{font-size:13px;margin:0;color:#624d57;line-height:1.55}
+.cham-handling,.cham-handling+small{grid-column:1/-1}
+.cham-handling{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:4px;margin:6px 0 2px;color:#694258;font-size:12px;text-align:center}
+.cham-handling span{background:#fff0df;border-radius:8px;padding:4px 0}
+.cham-handling b{display:block;color:#452c43;font-size:16px;font-variant-numeric:tabular-nums}
+.cham-handling+small{display:block;text-align:right;color:#755764;font-size:11px}
 .cham-market .cham-item .cham-trait{font-size:14px;font-weight:bold;color:#256152;background:#e9f6ed;padding:6px 9px;border-radius:8px}
 .cham-market .cham-list .cham-item button:not(:disabled),.cham-market .cham-card .cham-finish{background:#913b54;color:white;border-color:#803248;border-radius:12px}
 .cham-market .cham-item[data-weapon-id] button{margin-top:auto}
@@ -52545,9 +52562,35 @@ function stats(w){
  if(!v)return w;
  return {...w,dmg:w.dmg*v[3],reach:w.reach*v[2]};
 }
-function label(w){const k=style(w);return styles[k]?.[1]||names[k]||'踏み込んで振り抜く';}
+function label(w){const h=G.handles?.find(w.owner||w.who,w.id);if(h)return h.title;const k=style(w);return styles[k]?.[1]||names[k]||'踏み込んで振り抜く';}
 function tune(a,r){
- if(!a?.armory||a.artSet)return;
+ if(!a?.def?.act||a.artSet)return;
+ const h=G.handles?.find(r.kind,r.weapon);
+ if(h&&(a.def.combo||a.type==='mgshot')){
+  a.artSet=true;
+  const src=a.def,n=(src.combo||1)-1,chain=h.path==='chain';
+  const lead=Math.max(2,h.start-(src.hold||0)+n*(h.start>=14?4:1));
+  const shift=lead-src.act[0],last=src.act[1]+shift+(chain?4:0);
+  const factor=styles[table.get(h.id)]?.[3]||1;
+  const move=a.def={...src,handling:h,act:[lead,last],dur:last+h.end+n*2,
+    dmg:src.dmg?Math.max(1,Math.round(src.dmg*factor)):src.dmg,castChain:chain};
+  if(src.shots)move.shots=src.shots.map(t=>t+shift);
+  if(!h.speed){
+   if(!chain)move.contactRange=h.reach+Math.round(n*h.reach*.045);
+   if(['sweep','wheel','fan'].includes(h.path))move.hh=(src.hh||48)*1.48;
+  }else if(!src.shots&&!src.cast&&!src.revolver){
+   const shot=src.pshot||{dmg:move.dmg||16,color:a.armory?.color||src.trail,r:11,
+    explode:['grenadel','bombsatchel','smokebomb'].includes(h.id),
+    pierce:['coilgun','harpoon','thunderod'].includes(h.id),
+    style:h.path==='toss'?'spike':'ball'};
+   // The returning shot loses 0.62 units per tick until its apex.
+   const speed=shot.boomer?Math.sqrt(1.24*(h.reach-46))+.31:h.speed;
+   move.pshot={...shot,speed,life:shot.boomer?Math.ceil(2*speed/.62)+4:Math.ceil((h.reach-46)/speed)};
+   move.noMelee=true;
+  }
+  return;
+ }
+ if(!a.armory)return;
  a.artSet=true;
  const k=style(a.armory),d=a.def,v=styles[k];if(!v||!d.act)return;
  const chain=k==='castChain',long=a.armory.ultimate;
@@ -52567,6 +52610,44 @@ function range(p,m){
  const max=Math.max(.65,p.face>0?right-p.x:p.x-left);
  return .62+(max-.62)*extension(m);
 }
+// Drive the skeleton from the same active interval as collision. The blade
+// crosses the centre of its arc during contact; the off hand counterbalances.
+function handlePose(q,m,h){
+ const [a,b]=m.act,t=m.t,finish=m.def.dur;
+ const load=ease((t+(m.chargeTicks||0))/Math.max(1,a*.7+(m.holdMax||0)));
+ const out=ease((t-a+Math.min(4,a*.35))/(b-a+Math.min(4,a*.35)));
+ const w=load*(1-ease((t-b)/(finish-b))),dir=m.def.combo%2===0?-1:1;
+ const arc=(1-2*out)*dir,hit=Math.sin(out*PI),kick=Math.sin(PI*ease((t-a)/Math.max(4,b-a+3)));
+ let arm=1.45+h.arm*arc,hand=-1.3+h.wrist*arc,side=.22,free=.7-.5*arc;
+ let lean=.14*hit-.09*arc,turn=-h.turn*arc;
+ switch(h.path){
+  case 'cut':arm+=.35*arc;break;
+  case 'draw':side=1.15*arc;free=1.1-out;hand-=.65*arc;break;
+  case 'stab':case 'jab':arm-=.68*(1-hit);side+=.72*(1-hit);lean+=.22*hit;break;
+  case 'lift':arm-=.58*arc;lean+=.18*arc;break;
+  case 'chop':arm+=.58*arc;free=arm*.87;lean-=.22*arc;break;
+  case 'sweep':side+=1.3*arc;hand+=.46*hit;break;
+  case 'hook':arm+=.74*out;hand-=.98*out;free+=out;break;
+  case 'lash':side+=.75*arc;hand+=.72*Math.sin(2*PI*out);break;
+  case 'wheel':q.wspin+=2*PI*out*dir;side+=.6*hit;break;
+  case 'fan':q.wx+=1.26*arc*w;free+=.86*hit;break;
+  case 'toss':arm+=.85*arc;side+=.8*(1-out);lean+=.21*out;break;
+  case 'drill':q.wspin+=4*PI*out;free=arm;lean+=.3*hit;break;
+  case 'orb':free=arm;side+=.93*arc;q.aLx+=w*(1+arc*.75);break;
+  case 'cast':arm+=.68*arc;free+=.72*(1-out);hand+=.46;break;
+  case 'bow':free=1.57;side+=1.22*(1-out);arm=1.45+.45*h.arm*arc;hand=-1.45+h.wrist*arc;break;
+  default:{
+   const brace=h.path==='brace',aim=h.path==='aim',spray=h.path==='spray';
+   const recoil=kick*(brace?.84:aim?.18:.39)+(h.path==='burst'?.18*Math.sin(3*t)*hit:0);
+   arm=1.52+h.arm*(1-out)*.48+recoil;hand=-1.52+h.wrist*(1-out)*.48;
+   free=h.path==='shot'?.42:arm-.12;side+=spray?.87*arc:.12;
+   lean=(aim?.24:.07)-recoil*.49;turn*=.56;
+  }
+ }
+ q.aRz+=(arm-q.aRz)*w;q.wz+=(hand-q.wz)*w;q.aRy+=(side-q.aRy)*w;
+ q.aLz+=(free-q.aLz)*w;q.twist+=(turn-q.twist)*w;q.lean+=(lean-q.lean)*w;
+ q.nod+=w*.1*arc;q.lLz+=w*(.12+.2*hit);q.lRz-=w*(.17+.16*hit);
+}
 function pose(e,q){
  const m=e.publishedMotion,d=m?.def;
  if(!d?.act||!Number.isFinite(m.t)||!d.dur||!e.rig?.n)return;
@@ -52580,6 +52661,7 @@ function pose(e,q){
   q.aLz=.45+1.24*coil-.65*cast;q.lean+=.30*cast-.13*coil;q.lLz+=.27*weight;q.lRz-=.25*weight;
   return;
  }
+ if(d.handling&&!d.kick)return handlePose(q,m,d.handling);
  const kick=d.kick||/kick|slide|throw|grab/i.test(m.id);
  if(kick)return;
  const recoil=['snipe','shell','volley','rune','comet','frost','gun','bow','magic','gadget'].includes(k);
@@ -52634,6 +52716,154 @@ function draw(p,rig){
  v.instances.instanceMatrix.needsUpdate=true;v.weight.position.copy(point);v.weight.rotation.z=theta;
 }
 G.weaponArts={pose,tune,draw,label,range,stats};
+})();
+
+
+// ===== 88_weapon_handles.js =====
+// Hand-authored weapon handling. One row per owner/weapon, including the
+// starting weapons. Range is in native units (60 per world unit). Timings are
+// ticks to first contact and from last active tick to idle, excluding hit-stop.
+// The last three columns are shoulder arc, torso turn and wrist roll in degrees.
+// A final speed selects a travelling shot instead of a contact hit.
+(function(){'use strict';
+const G=window.G,book=new Map(),rad=Math.PI/180;
+function register(owner,data){
+ for(const line of data.trim().split('\n')){
+  const [id,title,path,...values]=line.trim().split(/\s+/);
+  const [reach,start,end,arm,turn,wrist,speed]=values.map(Number);
+  book.set(owner+'/'+id,{owner,id,title,path,reach,start,end,arm:arm*rad,turn:turn*rad,wrist:wrist*rad,speed});
+ }
+}
+register('inu',`
+dagger すばやい斜め斬り cut 157 4 5 22 9 14
+katana 右肩から袈裟斬り draw 248 7 8 39 23 26
+rapier 軽い片手突き stab 277 3 5 9 12 -18
+flamberge 炎を巻く振り上げ lift 292 10 11 -48 16 -32
+chakram 輪を横投げ toss 425 6 9 18 -38 112 14
+lance 腰だめの踏み込み槍 stab 397 12 14 13 32 -33
+gsword 肩担ぎの一撃 chop 319 13 16 61 17 28
+estoc 半身の長突き stab 335 8 10 17 40 -27
+falchion 刃先を引っ掛ける hook 223 5 8 37 -14 48
+sabre 返す刃の払い sweep 251 6 7 -17 45 33
+claymore 両手の横一文字 sweep 343 15 17 24 58 39
+khopesh 内巻きの引き斬り hook 231 8 9 -32 28 -59
+gladius 盾元から短突き stab 189 3 3 14 6 -8
+urumi しなる波打ち lash 469 11 15 42 44 75
+zweihander 頭上から大断ち chop 377 18 21 76 29 36
+dawnsword 夜明けの逆袈裟 lift 309 9 12 -51 -27 -24`);
+register('shima',`
+fists 踏み込み正拳 jab 128 2 4 9 14 -9
+sansetsu 三節の連ね打ち wheel 288 7 9 37 25 119
+bostaff 両手の棒払い sweep 307 6 8 21 48 12
+kali 左右交互の短打 jab 173 2 3 27 -20 32
+meteorh 大きく回して放つ分銅 lash 446 14 17 64 42 83
+ironfan 扇を開く裏拳 fan 202 5 6 -16 24 68
+nunchaku2 脇下から振り抜く wheel 242 4 7 -39 19 147
+tekko 肩を入れた鉄拳 jab 151 2 5 15 26 8
+chui 双錘の打ち下ろし chop 198 10 13 50 9 41
+hookswd 掛けて返す双剣 hook 227 6 10 31 -32 56
+rope 投げ縄を巻き取る lash 487 12 18 20 51 128
+guandao 低い姿勢から薙ぐ sweep 365 13 14 42 -61 18
+emeici ひねりを加えた刺突 stab 162 4 3 6 -18 88
+whipchain 足元から鎖を払う lash 421 10 16 -38 57 -44
+dadao 踏み込む大鉈 chop 274 11 14 56 30 20
+shaolin 棍を返して跳ね上げる lift 298 8 11 -46 31 -62`);
+register('nuko',`
+wand 杖先から光の粒 cast 563 5 5 18 7 23 10
+orb 両手から星を放つ orb 627 7 7 -21 13 37 13
+icerod つららで突き上げる lift 243 6 6 -33 12 -18
+bell 手首で鈴を振る fan 196 5 9 14 -18 59
+tarot 指先からカードを放つ toss 476 4 6 -22 27 81 12
+broom ほうきで足払い sweep 284 7 10 27 52 19
+grimoire 本を開き呪弾を放つ orb 523 12 13 -37 -23 24 9
+flamerod 杖を振り下ろす火球 cast 549 9 9 47 21 31 12
+thunderod 頭上から雷光を放つ cast 734 14 12 63 28 -24 24
+crystal 水晶を押し出す orb 511 8 12 25 8 -34 11
+voodoo 人形を揺らす呪い hook 229 11 8 -27 -37 41
+censer 香炉を弧状に回す wheel 257 10 14 32 19 104
+gravrod 重力の押しつぶし chop 279 15 16 51 -12 15
+mirrorw 鏡面を返す光弾 fan 685 10 9 -12 23 95 21
+bloomrod 花開く両手の詠唱 orb 504 13 10 -46 17 44 8
+starbow 弦を引き星を射る bow 813 16 14 26 36 -11 23`);
+register('guard8',`
+ghammer 基本の鉄槌 chop 266 9 10 46 12 31
+pillar 柱を背負って振り落とす chop 354 20 23 81 19 41
+anchor 錨を低く引っ掛ける hook 372 15 21 46 55 70
+jackdrill 身体を固定して掘る drill 232 4 8 17 9 156
+bshield 盾の縁で押す brace 176 6 11 14 31 8
+chainsaw 腰からせり上げる刃 drill 211 8 8 -36 23 -67
+wreckball 頭上で鉄球を回す lash 438 19 25 68 57 134
+ramplate 肩から壁ごと押す brace 217 10 12 28 37 -18
+ironfist 重いストレート jab 192 6 5 21 35 17
+pilebunker 杭を引き絞って貫く stab 256 12 16 -7 30 -13
+flamethr 腰だめで火炎を掃く spray 331 7 11 17 28 6 11
+gatling2 両足を開く回転射撃 burst 646 11 13 26 15 25 20
+breaker 大地に打ち込む chop 247 16 19 71 -22 -11
+magnetarm 磁力で引き戻す拳 hook 318 9 14 -22 18 28
+turbine 風車の回転打ち wheel 290 12 11 33 38 177
+junkarm 規格外の裏拳 sweep 302 14 16 -33 -49 52`);
+register('watch',`
+dagger 逆手のすれ違い斬り cut 143 3 4 -18 16 -26
+whip 長い鞭のしなり lash 512 8 13 40 37 102
+boomerang 回転させて投げ戻す toss 394 7 12 -28 49 137 12
+yoyo 指先で引き戻す hook 322 3 7 -14 17 73
+crossbow 膝を落とす狙い撃ち aim 759 10 10 19 18 -4 22
+canesword 杖から居合い抜き draw 258 7 6 -26 41 32
+kunai 逆手の早投げ toss 443 2 6 28 11 -43 19
+smokebomb 足元へ煙玉を投げる toss 316 9 11 52 13 -57 9
+net 網を両手で広げる fan 384 12 15 -37 52 21
+caltrop 足元へまきびしを払う sweep 191 5 10 31 39 -16
+grapple 鉤縄をまっすぐ放つ lash 492 11 17 15 24 -34
+sickle 手首で鎌を返す hook 212 4 9 41 9 66
+bombsatchel 肩越しの爆弾投げ toss 368 13 15 67 -26 34 10
+fishhook 釣り針を振り戻す lash 457 10 15 -44 33 59
+lockpick 鍵先の急所突き stab 149 4 4 10 -9 19
+coinpurse 横殴りの袋打ち wheel 205 11 11 29 -51 74`);
+register('wanden',`
+inuboshi 鞘から抜く一文字 draw 289 5 7 27 37 -23
+nodachi 頭上から野太刀を落とす chop 416 15 19 69 24 37
+kodachi 逆手の小太刀 cut 175 2 7 -29 -19 -23
+nagamaki 柄を回して薙ぐ sweep 369 11 12 31 54 42
+muramasa 呪いの逆袈裟 lift 314 11 10 -54 29 -42
+shirasaya 静止からの抜き付け draw 347 9 8 -21 43 31
+tachi 足を開いて袈裟斬り cut 327 8 7 41 26 39
+zanbatou2 肩から両断する剛剣 chop 455 21 24 83 33 43
+jitte 十手で引っ掛け返す hook 204 3 8 -31 25 38
+yari 半身から槍を突き出す stab 481 9 15 13 36 -24
+naginata2 石突きから大旋回 wheel 388 13 13 41 52 152
+kusarigama2 分銅を画面端まで投げて手繰る chain 0 16 22 46 34 79
+wakizashi 脇から小さく抜く draw 183 2 8 -14 21 23
+otachi 大太刀の大回転 sweep 498 19 23 37 -67 53
+iaito 一拍置いて閃く抜刀 draw 306 12 6 14 61 -38
+tessen2 鉄扇であおぎ上げる fan 216 5 11 -38 23 92`);
+register('mack',`
+fists 腰のホルスターから早撃ち shot 574 3 6 12 14 27 20
+revolver 手首で跳ね上げる単発 shot 649 4 10 19 11 49 21
+smg 肘を寄せた高速連射 burst 531 5 4 8 15 11 19
+laserrifle 肩付けの直射 aim 851 8 14 21 20 -7 29
+flamer 腰から火炎を左右へ spray 283 6 4 16 42 -9
+railgun 溜めて放つ貫通砲 brace 1080 32 19 42 27 24 32
+sniper 長い照準から一射 aim 1024 18 16 11 38 -15 35
+autoshot 反動を吸収する散弾 brace 353 7 13 33 24 31 16
+grenadel 砲口を上げる擲弾 shot 499 14 18 54 -11 26 13
+minigun 銃身を回して掃射 burst 609 12 12 31 22 41 18
+plasma 圧縮弾の重い反動 brace 726 15 18 37 -21 17 14
+harpoon 銛を肩から突き出す stab 694 11 16 18 31 -20 20
+nailgun 小刻みに釘を打つ burst 461 5 3 14 -17 22 24
+acidgun 斜め下へ薬液の噴射 spray 379 6 12 27 -28 35 12
+coilgun 腰をひねって電磁射出 aim 932 16 13 24 -35 14 31
+shotcane 杖を返して隠し撃ち shot 585 8 6 -24 41 71 22`);
+register('kuro',`
+kuroSlayer 鉄塊を背中から振り下ろす chop 382 19 17 54 16 32
+kuroFurnace 炉心を溜めて大地を割る chop 426 24 23 81 34 54
+kuroDawn 暁をすくう斬り上げ lift 458 16 20 -59 46 -37`);
+register('genghis',`
+genghisBow 肩まで引く速射 bow 677 13 17 19 20 8 18
+genghisEagle 頬まで引く鷹の速矢 bow 797 9 13 33 -25 17 25
+genghisSky 胸を開く遠射 bow 979 19 21 44 41 -22 29`);
+const shared=new Map();for(const w of book.values())if(!shared.has(w.id))shared.set(w.id,w);
+function find(owner,id){return book.get(owner+'/'+id)||shared.get(id);}
+G.handles={book,find};
 })();
 
 
@@ -55019,7 +55249,7 @@ G.encounterAccess={tick,visible,restore,solidFloor};
 
 }
 </script>
-<script>(function(){'use strict';const BUILD="46da84060926bc57f42404ff4edb8c95017ee4e5cdab254b8ece1f2a36c1c9da",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
+<script>(function(){'use strict';const BUILD="4478dc24ad55b2288cb680fe48f45a594aa85eca8e2d265728d0e910155bfc91",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
 let status='保存状態を確認しています。';const short=v=>v.slice(0,8),node=(tag,parent,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;};
 function say(text){status=text;if(panel?.status)panel.status.textContent=text;sync();}
 function sync(){if(!button)return;const hide=!!G&&(G.cham?.isOpen||G.sceneName==='play'&&!G.paused&&!G.scenes.play?.over);if(button.hidden!==hide)button.hidden=hide;button.textContent=(latest&&latest!==BUILD||waitingVersion&&waitingVersion!==BUILD||savedVersion&&savedVersion!==BUILD)?'アプリ・更新あり':'アプリ';}

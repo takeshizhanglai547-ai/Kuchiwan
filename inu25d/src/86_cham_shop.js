@@ -43,9 +43,16 @@ function renderRows(){const s=active;if(!s)return;s.list.replaceChildren();s.wal
   showMerchandise(card,row,G.equipmentVisual?.family?.(row)||'sword',row.owned?'持っている':'おすすめ');
   card.classList?.toggle?.('is-worn',!!row.equipped);
   const top=element('div',card);top.className='cham-item-top';element('h3',top,row.name);const price=element('strong',top,row.equipped?'装備中':row.owned?'武器庫・持替え無料':row.cost+' ¢');price.className='cham-price';
-  const values=G.weaponArts?.stats(row)||row;
-  element('p',card,(HERO[row.owner||row.who]||row.owner||row.who||'専用')+'　攻撃 ×'+Number(values.dmg||1).toFixed(2)+(row.id==='kusarigama2'?'　間合い 画面端':'　間合い ×'+Number(values.reach||1).toFixed(2))+'　吹き飛ばし ×'+Number(row.kb||1).toFixed(2));
+  const values=G.weaponArts?.stats(row)||row,h=G.handles?.find(row.owner||row.who,row.id);
+  element('p',card,(HERO[row.owner||row.who]||row.owner||row.who||'専用')+'　攻撃 ×'+Number(values.dmg||1).toFixed(2)+'　吹き飛ばし ×'+Number(row.kb||1).toFixed(2));
   if(G.weaponArts)element('div',card,G.weaponArts.label(row)).className='cham-trait';
+  if(h){
+   const line=element('div',card);line.className='cham-handling';
+   for(const [label,value] of [[h.speed?'射程':'リーチ',h.reach?(h.reach/60).toFixed(2)+'m':'画面端'],['前隙',h.start+'F'],['後隙',h.end+'F']]){
+    const cell=element('span',line,label);element('b',cell,value);
+   }
+   element('small',card,'通常攻撃の初段　60F ＝ 1秒');
+  }
   const moves=element('p',card);moves.className='cham-moves';moves.textContent='地上奥義：'+(row.ultName||'キャラ本来の技')+' / 空中奥義：'+(row.airName||'キャラ本来の技');
   const buy=button(card,row.equipped?'装備中':row.owned?'無料で持ち替える':'購入して装備',row.owned?'equip':'buy',()=>transact(row));buy.dataset.weaponId=row.id;buy.dataset.chamEquipped=row.equipped?'1':'0';buy.disabled=!!row.equipped;
  }

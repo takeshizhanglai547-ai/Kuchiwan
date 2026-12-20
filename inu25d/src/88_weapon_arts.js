@@ -28,9 +28,35 @@ function stats(w){
  if(!v)return w;
  return {...w,dmg:w.dmg*v[3],reach:w.reach*v[2]};
 }
-function label(w){const k=style(w);return styles[k]?.[1]||names[k]||'踏み込んで振り抜く';}
+function label(w){const h=G.handles?.find(w.owner||w.who,w.id);if(h)return h.title;const k=style(w);return styles[k]?.[1]||names[k]||'踏み込んで振り抜く';}
 function tune(a,r){
- if(!a?.armory||a.artSet)return;
+ if(!a?.def?.act||a.artSet)return;
+ const h=G.handles?.find(r.kind,r.weapon);
+ if(h&&(a.def.combo||a.type==='mgshot')){
+  a.artSet=true;
+  const src=a.def,n=(src.combo||1)-1,chain=h.path==='chain';
+  const lead=Math.max(2,h.start-(src.hold||0)+n*(h.start>=14?4:1));
+  const shift=lead-src.act[0],last=src.act[1]+shift+(chain?4:0);
+  const factor=styles[table.get(h.id)]?.[3]||1;
+  const move=a.def={...src,handling:h,act:[lead,last],dur:last+h.end+n*2,
+    dmg:src.dmg?Math.max(1,Math.round(src.dmg*factor)):src.dmg,castChain:chain};
+  if(src.shots)move.shots=src.shots.map(t=>t+shift);
+  if(!h.speed){
+   if(!chain)move.contactRange=h.reach+Math.round(n*h.reach*.045);
+   if(['sweep','wheel','fan'].includes(h.path))move.hh=(src.hh||48)*1.48;
+  }else if(!src.shots&&!src.cast&&!src.revolver){
+   const shot=src.pshot||{dmg:move.dmg||16,color:a.armory?.color||src.trail,r:11,
+    explode:['grenadel','bombsatchel','smokebomb'].includes(h.id),
+    pierce:['coilgun','harpoon','thunderod'].includes(h.id),
+    style:h.path==='toss'?'spike':'ball'};
+   // The returning shot loses 0.62 units per tick until its apex.
+   const speed=shot.boomer?Math.sqrt(1.24*(h.reach-46))+.31:h.speed;
+   move.pshot={...shot,speed,life:shot.boomer?Math.ceil(2*speed/.62)+4:Math.ceil((h.reach-46)/speed)};
+   move.noMelee=true;
+  }
+  return;
+ }
+ if(!a.armory)return;
  a.artSet=true;
  const k=style(a.armory),d=a.def,v=styles[k];if(!v||!d.act)return;
  const chain=k==='castChain',long=a.armory.ultimate;
@@ -50,6 +76,44 @@ function range(p,m){
  const max=Math.max(.65,p.face>0?right-p.x:p.x-left);
  return .62+(max-.62)*extension(m);
 }
+// Drive the skeleton from the same active interval as collision. The blade
+// crosses the centre of its arc during contact; the off hand counterbalances.
+function handlePose(q,m,h){
+ const [a,b]=m.act,t=m.t,finish=m.def.dur;
+ const load=ease((t+(m.chargeTicks||0))/Math.max(1,a*.7+(m.holdMax||0)));
+ const out=ease((t-a+Math.min(4,a*.35))/(b-a+Math.min(4,a*.35)));
+ const w=load*(1-ease((t-b)/(finish-b))),dir=m.def.combo%2===0?-1:1;
+ const arc=(1-2*out)*dir,hit=Math.sin(out*PI),kick=Math.sin(PI*ease((t-a)/Math.max(4,b-a+3)));
+ let arm=1.45+h.arm*arc,hand=-1.3+h.wrist*arc,side=.22,free=.7-.5*arc;
+ let lean=.14*hit-.09*arc,turn=-h.turn*arc;
+ switch(h.path){
+  case 'cut':arm+=.35*arc;break;
+  case 'draw':side=1.15*arc;free=1.1-out;hand-=.65*arc;break;
+  case 'stab':case 'jab':arm-=.68*(1-hit);side+=.72*(1-hit);lean+=.22*hit;break;
+  case 'lift':arm-=.58*arc;lean+=.18*arc;break;
+  case 'chop':arm+=.58*arc;free=arm*.87;lean-=.22*arc;break;
+  case 'sweep':side+=1.3*arc;hand+=.46*hit;break;
+  case 'hook':arm+=.74*out;hand-=.98*out;free+=out;break;
+  case 'lash':side+=.75*arc;hand+=.72*Math.sin(2*PI*out);break;
+  case 'wheel':q.wspin+=2*PI*out*dir;side+=.6*hit;break;
+  case 'fan':q.wx+=1.26*arc*w;free+=.86*hit;break;
+  case 'toss':arm+=.85*arc;side+=.8*(1-out);lean+=.21*out;break;
+  case 'drill':q.wspin+=4*PI*out;free=arm;lean+=.3*hit;break;
+  case 'orb':free=arm;side+=.93*arc;q.aLx+=w*(1+arc*.75);break;
+  case 'cast':arm+=.68*arc;free+=.72*(1-out);hand+=.46;break;
+  case 'bow':free=1.57;side+=1.22*(1-out);arm=1.45+.45*h.arm*arc;hand=-1.45+h.wrist*arc;break;
+  default:{
+   const brace=h.path==='brace',aim=h.path==='aim',spray=h.path==='spray';
+   const recoil=kick*(brace?.84:aim?.18:.39)+(h.path==='burst'?.18*Math.sin(3*t)*hit:0);
+   arm=1.52+h.arm*(1-out)*.48+recoil;hand=-1.52+h.wrist*(1-out)*.48;
+   free=h.path==='shot'?.42:arm-.12;side+=spray?.87*arc:.12;
+   lean=(aim?.24:.07)-recoil*.49;turn*=.56;
+  }
+ }
+ q.aRz+=(arm-q.aRz)*w;q.wz+=(hand-q.wz)*w;q.aRy+=(side-q.aRy)*w;
+ q.aLz+=(free-q.aLz)*w;q.twist+=(turn-q.twist)*w;q.lean+=(lean-q.lean)*w;
+ q.nod+=w*.1*arc;q.lLz+=w*(.12+.2*hit);q.lRz-=w*(.17+.16*hit);
+}
 function pose(e,q){
  const m=e.publishedMotion,d=m?.def;
  if(!d?.act||!Number.isFinite(m.t)||!d.dur||!e.rig?.n)return;
@@ -63,6 +127,7 @@ function pose(e,q){
   q.aLz=.45+1.24*coil-.65*cast;q.lean+=.30*cast-.13*coil;q.lLz+=.27*weight;q.lRz-=.25*weight;
   return;
  }
+ if(d.handling&&!d.kick)return handlePose(q,m,d.handling);
  const kick=d.kick||/kick|slide|throw|grab/i.test(m.id);
  if(kick)return;
  const recoil=['snipe','shell','volley','rune','comet','frost','gun','bow','magic','gadget'].includes(k);
