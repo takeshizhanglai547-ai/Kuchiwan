@@ -23,7 +23,7 @@ async function transact(row){if(active?.inventory)return;const s=active;if(!s||s
 function showMerchandise(card,row,family,label){
  const art=element('div',card);art.className='cham-display';
  art.setAttribute('aria-hidden','true');
- art.innerHTML=G.storybook?.merchandise(row,family)||'';
+ art.innerHTML=G.treasures?.icon(row)||G.storybook?.merchandise(row,family)||'';
  element('small',art,label);
 }
 function renderRows(){const s=active;if(!s)return;s.list.replaceChildren();s.wallet.textContent=wallet()+' ¢';s.wallet.setAttribute('aria-label','みんなのコイン '+wallet()+' ¢');for(const e of s.playerTools)e.hidden=s.tab==='companions';for(const e of s.weaponTools)e.hidden=s.tab!=='weapons';for(const [tab,e]of Object.entries(s.tabs))e.setAttribute('aria-pressed',String(tab===s.tab));
@@ -53,7 +53,8 @@ function renderRows(){const s=active;if(!s)return;s.list.replaceChildren();s.wal
    }
 
   }
-  const detail=element('details',card);element('summary',detail,'奥義・使い方');
+  const detail=element('details',card);element('summary',detail,'拡大・奥義・使い方');
+  if(G.treasures)element('div',detail).innerHTML=G.treasures.icon(row);
   element('small',detail,'性能は通常攻撃の初段。60F ＝ 1秒');
   const moves=element('p',detail);moves.className='cham-moves';moves.textContent='地上奥義：'+(row.ultName||'キャラ本来の技')+' / 空中奥義：'+(row.airName||'キャラ本来の技');
   const buy=button(card,row.equipped?'装備中':row.owned?'無料で持ち替える':'購入して装備',row.owned?'equip':'buy',()=>transact(row));buy.dataset.weaponId=row.id;buy.dataset.chamEquipped=row.equipped?'1':'0';buy.disabled=!!row.equipped;

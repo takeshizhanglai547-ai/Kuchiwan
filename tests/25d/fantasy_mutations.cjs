@@ -1,7 +1,7 @@
 'use strict';
 const {spawnSync}=require('node:child_process'),path=require('node:path'),assert=require('node:assert/strict');
 for(const [file,from,to,expect] of [
- ['83_travel_book.js','last=deck.pop()','last=deck[0]','repeat'],
+ ['83_travel_book.js','const q=deck.pop()','const q=deck[0]','repeat'],
  ['99_zz_landmarks.js','u>=72&&u<108','u>=20&&u<108','warning'],
  ['99_zz_landmarks.js','p.y>y+.46','p.y>=y','contact 0']
 ]){

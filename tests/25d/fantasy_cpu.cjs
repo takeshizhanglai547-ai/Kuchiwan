@@ -2,8 +2,15 @@
 const assert=require('node:assert/strict');
 const {setup}=require('./snail_campaign_harness.cjs'),{readModule}=require('./input_cpu.cjs'),vm=require('node:vm'),f=setup('inu',true),{G,p}=f;for(const file of ['99_terrain_routes','99_world_steps','99_z_crossings','99_zz_adventure_paths','99_zz_landmarks','99_zzz_encounter_access'])vm.runInContext(readModule(file+'.js'),f.env.c);
 vm.runInContext(readModule('83_travel_book.js'),f.env.c);
-const deck=Array.from({length:48},()=>G.travelBook.draw());
-assert.equal(new Set(deck.map(q=>q.question)).size,48,'repeat');
+const deck=Array.from({length:64},()=>G.travelBook.draw());
+assert.equal(new Set(deck.map(q=>q.question)).size,64,'repeat');
+for(let i=0;i<deck.length;i+=4)assert.deepEqual(deck.slice(i,i+4).map(q=>q.topic).sort(),['国語','算数','理科','社会'].sort(),'balance');
+for(let i=1;i<deck.length;i++)assert.notEqual(deck[i].topic,deck[i-1].topic);
+for(const file of ['86_market_style','86_treasure','88_weapon_handles'])vm.runInContext(readModule(file+'.js'),f.env.c);
+const icons=new Set(Array.from(G.handles.book.values(),w=>G.treasures.icon(w)));
+assert(!icons.has('')&&icons.size===118,'unique weapons');
+assert.equal(G.treasures.slots.size,138,'wardrobe');
+for(const [id] of G.treasures.slots)assert(G.treasures.icon({id}).includes('cham-jewel'));
 for(const q of deck){assert(q.note&&q.choices.includes(q.answer));assert.equal(new Set(q.choices).size,3);}
 const sig=new Set();
 for(const r of G.platforms.profiles){
@@ -32,4 +39,4 @@ for(const kind of ['fire','lightning','ice','tornado']){
  if(kind==='ice')assert.equal(e.shards.count,13);
  game.fx.frame(2);assert(e.disposed&&!e.root.parent,'cleanup');
 }
-console.log('PASS 48 questions, 56 traversals with warnings, contact, refuges and disposal, four magic layers');
+console.log('PASS 64 questions, 138 illustrations, 56 traversals with warnings, contact, refuges and disposal, four magic layers');

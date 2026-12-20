@@ -39,7 +39,7 @@ function render(s,{element,button,current,refresh,setBusy,message}){
  const hero=G.wardrobeVisual?.portrait?.(p,preview);
  if(hero){
   const img=element('img',picture);img.alt='「'+focus.name+'」を試着した姿';img.src=hero;
- }else picture.innerHTML=G.wardrobeArt(focus);
+ }else picture.innerHTML=G.treasures?.icon(focus)||G.wardrobeArt(focus);
  const detail=element('div',display);detail.className='cham-description';
  element('small',detail,focus.equipped?'装備中':(costume?'着ぐるみ':labels[slot])+'　試着中');
  element('h3',detail,focus.name);
@@ -69,7 +69,7 @@ function render(s,{element,button,current,refresh,setBusy,message}){
   const card=button(shelf,'','try-on',()=>choose(item.id));card.dataset.wardrobeId=item.id;
   card.setAttribute('aria-pressed',String(item.id===focus.id));
   card.className='cham-garment';
-  const image=element('span',card);image.className='cham-garment-image';image.innerHTML=G.wardrobeArt(item);
+  const image=element('span',card);image.className='cham-garment-image';image.innerHTML=G.treasures?.icon(item)||G.wardrobeArt(item);
   element('span',card,item.name).className='cham-piece-name';
   const desc=element('span',card);desc.className='cham-item-tag';
   if(!costume)element('span',desc,'軽減 '+item.defense+'%');
