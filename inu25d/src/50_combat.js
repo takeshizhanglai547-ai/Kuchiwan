@@ -7,6 +7,10 @@ const _targets = [];
 const projectiles = [];
 const areas = [];
 
+function heroScale(t,src,info){
+ const bonus=t?.team===1?G.travelBook?.percent(src):0;
+ return armorScale(t,src,info)*(1+(bonus||0)/100);
+}
 function armorScale(t,src,info){
   if(!t?.def?.grabArmor||src?.team!==0)return 1;
   // Explicit per-hit provenance wins, including deferred projectiles emitted by
@@ -98,7 +102,7 @@ G.combat = {
   },
   // Applied by the bridge before the reference simulation subtracts HP. Never
   // repair HP after a native lethal hit: that would already have fired KO hooks.
-  publishedDamageScale(t,src,context){return armorScale(t,src,context||{});},
+  publishedDamageScale(t,src,context){return heroScale(t,src,context||{});},
   publishedDefeat(t,info){if(t.dead)return;t.hp=0;ko(t,info.dir,{src:info.src,kind:'slash',power:3});},
   shoot(o){
     const owner = o.owner || null;
@@ -226,7 +230,7 @@ function damage(t, amount, info){
   }
 
   const D = diff();
-  let dmg = amount*armorScale(t,src,info);
+  let dmg = amount*heroScale(t,src,info);
   if(src && src.team===0 && t.team===1) dmg *= D.heroDmg;
   if(src && src.team===1 && t.team===0) dmg *= D.foeDmg;
   if(t.team===0 && t.guardMul) dmg *= t.guardMul;

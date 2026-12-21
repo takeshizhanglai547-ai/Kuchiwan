@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,62_magic_layers,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,83_travel_book,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,86_treasure,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,88_weapon_handles,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zy_encounter_arts,99_zz_adventure_paths,99_zz_landmarks,99_zzz_encounter_access -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,62_magic_layers,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,83_travel_book,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,86_treasure,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,88_weapon_handles,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,94_impact_ink,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zy_encounter_arts,99_zz_adventure_paths,99_zz_landmarks,99_zzz_encounter_access -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap">
@@ -15094,6 +15094,10 @@ const _targets = [];
 const projectiles = [];
 const areas = [];
 
+function heroScale(t,src,info){
+ const bonus=t?.team===1?G.travelBook?.percent(src):0;
+ return armorScale(t,src,info)*(1+(bonus||0)/100);
+}
 function armorScale(t,src,info){
   if(!t?.def?.grabArmor||src?.team!==0)return 1;
   // Explicit per-hit provenance wins, including deferred projectiles emitted by
@@ -15185,7 +15189,7 @@ G.combat = {
   },
   // Applied by the bridge before the reference simulation subtracts HP. Never
   // repair HP after a native lethal hit: that would already have fired KO hooks.
-  publishedDamageScale(t,src,context){return armorScale(t,src,context||{});},
+  publishedDamageScale(t,src,context){return heroScale(t,src,context||{});},
   publishedDefeat(t,info){if(t.dead)return;t.hp=0;ko(t,info.dir,{src:info.src,kind:'slash',power:3});},
   shoot(o){
     const owner = o.owner || null;
@@ -15313,7 +15317,7 @@ function damage(t, amount, info){
   }
 
   const D = diff();
-  let dmg = amount*armorScale(t,src,info);
+  let dmg = amount*heroScale(t,src,info);
   if(src && src.team===0 && t.team===1) dmg *= D.heroDmg;
   if(src && src.team===1 && t.team===0) dmg *= D.foeDmg;
   if(t.team===0 && t.guardMul) dmg *= t.guardMul;
@@ -44172,7 +44176,7 @@ if(G.publishedFactory){
           G.fx?.burst?.('ring',x/S,.3,p.z+(y-ctx.lane)/S,{scale:1.25,color});
         },
         bomb(x,y){G.heroCombatFx?.firePillar(x/S,p.z+(y-ctx.lane)/S);},
-        explosion(x,y,r,color,pr){const z=p.z+(y-ctx.lane)/S;G.bus.emit('weaponExplosion',{ent:p,x:x/S,z,grenade:!!pr?.glKind||/^mkGrenade/.test(pr?._pubOrigin?.move||''),origin:pr?._pubOrigin});G.heroCombatFx?.explosion(x/S,z,r/S,color,pr?.glKind);},
+        explosion(x,y,r,color,pr){const z=p.z+(y-ctx.lane)/S;G.bus.emit('weaponExplosion',{ent:p,x:x/S,y:(ctx.floor||0)+Math.max(.56,(pr?.zz||0)/S),radius:r/S,z,grenade:!!pr?.glKind||/^mkGrenade/.test(pr?._pubOrigin?.move||''),origin:pr?._pubOrigin});G.heroCombatFx?.explosion(x/S,z,r/S,color,pr?.glKind);},
         projectile(pr){const r=ctx.ref.player,d=r.atk?.def,h=d?.handling;
           if(h?.speed&&(d.cast||d.revolver)&&pr._pubOrigin?.move===r.atk.type){
             pr.vx=r.facing*h.speed;pr.life=Math.ceil((h.reach-Math.abs(pr.x-r.x))/h.speed);
@@ -49615,6 +49619,8 @@ function buildCSS(){
 #iu .ug.full{animation:iuPulse .8s ease-in-out infinite}
 #iu .ug.full .ugg{animation:iuGlow .8s ease-in-out infinite}
 #iu .ug.full .ugf{background:linear-gradient(90deg,#ff8fb8,#ffd24d,#7fe0b0,#7fc8ff,#c89bff)}
+#iu .wisdom{position:absolute;right:0;top:calc(100% + 4px);background:#144d46;color:#fff0a6;border:1.5px solid #ffce60;border-radius:15px;font:900 13px/1.5 sans-serif;white-space:nowrap;padding:1px 8px;box-shadow:0 2px 4px #26172250}
+#iu .wisdom:empty{display:none}
 #iu .hr{position:absolute;right:var(--pr);top:var(--pt);display:flex;align-items:center;gap:.55em}
 #iu .coins{display:flex;align-items:center;gap:.3em;padding:.12em .8em .12em .22em;border-radius:999px;background:rgba(255,255,255,.93);font-size:1.15em;font-weight:900;color:#9a6410;
   box-shadow:0 0 0 .16em #ffe08a,0 .22em .4em rgba(74,44,20,.28);will-change:transform}
@@ -50391,6 +50397,7 @@ function buildHUD(){
   const ug = hud.ug = el('div', 'ug', r2);
   el('div', 'ugg', ug); hud.ugf = el('div', 'ugf', ug); hud.ugl = el('div', 'ugl', ug); txt(hud.ugl, 'おうぎ');
   const hr = el('div', 'hr', e);
+  hud.wisdom=el('span','wisdom',hr);
   const coins = hud.coinsEl = el('div', 'coins', hr);
   el('div', 'coin', coins, SVG.paw); hud.coinN = el('span', '', coins);
   const pz = hud.pz = button(hr, 'pz k-sky', '<span class="ic">'+SVG.pause+'</span>', null, false);
@@ -50418,6 +50425,8 @@ function hudFrame(dt){
     else if(hud.chip > hud.hpF){ hud.chip = Math.max(hud.hpF, hud.chip - dt*(0.35 + (hud.chip-hud.hpF)*1.5)); clipR(hud.hpc, hud.chip); }
     const cls = f<=0.25 ? 'low' : f<=0.5 ? 'mid' : '';
     if(cls!==hud.hpCls){ hud.hpCls = cls; hud.hpf.className = 'hpf '+cls; hud.heart.classList.toggle('low', cls==='low'); }
+    const bonus=G.travelBook?.percent(p),wisdom=bonus?'★ 攻撃＋'+bonus+'％':'';
+    if(hud.wisdom.textContent!==wisdom)txt(hud.wisdom,wisdom);
     const conditions=G.ailments?.labels(p)||'';
     if(hud.conditions.textContent!==conditions)hud.conditions.textContent=conditions;
     const hpNum = Math.max(0, Math.ceil(p.hp||0)); if(hpNum!==hud.hpNum){ hud.hpNum = hpNum; txt(hud.hpn, hpNum); }
@@ -51545,6 +51554,23 @@ function draw(){
  if(!deck?.length){deck=shuffle(bank.filter(q=>q.topic===topic));decks.set(topic,deck);}
  const q=deck.pop();return {...q,choices:shuffle([q.answer,q.b,q.c])};
 }
+// Never write into a saved weapon or level. A clear reward is consumed
+// by the next campaign start, including a stage chosen from the map.
+let owners=new Set(),bonus=0,pending=false,answered=false;
+G.bus.on('stageStart',()=>{
+ owners.clear();bonus=0;answered=false;
+ if(G._arena)return;
+ for(const p of G.coop?.enabled?G.coop.players:[G.player])if(p&&!p.companion)owners.add(p);
+ bonus=pending?10:0;pending=false;
+});
+G.bus.on('stageClear',()=>{owners.clear();bonus=0;});
+function award(clear){
+ if(G._arena)return '';
+ if(clear){pending=true;return '次のステージで攻撃力＋10％';}
+ if(!answered){answered=true;bonus+=20;}
+ return 'このステージの攻撃力＋'+bonus+'％';
+}
+function percent(p){return owners.has(p)?bonus:0;}
 function show(panel,e,stage){
  const q=draw(),clear=e.kind==='clear',name=G.stages[stage].name;
  const el=(tag,parent,text)=>{const node=document.createElement(tag);parent.appendChild(node);node.textContent=text;return node;};
@@ -51556,12 +51582,13 @@ function show(panel,e,stage){
  .travel-page h3{font-size:20px;margin:14px 0}.travel-page p{margin:8px 0}
  .travel-page b{color:#80451a;font-size:14px}
  .inu-story .travel-page button{display:block;width:100%;font:bold 16px/1.4 sans-serif;color:#3f2b20;background:#fffdf7;border:1px solid #bb9064;border-radius:11px;margin:8px 0;padding:11px;text-align:left;white-space:normal}
- .inu-story .travel-page button:disabled{opacity:1}
+ .inu-story .travel-page button:disabled{opacity:1!important;filter:none!important}.inu-story .travel-page button.right:disabled{background:#155b52!important;color:#fff!important;-webkit-text-fill-color:white}
  .inu-story .travel-page button.right,.inu-story .travel-page button.continue{background:#155b52;color:white;text-align:center}
  .inu-story .travel-page button.wrong{background:#ffe0d8;color:#8a2524}
  `);
  el('b',box,'チャムの旅日記　✦　'+q.topic);
  el('p',box,clear?'「'+name+'」の旅の記録、最後の一行をいっしょに仕上げるニャ！':'「'+name+'」へ出発する前に、旅の手帳にあるなぞを解いてみようニャ！');
+ const prize=el('b',box,clear?'正解で次のステージの攻撃力＋10％':'正解でこのステージの攻撃力＋20％');
  el('h3',box,q.question);
  const buttons=q.choices.map((v,i)=>{const b=el('button',box,(i+1)+'　'+v);b.onclick=()=>answer(i);return b;});
  const note=el('p',box,'');note.setAttribute('role','status');
@@ -51570,6 +51597,10 @@ function show(panel,e,stage){
  function answer(i){
   if(done||G.story.paused)return;
   done=true;
+  if(q.choices[i]===q.answer){
+   prize.textContent='★ '+award(clear);
+   prize.style.cssText='display:block;color:#fff3b9;background:#17564b;padding:8px 10px;border-radius:10px;white-space:nowrap;font-size:clamp(12px,3.4vw,15px)';
+  }else prize.textContent='';
   buttons.forEach((b,j)=>{b.disabled=true;if(q.choices[j]===q.answer){b.className='right';b.textContent='✓　'+q.answer;}else if(i===j)b.className='wrong';});
   note.textContent=(q.choices[i]===q.answer?'大正解ニャ！ ':'答えは「'+q.answer+'」。')+q.note;
   next.textContent=clear?'旅の記録を閉じる':'出発する';next.focus();next.scrollIntoView?.({block:'nearest'});
@@ -51582,7 +51613,7 @@ function show(panel,e,stage){
   else if(code==='Enter'||code==='Space')document.activeElement?.click();
  }};
 }
-G.travelBook={draw,show,bank};
+G.travelBook={draw,show,bank,percent,award};
 })();
 
 
@@ -54377,6 +54408,212 @@ function frame(delta){
 }
 G.bus?.on('scene',()=>{for(const e of flashes)dispose(e);flashes.length=0;for(const e of vortices.values())dispose(e);vortices.clear();});
 G.heroCombatFx={profile,accent,swing,explosion,firePillar,hazards,frame};
+})();
+
+
+// ===== 94_impact_ink.js =====
+// World-space comic strokes. One dynamic mesh for all players and foes.
+// No full-screen flash, no extra hit-stop or shared combat random numbers.
+(function(){'use strict';
+const G=window.G,T=window.THREE,pi=Math.PI,cos=Math.cos,sin=Math.sin;
+const live=[],last=new WeakMap(),colors=new Map(),limit=24576;
+const palettes={
+ inu:[0x492054,0xf24439,0xffdd4c],wanden:[0x271039,0xd0093e,0xff6452],
+ kuro:[0x160f24,0x9b1747,0xff7727],shima:[0x551239,0xff610b,0xffed4a],
+ guard8:[0x2e2257,0xff9f17,0xffee9c],mack:[0x36172a,0xff4012,0xffbd21],
+ watch:[0x2c144f,0x9d46fb,0xffa3ee],nuko:[0x252b79,0x39bdfd,0x9ffffb],
+ genghis:[0x103c4b,0x20dca4,0xffec6a],foe:[0x371133,0xe72865,0xffb656]
+};
+let mesh,pos,col,count=0,ink,alpha,X,Y,Z,face,size;
+function init(){
+ if(mesh)return;
+ const g=new T.BufferGeometry();
+ pos=new T.BufferAttribute(new Float32Array(limit*3),3).setUsage(T.DynamicDrawUsage);
+ col=new T.BufferAttribute(new Float32Array(limit*4),4).setUsage(T.DynamicDrawUsage);
+ g.setAttribute('position',pos);g.setAttribute('color',col);
+ mesh=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,depthTest:false,side:T.DoubleSide,toneMapped:false}));
+ mesh.frustumCulled=false;mesh.renderOrder=28;mesh.name='painted-attack-strokes';G.scene.add(mesh);
+}
+function clear(){
+ live.length=0;
+ if(mesh){mesh.removeFromParent();mesh.material.dispose();mesh.geometry.dispose();mesh=null;pos=col=null;}
+}
+function paint(hex,a=1){
+ if(!colors.has(hex))colors.set(hex,new T.Color(hex));
+ ink=colors.get(hex);alpha=a;
+}
+function dot(x,y){
+ pos.setXYZ(count,X+face*x*size,Y+y*size,Z);
+ col.setXYZW(count++,ink.r,ink.g,ink.b,alpha);
+}
+function tri(a,b,c,d,e,f){if(count+3>limit)return;dot(a,b);dot(c,d);dot(e,f);}
+function taper(x,y,a,len,w){
+ const u=cos(a),v=sin(a);
+ tri(x-v*w,y+u*w,x+u*len,y+v*len,x+v*w,y-u*w);
+}
+// Offset centres and tapered endpoints give each ribbon a brush tip.
+function arc(x,y,r,ratio,start,end,width,n=22){
+ let ax,ay,bx,by;
+ for(let i=0;i<=n;i++){
+  const s=i/n,a=start+(end-start)*s,c=cos(a),d=sin(a);
+  const h=width*sin(pi*s)*(.68+.56*s);
+  const u=x+c*r,v=y+d*r*ratio,l=u-c*h,k=v-d*h*ratio;
+  if(i){tri(ax,ay,bx,by,l,k);tri(ax,ay,l,k,u,v);}
+  ax=u;ay=v;bx=l;by=k;
+ }
+}
+function add(type,p,x,y,z,s,dir,life,angle=0){
+ if(!Number.isFinite(x+y+z)||G.story?.blocked||G.paused)return;
+ const who=p?.team===1?'foe':p?.type||'inu';
+ if(p?.companion)s*=.6;
+ if(live.length>=10)live.shift();
+ live.push({type,who,x,y,z,s,dir:dir||1,life,t:0,angle});
+}
+function slash(e,t,f,p){
+ const heavy=e.who==='kuro',quick=e.who==='wanden',up=e.angle>0;
+ const a=(up?-1:1)*(heavy?1.96:1.48),to=a*(1-2*Math.min(1,.23+t*1.6));
+ const from=a*(1-2*Math.max(0,(t-.32)*1.38));
+ const r=1.54+.25*t,b=heavy?.53:quick?.29:.36;
+ paint(p[0],f);arc(-.26,0,r+.05,.88,from+.1*a,to,b+.12);
+ paint(p[1],f);arc(-.26,0,r,.88,from,to,b);
+ paint(p[2],f);arc(-.26,0,r-.04,.88,from,to,b*.47);
+ paint(0xfff9e9,f);arc(-.26,0,r-.035,.88,from,to,b*.19);
+ for(let i=0;i<4;i++){
+  paint(i%2?p[1]:0xfff7ca,f*.86);
+  arc(-.26,0,r+.12+i*.068,.88,from-a*i*.16,to+a*.08,.017+i*.005,12);
+ }
+ if(quick){
+  const cut=.18*e.angle;
+  paint(p[0],f);taper(-.75,-cut,cut,3.64,.135);
+  paint(0xfff8eb,f);taper(-.6,-cut,cut,3.69,.052);
+ }
+}
+function star(t,f,p,n,angle){
+ // Jagged bolts arc away from the impact, pulling apart as the core fades.
+ for(let j=0;j<3;j++){
+  const a=j*2.094+angle,c=cos(a),s=sin(a);
+  let x=c*.23,y=s*.23;
+  for(let i=0;i<5;i++){
+   const r=(i+1)*.39*(.76+t*.73),v=(i%2?-.16:.1)+.08*sin(19*t+i);
+   const u=c*r-s*v,w=s*r+c*v;
+   paint(p[1],f);tri(x-s*.086,y+c*.086,x+s*.086,y-c*.086,u,w);
+   paint(0xfffbdc,f);tri(x-s*.034,y+c*.034,x+s*.034,y-c*.034,u,w);
+   x=u;y=w;
+  }
+ }
+ const r=.6+Math.min(.4,t*2);
+ for(let i=0;i<n;i++){
+  const a=i*2.4+angle,l=r*(i%4===0?1.92:i%3===0?1.17:.65)+.25*sin(i*13);
+  const x=cos(a)*t*.65,y=sin(a)*t*.65;
+  paint(p[0],f*.9);taper(x,y,a,l*1.09,.16*f);
+  paint(p[1],f);taper(x,y,a,l,.134*f);
+  paint(p[2],f);taper(x,y,a,l*.87,.09*f);
+  paint(0xffffee,f);taper(x,y,a,l*.7,.05*f);
+ }
+ for(let i=0;i<13;i++){
+  const a=i*2.4+.3,r=(.32+t*1.95)*(1+.23*cos(i*9));
+  paint(i%2?p[2]:0xffffff,f);taper(cos(a)*r,sin(a)*r-t*t*.55,a,.18+.37*(1-t),.028);
+ }
+}
+function shock(t,f,p){
+ for(let j=0;j<3;j++){
+  const r=(.45+1.85*t)*(1-.16*j);
+  paint(j===1?0xffffff:p[j],f);arc(0,-.22,r,.28,.1,pi*2+.1,.13,28);
+ }
+ for(let i=0;i<8;i++){
+  const x=(i%2?1:-1)*(.15+i*.19)*(.55+t);
+  paint(i%2?0x493343:0x935b36,f);taper(x,-.33+3*t*(1-t)*(1+.53*sin(i*7)),i+t*4,.26,.09);
+ }
+}
+function plume(x,y,r,phase){
+ for(let j=0;j<3;j++){
+  const a=phase+j*1.65,h=r*(1-.15*j),u=x+.27*r*cos(a),v=y+.25*r*sin(a);
+  for(let i=0;i<12;i++){
+   const b=i*pi/6,c=b+pi/6;
+   tri(u,v,u+h*cos(b),v+h*sin(b),u+h*cos(c),v+h*sin(c));
+  }
+ }
+}
+function blast(t,f,p){
+ const rise=Math.min(1,t*3),spread=Math.sqrt(t);
+ for(let i=0;i<7;i++){
+  const a=.14+i*.47,r=(.48+.21*sin(13*i))*(.4+rise*.65);
+  const x=cos(a)*spread*1.88,y=sin(a)*spread*1.93+t*.57-.1;
+  paint(0xff571c,f);plume(x,y,r*1.07,a);
+  paint(i%2?0x301928:0x231927,f);plume(x,y,r,a);
+  paint(0xb9371e,f);arc(x,y,r*.89,.81,a+1,a+3.7,.077,9);
+ }
+
+ // Expanding banks of soot, scalloped orange edges and a white-hot centre.
+ for(let j=0;j<4;j++){
+  paint([0x251827,0xaa2630,0xff6810,0xffdc43][j],f);
+  const r=(.31+rise)*(1-.14*j)*(1-t*j*.22)*(1-.57*t);
+  for(let i=0;i<52;i++){
+   const a=i*pi/26,b=a+pi/26;
+   const u=r*(1+.15*sin(9*a+t*5)+.09*cos(5*a)),v=r*(1+.15*sin(9*b+t*5)+.09*cos(5*b));
+   tri(0,t,cos(a)*u,sin(a)*u+t,cos(b)*v,sin(b)*v+t);
+  }
+ }
+ for(let i=0;i<17;i++){
+  const a=i*2.4+.62,r=(.7+.31*sin(i*7))*(.55+spread*2.35);
+  const x=r*cos(a),y=r*sin(a)+t*.45;
+  paint(0xf9490f,f);taper(x,y,a,.43,.061);
+  paint(0xffea6b,f);taper(x,y,a,.31,.036);
+ }
+ if(t<.65)star(t,f*(1-t/.65),p,15,.45);
+ for(let j=0;j<3;j++){paint(j===1?0xfff6c6:p[1],f);arc(0,.12,.5+t*2.65,.76,j*2+t,j*2+1.7+t,.07,14);}
+}
+function frame(dt){
+ if(!live.length){if(mesh)mesh.visible=false;return;}
+ init();count=0;
+ const step=G.paused||G.fx.worldFrozen||G.story?.blocked?0:Math.min(3,dt*60)*(G.hitStop>0?.34:1);
+ for(let i=live.length-1;i>=0;i--){
+  const e=live[i],t=e.t/e.life,p=palettes[e.who]||palettes.inu,f=Math.min(1,(1-t)*2);
+  X=e.x;Y=e.y;Z=e.z+.16;face=e.dir;size=e.s;
+  if(e.type==='slash')slash(e,t,f,p);
+  else if(e.type==='blast')blast(t,f,p);
+  else if(e.type==='quake')shock(t,f,p);
+  else if(e.type==='shot'){
+   paint(p[1],f);taper(0,0,e.angle,1.65,.15*f);
+   paint(0xffffd6,f);taper(0,0,e.angle,1.9,.07*f);
+   for(let j=-1;j<=1;j+=2){paint(p[2],f);taper(0,0,e.angle+j*.45,.69,.064);}
+  }else{
+   if(e.type==='punch'){
+    for(let j=-1;j<=1;j++){paint(j===0?0xffffff:p[1],f);taper(.65,j*.1,pi+j*.17,1.8,.075*f);}
+    paint(p[2],f);arc(.2,0,.3+t*.81,1.1,0,2*pi,.135);
+   }
+   star(t,f,p,e.type==='punch'?7:10,e.angle);
+  }
+  e.t+=step;if(e.t>=e.life)live.splice(i,1);
+ }
+ mesh.visible=count>0;mesh.geometry.setDrawRange(0,count);
+ for(const a of [pos,col]){if(a.addUpdateRange){a.clearUpdateRanges();a.addUpdateRange(0,count*a.itemSize);}else if(a.updateRange)a.updateRange.count=count*a.itemSize;a.needsUpdate=true;}
+}
+G.bus.on('swing',({ent:p,def:d={}})=>{
+ if(!p||p.team!==0||d.pshot||d.cast||d.noMelee||d.revolver||d.mkBazooka||d.mkGL)return;
+ const dir=p.face||1,s=d.ultMove?1.22:d.finisher||d.special?1:.86,up=d.combo===2||d.handling?.path==='lift'||d.up;
+ if(p.type==='shima'||d.fist||d.kick)add('punch',p,p.x+dir*.93,p.y+.78,p.z,.68*s,dir,10,up?.6:.04);
+ else if(p.type==='guard8')add('quake',p,p.x+dir*1.18,p.y+.36,p.z,s,dir,17);
+ else if(p.type!=='mack'&&p.type!=='nuko')add('slash',p,p.x+dir*.63,p.y+.91,p.z,s*(p.type==='kuro'?1.38:1),dir,p.type==='kuro'?16:11,up?1:-1);
+});
+G.bus.on('hit',d=>{
+ const p=d.src,v=d.target;if(!v||!p||d.blocked||d.prop||d.dmg<=0)return;
+ const now=G.time.tick;if(now-(last.get(v)??-100)<3)return;last.set(v,now);
+ const s=(p.team===1?.53:p.type==='kuro'?1.06:p.type==='guard8'?.95:.74)*(d.power>=3?1.26:1);
+ const x=d.x??v.x,y=d.y??v.y+.7,z=d.z??v.z;
+ add('impact',p,x,y,z,s,d.dir||p.face,12,p.type==='wanden'?.17:p.type==='kuro'?-1.04:.53);
+ if(!d.ranged&&(p.type==='kuro'||p.type==='guard8'))add('quake',p,x,v.y+.3,z,s,p.face,17);
+});
+G.bus.on('shoot',d=>{
+ const p=d.ent;if(!p||p.team!==0)return;
+ add('shot',p,d.x??p.x,d.y??p.y+.8,d.z??p.z,p.type==='mack'?.78:.52,p.face,7,d.downward?-.67:0);
+});
+G.bus.on('weaponExplosion',d=>add('blast',d.ent,d.x,d.y??.7,d.z,Math.min(1.65,Math.max(1,d.radius||1.2))*(d.grenade?.82:1),1,24));
+const old=G.fx.frame,reset=G.fx.clear;
+G.fx.frame=function(dt=1/60){old?.call(this,dt);frame(dt);};
+G.fx.clear=function(){clear();reset?.call(this);};
+G.bus.on('scene',clear);
+G.impactInk={live,clear,get mesh(){return mesh;}};
 })();
 
 

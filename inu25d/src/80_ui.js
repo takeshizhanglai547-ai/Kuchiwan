@@ -216,6 +216,8 @@ function buildCSS(){
 #iu .ug.full{animation:iuPulse .8s ease-in-out infinite}
 #iu .ug.full .ugg{animation:iuGlow .8s ease-in-out infinite}
 #iu .ug.full .ugf{background:linear-gradient(90deg,#ff8fb8,#ffd24d,#7fe0b0,#7fc8ff,#c89bff)}
+#iu .wisdom{position:absolute;right:0;top:calc(100% + 4px);background:#144d46;color:#fff0a6;border:1.5px solid #ffce60;border-radius:15px;font:900 13px/1.5 sans-serif;white-space:nowrap;padding:1px 8px;box-shadow:0 2px 4px #26172250}
+#iu .wisdom:empty{display:none}
 #iu .hr{position:absolute;right:var(--pr);top:var(--pt);display:flex;align-items:center;gap:.55em}
 #iu .coins{display:flex;align-items:center;gap:.3em;padding:.12em .8em .12em .22em;border-radius:999px;background:rgba(255,255,255,.93);font-size:1.15em;font-weight:900;color:#9a6410;
   box-shadow:0 0 0 .16em #ffe08a,0 .22em .4em rgba(74,44,20,.28);will-change:transform}
@@ -992,6 +994,7 @@ function buildHUD(){
   const ug = hud.ug = el('div', 'ug', r2);
   el('div', 'ugg', ug); hud.ugf = el('div', 'ugf', ug); hud.ugl = el('div', 'ugl', ug); txt(hud.ugl, 'おうぎ');
   const hr = el('div', 'hr', e);
+  hud.wisdom=el('span','wisdom',hr);
   const coins = hud.coinsEl = el('div', 'coins', hr);
   el('div', 'coin', coins, SVG.paw); hud.coinN = el('span', '', coins);
   const pz = hud.pz = button(hr, 'pz k-sky', '<span class="ic">'+SVG.pause+'</span>', null, false);
@@ -1019,6 +1022,8 @@ function hudFrame(dt){
     else if(hud.chip > hud.hpF){ hud.chip = Math.max(hud.hpF, hud.chip - dt*(0.35 + (hud.chip-hud.hpF)*1.5)); clipR(hud.hpc, hud.chip); }
     const cls = f<=0.25 ? 'low' : f<=0.5 ? 'mid' : '';
     if(cls!==hud.hpCls){ hud.hpCls = cls; hud.hpf.className = 'hpf '+cls; hud.heart.classList.toggle('low', cls==='low'); }
+    const bonus=G.travelBook?.percent(p),wisdom=bonus?'★ 攻撃＋'+bonus+'％':'';
+    if(hud.wisdom.textContent!==wisdom)txt(hud.wisdom,wisdom);
     const conditions=G.ailments?.labels(p)||'';
     if(hud.conditions.textContent!==conditions)hud.conditions.textContent=conditions;
     const hpNum = Math.max(0, Math.ceil(p.hp||0)); if(hpNum!==hud.hpNum){ hud.hpNum = hpNum; txt(hud.hpn, hpNum); }

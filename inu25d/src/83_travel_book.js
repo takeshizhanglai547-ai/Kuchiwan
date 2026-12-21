@@ -92,6 +92,23 @@ function draw(){
  if(!deck?.length){deck=shuffle(bank.filter(q=>q.topic===topic));decks.set(topic,deck);}
  const q=deck.pop();return {...q,choices:shuffle([q.answer,q.b,q.c])};
 }
+// Never write into a saved weapon or level. A clear reward is consumed
+// by the next campaign start, including a stage chosen from the map.
+let owners=new Set(),bonus=0,pending=false,answered=false;
+G.bus.on('stageStart',()=>{
+ owners.clear();bonus=0;answered=false;
+ if(G._arena)return;
+ for(const p of G.coop?.enabled?G.coop.players:[G.player])if(p&&!p.companion)owners.add(p);
+ bonus=pending?10:0;pending=false;
+});
+G.bus.on('stageClear',()=>{owners.clear();bonus=0;});
+function award(clear){
+ if(G._arena)return '';
+ if(clear){pending=true;return '次のステージで攻撃力＋10％';}
+ if(!answered){answered=true;bonus+=20;}
+ return 'このステージの攻撃力＋'+bonus+'％';
+}
+function percent(p){return owners.has(p)?bonus:0;}
 function show(panel,e,stage){
  const q=draw(),clear=e.kind==='clear',name=G.stages[stage].name;
  const el=(tag,parent,text)=>{const node=document.createElement(tag);parent.appendChild(node);node.textContent=text;return node;};
@@ -103,12 +120,13 @@ function show(panel,e,stage){
  .travel-page h3{font-size:20px;margin:14px 0}.travel-page p{margin:8px 0}
  .travel-page b{color:#80451a;font-size:14px}
  .inu-story .travel-page button{display:block;width:100%;font:bold 16px/1.4 sans-serif;color:#3f2b20;background:#fffdf7;border:1px solid #bb9064;border-radius:11px;margin:8px 0;padding:11px;text-align:left;white-space:normal}
- .inu-story .travel-page button:disabled{opacity:1}
+ .inu-story .travel-page button:disabled{opacity:1!important;filter:none!important}.inu-story .travel-page button.right:disabled{background:#155b52!important;color:#fff!important;-webkit-text-fill-color:white}
  .inu-story .travel-page button.right,.inu-story .travel-page button.continue{background:#155b52;color:white;text-align:center}
  .inu-story .travel-page button.wrong{background:#ffe0d8;color:#8a2524}
  `);
  el('b',box,'チャムの旅日記　✦　'+q.topic);
  el('p',box,clear?'「'+name+'」の旅の記録、最後の一行をいっしょに仕上げるニャ！':'「'+name+'」へ出発する前に、旅の手帳にあるなぞを解いてみようニャ！');
+ const prize=el('b',box,clear?'正解で次のステージの攻撃力＋10％':'正解でこのステージの攻撃力＋20％');
  el('h3',box,q.question);
  const buttons=q.choices.map((v,i)=>{const b=el('button',box,(i+1)+'　'+v);b.onclick=()=>answer(i);return b;});
  const note=el('p',box,'');note.setAttribute('role','status');
@@ -117,6 +135,10 @@ function show(panel,e,stage){
  function answer(i){
   if(done||G.story.paused)return;
   done=true;
+  if(q.choices[i]===q.answer){
+   prize.textContent='★ '+award(clear);
+   prize.style.cssText='display:block;color:#fff3b9;background:#17564b;padding:8px 10px;border-radius:10px;white-space:nowrap;font-size:clamp(12px,3.4vw,15px)';
+  }else prize.textContent='';
   buttons.forEach((b,j)=>{b.disabled=true;if(q.choices[j]===q.answer){b.className='right';b.textContent='✓　'+q.answer;}else if(i===j)b.className='wrong';});
   note.textContent=(q.choices[i]===q.answer?'大正解ニャ！ ':'答えは「'+q.answer+'」。')+q.note;
   next.textContent=clear?'旅の記録を閉じる':'出発する';next.focus();next.scrollIntoView?.({block:'nearest'});
@@ -129,5 +151,5 @@ function show(panel,e,stage){
   else if(code==='Enter'||code==='Space')document.activeElement?.click();
  }};
 }
-G.travelBook={draw,show,bank};
+G.travelBook={draw,show,bank,percent,award};
 })();

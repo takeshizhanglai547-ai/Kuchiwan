@@ -176,7 +176,7 @@ if(G.publishedFactory){
           G.fx?.burst?.('ring',x/S,.3,p.z+(y-ctx.lane)/S,{scale:1.25,color});
         },
         bomb(x,y){G.heroCombatFx?.firePillar(x/S,p.z+(y-ctx.lane)/S);},
-        explosion(x,y,r,color,pr){const z=p.z+(y-ctx.lane)/S;G.bus.emit('weaponExplosion',{ent:p,x:x/S,z,grenade:!!pr?.glKind||/^mkGrenade/.test(pr?._pubOrigin?.move||''),origin:pr?._pubOrigin});G.heroCombatFx?.explosion(x/S,z,r/S,color,pr?.glKind);},
+        explosion(x,y,r,color,pr){const z=p.z+(y-ctx.lane)/S;G.bus.emit('weaponExplosion',{ent:p,x:x/S,y:(ctx.floor||0)+Math.max(.56,(pr?.zz||0)/S),radius:r/S,z,grenade:!!pr?.glKind||/^mkGrenade/.test(pr?._pubOrigin?.move||''),origin:pr?._pubOrigin});G.heroCombatFx?.explosion(x/S,z,r/S,color,pr?.glKind);},
         projectile(pr){const r=ctx.ref.player,d=r.atk?.def,h=d?.handling;
           if(h?.speed&&(d.cast||d.revolver)&&pr._pubOrigin?.move===r.atk.type){
             pr.vx=r.facing*h.speed;pr.life=Math.ceil((h.reach-Math.abs(pr.x-r.x))/h.speed);
