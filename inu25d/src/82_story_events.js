@@ -279,7 +279,7 @@ G.story={heroes:HEROES,bosses:BOSSES,history,
   Q.nod=(Q.nod||0)+sway;Q.sq=Q.y=Q.fx=0;if(hero==='shima'){Q.lLz=.25*Math.sin(active.age*.12);Q.lRz=-Q.lLz;}if(hero==='nuko')Q.twist=.25*Math.sin(active.age*.035);if(hero==='mack')Q.wz+=(active.age>75?Math.sin(Math.min(1,(active.age-75)/40)*Math.PI*2):0);
   rig.st.storyPose={kind:active.kind,hero,age:active.age};return {id:'story-'+hero+'-'+active.kind,eyes:active.kind==='clear'?'happy':'open'};}
 };
-window.addEventListener('keydown',e=>{if(!active)return;if(parts?.journal&&!parts.journal.done&&!['KeyP','Escape'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();if(!paused&&!e.repeat)parts.journal.key(e.code);return;}if(e.code==='Tab'){e.preventDefault();e.stopImmediatePropagation();if(parts)(parts.skip.disabled||document.activeElement===parts.skip?parts.pause:parts.skip).focus();return;}e.stopImmediatePropagation();e.preventDefault();if(e.repeat)return;
+window.addEventListener('keydown',e=>{if(!active)return;if(parts?.journal&&!['KeyP','Escape'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();if(!paused&&!e.repeat)parts.journal.key(e.code);return;}if(e.code==='Tab'){e.preventDefault();e.stopImmediatePropagation();if(parts)(parts.skip.disabled||document.activeElement===parts.skip?parts.pause:parts.skip).focus();return;}e.stopImmediatePropagation();e.preventDefault();if(e.repeat)return;
  if(e.code==='KeyP'||e.code==='Escape')G.story.pause(!paused);else if(e.code==='Enter'||e.code==='Space')G.story.skip();},true);
 G.bus.on('bossPhase',d=>G.story.bossPhase(d.boss,d.phase));
 G.bus.on('stageStart',d=>G.story.beginStage(G.game.heroId,d.index,!!G._arena));

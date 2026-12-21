@@ -79,76 +79,158 @@ add('社会',`
 ある法律が憲法に反していないか、具体的な裁判で最終判断するのは？|最高裁判所|内閣|参議院|裁判所には違憲審査権があり、最高裁判所が最終的に判断するよ。
 市の予算案を作成して議会に提出する人と、議決する機関の組は？|市長と市議会|市議会と市長|知事と国会|市長が予算案を作り、市議会が審議して議決するよ。両方を住民が直接選ぶね。
 `);
+G.lessonGuides(bank);
+function register(topic,question,answer,b,c,note,fig,solve,kind,values){
+ bank.push({topic,question,answer,b,c,note,fig,solve,kind,values});
+}
+for(const load of [G.lessonJapanese,G.lessonMath,G.lessonScience,G.lessonSociety])load(register);
 const subjects=['国語','算数','理科','社会'],decks=new Map();
 let order=[],previous;
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function draw(){
+ // 20 draws = 4 five-question stories. Each subject gets the extra slot once.
  if(!order.length){
-  order=shuffle(subjects.slice());
-  if(order[3]===previous)order.reverse();
+  const cycle=shuffle(subjects.slice());
+  if(cycle[0]===previous)cycle.reverse();
+  for(let i=0;i<5;i++)order.push(...cycle);
  }
- const topic=previous=order.pop();
+ const topic=previous=order.shift();
  let deck=decks.get(topic);
  if(!deck?.length){deck=shuffle(bank.filter(q=>q.topic===topic));decks.set(topic,deck);}
  const q=deck.pop();return {...q,choices:shuffle([q.answer,q.b,q.c])};
 }
-// Never write into a saved weapon or level. A clear reward is consumed
-// by the next campaign start, including a stage chosen from the map.
-let owners=new Set(),bonus=0,pending=false,answered=false;
+const owners=new Set();
+let bonus=0,pending=0,earned=0;
 G.bus.on('stageStart',()=>{
- owners.clear();bonus=0;answered=false;
+ owners.clear();bonus=0;earned=0;
  if(G._arena)return;
  for(const p of G.coop?.enabled?G.coop.players:[G.player])if(p&&!p.companion)owners.add(p);
- bonus=pending?10:0;pending=false;
+ bonus=pending;pending=0;
 });
 G.bus.on('stageClear',()=>{owners.clear();bonus=0;});
-function award(clear){
- if(G._arena)return '';
- if(clear){pending=true;return '次のステージで攻撃力＋10％';}
- if(!answered){answered=true;bonus+=20;}
- return 'このステージの攻撃力＋'+bonus+'％';
+function award(clear,count=5){
+ if(G._arena)return 0;
+ const score=Math.min(5,Math.max(0,count));
+ if(clear){pending=Math.max(pending,score*2);return pending;}
+ const total=Math.max(earned,score*4);
+ bonus+=total-earned;earned=total;return bonus;
 }
 function percent(p){return owners.has(p)?bonus:0;}
+const css=`
+.inu-story .card.journal-hidden{display:none!important}
+.inu-story .travel-page{width:min(95vw,508px);box-sizing:border-box;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;padding:15px;background:#fff9ed;color:#412f26;border:2px solid #ce9653;border-radius:20px;box-shadow:0 7px 0 #815034,0 18px 55px #19122277;text-align:left;font:600 16px/1.46 sans-serif;touch-action:pan-y}
+.travel-page .book-head{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#744529;gap:6px}
+.book-head strong{font-size:15px;color:#fff6da;background:#19574e;border-radius:9px;padding:4px 12px}
+.travel-page .trail{display:flex;gap:6px;margin:10px 0}
+.trail i{flex:1;height:6px;background:#e6d8c5;border-radius:6px}
+.trail .now{background:#edac39}.trail .yes{background:#269278}.trail .no{background:#cb856d}
+.travel-page .teacher{display:flex;align-items:center;gap:12px}
+.travel-page .mofu{flex:0 0 clamp(64px,10vh,90px);aspect-ratio:1;border-radius:50%;background-image:url("@@STORY_ASSET:mofu-mentor.webp@@");background-size:300% 200%;box-shadow:0 0 0 2px #dca858}
+.travel-page .talk{position:relative;flex:1;background:white;border:1.5px solid #d6b17c;border-radius:16px;padding:9px 11px;font-size:15px}
+.travel-page .talk:before{content:'';position:absolute;left:-6px;top:46%;width:10px;height:10px;transform:rotate(45deg);background:white;border-left:1.5px solid #d6b17c;border-bottom:1.5px solid #d6b17c}
+.travel-page .talk b{display:block;color:#945229;font-size:12px}
+.travel-page h3{font:800 clamp(16px,4.6vw,20px)/1.45 sans-serif;text-align:left;margin:12px 0;color:#32261e}
+.travel-page .guide{border:1px solid #c0d9c7;background:linear-gradient(#dfefdf66 1px,transparent 1px),linear-gradient(90deg,#dfefdf66 1px,transparent 1px),#f2faf3;background-size:15px 15px;border-radius:12px;padding:8px;margin:10px 0}
+.travel-page .guide svg{display:block;width:100%;height:68px}
+.lesson-flow{display:flex;align-items:center;justify-content:center;gap:5px;color:#174d46;font-size:14px;text-align:center}
+.lesson-flow span{border:1px solid #b9d5c9;border-radius:8px;padding:5px 7px;background:#fff;overflow-wrap:anywhere;min-width:0}
+.lesson-flow span:last-child{background:#d7efe4}.lesson-flow i{font:800 23px sans-serif;color:#9a6024}
+.inu-story .travel-page button{display:block;width:100%;font:bold 16px/1.4 sans-serif;color:#3f2b20;background:#fff;border:1px solid #b99065;border-radius:11px;margin:8px 0;padding:11px;text-align:left;white-space:normal;min-height:44px}
+.inu-story .travel-page button.continue{background:#19574e;color:white;text-align:center;margin-bottom:4px}
+.inu-story .travel-page button.peek{background:transparent;color:#725338;box-shadow:none;border:1px dashed #b89465;font-size:14px}
+.travel-page .answer-key{color:#155b52;font-weight:800;margin:10px 0 4px}
+.travel-page .miss{color:#9b3e26;font-size:14px}
+.travel-page .prize{text-align:center;color:#754414;border-radius:9px;padding:6px;background:#ffeac0;font-size:14px}
+.travel-page .where{font-size:12px;color:#75573e;margin-top:4px}
+@media(max-height:550px){.inu-story .travel-page{padding:10px}.travel-page .mofu{flex-basis:52px}.travel-page .talk{padding:5px 9px}.travel-page h3{margin:6px 0}}
+`;
+const tips={
+ 国語:['前後の言葉をつないで考えてみようぞ。','実際に使う場面を思いうかべるのじゃ。'],
+ 算数:['何を求めるのかな？ 単位にも注目じゃ。','分かっている数を整理してみようぞ。'],
+ 理科:['条件が変わると何が起こるかのう？','観察したことを思い出すのじゃ。'],
+ 社会:['地名や人物、手がかりになる言葉を探すのじゃ。','知っていることを結びつけてみようぞ。']
+};
+const hints={
+ region:'まずは地方をしぼろう。地名と地形が手がかりじゃ。',
+ history:'年表は左ほど昔じゃ。時代を分けて考えよう。',
+ kanji:'二つの字を声に出して読んでみるのじゃ。',
+ writing:'音が同じでも意味は違うぞ。使う場面に注目じゃ。',
+ mirror:'光の角度は鏡に垂直な線から測るのじゃ。',
+ lever:'支点からの距離と重さをかけて比べるぞい。',
+ trees:'一周する道には端がないのがポイントじゃ。',
+ multiples:'上下の丸が両方つく数に注目じゃ。',
+ fraction:'同じ大きさに分けて、何個分か数えよう。',
+ trapezoid:'同じ台形を逆さにしてもう一つ並べるとどうなる？',
+ triangle:'同じ三角形二つで長方形ができるぞ。',
+ diamond:'対角線を縦と横にした長方形と比べるのじゃ。',
+ semi:'曲がった所だけでなく、まっすぐな辺もあるのう。',
+ spring:'ばねの長さと伸びた長さは違うのじゃ。',
+ sound:'声は行って帰ってくるぞい。片道は何秒かな？',
+ pulley:'下の滑車を支えるひもは何本かな？',
+ stars:'空の星は１時間に約15度動くんじゃよ。',
+ chase:'二人の差が毎分どれだけ縮むか考えよう。',
+ shade:'同じ時刻なら高さと影の長さの比に注目じゃ。',
+ series:'はじめの数から何回足したか数えるのじゃ。'
+};
 function show(panel,e,stage){
- const q=draw(),clear=e.kind==='clear',name=G.stages[stage].name;
- const el=(tag,parent,text)=>{const node=document.createElement(tag);parent.appendChild(node);node.textContent=text;return node;};
+ const clear=e.kind==='clear',name=G.stages[stage].name;
+ const el=(tag,parent,text='',cls='')=>{const node=document.createElement(tag);parent.appendChild(node);node.textContent=text;node.className=cls;return node;};
  panel.querySelector('.card').classList.add('journal-hidden');
- const box=el('article',panel,'');box.className='travel-page';
- el('style',box,`
- .inu-story .card.journal-hidden{display:none!important}
- .inu-story .travel-page{width:min(94vw,490px);box-sizing:border-box;max-height:89dvh;overflow:auto;padding:clamp(14px,3vh,26px);background:linear-gradient(#fff9e7,#ffeccf);color:#422d22;border:3px double #b78950;border-radius:20px;box-shadow:0 16px 50px #19122277;text-align:left;font:600 16px/1.48 sans-serif;touch-action:pan-y}
- .travel-page h3{font-size:20px;margin:14px 0}.travel-page p{margin:8px 0}
- .travel-page b{color:#80451a;font-size:14px}
- .inu-story .travel-page button{display:block;width:100%;font:bold 16px/1.4 sans-serif;color:#3f2b20;background:#fffdf7;border:1px solid #bb9064;border-radius:11px;margin:8px 0;padding:11px;text-align:left;white-space:normal}
- .inu-story .travel-page button:disabled{opacity:1!important;filter:none!important}.inu-story .travel-page button.right:disabled{background:#155b52!important;color:#fff!important;-webkit-text-fill-color:white}
- .inu-story .travel-page button.right,.inu-story .travel-page button.continue{background:#155b52;color:white;text-align:center}
- .inu-story .travel-page button.wrong{background:#ffe0d8;color:#8a2524}
- `);
- el('b',box,'チャムの旅日記　✦　'+q.topic);
- el('p',box,clear?'「'+name+'」の旅の記録、最後の一行をいっしょに仕上げるニャ！':'「'+name+'」へ出発する前に、旅の手帳にあるなぞを解いてみようニャ！');
- const prize=el('b',box,clear?'正解で次のステージの攻撃力＋10％':'正解でこのステージの攻撃力＋20％');
- el('h3',box,q.question);
- const buttons=q.choices.map((v,i)=>{const b=el('button',box,(i+1)+'　'+v);b.onclick=()=>answer(i);return b;});
- const note=el('p',box,'');note.setAttribute('role','status');
- const next=el('button',box,'答えと解説を見る');next.className='continue';
- let done=false;
- function answer(i){
-  if(done||G.story.paused)return;
-  done=true;
-  if(q.choices[i]===q.answer){
-   prize.textContent='★ '+award(clear);
-   prize.style.cssText='display:block;color:#fff3b9;background:#17564b;padding:8px 10px;border-radius:10px;white-space:nowrap;font-size:clamp(12px,3.4vw,15px)';
-  }else prize.textContent='';
-  buttons.forEach((b,j)=>{b.disabled=true;if(q.choices[j]===q.answer){b.className='right';b.textContent='✓　'+q.answer;}else if(i===j)b.className='wrong';});
-  note.textContent=(q.choices[i]===q.answer?'大正解ニャ！ ':'答えは「'+q.answer+'」。')+q.note;
-  next.textContent=clear?'旅の記録を閉じる':'出発する';next.focus();next.scrollIntoView?.({block:'nearest'});
+ const box=el('article',panel,'','travel-page');
+ el('style',panel,css);
+ const results=[];
+ let q,review=false,score=0,buttons,next,closed=false;
+ function render(){
+  const i=results.length-Number(review),last=i===4,hit=results[i]?.hit,skip=results[i]?.skip;
+  box.replaceChildren();
+  const header=el('div',box,'','book-head');
+  el('strong',header,q.topic);el('span',header,'第 '+(i+1)+' 問 ／ 5 問');el('span',header,'★ '+score+' 問正解');
+  el('div',box,name+'　·　'+(clear?'旅のふりかえり':'出発前の腕だめし'),'where');
+  const trail=el('div',box,'','trail');
+  for(let n=0;n<5;n++)el('i',trail,'',results[n]?(results[n].hit?'yes':'no'):n===i?'now':'');
+  const mentor=el('div',box,'','teacher');
+  const face=el('div',mentor,'','mofu');
+  const index=review?(skip?3:hit?(score===5?4:1):2):i%2?5:0;
+  face.style.backgroundPosition=(index%3)*50+'% '+Math.floor(index/3)*100+'%';
+  face.setAttribute('role','img');face.setAttribute('aria-label','モフじい・'+['考え中','にっこり','励まし','読書中','大喜び','ウインク'][index]);
+  const talk=el('div',mentor,'','talk');talk.setAttribute('aria-live','polite');
+  el('b',talk,'モフじい');
+  const line=skip?'わしと一緒に考え方を見てみよう。':hit?(score===5?'五問ぜんぶ正解じゃ！ お見事じゃのう！':['その通りじゃ！','よく気づいたのう！','お見事、さすがじゃ！'][i%3]):['惜しかったのう。ここがコツじゃ。','間違いは成長のもとじゃぞ。'][i%2];
+  el('span',talk,review?line:(hints[q.kind]||tips[q.topic][i%2]));
+  el('h3',box,q.question);
+  if(review){
+   if(!hit&&!skip)el('div',box,'選んだ答え　'+results[i].choice,'miss');
+   el('div',box,'✓ 正解　'+q.answer,'answer-key');
+  }
+  el('div',box,'','guide').innerHTML=G.lessonDrawing(q,review);
+  if(review)el('div',box,q.note,'explain');
+  buttons=review?[]:q.choices.map((v,j)=>{
+   const b=el('button',box,(j+1)+'　'+v,'choice');b.type='button';b.onclick=()=>answer(j);return b;
+  });
+  const amount=score*(clear?2:4);
+  el('div',box,(clear?'次のステージ':'このステージ')+'　'+(review?'攻撃力 ＋'+(clear?amount:bonus)+'％':'1問正解で攻撃力 ＋'+(clear?2:4)+'％'),'prize');
+  next=el('button',box,review?(last?(clear?'旅の記録を閉じる':'出発する'):'次の問題へ'):'答えと解説を見る','continue'+(review?'':' peek'));
+  next.type='button';next.onclick=()=>G.story.skip();
+  (buttons[0]||next).focus({preventScroll:true});box.scrollTop=0;
  }
- next.onclick=()=>G.story.skip();buttons[0].focus();
- return {get done(){return done;},advance(){if(done)return true;answer(-1);return false;},key(code){
-  if(done)return;
-  if(/^Digit[123]$/.test(code))answer(Number(code.slice(-1))-1);
-  else if(code==='Tab')buttons[(buttons.indexOf(document.activeElement)+1)%3].focus();
-  else if(code==='Enter'||code==='Space')document.activeElement?.click();
+ function answer(j){
+  if(review||closed||G.story.paused)return;
+  const choice=q.choices[j],hit=choice===q.answer;
+  results.push({choice,hit,skip:j<0});review=true;
+  if(hit)award(clear,++score);
+  render();
+ }
+ function begin(){q=draw();review=false;render();}
+ begin();
+ return {get done(){return review;},advance(){
+  if(!review){answer(-1);return false;}
+  if(results.length===5){closed=true;return true;}
+  begin();return false;
+ },key(code){
+  if(closed)return;
+  if(!review&&/^Digit[123]$/.test(code))answer(Number(code.slice(-1))-1);
+  else if(code==='Tab'){const all=[...buttons,next];all[(all.indexOf(document.activeElement)+1)%all.length].focus();}
+  else if(code==='Enter'||code==='Space')(review?next:document.activeElement)?.click();
  }};
 }
 G.travelBook={draw,show,bank,percent,award};

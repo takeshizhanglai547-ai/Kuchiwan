@@ -1,0 +1,44 @@
+'use strict';
+const assert=require('node:assert/strict'),{readModule}=require('./input_cpu.cjs'),vm=require('node:vm');
+const events={},G={player:{},stages:[{name:'王都郊外'}],bus:{on(name,cb){events[name]=cb;}}};
+class Node {
+ constructor(){this.children=[];this.style={};this.classList={add(){}};}
+ focus(){ctx.document.activeElement=this;}
+ appendChild(el){this.children.push(el);}
+ replaceChildren(){this.children=[];}
+ setAttribute(k,v){this[k]=v;}
+ querySelector(){return this;}
+ click(){this.onclick();}
+}
+const ctx=vm.createContext({window:{G},document:{createElement:()=>new Node()}});
+for(const name of ['school_japanese','school_math','school_society','school_science','school_visuals','travel_book'])vm.runInContext(readModule('83_'+name+'.js'),ctx);
+const seen=new Set(),faces=new Set(),book=G.travelBook;
+const lookup=new Map(book.bank.map(q=>[q.question,q]));
+function play(kind,score){
+ let closed=false;
+ const panel=new Node(),journal=book.show(panel,{kind},0),box=panel.children[0];
+ G.story={skip(){closed=journal.advance();}};
+ for(let i=0;i<5;i++){
+  const [header,place,progress,teacher,prompt,guide]=box.children;
+  const q=lookup.get(prompt.textContent);
+  assert(!seen.has(q.question),'repeat');seen.add(q.question);
+  const options=box.children.filter(b=>b.className==='choice');
+  assert(guide.innerHTML.includes('lesson-flow'));assert.equal(options.length,3);
+  assert.equal(progress.children.length,5);faces.add(teacher.children[0].style.backgroundPosition);
+  if(i<score)options.find(b=>b.textContent===''+b.textContent[0]+'　'+q.answer).click();
+  else if(i===3)G.story.skip();
+  else options.find(b=>b.textContent.slice(2)!==q.answer).click();
+  assert(journal.done);assert(box.children.some(b=>b.className==='explain'&&b.textContent===q.note));
+  faces.add(box.children[3].children[0].style.backgroundPosition);
+  box.children.at(-1).click();assert.equal(closed,i===4,'five per event');
+ }
+}
+let carry=0;
+for(let i=0;i<80;i++){
+ events.stageStart();assert.equal(book.percent(G.player),carry);
+ play('intro',i%6);assert.equal(book.percent(G.player),carry+4*(i%6),'partial boost');
+ const total=(5-i%6);play('clear',total);carry=total*2;
+ events.stageClear();assert.equal(book.percent(G.player),0);
+}
+assert.equal(seen.size,800);assert.equal(faces.size,6);
+console.log('PASS all 800 prompts and explanations, 160 five-question events, six expressions and partial buffs');

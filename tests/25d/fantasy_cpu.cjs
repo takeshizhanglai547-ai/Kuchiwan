@@ -1,9 +1,14 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {setup}=require('./snail_campaign_harness.cjs'),{readModule}=require('./input_cpu.cjs'),vm=require('node:vm'),f=setup('inu',true),{G,p}=f;for(const file of ['99_terrain_routes','99_world_steps','99_z_crossings','99_zz_adventure_paths','99_zz_landmarks','99_zzz_encounter_access'])vm.runInContext(readModule(file+'.js'),f.env.c);
-vm.runInContext(readModule('83_travel_book.js'),f.env.c);
-const deck=Array.from({length:64},()=>G.travelBook.draw());
-assert.equal(new Set(deck.map(q=>q.question)).size,64,'repeat');
+for(const file of ['school_japanese','school_math','school_science','school_society','school_visuals','travel_book'])vm.runInContext(readModule('83_'+file+'.js'),f.env.c);
+const deck=Array.from({length:800},()=>G.travelBook.draw());
+assert.equal(new Set(deck.map(q=>q.question)).size,800,'repeat');
+for(let i=0;i<800;i+=5)assert.equal(new Set(deck.slice(i,i+5).map(q=>q.topic)).size,4,'five questions');
+for(const q of deck)for(const done of [true,false]){
+ const html=G.lessonDrawing(q,done);
+ assert(html.includes('lesson-flow')&&!/undefined|NaN|Infinity/.test(html),q.question);
+}
 for(let i=0;i<deck.length;i+=4)assert.deepEqual(deck.slice(i,i+4).map(q=>q.topic).sort(),['国語','算数','理科','社会'].sort(),'balance');
 for(let i=1;i<deck.length;i++)assert.notEqual(deck[i].topic,deck[i-1].topic);
 for(const file of ['86_market_style','86_treasure','88_weapon_handles'])vm.runInContext(readModule(file+'.js'),f.env.c);
@@ -39,4 +44,4 @@ for(const kind of ['fire','lightning','ice','tornado']){
  if(kind==='ice')assert.equal(e.shards.count,13);
  game.fx.frame(2);assert(e.disposed&&!e.root.parent,'cleanup');
 }
-console.log('PASS 64 questions, 138 illustrations, 56 traversals with warnings, contact, refuges and disposal, four magic layers');
+console.log('PASS 800 questions, 138 illustrations, 56 traversals with warnings, contact, refuges and disposal, four magic layers');

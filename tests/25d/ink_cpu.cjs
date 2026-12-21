@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),vm=require('node:vm');
 const {readModule}=require('./input_cpu.cjs'),{fixture}=require('./boss_combat_harness.cjs');
 function battle(hero,correct){
  const f=fixture(hero),{G,p}=f;
- for(const file of ['83_travel_book','94_impact_ink'])vm.runInContext(readModule(file+'.js'),f.env.c);
+ for(const file of ['83_school_japanese','83_school_math','83_school_science','83_school_society','83_school_visuals','83_travel_book','94_impact_ink'])vm.runInContext(readModule(file+'.js'),f.env.c);
  const book=G.travelBook,fx=G.impactInk;
  G.bus.emit('stageStart',{index:0});
  if(correct){book.award(false);book.award(false);}
