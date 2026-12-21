@@ -10,7 +10,7 @@ function open(){if(panel)return;priorFocus=document.activeElement;G.input.clear(
  const header=node('header',panel);node('h2',header,'わざとコマンド');const hero=node('select',header);hero.setAttribute('aria-label','キャラクター');for(const [id,name]of Object.entries(names)){const o=node('option',hero,name);o.value=id;}hero.value=G.player?.type||G.game?.heroId||'inu';
  const level=node('select',header);level.setAttribute('aria-label','技のレベル');for(const l of [1,3,5,6,7,9,10,12,20]){const o=node('option',level,'Lv '+l);o.value=String(l);}level.value=String([1,3,5,6,7,9,10,12,20].filter(l=>l<=(G.player?.level||1)).at(-1));
  const end=node('button',header,'とじる ×');end.onclick=close;const body=node('article',panel);body.tabIndex=0;
- const draw=()=>{body.replaceChildren();const id=hero.value,lv=Number(level.value),all=G.publishedCatalog.rows.filter(r=>r.hero===id),cost=G.publishedCatalog.costs[id].filter(c=>c.level<=lv).at(-1);
+ const draw=()=>{body.replaceChildren();const id=hero.value,lv=Number(level.value),all=G.publishedCatalog.rows.filter(r=>r.hero===id),cost={ground:1,air:1};
   node('p',body,'矢印は右向きの例。左向きでは前・後ろを入れかえる。左右で横移動、上下で奥・手前へ移動。上下＋攻撃では方向技を選び、技の動作中はレーン移動を止めます。スマホのスティックも同じ操作です。こうげき J/Z、ジャンプ I/Space、よける K/X、つかむ L/U/Shift、必殺 H/C、奥義 O/V。');
   const n=node('div',body);n.className='notes';node('p',n,'スマホ：左レバー＋右の６ボタン。前＋攻撃、↓＋攻撃、↑＋攻撃、↓↑＋攻撃、波動 ↓↘→＋攻撃、昇竜 →↓↘＋攻撃。これらは必殺・奥義ボタンなしで出せます。原作の ↓→／→↓→ も使えます。長いコマンドが単純な方向技より優先です。');
   node('p',n,'通常攻撃は押し直すと連携。長押しして離すとため攻撃。空中はジャンプをもう一度で２段ジャンプ、よけるは１回だけ。');

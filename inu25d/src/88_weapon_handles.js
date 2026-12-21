@@ -8,7 +8,15 @@ const G=window.G,book=new Map(),rad=Math.PI/180;
 function register(owner,data){
  for(const line of data.trim().split('\n')){
   const [id,title,path,...values]=line.trim().split(/\s+/);
-  const [reach,start,end,arm,turn,wrist,speed]=values.map(Number);
+  let [reach,start,end,arm,turn,wrist,speed]=values.map(Number);
+  // Keep fast jabs responsive. A longer lever needs more time to reverse.
+  if(id==='sansetsu'){reach=660;start=14;end=18;}
+  else if(path!=='chain'){
+    reach=Math.round(reach*(speed?1.12:reach<200?.94:reach<300?1.22:1.48));
+    reach+=({kodachi:-7,caltrop:3,smokebomb:6,kunai:-4,meteorh:14,genghisBow:8}[id]||0);
+    start+=Math.max(0,Math.round((start-4)*.55));
+    end+=Math.max(0,Math.round((end-4)*.56));
+  }
   book.set(owner+'/'+id,{owner,id,title,path,reach,start,end,arm:arm*rad,turn:turn*rad,wrist:wrist*rad,speed});
  }
 }
@@ -31,7 +39,7 @@ zweihander 頭上から大断ち chop 377 18 21 76 29 36
 dawnsword 夜明けの逆袈裟 lift 309 9 12 -51 -27 -24`);
 register('shima',`
 fists 踏み込み正拳 jab 128 2 4 9 14 -9
-sansetsu 三節の連ね打ち wheel 288 7 9 37 25 119
+sansetsu 三節を開く大車輪 wheel 288 7 9 37 25 119
 bostaff 両手の棒払い sweep 307 6 8 21 48 12
 kali 左右交互の短打 jab 173 2 3 27 -20 32
 meteorh 大きく回して放つ分銅 lash 446 14 17 64 42 83

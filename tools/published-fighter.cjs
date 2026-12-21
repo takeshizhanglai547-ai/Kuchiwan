@@ -10,6 +10,7 @@ let body=raw.toString('utf8').match(/<script>([\s\S]*)<\/script>/)[1];
 // Adapt only ordinary input locomotion. Attack lunges, recoil, throws and dive
 // trajectories retain the pinned reference's distances and timing.
 for(const [from,to] of [
+ ["if(k==='mack' && !air) return (ULT_COST.mack||1) + evoTier(p);\n  return Math.min(2, 1 + evoTier(p));", "return 1; /* All 2.5D finishers cost one stock. */"],
  ['p.x+=mx*SPEED*slow*gmul*(p.spdMul||1);', 'p.x+=_pubHooks.walkX?_pubHooks.walkX(p,mx,slow,gmul):mx*SPEED*slow*gmul*(p.spdMul||1); _pubHooks.laneMove?.(p,false);'],
  ['p.x+=mx*SPEED*(p.jDown?0.3:1.0);', 'p.x+=_pubHooks.airX?_pubHooks.airX(p,mx):mx*SPEED*(p.jDown?0.3:1.0); _pubHooks.laneMove?.(p,true);'],
  ['pr.y=clamp(pr.y+pr.vy,GROUND_TOP-4,GROUND_BOT+4);', 'pr.y=_pubHooks.laneClamp?.(pr.y+pr.vy)??clamp(pr.y+pr.vy,GROUND_TOP-4,GROUND_BOT+4);'],

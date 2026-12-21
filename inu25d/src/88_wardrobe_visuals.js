@@ -14,6 +14,7 @@ function artwork(item, part){
   if(meshes.has(key))return meshes.get(key);
   const {series:s,color:c,trim:e}=item;
   const green=s==='sprout', sakura=s==='sakura', moon=s==='moon', sun=s==='sun';
+  const crest=['pearl','bat','ice','tiger','jade'].indexOf(s);
   const rabbit=s==='rabbit', frog=s==='frog', bear=s==='bear', fox=s==='fox';
   const b=G.look.builder(), g=G.look.geo;
   const add=(geo,col,pos,rot,scale)=>b.add(geo,col,pos,rot,scale);
@@ -86,6 +87,23 @@ function artwork(item, part){
       }
       puff('#31457e',.327,.569,0,.05,.125,.128);
       crescent(.376,.569,0,.101);
+    }else if(crest>=0){
+      puff(c,-.03,.46,0,.402,.26,.414);
+      band(gold,.386,.47,.019,0,1.04);
+      for(const i of both){
+        puff(c,-.09,.38,i*.39,.16,.15,.052);
+        if(crest===4||crest===3){
+          cone(gold,.009,.108,crest===4?.36:.22,0,.73,i*.29,[i*.49,0,0]);
+          if(crest===4)dot('#f03733',.06,.34,i*.45,.055);
+        }else for(let k=0;k<3;k++){
+          const a=.35+k*.36;
+          cone(k===1?c:e,.008,.081,.34,-.03,.49+.16*Math.cos(a),i*(.35+.16*Math.sin(a)),[i*a,0,0]);
+        }
+      }
+      if(!crest)for(let j=-2;j<=2;j++)puff(e,.265,.67,.083*j,.069,.195,.061,[j*.31,0,0]);
+      if(crest===1)for(const i of both)seam(e,.025,[[0,.5,i*.29],[0,.74,i*.48],[0,.66,i*.59]]);
+      if(crest===2)add(g.star(.152,.37,.025),cream,[.329,.67,0],[0,HP,0]);
+      jewel(.383,.556,0,.09,e);
     }else if(sun){
       puff(c,-.028,.58,0,.281,.211,.293);
       cone(e,.297,.275,.117,-.013,.606,0);
@@ -100,7 +118,7 @@ function artwork(item, part){
       jewel(.313,.627,0,.06,'#e33155');
     }
   }else if(part==='chest'){
-    const cloth=green?'#835136':moon?'#314273':sakura?'#9f456d':'#992f3f';
+    const cloth=crest>=0?c:green?'#835136':moon?'#314273':sakura?'#9f456d':'#992f3f';
     puff(cloth,0,.15,0,.193,.224,.193);
     cone(c,.19,.232,.169,0,.197,0);
     if(sakura){
@@ -116,6 +134,10 @@ function artwork(item, part){
         puff('#778ec9',.148,.184,i*.124,.066,.069,.107);
       }
       jewel(.227,.21,0,.053,'#469af5');
+    }else if(crest>=0){
+      for(const i of both)seam(gold,.014,[[.11,.31,.16*i],[.224,.22,.068*i],[.18,.09,.13*i]]);
+      for(const i of both)for(let k=0;k<=crest;k++)puff(k%2?e:gold,.193,.15+k*.03,i*.131,.032,.022,.043,[.45*i,0,0]);
+      jewel(.25,.21,0,.061,e);
     }else if(green){
       for(const i of both)puff('#b2de7a',.168,.283,i*.079,.066,.109,.056,[i*.72,0,0]);
       seam(e,.028,[[.09,.318,.175],[.223,.226,.039],[.222,.154,-.091],[.15,.093,-.164]]);
@@ -140,11 +162,12 @@ function artwork(item, part){
       puff(sun?cream:moon?e:c,0,0,0,.117,.103,.111);
       band(green?e:gold,.105,-.04,.014);
       if(green)puff('#b2dc73',0,.057,0,.064,.061,.12);
+      if(crest>=0)cone(e,.01,.075,.16,0,.103,0);
       if(moon)dot(c,0,.087,0,.042);
       if(sun)for(let k=0;k<5;k++)dot(cream,0,.021,(k-2)*.053,.054);
     }
   }else if(part==='legs'){
-    const boot=green?'#854a36':sakura?'#74385a':moon?'#304573':'#a52e41';
+    const boot=crest>=0?c:green?'#854a36':sakura?'#74385a':moon?'#304573':'#a52e41';
     cone(boot,.078,.092,.137,0,-.072,0);
     puff(moon?e:boot,.034,-.162,0,.122,.067,.094);
     puff(ink,.037,-.197,0,.113,.025,.092);
@@ -153,6 +176,10 @@ function artwork(item, part){
     band(gold,.103,-.112,.011);
     if(sakura)flower(.103,-.066,0,.029);
     else if(moon)add(g.star(.039,.55,.013),gold,[.105,-.063,0],[0,HP,0]);
+    else if(crest>=0){
+      jewel(.113,-.064,0,.036,e);
+      for(const i of both)for(let j=0;j<=crest;j++)puff(j%2?e:gold,.02-.027*j,-.089+.015*j,.094*i,.025,.049,.021,[0,0,.55]);
+    }
     else if(sun)jewel(.111,-.066,0,.03,c);
     else seam('#e8c187',.009,[[.10,-.045,-.042],[.11,-.076,.042],[.10,-.10,-.042]]);
   }else if(part==='waist'||part==='robe'){
@@ -168,7 +195,7 @@ function artwork(item, part){
     }
   }else if(part==='cape'){
     // Two-sided scalloped cloth with a piped edge, hanging from the collar.
-    const len=green?.361:sakura?.412:moon?.456:.476;
+    const len=crest>=0?.39+.029*crest:green?.361:sakura?.412:moon?.456:.476;
     function edge(u,t){
       const ripple=Math.cos(PI*3*u);
       return [-.041-.246*t+.078*u*u+.023*ripple*t,-len*t+t*(.064*u*u-.021*ripple),u*(.131+.205*t)];
@@ -183,6 +210,7 @@ function artwork(item, part){
     for(const u of both)seam(sun?cream:e,sun?.031:.018,[0,.3,.7,1].map(t=>edge(u,t)));
     for(const t of [.84,1])seam(t===1?e:gold,t===1?.017:.008,Array.from({length:25},(_,i)=>edge(i/12-1,t)));
     for(const u of [-.67,0,.67]){const [x,y,z]=edge(u,1);dot(sun?cream:gold,x,y-.016,z,sun?.049:.026);}
+    if(crest>=0)add(g.star(.093,.48,.026),e,[-.191,-.26,0],[0,HP,0]);
     if(sakura)flower(-.18,-.224,0,.088);
     if(moon)add(g.star(.078,.48,.026),cream,[-.191,-.26,0],[0,HP,0]);
   }else if(part==='hood'){

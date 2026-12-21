@@ -3998,8 +3998,7 @@ const ULT_COST={mack:3};
 // マックの地上奥義（空爆要請）だけは元から重い技として据え置き、他は2で頭打ちにする
 function ultCost(p, air){
   const k=(p&&p.kind)||'inu';
-  if(k==='mack' && !air) return (ULT_COST.mack||1) + evoTier(p);
-  return Math.min(2, 1 + evoTier(p)); }
+  return 1; /* All 2.5D finishers cost one stock. */ }
 // 地上の奥義を起動する。通常の入力からも、技中の奥義キャンセルからも同じ道を通す
 function fireGroundUlt(p, cost){
   const SH=p.kind==='shima', NK=p.kind==='nuko', GD=p.kind==='guard8',

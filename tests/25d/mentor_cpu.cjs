@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),{readModule}=require('./input_cpu.cjs'),vm=require('node:vm');
-const events={},G={player:{},stages:[{name:'王都郊外'}],bus:{on(name,cb){events[name]=cb;}}};
+const sounds=[],events={},G={audio:{sfx(name){sounds.push(name);}},player:{},stages:[{name:'王都郊外'}],bus:{on(name,cb){events[name]=cb;}}};
 class Node {
  constructor(){this.children=[];this.style={};this.classList={add(){}};}
  focus(){ctx.document.activeElement=this;}
@@ -25,9 +25,12 @@ function play(kind,score){
   const options=box.children.filter(b=>b.className==='choice');
   assert(guide.innerHTML.includes('lesson-flow'));assert.equal(options.length,3);
   assert.equal(progress.children.length,5);faces.add(teacher.children[0].style.backgroundPosition);
+  sounds.length=0;
   if(i<score)options.find(b=>b.textContent===''+b.textContent[0]+'　'+q.answer).click();
   else if(i===3)G.story.skip();
   else options.find(b=>b.textContent.slice(2)!==q.answer).click();
+  assert.equal(box['data-mark'],i<score?'win':i===3?'':'retry');
+  assert.deepEqual(sounds,i<score?['ok','ok']:i===3?[]:['cancel']);
   assert(journal.done);assert(box.children.some(b=>b.className==='explain'&&b.textContent===q.note));
   faces.add(box.children[3].children[0].style.backgroundPosition);
   box.children.at(-1).click();assert.equal(closed,i===4,'five per event');

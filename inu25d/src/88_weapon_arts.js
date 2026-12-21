@@ -32,6 +32,15 @@ function label(w){const h=G.handles?.find(w.owner||w.who,w.id);if(h)return h.tit
 function tune(a,r){
  if(!a?.def?.act||a.artSet)return;
  const h=G.handles?.find(r.kind,r.weapon);
+ if(h&&(a.armory?.ultimate||a.def.ultMove||a.def.isUlt)){
+  const d=a.def,melee=!h.speed&&!d.noMelee&&!d.cast;
+  a.artSet=true;
+  // Keep scripted projectile and ride clocks intact. Only change weapon contact volumes.
+  a.def={...d,signature:h,castChain:h.path==='chain',
+   contactRange:melee&&h.reach?Math.max(d.reach||0,h.reach):d.contactRange,
+   hh:melee?(d.hh||48)*(['wheel','lash','sweep'].includes(h.path)?1.65:1.1):d.hh};
+  return;
+ }
  if(h&&(a.def.combo||a.type==='mgshot')){
   a.artSet=true;
   const src=a.def,n=(src.combo||1)-1,chain=h.path==='chain';
@@ -114,12 +123,50 @@ function handlePose(q,m,h){
  q.aLz+=(free-q.aLz)*w;q.twist+=(turn-q.twist)*w;q.lean+=(lean-q.lean)*w;
  q.nod+=w*.1*arc;q.lLz+=w*(.12+.2*hit);q.lRz-=w*(.17+.16*hit);
 }
+// A second motion layer for finishers. Wind up, release, then unwind the
+// joints before returning to the native stance, including on multi-hit arts.
+function finishPose(q,m,h){
+ const [a,b]=m.act,t=m.t,load=ease(t/Math.max(1,a)),u=C((t-a)/Math.max(7,b-a));
+ const w=load*(1-ease((t-b)/Math.max(1,m.def.dur-b)));
+ const phase=2*PI*u,dir=Math.sign(h.arm)||1;
+ const cycles=Math.min(5,1+Math.floor(Math.abs(h.wrist)*1.5+h.start/16));
+ const wave=Math.sin(phase*cycles),swing=Math.cos(phase*cycles),snap=Math.sin(PI*ease(u*1.5));
+ q.lLz+=w*(.22+snap*.23);q.lRz-=w*(.18+snap*.28);
+ q.twist+=w*h.turn*(.6-swing);q.nod-=.16*w*swing;
+ q.aRz+=w*h.arm*swing;q.wz+=w*h.wrist*wave;
+ switch(h.path){
+ case 'wheel':case 'lash':case 'chain':case 'drill':
+  q.wspin+=dir*phase*cycles;q.aRy+=w*wave;q.aRz+=w*.85*swing;q.lean+=.25*w*wave;break;
+ case 'jab':case 'stab':case 'brace':
+  q.aRz+=w*(1.42-q.aRz-.85*swing);q.aLz+=w*(.5+.82*swing);q.lean+=w*(.16-.26*swing);break;
+ case 'lift':case 'chop':{
+  const drop=dir*w*(1-2*ease(u*2));
+  q.aRz+=drop;q.aLz+=drop*.93;q.lean-=drop*.45;q.wz-=drop*.65;break;}
+ case 'cast':case 'orb':case 'fan':
+  q.aLz+=w*(1.27+.65*swing);q.aRx+=w*(1-snap);q.aLx-=w*(1-snap);q.wspin+=dir*phase*cycles;break;
+ case 'bow':case 'shot':case 'burst':case 'aim':case 'spray':{
+  const recoil=w*Math.max(0,wave)*(.19+h.end*.012);
+  q.aRy+=w*(h.path==='bow'?1.24*(1-snap):h.path==='spray'?wave:.25*swing);
+  q.aRz+=recoil;q.aLz+=w*.68+recoil;q.lean-=recoil;q.wz+=recoil*.45;break;}
+ default:
+  q.aRy+=dir*w*(1.3*swing);q.twist+=w*.68*wave;q.lean+=w*.24*snap;
+  q.aLz-=w*.8*swing;q.wspin+=dir*phase;
+ }
+}
 function pose(e,q){
  const m=e.publishedMotion,d=m?.def;
+ if(!d&&m&&['seven','gatling','mkRaid'].includes(m.id)){
+  const t=m.t,w=ease(t/5)*ease((m.duration-t)/8),s=w*Math.sin(t*.95);
+  if(m.id==='seven'){q.aRz+=s;q.aLz-=s;q.twist+=s*.76;q.lean+=w*.25;}
+  if(m.id==='gatling'){q.aRy+=w*Math.sin(t*.14);q.aLz+=.69*w;q.wz+=.28*s;q.lean-=Math.abs(s)*.24;}
+  if(m.id==='mkRaid'){q.aRz+=w*Math.cos(t*.085);q.aLz+=.72*w;q.twist+=.54*w*Math.sin(t*.085);q.nod+=.22*s;}
+  return;
+ }
  if(!d?.act||!Number.isFinite(m.t)||!d.dur||!e.rig?.n)return;
  const k=m.armory?style(m.armory):({inu:'sword',wanden:'draw',kuro:'great',mack:'gun',nuko:'magic',genghis:'bow',shima:'quick',watch:'cane',guard8:'power'})[e.type];
  const [a,b]=d.act,t=m.t,prep=ease(t/Math.max(1,a-1)),follow=ease((t-a+2)/Math.max(3,Math.min(9,b-a+3))),rest=1-ease((t-b)/Math.max(1,d.dur-b));
  const weight=rest*prep,swing=weight*(2*follow-1),strike=weight*Math.sin(follow*PI),reverse=(d.combo===2||d.from>d.to)?-1:1;
+ if(d.signature)return finishPose(q,m,d.signature);
  if(d.castChain){
   const cast=extension(m),wind=t/Math.max(1,a)*PI*2,coil=(1-cast)*weight;
   q.aRz=1.42*cast+(.96+.96*Math.cos(wind))*coil;q.aRy=-.4*cast+.8*coil*Math.sin(wind);
@@ -150,8 +197,45 @@ function pose(e,q){
  if(k==='hook')q.aRz+=.75*follow*rest;
 }
 const dummy=new T.Object3D(),origin=new T.Vector3(),point=new T.Vector3(),prev=new T.Vector3(),axis=new T.Vector3(1,0,0),pointDirection=new T.Vector3(),delta=new T.Vector3();
+function drawStaff(p,v,m,rig){
+ const h=m?.def?.signature||m?.def?.handling,active=h?.id==='sansetsu'&&!p.dead;
+ if(v.staff)v.staff.visible=active;
+ v.mesh.visible=!active;
+ if(!active)return;
+ if(!v.staff){
+  const group=v.staff=new T.Group(),g=G.look.geo;v.root.add(group);
+  group.name='three-section-staff';
+  for(let i=0;i<3;i++){
+   const section=new T.Group();group.add(section);
+   for(const [color,r,len,y] of [
+    ['#6b212e',.066,.9,.5],['#f7ba47',.083,.07,.1],['#f7ba47',.083,.07,.9],
+    ['#ffefae',.072,.023,.18],['#ffefae',.072,.023,.82],['#384764',.039,.98,.5]]){
+    const piece=new T.Mesh(g.cylinder(r,r,len,10),G.look.mat(color,{metal:.38}));
+    piece.position.y=y;section.add(piece);
+   }
+   section.add(new T.Mesh(g.sphere(.094,10,8),G.look.mat('#ffd173')));
+  }
+ }
+ const group=v.staff,[a,b]=m.act,ult=!!m.def.signature;
+ const u=ease((m.t-a+Math.min(8,a))/Math.min(8,a))*(1-ease((m.t-b)/Math.max(1,m.def.dur-b)));
+ const phase=(m.t-a)/Math.max(1,b-a)*PI*(ult?6:1);
+ group.updateWorldMatrix(true,false);group.getWorldPosition(origin);prev.set(0,0,0);
+ const dx=p.face*m.def.contactRange/60+rig.root.position.x-origin.x;
+ for(let j=1;j<=3;j++){
+  const f=j/3,fold=(1-u)*Math.sin(m.t*.25-j*1.6);
+  point.copy(origin);point.x+=dx*f*u+p.face*fold;
+  point.y+=u*f*(p.y+.9-origin.y+(ult?.86*Math.sin(phase):.64*Math.cos(phase)))+(1-u)*(.52*j+.44*fold);
+  point.z+=.54*Math.sin(phase-j*.8)*(ult?1:.5);
+  group.worldToLocal(point);delta.subVectors(point,prev);
+  const part=group.children[j-1];part.position.copy(prev);
+  part.quaternion.setFromUnitVectors(up,pointDirection.copy(delta).normalize());
+  part.scale.y=delta.length();prev.copy(point);
+ }
+}
+const up=new T.Vector3(0,1,0);
 function draw(p,rig){
  const m=p.publishedMotion,v=G.equipmentVisual?.inspect(p);
+ if(v?.id==='sansetsu'&&v.rig===rig)return drawStaff(p,v,m,rig);
  if(!v||v.id!=='kusarigama2'||v.rig!==rig)return;
  const active=!!m?.def?.castChain&&!p.dead;
  if(v.links)v.links.visible=active;

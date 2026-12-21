@@ -24,7 +24,7 @@ function hit(g,kind='melee',p=g.p){
 function runStock(){
  const g=fixture('inu',{coins:5000}),{G,p}=g,w=G.wardrobe;
  assert.equal(w.defense(p),0);
- assert.equal(w.catalog(p).length,20);
+ assert.equal(w.catalog(p).length,40);
  const snapshot=g.storage.get('inu25d_save');
  assert(!w.equip(p,'sun_head').ok);
  assert(!w.purchase({...p},'sun_head').ok);
@@ -112,8 +112,8 @@ async function runShop(){
  G.wardrobeVisual={portrait:(actor,outfit)=>{model={actor,outfit};return 'data:image/png;base64,';},sync(){sync++;}};
  assert(G.cham.open());click('tab-armor');
  const art=new Set();
- function sample(){
-  const shown=every().filter(e=>e.className==='cham-garment-image');assert.equal(shown.length,4);
+ function sample(count=9){
+  const shown=every().filter(e=>e.className==='cham-garment-image');assert.equal(shown.length,count);
   for(const image of shown){assert(image.innerHTML.startsWith('<svg'));art.add(image.innerHTML);}
  }
  for(const slot of slots){click('slot-'+slot);sample();click('try-on','sun_'+slot);assert.equal(model.outfit[slot].id,'sun_'+slot);}
@@ -121,7 +121,7 @@ async function runShop(){
  click('slot-head');click('try-on','sun_head');assert(text().includes('0% → 6%'));
  const order=action('wardrobe-buy','sun_head'),pending=order.onclick();order.onclick();await pending;
  assert.equal(G.camp.wallet(),2640);assert.equal(sync,1);assert.equal(w.defense(p),6);assert.equal(w.defense(q),0);
- click('tab-costume');sample();assert.equal(art.size,20);
+ click('tab-costume');sample(4);assert.equal(art.size,40);
  click('try-on','rabbit_costume');assert.equal(model.outfit.head.id,'sun_head');assert.equal(model.outfit.costume.id,'rabbit_costume');
  await click('wardrobe-buy','rabbit_costume');assert.equal(w.defense(p),6);
  assert.equal(w.equipped(p).costume.id,'rabbit_costume');
@@ -137,6 +137,6 @@ async function runShop(){
  const fresh=fixture('inu',null,g.storage);fresh.p.coopSlot=1;fresh.camp.apply(fresh.p);
  assert.equal(hit(fresh),100);
  const leader=fixture('inu',null,g.storage);leader.camp.apply(leader.p);assert.equal(hit(leader),94);
- success('real shop handlers, 20 illustrations, fitting before purchase, shared same-hero co-op unlocks, per-seat damage after reload');
+ success('real shop handlers, 40 illustrations, fitting before purchase, shared same-hero co-op unlocks, per-seat damage after reload');
 }
 (async()=>{runStock();runCombat();runFailurePaths();await runShop();})().catch(e=>{console.error(e);process.exitCode=1;});

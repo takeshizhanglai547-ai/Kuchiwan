@@ -119,6 +119,15 @@ function percent(p){return owners.has(p)?bonus:0;}
 const css=`
 .inu-story .card.journal-hidden{display:none!important}
 .inu-story .travel-page{width:min(95vw,508px);box-sizing:border-box;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;padding:15px;background:#fff9ed;color:#412f26;border:2px solid #ce9653;border-radius:20px;box-shadow:0 7px 0 #815034,0 18px 55px #19122277;text-align:left;font:600 16px/1.46 sans-serif;touch-action:pan-y}
+.inu-story .travel-page[data-mark="retry"]{background:#e1e3ec;border-color:#82879e;box-shadow:0 7px #535971,0 18px 58px #14132db0}
+.travel-page[data-mark="retry"] .talk{background:#f5f4ff;border-color:#9496b8}
+.travel-page[data-mark="retry"] .book-head strong{background:#535977}
+.inu-story .travel-page[data-mark="win"]{background:linear-gradient(#ffefac,#fffaf0 44%);border-color:#ffb828}
+.travel-page .teacher{position:relative}
+.travel-page .salute{position:absolute;left:5%;top:6%;pointer-events:none;z-index:3}
+.salute i{position:absolute;width:7px;height:13px;border-radius:70%;background:currentColor;box-shadow:0 0 4px #fff;transform:rotate(var(--angle)) translateY(-48px);opacity:0;animation:mofuBurst .86s ease-out var(--lag) both}
+@keyframes mofuBurst{0%{opacity:1;transform:rotate(var(--angle)) translateY(-6px) scale(.4)}55%{opacity:1}100%{opacity:0;transform:rotate(var(--angle)) translateY(-79px) scale(.6)}}
+@media(prefers-reduced-motion:reduce){.salute{display:none}}
 .travel-page .book-head{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#744529;gap:6px}
 .book-head strong{font-size:15px;color:#fff6da;background:#19574e;border-radius:9px;padding:4px 12px}
 .travel-page .trail{display:flex;gap:6px;margin:10px 0}
@@ -183,6 +192,7 @@ function show(panel,e,stage){
  function render(){
   const i=results.length-Number(review),last=i===4,hit=results[i]?.hit,skip=results[i]?.skip;
   box.replaceChildren();
+  box.setAttribute('data-mark',!review||skip?'':hit?'win':'retry');
   const header=el('div',box,'','book-head');
   el('strong',header,q.topic);el('span',header,'第 '+(i+1)+' 問 ／ 5 問');el('span',header,'★ '+score+' 問正解');
   el('div',box,name+'　·　'+(clear?'旅のふりかえり':'出発前の腕だめし'),'where');
@@ -194,7 +204,16 @@ function show(panel,e,stage){
   face.style.backgroundPosition=(index%3)*50+'% '+Math.floor(index/3)*100+'%';
   face.setAttribute('role','img');face.setAttribute('aria-label','モフじい・'+['考え中','にっこり','励まし','読書中','大喜び','ウインク'][index]);
   const talk=el('div',mentor,'','talk');talk.setAttribute('aria-live','polite');
-  el('b',talk,'モフじい');
+  el('b',talk,review&&!skip?(hit?'🎆 正解！　モフじい':'もう一歩！　モフじい'):'モフじい');
+  if(review&&hit){
+   for(const left of ['5%','91%']){
+    const burst=el('div',mentor,'','salute');burst.style.left=left;burst.setAttribute('aria-hidden','true');
+    for(let n=0;n<16;n++){
+     const ray=el('i',burst);
+     ray.setAttribute('style','--angle:'+n*22.5+'deg;--lag:'+((left==='5%'?0:120)+n%2*140)+'ms;color:'+['#ff5b60','#00bba2','#ffad00','#a674ed'][n%4]);
+    }
+   }
+  }
   const line=skip?'わしと一緒に考え方を見てみよう。':hit?(score===5?'五問ぜんぶ正解じゃ！ お見事じゃのう！':['その通りじゃ！','よく気づいたのう！','お見事、さすがじゃ！'][i%3]):['惜しかったのう。ここがコツじゃ。','間違いは成長のもとじゃぞ。'][i%2];
   el('span',talk,review?line:(hints[q.kind]||tips[q.topic][i%2]));
   el('h3',box,q.question);
@@ -217,6 +236,10 @@ function show(panel,e,stage){
   if(review||closed||G.story.paused)return;
   const choice=q.choices[j],hit=choice===q.answer;
   results.push({choice,hit,skip:j<0});review=true;
+  if(j>=0){
+   G.audio?.sfx?.(hit?'ok':'cancel',{pitch:hit?1.07:.76,vol:.82});
+   if(hit)G.audio?.sfx?.('ok',{pitch:1.6,delay:.16,vol:.56});
+  }
   if(hit)award(clear,++score);
   render();
  }

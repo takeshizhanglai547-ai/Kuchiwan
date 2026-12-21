@@ -4,7 +4,7 @@ const vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require(
 const names=['inu','shima','nuko','guard8','watch','wanden','mack','genghis','kuro'];
 function setup(type){
   const g=game(type,{actualRig:true,foes:[]});
-  let save=JSON.stringify({v:1,coins:10000});
+  let save=JSON.stringify({v:1,coins:30000});
   g.env.c.localStorage={getItem:()=>save,setItem:(_,v)=>{save=v;}};
   for(const file of ['85_camp_state.js','88_equipment_visuals.js','88_wardrobe_visuals.js'])
     vm.runInContext(readModule(file),g.env.c,{filename:file});
@@ -38,7 +38,7 @@ for(const type of names){
     tip:rig.tip,base:rig.base,eyes:j.eyes,face:j.mouth,outlineCount:rig.outlines.length};
   const stats=()=>JSON.stringify([p.hp,p.maxHp,p.radius,p.height,rig.radius,rig.height,n.equipmentSnapshot()]);
   const before=stats(),stock=G.wardrobe.catalog(p);
-  assert.equal(stock.length,20);
+  assert.equal(stock.length,40);
   const shapes=new Set();
   for(const piece of stock){
     assert(G.wardrobe.purchase(p,piece.id).ok);
@@ -54,7 +54,7 @@ for(const type of names){
       j.legR.children[0].geometry===original.leg,'original face, body and shoes must be restored');
     assert.equal(rig.outlines.length,original.outlineCount,'orphan wardrobe outline');
   }
-  assert.equal(shapes.size,20,'duplicate wearable geometry');
+  assert.equal(shapes.size,40,'duplicate wearable geometry');
   for(const id of armour)assert(G.wardrobe.equip(p,id).ok);
   assert.deepEqual(ids(rig),[...armour].sort());
   const hero=signature(rig),defense=G.wardrobe.defense(p);
@@ -96,7 +96,7 @@ for(const type of names){
   assert(!next.rig.outfit&&parts(next.rig).length===0,'disposed rig retained wearable');
   assert.deepEqual(Array.from(G.errors),[]);
 }
-console.log('PASS 9 heroes × 20 distinct wardrobe shapes, 36 suit overlays, fade, animation, native attacks, stage recreation and disposal');
+console.log('PASS 9 heroes × 40 distinct wardrobe shapes, 36 suit overlays, fade, animation, native attacks, stage recreation and disposal');
 {
   const {G,p}=setup('inu'),q=G.playerCtl.create('inu',7,0);
   p.coopSlot=0;q.coopSlot=1;G.coop={enabled:true,players:[p,q]};

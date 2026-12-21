@@ -14,7 +14,7 @@ for(let i=1;i<deck.length;i++)assert.notEqual(deck[i].topic,deck[i-1].topic);
 for(const file of ['86_market_style','86_treasure','88_weapon_handles'])vm.runInContext(readModule(file+'.js'),f.env.c);
 const icons=new Set(Array.from(G.handles.book.values(),w=>G.treasures.icon(w)));
 assert(!icons.has('')&&icons.size===118,'unique weapons');
-assert.equal(G.treasures.slots.size,138,'wardrobe');
+assert.equal(G.treasures.slots.size,158,'wardrobe');
 for(const [id] of G.treasures.slots)assert(G.treasures.icon({id}).includes('cham-jewel'));
 for(const q of deck){assert(q.note&&q.choices.includes(q.answer));assert.equal(new Set(q.choices).size,3);}
 const sig=new Set();
@@ -44,4 +44,4 @@ for(const kind of ['fire','lightning','ice','tornado']){
  if(kind==='ice')assert.equal(e.shards.count,13);
  game.fx.frame(2);assert(e.disposed&&!e.root.parent,'cleanup');
 }
-console.log('PASS 800 questions, 138 illustrations, 56 traversals with warnings, contact, refuges and disposal, four magic layers');
+console.log('PASS 800 questions, 158 illustrations, 56 traversals with warnings, contact, refuges and disposal, four magic layers');

@@ -67,6 +67,24 @@ function blueprint(hero,w){const key=hero+':'+w.id;if(assets.has(key))return ass
   else if(id==='lockpick'){rod(.024,.30,gold,[0,.10,0]);ring(.075,.017,gold,[0,.30,0]);add(box(.10,.024,.03),gold,[.04,-.02,0]);}
   else{add(orb(.17),col,[0,.17,0],null,[1,.9,.65]);ring(.11,.020,wood,[0,.31,0]);if(id==='bombsatchel')rod(.015,.14,gold,[.05,.37,0]);}
  }
+ // Distinct guards, streamers, vanes and muzzles, baked into the held mesh.
+ const h=G.handles?.find(hero,id);
+ if(h){
+  const side=Math.sign(h.turn)||1;
+  if(f==='sword'||f==='katana'){
+   if(h.path==='stab')ring(.14,.019,gold,[.064,.026,0],[0,0,1.6],PI);
+   else if(h.path==='chop')for(const sign of [-1,1])add(g.cone(.062,.29,5),col,[.108*sign,.19,0],[0,0,-sign*.49]);
+   else for(const sign of [-1,1])add(box(.156,.031,.042),gold,[.086*sign,.1,0],[0,0,h.arm*.48*sign]);
+   add(orb(.046),col,[0,.113,.039]);
+  }
+  if(f==='pole'||f==='bow'){
+   const y=f==='pole'?len*.88:.59;
+   for(let j=0;j<2;j++)add(box(.044,.27+j*.09,.018),j?gold:'#d93955',[-.13+side*j*.052,y-.094,0],[0,0,side*(.63+j*.31)]);
+  }
+  if(f==='gun'&&h.path==='aim'){rod(.045,.24,dark,[.092,.28,0]);rod(.049,.036,'#5cf7ff',[.092,.404,0]);}
+  if(f==='magic'&&h.path==='cast')for(const sign of [-1,1])add(g.star(.084,.41,.023),gold,[.145*sign,len-.04,0],[0,0,h.turn]);
+  if(f==='fist'&&h.path==='jab')for(let j=0;j<3;j++)add(orb(.032),gold,[(j-1)*.065,.13,.1]);
+ }
  // An etched collar and colour are tied to this canonical ID, while the useful
  // silhouette above comes from its actual weapon class rather than a generic box.
  let seed=0;for(const c of id)seed=(seed*31+c.charCodeAt(0))>>>0;for(let j=0;j<1+seed%3;j++)rod(.033,.012,gold,[0,-.03+j*.025,0]);
@@ -76,7 +94,12 @@ function blueprint(hero,w){const key=hero+':'+w.id;if(assets.has(key))return ass
 function clear(p){const v=live.get(p);if(!v)return;v.root.parent?.remove(v.root);v.instances?.dispose();v.mat.dispose();v.asset.refs--;for(const [o,visible]of v.hidden)o.visible=visible&&!(v.rig.hideShared&&o.material!==v.rig.mat);live.delete(p);}
 function sync(p){const rig=p?.rig,ref=p&&G.published?.native?.(p);if(!rig||rig.disposed||!ref?.equipmentCatalog){clear(p);return null;}let rows=catalogs.get(p.type);if(!rows){rows=new Map(ref.equipmentCatalog().map(w=>[w.id,w]));catalogs.set(p.type,rows);}const w=rows.get(ref.player.weapon),current=live.get(p);
  if(!w||w.default){clear(p);return null;}if(current&&(current.id!==w.id||current.rig!==rig))clear(p);let v=live.get(p);
- if(!v){const parent=rig.n?.wpn||rig.n?.handR||rig.n?.armR;if(!parent)return null;const hidden=[];if(rig.n.wpn)rig.n.wpn.traverse(o=>{if(o.isMesh)hidden.push([o,o.visible]);});const asset=blueprint(p.type,w),root=new T.Group(),mat=G.look.vmat({instance:true,rough:.42,metal:.16}),mesh=new T.Mesh(asset.geo,mat);root.name='equipped-'+w.id;root.userData.equipmentId=w.id;root.userData.family=asset.family;root.add(mesh);mesh.castShadow=true;const outline=G.look.outline(mesh,.012);parent.add(root);asset.refs++;v={id:w.id,rig,root,mat,mesh,outline,asset,hidden};live.set(p,v);}
+ if(!v){const parent=rig.n?.wpn||rig.n?.handR||rig.n?.armR;if(!parent)return null;const hidden=[];if(rig.n.wpn)rig.n.wpn.traverse(o=>{if(o.isMesh)hidden.push([o,o.visible]);});const asset=blueprint(p.type,w),root=new T.Group(),mat=G.look.vmat({instance:true,rough:.42,metal:.16}),mesh=new T.Mesh(asset.geo,mat);root.name='equipped-'+w.id;root.userData.equipmentId=w.id;root.userData.family=asset.family;const h=G.handles?.find(p.type,w.id);
+ if(h){
+   const length=h.speed?1+h.start*.009:.85+Math.min(.95,h.reach/750);
+   mesh.scale.set(1+Math.abs(h.arm)*.18,length,1+Math.abs(h.turn)*.24);
+ }
+ root.add(mesh);mesh.castShadow=true;const outline=G.look.outline(mesh,.012);parent.add(root);asset.refs++;v={id:w.id,rig,root,mat,mesh,outline,asset,hidden};live.set(p,v);}
  // The original staff wrist rests inside the robe silhouette. Present the open
  // spellbook just in front of the palm rather than hiding its pages in the torso.
  v.root.position.z=w.id==='grimoire'?.22:0;

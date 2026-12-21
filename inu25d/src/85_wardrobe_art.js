@@ -11,7 +11,7 @@ function insignia(row,x,y,scale=1){
   moon:path('M3-13A13 13 0 1 0 13 4Q-6 9 3-13Z',gold)+path('M9-13L11-9L15-7L11-6L9-2L7-6L3-7L7-9Z',cream),
   sun:path('M0-15L4-9L11-11L10-4L15 0L10 5L11 11L4 10L0 15L-4 10L-11 11L-10 4L-15 0L-10-4L-11-11L-4-9Z',gold)+dot(0,0,7,'#ff8952')
  };
- return '<g transform="translate('+x+' '+y+') scale('+scale+')" stroke-width="2">'+shape[row.series]+'</g>';
+ return '<g transform="translate('+x+' '+y+') scale('+scale+')" stroke-width="2">'+(shape[row.series]||path('M0-13L10 0L0 13L-10 0Z',row.trim)+dot(0,0,5,row.color))+'</g>';
 }
 function head(row){
  const c=row.color,t=row.trim;
