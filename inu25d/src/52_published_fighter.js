@@ -6780,7 +6780,7 @@ function updatePlayer(){
         if(R.shot){ // 撃つ段：自分の高さから撃ち下ろし、地上の敵の高さへ落とす
           const dir=p.facing, z0=Math.max(p.z+30,36);
           spawnProj(p.x+dir*30, p.y, dir*(13+R.shot.sp), 0, {owner:'player',
-            dmg:Math.round(R.shot.dmg*(p.atkMul||1)), color:R.col, r:9, life:46,
+            dmg:Math.max(1,Math.round(R.shot.dmg*(p.atkMul||1)/4)), color:R.col, r:9, life:46,
             zz:z0, vzz:-Math.max(2.0, z0/10), nostop:true, pierce:!!R.shot.pierce});
           mackMuzzle(p, dir, p.z+38, R.col, R.fin?11:7); sfx.gun(p.x); }
         else sfx.swing(R.fist?2:1, R.fist?'flesh':wsndOf(p.weapon), p.x);
@@ -7858,7 +7858,7 @@ function jumpAttackHit(){ const p=player; const kab=p.jKabuto, dn=p.jDown, drop=
       if(TI>=1) crescent(e.x,e.y-e.h*0.5,66*RX,-1.3,1.8,'#ffffff'); }                     // 熟練：二重の斬撃痕
     else { // ── エリアルレイブ：段ごとに威力も打ち上げ方も変える ──
       const R=airRaveOf(p)[Math.max(0,(p.jRave|0)-1)] || airRaveOf(p)[0];
-      damageEnemy(e, D(R.dmg), R.fin? p.facing*4 : 0, !!R.fin);
+      damageEnemy(e, Math.max(1,Math.round(D(R.dmg)/4)), R.fin? p.facing*4 : 0, !!R.fin);
       if(!e.dead){
         if(R.fin) launchEnemy(e, p.facing*22, -6, Math.max(e.bounces||0,3+TI));      // 締めは前へ叩き出す
         else if(R.up) launchEnemy(e, p.facing*3, -15, Math.max(e.bounces||0,3+TI));  // 昇り段は真上へ運ぶ
@@ -7866,7 +7866,7 @@ function jumpAttackHit(){ const p=player; const kab=p.jKabuto, dn=p.jDown, drop=
       crescent(e.x,e.y-e.h*0.5,(R.fin?58:46)*RX,R.arc[0],R.arc[1],R.col||'#ffffff');
       if(R.spin) crescent(e.x,e.y-e.h*0.5,54*RX,R.arc[1],R.arc[0],R.col||'#ffffff');
       if(R.fin){ hitStop=Math.max(hitStop,7+2*TI); shake=Math.max(shake,7+2*TI); spark(e.x,e.y-e.h*0.5,R.col||'#fff',14,10); }
-      if(TI>=2){ damageEnemy(e,D(Math.round(R.dmg*0.55)),0,false); crescent(e.x,e.y-e.h*0.5,54*RX,R.arc[1],R.arc[0],'#eaffff'); } } });   // 極：返す刃で二段
+      if(TI>=2){ damageEnemy(e,Math.max(1,Math.round(D(Math.round(R.dmg*0.55))/4)),0,false); crescent(e.x,e.y-e.h*0.5,54*RX,R.arc[1],R.arc[0],'#eaffff'); } } });   // 極：返す刃で二段
   if(dn&&pogo){ p.vz=9.5+1.5*TI; p.jAtk=0; p.jHit=new Set(); }   // 跳ね返って再度突きを狙える
 }
 // 地球割パンチ着地：地面が割れて大きく揺れる（広範囲の地震）

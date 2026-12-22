@@ -37,6 +37,10 @@ function cleanWardrobe(saved){
 }
 function clean(s){const out={v:1,coins:integer(s?.coins),weapons:{},equipped:{},tools:Object.fromEntries(['potion','fullPotion','energy','manju'].map(id=>[id,Math.min(9,integer(s?.tools?.[id]))])),companions:s?.companions||{owned:[],party:[]},receipt:{run:typeof s?.receipt?.run==='string'?s.receipt.run.slice(0,100):'',credited:integer(s?.receipt?.credited)},drawSeq:integer(s?.drawSeq),lastDraw:s?.lastDraw||null};
  out.wardrobe=cleanWardrobe(s?.wardrobe);
+ out.forge={};
+ for(const [key,value] of Object.entries(s?.forge||{})){
+  if(/^[a-z0-9]+:[a-zA-Z0-9_]{1,70}$/.test(key))out.forge[key]=Math.min(5,integer(value));
+ }
  for(const h of ids){out.weapons[h]=Array.isArray(s?.weapons?.[h])?[...new Set(s.weapons[h].filter(x=>typeof x==='string'&&x.length<70&&/^[a-zA-Z0-9_]+$/.test(x)&&!['__proto__','constructor','prototype'].includes(x)))].slice(0,128):[];for(const slot of [0,1]){const k=slot+':'+h,v=s?.equipped?.[k]??(slot===0?s?.equipped?.[h]:null);if(typeof v==='string'&&v.length<70&&/^[a-zA-Z0-9_]+$/.test(v)&&!['__proto__','constructor','prototype'].includes(v))out.equipped[k]=v;}}
  if(G.companions?.normalize)out.companions=G.companions.normalize(out.companions);const d=s?.lastDraw;out.lastDraw=d&&ids.includes(d.hero)?{hero:d.hero,duplicate:!!d.duplicate,refund:Math.min(90,integer(d.refund)),seq:integer(d.seq)}:null;return out;}
 function load(){if(state)return state;try{const raw=JSON.parse(localStorage.getItem(KEY)||'null');unsupported=Number(raw?.v)>1;state=clean(raw);}catch(_){state=clean(null);}return state;}
@@ -51,7 +55,29 @@ function toolUseAllowed(p){return G.sceneName==='play'&&!G.scenes.play?.over&&!G
 function toolCatalog(p){const n=G.published?.native(p);if(!n)return [];const s=load(),r=n.player;return n.toolCatalog().map(t=>{const count=s.tools[t.id]||0,canUse=toolUseAllowed(p)&&!p.dead&&r.hp>0&&((t.id==='potion'||t.id==='fullPotion')?r.hp<r.maxHp:t.id==='energy'?r.dim<r.dimMax:r.hp<r.maxHp||r.dim<r.dimMax);return {...t,count,cap:9,canUse,reason:canUse?'':'回復不要、または今は使用できません'};});}
 function purchaseTool(id){if(busy||G.sceneName!=='play'||!G.scenes.play?.cleared)return {ok:false,reason:'道具はクリア後のお店で購入できます'};const p=players()[0],row=toolCatalog(p).find(t=>t.id===id);if(!row)return {ok:false,reason:'不明な道具です'};const s=load();if((s.tools[id]||0)>=9)return {ok:false,reason:'この道具は9個までです'};if(s.coins<row.cost)return {ok:false,reason:'コインが足りません'};busy=true;try{const next=copy(s);next.coins-=row.cost;next.tools[id]=(next.tools[id]||0)+1;if(!store(next))return {ok:false,reason:error};return {ok:true,cost:row.cost,wallet:next.coins,count:next.tools[id]};}finally{busy=false;}}
 function useTool(p,id){if(busy||!toolUseAllowed(p)||p.dead)return {ok:false,reason:'今は使用できません'};const row=toolCatalog(p).find(t=>t.id===id);if(!row||!row.canUse||row.count<=0)return {ok:false,reason:row?.reason||'道具を持っていません'};const n=G.published.native(p),before=n.toolSnapshot(),next=copy(load());busy=true;try{if(!n.applyTool(id))return {ok:false,reason:'回復不要です'};next.tools[id]--;if(!store(next)){n.restoreTool(before);return {ok:false,reason:error};}p.hp=n.player.hp;p.maxHp=n.player.maxHp;p.sp=n.player.dim;try{if(G.game)G.game.publishedCarry=G.published.native(G.player).carry();}catch(err){G.logError?.('camp tool refresh',err);}return {ok:true,count:next.tools[id],hp:p.hp,dim:n.player.dim};}catch(_){n.restoreTool(before);return {ok:false,reason:'使用を完了できませんでした'};}finally{busy=false;}}
-const api=G.camp={key:KEY,players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
+const prices=[800,1600,2800,4400,6500];
+function rank(p,id){return load().forge[p.type+':'+id]||0;}
+function temper(p,id,expected){
+ if(busy||!permitted(p))return {ok:false,reason:'クリア後に強化できます'};
+ const row=catalog(p).find(r=>r.id===id&&r.owned);
+ if(!row)return {ok:false,reason:'所持している武器を選んでね'};
+ const level=rank(p,id),cost=prices[level],s=load();
+ if(level!==expected||!cost)return {ok:false,reason:'強化段階を確認してね'};
+ if(s.coins<cost)return {ok:false,reason:'あと'+(cost-s.coins)+' ¢ 必要だニャ'};
+ const next=copy(s);next.coins-=cost;next.forge[p.type+':'+id]=level+1;
+ return store(next)?{ok:true,cost,level:level+1}:{ok:false,reason:error};
+}
+// A cache unlocks a compatible weapon permanently, without changing the current combo.
+function cache(p,index){
+ if(busy||p.dead||!players().includes(p)||G.sceneName!=='play'||G.scenes.play?.cleared)return;
+ const rows=catalog(p).filter(r=>!r.default&&r.owner===p.type&&!r.owned);
+ const next=copy(load()),item=rows[index%rows.length];
+ if(item)next.weapons[p.type].push(item.id);
+ else next.coins=integer(next.coins+400);
+ if(!store(next))return;
+ return item?item.name+' を入手！':'武器コンプリート！ ＋400 ¢';
+}
+const api=G.camp={key:KEY,rank,temper,cache,price:level=>prices[level],players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
  beginRun(){runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)+'-'+(++nonce);},
  creditAtClear(){if(!G.scenes.play?.cleared)return false;if(!runId)this.beginRun();const s=load(),earned=integer(G.game?.coins),credited=s.receipt.run===runId?s.receipt.credited:0,delta=Math.max(0,earned-credited);if(!delta)return true;const next=copy(s);next.coins=integer(next.coins+delta);next.receipt={run:runId,credited:earned};return store(next);},
  apply(p){const s=load(),id=s.equipped[(p.coopSlot===1?1:0)+':'+p.type];if(id&&(s.weapons[p.type]||[]).includes(id)){const row=catalog(p).find(r=>r.id===id);if(row)G.published.native(p).equipStock(id,true);}G.equipmentVisual?.sync(p);G.wardrobeVisual?.sync(p);},

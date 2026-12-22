@@ -1105,6 +1105,11 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
   n.legL.rotation.set(P.lLx, 0, P.lLz);
   n.legR.rotation.set(-P.lRx, 0, P.lRz);
   if(n.wpn) n.wpn.rotation.set(P.wx, P.wy, -HP + P.wz + P.wspin);
+  if(e.skyClimb){
+    const stride=Math.sin(e.y*8);
+    n.armL.rotation.z=2.2+.69*stride;n.armR.rotation.z=2.2-.69*stride;
+    n.legR.rotation.z=.46+.55*stride;n.legL.rotation.z=.46-.55*stride;
+  }
   if(e.published)G.weaponArts?.draw(e,rig);
   // weapon trail anchor: kicks move tip/base to the right foot
   const kick = rig.style==='fist' && st.tpl && KICKS[st.tpl];

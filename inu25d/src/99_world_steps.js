@@ -17,7 +17,7 @@ for(const r of profiles){const gaps=[...r.hills],platforms=[],features=[];r.lega
 }
 function inside(p,x,z,pad=0){return !p.off&&Math.abs(x-p.x)<p.w/2+pad&&Math.abs(z-p.z)<p.d/2+pad;}
 function groundAt(x,z){return G.crossings?.groundAt(x,z,base.heightAt(x,z))??base.heightAt(x,z);}
-function floorAt(x,z,y=Infinity){let floor=groundAt(x,z);if(current)for(const p of current.platforms)if(inside(p,x,z)&&p.y<=y+.035)floor=Math.max(floor,p.y);return floor;}
+function floorAt(x,z,y=Infinity){let floor=groundAt(x,z);if(current)for(const p of current.platforms)if((!p.sky||Number.isFinite(y))&&inside(p,x,z)&&p.y<=y+.035)floor=Math.max(floor,p.y);return floor;}
 function block(e,old){if(!current||e.dead&&!e.rig?.rescued)return;const radius=Math.min(.28,e.radius||.28);for(const p of current.platforms){if(!p.solid||p.off||inside(p,old.x,old.z,radius))continue;
  const dx=e.x-old.x,dz=e.z-old.z;let enter=0,exit=1,axis=null;
  for(const k of ['x','z']){const delta=k==='x'?dx:dz,half=(k==='x'?p.w:p.d)/2+radius,lo=p[k]-half,hi=p[k]+half;
@@ -41,6 +41,7 @@ function native(p,ctx,old){if(!current||ctx.referenceMovement)return;const r=ctx
   if(r.atk?.def.kuroVault){r._kuroVaultLanded=true;}
   else if(touchdown&&['jump','idle','walk','land'].includes(r.state)&&!r.grabEnemy&&!r._kuroCarry&&!r._kuroThrow){r.state='land';r.landT=r.landMax=9;r.atk=null;r.djUsed=false;r.jAtk=0;r.jDown=false;r.jDrop=false;r.jHammer=false;r.tumble=false;}
   if(touchdown)G.bus.emit('land',{ent:p,hard:old.y-floor>.8});}
+ else if(was&&Math.abs(ctx.floor-floor)<=.12)r.z=(floor-ctx.floor)*60;
  else if(was&&ctx.floor>floor+.12){r.state='jump';r.atk=null;r.vz=0;r.djUsed=false;}
  ctx.surfaceFloor=floor;ctx.surfaceAdjusted=true;p.supportSurface=landing?.id||null;
 }
@@ -86,7 +87,7 @@ function trapArt(h){const b=G.look.builder(),g=G.look.geo,c=colors[current.lap],
  if(h.kind==='steam'||h.kind==='spores'||h.kind==='gust'){h.puffs=[];for(let i=0;i<3;i++){const puff=addMesh(new T.TorusGeometry(.22,.045,6,18),movingMat,group);puff.rotation.x=PI/2;h.puffs.push(puff);}}
 }
 function clear(){root?.removeFromParent();for(const o of new Set(owned))o.dispose?.();owned.length=0;traps.length=0;root=current=null;meshMat=null;for(const e of G.world.ents){e.supportSurface=null;if(e._publishedCtx){e._publishedCtx.surfaceFloor=null;e._publishedCtx.surfaceAdjusted=false;}}}
-function load(){clear();if(!base.active)return;current=base.current;root=new T.Group();root.name='multi-tier-adventure';G.scene.add(root);meshMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});owned.push(meshMat);for(const p of current.platforms){p.y=p.baseY;p.off=false;if(!p.crossing&&!p.landform)platformArt(p);}for(const h of current.features){trapArt(h);traps.push(h);}}
+function load(){clear();if(!base.active)return;current=base.current;root=new T.Group();root.name='multi-tier-adventure';G.scene.add(root);meshMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});owned.push(meshMat);for(const p of current.platforms){p.y=p.baseY;p.off=false;if(!p.crossing&&!p.landform&&!p.sky)platformArt(p);}for(const h of current.features){trapArt(h);traps.push(h);}}
 function actors(){return [...(G.coop?.enabled?G.coop.players:[G.player]),...(G.companions?.ents||[])].filter(p=>p&&!p.dead&&!p.removed);}
 function touch(h,p,damage){let table=hurts.get(p);if(!table){table=new Map();hurts.set(p,table);}if((table.get(h.id)||0)>age||p.inv>0)return;const hard=['pendulum','piston','pebbles'].includes(h.kind),before=p.hp,dir=h.kind==='pendulum'?Math.sign(Math.cos(age*.035+h.phase))||1:p.x>=h.x?1:-1;
  const accepted=G.combat.damage(p,damage,{terrain:true,trapImpact:hard,unblockable:true,power:hard?3:1,kind:h.kind==='steam'?'fire':'blunt',dir});if(accepted){table.set(h.id,age+110);p.inv=Math.max(p.inv,hard?90:65);const r=G.published.native(p)?.player;if(r)r.invuln=Math.max(r.invuln,hard?90:65);if(p.hp<before&&hard){G.fx?.burst?.('shock',p.x,p.y+.6,p.z,{count:8,scale:1.3,color:'#ffe5af'});G.cam?.shake?.(4,18);G.audio?.sfx?.('earthSlam',{vol:.50});G.bus.emit('trapImpact',{ent:p,trap:h.kind,dir});}}}

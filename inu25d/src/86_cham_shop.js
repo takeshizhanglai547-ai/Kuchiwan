@@ -57,6 +57,21 @@ function renderRows(){const s=active;if(!s)return;s.list.replaceChildren();s.wal
   if(G.treasures)element('div',detail).innerHTML=G.treasures.icon(row);
   element('small',detail,'性能は通常攻撃の初段。60F ＝ 1秒');
   const moves=element('p',detail);moves.className='cham-moves';moves.textContent='地上奥義：'+(row.ultName||'キャラ本来の技')+' / 空中奥義：'+(row.airName||'キャラ本来の技');
+  if(row.owned&&G.camp?.rank){
+   const level=G.camp.rank(p,row.id),fee=G.camp.price(level);
+   element('div',card,'鍛錬 ＋'+level+'　与ダメージ ＋'+level*8+'％'+(fee?' → ＋'+(level+1)*8+'％':'　極')).className='cham-trait forge-rank';
+   if(fee){
+    const text='強化 ＋'+(level+1)+'　'+fee+' ¢';
+    const forge=button(card,text,'forge',()=>{
+     if(active!==s||s.busy||s.players[s.index]!==p)return;
+     if(wallet()>=fee&&forge.textContent===text){forge.textContent='決定　'+fee+' ¢ を払う';message('もう一度押すと、この武器の与ダメージが＋'+(level+1)*8+'％になるニャ。');return;}
+     const result=G.camp.temper(p,row.id,level);
+     if(result.ok){G.audio?.sfx('levelup');renderRows();}
+     message(result.ok?row.name+' を ＋'+result.level+' に強化したニャ！':result.reason);
+    });
+    forge.dataset.weaponId=row.id;
+   }
+  }
   const buy=button(card,row.equipped?'装備中':row.owned?'無料で持ち替える':'購入して装備',row.owned?'equip':'buy',()=>transact(row));buy.dataset.weaponId=row.id;buy.dataset.chamEquipped=row.equipped?'1':'0';buy.disabled=!!row.equipped;
  }
 }

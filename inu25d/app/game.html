@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,62_magic_layers,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,83_school_japanese,83_school_math,83_school_science,83_school_society,83_school_visuals,83_travel_book,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,86_treasure,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,88_weapon_handles,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,94_impact_ink,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zy_encounter_arts,99_zz_adventure_paths,99_zz_landmarks,99_zzz_encounter_access -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,62_magic_layers,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,83_school_japanese,83_school_math,83_school_science,83_school_society,83_school_visuals,83_travel_book,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,86_treasure,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,88_weapon_handles,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,94_impact_ink,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zy_encounter_arts,99_zz_adventure_paths,99_zz_landmarks,99_zzz_encounter_access,99_zzzz_skyway -->
 
 
 
@@ -34,7 +34,7 @@
   @keyframes bootdot { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
   @media (prefers-reduced-motion: reduce){ #boot .dots span { animation:none; } }
 </style>
-<meta name="innu-app-build" content="deb63053773f855cf43971eb373023b1f6ac38dcc826bec20154de54b8e0ec8d"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
+<meta name="innu-app-build" content="dacef3d6ab4edf37800c679fb7200bc2c7ee8c1028140f2926bedbe0b975d5e6"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
@@ -287,6 +287,7 @@ G.cam = {
       const look = e.face*0.9 + this.halfW*this.rightCover()*0.5;
       const visual=G.inuGroundMotion?.cameraFocus(e)||G.publishedMotion?.cameraFocus(e);
       this.tx=e.x+look;this.ty=visual?visual.y:1.05+Math.max(0,e.y*.35);this.tz=U.lerp(-.2,e.z,.35);
+      if(G.skyway?.current&&e.y>2.8)this.ty=Math.max(this.ty,e.y+.48);
       this.visualFollow=!!visual;
     }else this.visualFollow=false;
     // camera centre must keep the lock range fully on screen (and out from under the touch buttons)
@@ -2300,6 +2301,11 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
   n.legL.rotation.set(P.lLx, 0, P.lLz);
   n.legR.rotation.set(-P.lRx, 0, P.lRz);
   if(n.wpn) n.wpn.rotation.set(P.wx, P.wy, -HP + P.wz + P.wspin);
+  if(e.skyClimb){
+    const stride=Math.sin(e.y*8);
+    n.armL.rotation.z=2.2+.69*stride;n.armR.rotation.z=2.2-.69*stride;
+    n.legR.rotation.z=.46+.55*stride;n.legL.rotation.z=.46-.55*stride;
+  }
   if(e.published)G.weaponArts?.draw(e,rig);
   // weapon trail anchor: kicks move tip/base to the right foot
   const kick = rig.style==='fist' && st.tpl && KICKS[st.tpl];
@@ -22374,7 +22380,7 @@ function updatePlayer(){
         if(R.shot){ // 撃つ段：自分の高さから撃ち下ろし、地上の敵の高さへ落とす
           const dir=p.facing, z0=Math.max(p.z+30,36);
           spawnProj(p.x+dir*30, p.y, dir*(13+R.shot.sp), 0, {owner:'player',
-            dmg:Math.round(R.shot.dmg*(p.atkMul||1)), color:R.col, r:9, life:46,
+            dmg:Math.max(1,Math.round(R.shot.dmg*(p.atkMul||1)/4)), color:R.col, r:9, life:46,
             zz:z0, vzz:-Math.max(2.0, z0/10), nostop:true, pierce:!!R.shot.pierce});
           mackMuzzle(p, dir, p.z+38, R.col, R.fin?11:7); sfx.gun(p.x); }
         else sfx.swing(R.fist?2:1, R.fist?'flesh':wsndOf(p.weapon), p.x);
@@ -23452,7 +23458,7 @@ function jumpAttackHit(){ const p=player; const kab=p.jKabuto, dn=p.jDown, drop=
       if(TI>=1) crescent(e.x,e.y-e.h*0.5,66*RX,-1.3,1.8,'#ffffff'); }                     // 熟練：二重の斬撃痕
     else { // ── エリアルレイブ：段ごとに威力も打ち上げ方も変える ──
       const R=airRaveOf(p)[Math.max(0,(p.jRave|0)-1)] || airRaveOf(p)[0];
-      damageEnemy(e, D(R.dmg), R.fin? p.facing*4 : 0, !!R.fin);
+      damageEnemy(e, Math.max(1,Math.round(D(R.dmg)/4)), R.fin? p.facing*4 : 0, !!R.fin);
       if(!e.dead){
         if(R.fin) launchEnemy(e, p.facing*22, -6, Math.max(e.bounces||0,3+TI));      // 締めは前へ叩き出す
         else if(R.up) launchEnemy(e, p.facing*3, -15, Math.max(e.bounces||0,3+TI));  // 昇り段は真上へ運ぶ
@@ -23460,7 +23466,7 @@ function jumpAttackHit(){ const p=player; const kab=p.jKabuto, dn=p.jDown, drop=
       crescent(e.x,e.y-e.h*0.5,(R.fin?58:46)*RX,R.arc[0],R.arc[1],R.col||'#ffffff');
       if(R.spin) crescent(e.x,e.y-e.h*0.5,54*RX,R.arc[1],R.arc[0],R.col||'#ffffff');
       if(R.fin){ hitStop=Math.max(hitStop,7+2*TI); shake=Math.max(shake,7+2*TI); spark(e.x,e.y-e.h*0.5,R.col||'#fff',14,10); }
-      if(TI>=2){ damageEnemy(e,D(Math.round(R.dmg*0.55)),0,false); crescent(e.x,e.y-e.h*0.5,54*RX,R.arc[1],R.arc[0],'#eaffff'); } } });   // 極：返す刃で二段
+      if(TI>=2){ damageEnemy(e,Math.max(1,Math.round(D(Math.round(R.dmg*0.55))/4)),0,false); crescent(e.x,e.y-e.h*0.5,54*RX,R.arc[1],R.arc[0],'#eaffff'); } } });   // 極：返す刃で二段
   if(dn&&pogo){ p.vz=9.5+1.5*TI; p.jAtk=0; p.jHit=new Set(); }   // 跳ね返って再度突きを狙える
 }
 // 地球割パンチ着地：地面が割れて大きく揺れる（広範囲の地震）
@@ -44195,6 +44201,7 @@ if(G.publishedFactory){
           if(G.coop?.enabled&&e.target._publishedOwner&&e.target._publishedOwner!==p&&e.target.grabbedBy>0)return false;
           if(G.combat.publishedBlock(e.target,{src:p,dir:Math.sign(args[1]||p.face),power:args[2]||d?.special||d?.finisher||d?.knock?2:1,projectile:source.ranged,grab:damageIsGrab(ctx,e,source)}))return false;
           const scale=G.combat.publishedDamageScale?.(e.target,p,{native:e,attack:ctx.ref.player,grab:damageIsGrab(ctx,e,source)})??1;if(scale!==1)args[0]*=scale;
+          if(!ctx.referenceMovement&&!p.companion&&G.camp?.rank)args[0]*=1+.08*G.camp.rank(p,ctx.ref.player.weapon);
           if(!ctx.referenceMovement)args[0]*=G.rangedBalance?.scale(source,ctx.ref.player)??1;
           args[0]=G.frenzy?.limit(e.target,args[0])??args[0];
           const power=d?.ultMove||d?.finisher||args[3]?3:args[2]||d?.special?2:1;
@@ -45273,7 +45280,7 @@ function spawn(ctx,x,y,vx,vy,options,kind,from){if(ctx.projectiles.length>=64)re
 function shoot(ctx,a){const p=ctx.p,d=a.def,mounted=riding(p),originZ=p.z+(mounted?88:d.low?21:55),target=ctx.enemies.filter(e=>!e.dead&&!e.protected&&(e.x-p.x)*p.facing>20&&Math.abs(e.y-p.y)<90).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
  const velocity=d.handling?.speed||(d.element==='thunder'?24:12.2),frames=target?Math.max(6,Math.abs(target.x-p.x)/velocity):20,vy=target?clamp((target.y-p.y)/frames,-2.6,2.6):0,vertical=d.downArrow?-15:d.fire?-6.8:d.high?5.2:d.air?-4.5:target?clamp((target.z+(target.target?.height*S||target.h)*.48-originZ)/frames,-3.4,3.4):0,fan=d.fan||1;
  for(let i=0;i<fan;i++){const spread=i-(fan-1)/2,kind=d.element==='thunder'?'thunder':d.fire?'fire':d.downArrow?'down':null;
-  const q=spawn(ctx,p.x+p.facing*(d.downArrow?5:34),p.y,p.facing*(d.downArrow?.3:d.fire?7.4+i*1.4:velocity),vy+spread*(d.fire?2.0:1.7),{zz:originZ,vzz:vertical+(d.high?spread*1.1:d.fire?-i*.55:0),dmg:Math.round(d.damage*(a.scale||(p.atkMul||1)*(ctx.weapon?.dmg||1)*(a.evo||1))),color:d.element==='thunder'?'#a2efff':d.fire?'#ffb26c':C,pierce:!!d.pierce,r:d.element==='thunder'?12:7,life:d.handling?.speed?Math.ceil((d.handling.reach-34)/velocity):d.element==='thunder'?54:100,grav:d.fire?.20:0},kind,origin(a));if(q?.gwKind==='fire')q.gwFireDamage=Math.max(2,Math.round(3*(a.scale||1)));
+  const q=spawn(ctx,p.x+p.facing*(d.downArrow?5:34),p.y,p.facing*(d.downArrow?.3:d.fire?7.4+i*1.4:velocity),vy+spread*(d.fire?2.0:1.7),{zz:originZ,vzz:vertical+(d.high?spread*1.1:d.fire?-i*.55:0),dmg:Math.round(d.damage*(a.type==='gwAir'?.25:1)*(a.scale||(p.atkMul||1)*(ctx.weapon?.dmg||1)*(a.evo||1))),color:d.element==='thunder'?'#a2efff':d.fire?'#ffb26c':C,pierce:!!d.pierce,r:d.element==='thunder'?12:7,life:d.handling?.speed?Math.ceil((d.handling.reach-34)/velocity):d.element==='thunder'?54:100,grav:d.fire?.20:0},kind,origin(a));if(q?.gwKind==='fire')q.gwFireDamage=Math.max(2,Math.round(3*(a.scale||1)));
  }
  G.bus.emit('bowRelease',{ent:ctx.actor,mounted,ultimate:!!d.ultMove,element:d.element|| (d.fire?'fire':null)});
 }
@@ -52290,6 +52297,10 @@ function cleanWardrobe(saved){
 }
 function clean(s){const out={v:1,coins:integer(s?.coins),weapons:{},equipped:{},tools:Object.fromEntries(['potion','fullPotion','energy','manju'].map(id=>[id,Math.min(9,integer(s?.tools?.[id]))])),companions:s?.companions||{owned:[],party:[]},receipt:{run:typeof s?.receipt?.run==='string'?s.receipt.run.slice(0,100):'',credited:integer(s?.receipt?.credited)},drawSeq:integer(s?.drawSeq),lastDraw:s?.lastDraw||null};
  out.wardrobe=cleanWardrobe(s?.wardrobe);
+ out.forge={};
+ for(const [key,value] of Object.entries(s?.forge||{})){
+  if(/^[a-z0-9]+:[a-zA-Z0-9_]{1,70}$/.test(key))out.forge[key]=Math.min(5,integer(value));
+ }
  for(const h of ids){out.weapons[h]=Array.isArray(s?.weapons?.[h])?[...new Set(s.weapons[h].filter(x=>typeof x==='string'&&x.length<70&&/^[a-zA-Z0-9_]+$/.test(x)&&!['__proto__','constructor','prototype'].includes(x)))].slice(0,128):[];for(const slot of [0,1]){const k=slot+':'+h,v=s?.equipped?.[k]??(slot===0?s?.equipped?.[h]:null);if(typeof v==='string'&&v.length<70&&/^[a-zA-Z0-9_]+$/.test(v)&&!['__proto__','constructor','prototype'].includes(v))out.equipped[k]=v;}}
  if(G.companions?.normalize)out.companions=G.companions.normalize(out.companions);const d=s?.lastDraw;out.lastDraw=d&&ids.includes(d.hero)?{hero:d.hero,duplicate:!!d.duplicate,refund:Math.min(90,integer(d.refund)),seq:integer(d.seq)}:null;return out;}
 function load(){if(state)return state;try{const raw=JSON.parse(localStorage.getItem(KEY)||'null');unsupported=Number(raw?.v)>1;state=clean(raw);}catch(_){state=clean(null);}return state;}
@@ -52304,7 +52315,29 @@ function toolUseAllowed(p){return G.sceneName==='play'&&!G.scenes.play?.over&&!G
 function toolCatalog(p){const n=G.published?.native(p);if(!n)return [];const s=load(),r=n.player;return n.toolCatalog().map(t=>{const count=s.tools[t.id]||0,canUse=toolUseAllowed(p)&&!p.dead&&r.hp>0&&((t.id==='potion'||t.id==='fullPotion')?r.hp<r.maxHp:t.id==='energy'?r.dim<r.dimMax:r.hp<r.maxHp||r.dim<r.dimMax);return {...t,count,cap:9,canUse,reason:canUse?'':'回復不要、または今は使用できません'};});}
 function purchaseTool(id){if(busy||G.sceneName!=='play'||!G.scenes.play?.cleared)return {ok:false,reason:'道具はクリア後のお店で購入できます'};const p=players()[0],row=toolCatalog(p).find(t=>t.id===id);if(!row)return {ok:false,reason:'不明な道具です'};const s=load();if((s.tools[id]||0)>=9)return {ok:false,reason:'この道具は9個までです'};if(s.coins<row.cost)return {ok:false,reason:'コインが足りません'};busy=true;try{const next=copy(s);next.coins-=row.cost;next.tools[id]=(next.tools[id]||0)+1;if(!store(next))return {ok:false,reason:error};return {ok:true,cost:row.cost,wallet:next.coins,count:next.tools[id]};}finally{busy=false;}}
 function useTool(p,id){if(busy||!toolUseAllowed(p)||p.dead)return {ok:false,reason:'今は使用できません'};const row=toolCatalog(p).find(t=>t.id===id);if(!row||!row.canUse||row.count<=0)return {ok:false,reason:row?.reason||'道具を持っていません'};const n=G.published.native(p),before=n.toolSnapshot(),next=copy(load());busy=true;try{if(!n.applyTool(id))return {ok:false,reason:'回復不要です'};next.tools[id]--;if(!store(next)){n.restoreTool(before);return {ok:false,reason:error};}p.hp=n.player.hp;p.maxHp=n.player.maxHp;p.sp=n.player.dim;try{if(G.game)G.game.publishedCarry=G.published.native(G.player).carry();}catch(err){G.logError?.('camp tool refresh',err);}return {ok:true,count:next.tools[id],hp:p.hp,dim:n.player.dim};}catch(_){n.restoreTool(before);return {ok:false,reason:'使用を完了できませんでした'};}finally{busy=false;}}
-const api=G.camp={key:KEY,players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
+const prices=[800,1600,2800,4400,6500];
+function rank(p,id){return load().forge[p.type+':'+id]||0;}
+function temper(p,id,expected){
+ if(busy||!permitted(p))return {ok:false,reason:'クリア後に強化できます'};
+ const row=catalog(p).find(r=>r.id===id&&r.owned);
+ if(!row)return {ok:false,reason:'所持している武器を選んでね'};
+ const level=rank(p,id),cost=prices[level],s=load();
+ if(level!==expected||!cost)return {ok:false,reason:'強化段階を確認してね'};
+ if(s.coins<cost)return {ok:false,reason:'あと'+(cost-s.coins)+' ¢ 必要だニャ'};
+ const next=copy(s);next.coins-=cost;next.forge[p.type+':'+id]=level+1;
+ return store(next)?{ok:true,cost,level:level+1}:{ok:false,reason:error};
+}
+// A cache unlocks a compatible weapon permanently, without changing the current combo.
+function cache(p,index){
+ if(busy||p.dead||!players().includes(p)||G.sceneName!=='play'||G.scenes.play?.cleared)return;
+ const rows=catalog(p).filter(r=>!r.default&&r.owner===p.type&&!r.owned);
+ const next=copy(load()),item=rows[index%rows.length];
+ if(item)next.weapons[p.type].push(item.id);
+ else next.coins=integer(next.coins+400);
+ if(!store(next))return;
+ return item?item.name+' を入手！':'武器コンプリート！ ＋400 ¢';
+}
+const api=G.camp={key:KEY,rank,temper,cache,price:level=>prices[level],players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
  beginRun(){runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)+'-'+(++nonce);},
  creditAtClear(){if(!G.scenes.play?.cleared)return false;if(!runId)this.beginRun();const s=load(),earned=integer(G.game?.coins),credited=s.receipt.run===runId?s.receipt.credited:0,delta=Math.max(0,earned-credited);if(!delta)return true;const next=copy(s);next.coins=integer(next.coins+delta);next.receipt={run:runId,credited:earned};return store(next);},
  apply(p){const s=load(),id=s.equipped[(p.coopSlot===1?1:0)+':'+p.type];if(id&&(s.weapons[p.type]||[]).includes(id)){const row=catalog(p).find(r=>r.id===id);if(row)G.published.native(p).equipStock(id,true);}G.equipmentVisual?.sync(p);G.wardrobeVisual?.sync(p);},
@@ -52700,6 +52733,21 @@ function renderRows(){const s=active;if(!s)return;s.list.replaceChildren();s.wal
   if(G.treasures)element('div',detail).innerHTML=G.treasures.icon(row);
   element('small',detail,'性能は通常攻撃の初段。60F ＝ 1秒');
   const moves=element('p',detail);moves.className='cham-moves';moves.textContent='地上奥義：'+(row.ultName||'キャラ本来の技')+' / 空中奥義：'+(row.airName||'キャラ本来の技');
+  if(row.owned&&G.camp?.rank){
+   const level=G.camp.rank(p,row.id),fee=G.camp.price(level);
+   element('div',card,'鍛錬 ＋'+level+'　与ダメージ ＋'+level*8+'％'+(fee?' → ＋'+(level+1)*8+'％':'　極')).className='cham-trait forge-rank';
+   if(fee){
+    const text='強化 ＋'+(level+1)+'　'+fee+' ¢';
+    const forge=button(card,text,'forge',()=>{
+     if(active!==s||s.busy||s.players[s.index]!==p)return;
+     if(wallet()>=fee&&forge.textContent===text){forge.textContent='決定　'+fee+' ¢ を払う';message('もう一度押すと、この武器の与ダメージが＋'+(level+1)*8+'％になるニャ。');return;}
+     const result=G.camp.temper(p,row.id,level);
+     if(result.ok){G.audio?.sfx('levelup');renderRows();}
+     message(result.ok?row.name+' を ＋'+result.level+' に強化したニャ！':result.reason);
+    });
+    forge.dataset.weaponId=row.id;
+   }
+  }
   const buy=button(card,row.equipped?'装備中':row.owned?'無料で持ち替える':'購入して装備',row.owned?'equip':'buy',()=>transact(row));buy.dataset.weaponId=row.id;buy.dataset.chamEquipped=row.equipped?'1':'0';buy.disabled=!!row.equipped;
  }
 }
@@ -52820,6 +52868,7 @@ window.G.marketStyle=`
 .cham-market .cham-item .cham-price{color:#865219;background:#fff3cf;padding:3px 7px;border-radius:9px;font-size:13px}
 .cham-market .cham-item h3{font-size:16px;margin:0;color:#56364a}
 .cham-market .cham-item p{font-size:13px;margin:0;color:#624d57;line-height:1.55}
+.cham-market .cham-item .forge-rank{grid-column:1/-1;text-align:center;font-variant-numeric:tabular-nums}
 .cham-handling,.cham-handling+small{grid-column:1/-1}
 .cham-handling{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:4px;margin:6px 0 2px;color:#694258;font-size:12px;text-align:center}
 .cham-handling span{background:#fff0df;border-radius:8px;padding:4px 0}
@@ -53793,8 +53842,32 @@ function drawStaff(p,v,m,rig){
  }
 }
 const up=new T.Vector3(0,1,0);
+// Swing in the outside half-space of the shoulder, even during torso turns.
+// Move the paw with the grip and rotate the long axis away from the chest.
+const paw=new T.Vector3(),outward=new T.Vector3(),rot=new T.Quaternion(),inv=new T.Quaternion();
+function clearBody(rig,v){
+ const {armR:arm,handR:hand,wpn}=rig.n,weapon=wpn||v?.root;
+ if(!arm||!hand)return;
+ if(!weapon){arm.position.z=.185;arm.scale.setScalar(1);return;}
+ if(!wpn)weapon.quaternion.identity();
+ const reach=hand.position.length();
+ if(!reach)return;
+ paw.copy(hand.position).normalize().applyQuaternion(arm.quaternion);
+ outward.copy(paw);outward.z=Math.max(.75,outward.z);outward.normalize();
+ rot.setFromUnitVectors(paw,outward);arm.quaternion.premultiply(rot);
+ arm.scale.setScalar(1.18);
+ arm.position.z=Math.max(.205,.395-outward.z*reach*1.18);
+ inv.copy(arm.quaternion).invert();
+ paw.copy(up).applyQuaternion(weapon.quaternion).applyQuaternion(arm.quaternion);
+ if(paw.z<.11){
+  outward.copy(paw);outward.z=.12;outward.normalize();
+  rot.setFromUnitVectors(paw.applyQuaternion(inv),outward.applyQuaternion(inv));
+  weapon.quaternion.premultiply(rot);
+ }
+}
 function draw(p,rig){
  const m=p.publishedMotion,v=G.equipmentVisual?.inspect(p);
+ clearBody(rig,v);
  if(v?.id==='sansetsu'&&v.rig===rig)return drawStaff(p,v,m,rig);
  if(!v||v.id!=='kusarigama2'||v.rig!==rig)return;
  const active=!!m?.def?.castChain&&!p.dead;
@@ -56098,7 +56171,7 @@ for(const r of profiles){const gaps=[...r.hills],platforms=[],features=[];r.lega
 }
 function inside(p,x,z,pad=0){return !p.off&&Math.abs(x-p.x)<p.w/2+pad&&Math.abs(z-p.z)<p.d/2+pad;}
 function groundAt(x,z){return G.crossings?.groundAt(x,z,base.heightAt(x,z))??base.heightAt(x,z);}
-function floorAt(x,z,y=Infinity){let floor=groundAt(x,z);if(current)for(const p of current.platforms)if(inside(p,x,z)&&p.y<=y+.035)floor=Math.max(floor,p.y);return floor;}
+function floorAt(x,z,y=Infinity){let floor=groundAt(x,z);if(current)for(const p of current.platforms)if((!p.sky||Number.isFinite(y))&&inside(p,x,z)&&p.y<=y+.035)floor=Math.max(floor,p.y);return floor;}
 function block(e,old){if(!current||e.dead&&!e.rig?.rescued)return;const radius=Math.min(.28,e.radius||.28);for(const p of current.platforms){if(!p.solid||p.off||inside(p,old.x,old.z,radius))continue;
  const dx=e.x-old.x,dz=e.z-old.z;let enter=0,exit=1,axis=null;
  for(const k of ['x','z']){const delta=k==='x'?dx:dz,half=(k==='x'?p.w:p.d)/2+radius,lo=p[k]-half,hi=p[k]+half;
@@ -56122,6 +56195,7 @@ function native(p,ctx,old){if(!current||ctx.referenceMovement)return;const r=ctx
   if(r.atk?.def.kuroVault){r._kuroVaultLanded=true;}
   else if(touchdown&&['jump','idle','walk','land'].includes(r.state)&&!r.grabEnemy&&!r._kuroCarry&&!r._kuroThrow){r.state='land';r.landT=r.landMax=9;r.atk=null;r.djUsed=false;r.jAtk=0;r.jDown=false;r.jDrop=false;r.jHammer=false;r.tumble=false;}
   if(touchdown)G.bus.emit('land',{ent:p,hard:old.y-floor>.8});}
+ else if(was&&Math.abs(ctx.floor-floor)<=.12)r.z=(floor-ctx.floor)*60;
  else if(was&&ctx.floor>floor+.12){r.state='jump';r.atk=null;r.vz=0;r.djUsed=false;}
  ctx.surfaceFloor=floor;ctx.surfaceAdjusted=true;p.supportSurface=landing?.id||null;
 }
@@ -56167,7 +56241,7 @@ function trapArt(h){const b=G.look.builder(),g=G.look.geo,c=colors[current.lap],
  if(h.kind==='steam'||h.kind==='spores'||h.kind==='gust'){h.puffs=[];for(let i=0;i<3;i++){const puff=addMesh(new T.TorusGeometry(.22,.045,6,18),movingMat,group);puff.rotation.x=PI/2;h.puffs.push(puff);}}
 }
 function clear(){root?.removeFromParent();for(const o of new Set(owned))o.dispose?.();owned.length=0;traps.length=0;root=current=null;meshMat=null;for(const e of G.world.ents){e.supportSurface=null;if(e._publishedCtx){e._publishedCtx.surfaceFloor=null;e._publishedCtx.surfaceAdjusted=false;}}}
-function load(){clear();if(!base.active)return;current=base.current;root=new T.Group();root.name='multi-tier-adventure';G.scene.add(root);meshMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});owned.push(meshMat);for(const p of current.platforms){p.y=p.baseY;p.off=false;if(!p.crossing&&!p.landform)platformArt(p);}for(const h of current.features){trapArt(h);traps.push(h);}}
+function load(){clear();if(!base.active)return;current=base.current;root=new T.Group();root.name='multi-tier-adventure';G.scene.add(root);meshMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});owned.push(meshMat);for(const p of current.platforms){p.y=p.baseY;p.off=false;if(!p.crossing&&!p.landform&&!p.sky)platformArt(p);}for(const h of current.features){trapArt(h);traps.push(h);}}
 function actors(){return [...(G.coop?.enabled?G.coop.players:[G.player]),...(G.companions?.ents||[])].filter(p=>p&&!p.dead&&!p.removed);}
 function touch(h,p,damage){let table=hurts.get(p);if(!table){table=new Map();hurts.set(p,table);}if((table.get(h.id)||0)>age||p.inv>0)return;const hard=['pendulum','piston','pebbles'].includes(h.kind),before=p.hp,dir=h.kind==='pendulum'?Math.sign(Math.cos(age*.035+h.phase))||1:p.x>=h.x?1:-1;
  const accepted=G.combat.damage(p,damage,{terrain:true,trapImpact:hard,unblockable:true,power:hard?3:1,kind:h.kind==='steam'?'fire':'blunt',dir});if(accepted){table.set(h.id,age+110);p.inv=Math.max(p.inv,hard?90:65);const r=G.published.native(p)?.player;if(r)r.invuln=Math.max(r.invuln,hard?90:65);if(p.hp<before&&hard){G.fx?.burst?.('shock',p.x,p.y+.6,p.z,{count:8,scale:1.3,color:'#ffe5af'});G.cam?.shake?.(4,18);G.audio?.sfx?.('earthSlam',{vol:.50});G.bus.emit('trapImpact',{ent:p,trap:h.kind,dir});}}}
@@ -56716,9 +56790,175 @@ G.encounterAccess={tick,visible,restore,solidFloor};
 })();
 
 
+// ===== 99_zzzz_skyway.js =====
+// Optional skyway above the longest encounter-free terrace in each chapter.
+(function(){
+'use strict';
+const G=window.G,T=window.THREE;
+let route,root,treasure,claimed,states=new WeakMap();
+const springColors=['#47c99b','#ffb43d','#ec5471'];
+for(const profile of G.platforms.profiles){
+ const first=profile.landforms[0];
+ if(first&&first.a<10){
+  profile.platforms=profile.platforms.filter(p=>p.landform!==first.id);
+  profile.landforms.shift();
+  const h=profile.legacyHills.find(h=>h.a===first.a);
+  profile.hills.push({...h,height:.72+.13*(profile.index%4),logger:false});
+ }
+ if(!profile.hills.length)profile.hills.push({a:3.2,b:7.4,topA:4.95,topB:5.65,height:.76,logger:false});
+ const bank=profile.landforms.reduce((a,b)=>a.b-a.a>b.b-b.a?a:b);
+ const z=profile.index%2?.98:-1.1,x=bank.a-1.45,end=bank.b+1.35,y=3.66+.16*(profile.index%3);
+ const pads=Array.from({length:4},(_,i)=>({x:x+2.15+(end-x-4.3)*i/3,y:y+[0,.36,.98,1.95][i],z}));
+ const decks=pads.map((p,i)=>{
+  const q={...p,id:'sky-'+profile.index+'-'+i,baseY:p.y,w:i===0||i===3?3.9:1.96,d:1.74,solid:false,sky:true};
+  if(i===0)q.x-=1.04;if(i===3)q.x+=1.04;
+  profile.platforms.push(q);return q;
+ });
+ const ramps=[{x:profile.hills[0].b+1.75,y:0,z:0}];
+ profile.skyway={x,end,z,y,pads,decks,ramps,index:profile.index};
+ const hints=G.stages[profile.index].hints;
+ hints.push({at:x-3.2,name:'チャム',text:(z<0?'奥':'手前')+'のはしごで↑を長押し！ 上で右へ進むと３連ジャンプ。宝箱の先は↓で降りられるニャ。'});
+ hints.sort((a,b)=>a.at-b.at);
+}
+function clear(){
+ if(root){root.removeFromParent();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}
+ route=root=treasure=null;states=new WeakMap();
+}
+function load(){
+ clear();route=G.platforms.current?.skyway;if(!route||G._arena)return;
+ claimed=new Set();
+ root=new T.Group();root.name='skyway';G.scene.add(root);
+ const {x,end,z,y,pads,decks}=route;
+ const gold='#ffce68',wood='#754039',ivory='#fffae0',deep='#264963',g=G.look.geo;
+ const add=(b,c,x,y,z,w,h,d,angle=0)=>b.add(g.rbox(w,h,d,Math.min(w,h,d)*.22,2),c,[x,y,z],[0,0,angle]);
+ const build=(b,parent)=>{const obj=new T.Mesh(b.build(),new T.MeshStandardMaterial({vertexColors:true,roughness:.58}));parent.add(obj);return obj;};
+ const b=G.look.builder();
+ for(const [cx,top]of [[x,y],[end,pads[3].y]]){
+  for(let j=0;j<top;j+=1.24)for(const side of [-1,1])
+   add(b,gold,cx+side*.38,j+.17,z-.24,.134,.105,.155);
+  for(const side of [-1,1]){
+   add(b,wood,cx+side*.38,top/2,z-.24,.11,top+.24,.13);
+   add(b,gold,cx+side*.38,top+.12,z-.24,.14,.21,.16);
+  }
+  for(let h=.16;h<top;h+=.31)add(b,ivory,cx,h,z-.24,.8,.078,.11);
+  for(const side of [-1,1])add(b,gold,cx+.12*side,cx===x?.97:top+.5,z-.1,.355,.102,.09,(cx===x?-1:1)*side*.65);
+ }
+ for(const [i,q]of decks.entries()){
+  add(b,deep,q.x,q.y-.21,z,q.w,.28,q.d);
+  add(b,gold,q.x,q.y-.1,z,q.w+.04,.065,q.d+.08);
+  for(let j=0;j<q.w/.5-.1;j++)add(b,'#cc8053',q.x-q.w/2+.24+j*.49,q.y-.032,z,.465,.075,q.d);
+  for(let j=-1;j<=1;j++)add(b,ivory,q.x+j*.43,q.y-.25,z+.89,.11,.11,.05,.78);
+  if(i===3)continue;
+  // Trace the rising arcs above the spring pads with little gold stars.
+  const next=pads[i+1],start=pads[i];
+  for(let k=1;k<6;k++){
+   const u=k/6;
+   b.add(g.star(k===3?.13:.084,.46,.025),gold,
+    [start.x+(next.x-start.x)*u,start.y+(next.y-start.y)*u+4*u*(1-u)*(1.15+i*.77)+.45,z-.3]);
+  }
+  const pad=pads[i];
+  for(let j=0;j<3;j++)add(b,j===2?springColors[i]:gold,pad.x,pad.y+.05+j*.075,z,1.25-j*.08,.065,1.2);
+  for(let j=0;j<=i;j++)for(const sign of [-1,1])add(b,ivory,pad.x+sign*.14,pad.y+.42+j*.21,z,.38,.09,.09,-sign*.53);
+ }
+ for(const a of route.ramps){
+  add(b,deep,a.x,.026,a.z,3.3,.055,2.25);
+  for(let j=-2;j<=2;j++)for(const sign of [-1,1])
+   b.add(g.rbox(.18,.06,1,.023,2),j%2?'#19dbdf':ivory,[a.x+j*.59,.076,a.z+sign*.415],[0,-sign*.55,0]);
+ }
+ build(b,root);
+ const chest=G.look.builder();
+ add(chest,'#b43738',0,.31,0,.97,.59,.65);
+ for(const j of [-1,1])add(chest,gold,j*.35,.33,0,.085,.65,.71);
+ add(chest,gold,0,.39,0,1,.072,.73);
+ add(chest,deep,0,.35,.397,.16,.19,.085);
+ chest.add(g.star(.23,.49,.045),gold,[0,.95,0]);
+ treasure=build(chest,root);treasure.position.set(end-.93,pads[3].y,z);
+}
+const notify=text=>G.bus.emit('controlHint',{text});
+function place(p,ctx,x,z,y,floor){
+ const r=ctx.ref.player,delta=(z-p.z)*60;
+ for(const e of ctx.foes.values())e.y-=delta;
+ for(const q of ctx.ref.projectiles)q.y-=delta;
+ for(const h of ctx.ref.hazards)if(Number.isFinite(h.y))h.y-=delta;
+ p.z=z;r.x=x*60;r.z=(y-ctx.floor)*60;ctx.surfaceAdjusted=true;ctx.surfaceFloor=floor;
+}
+function ride(p,ctx,old,base){
+ if(!route||p.companion||ctx.referenceMovement||!root)return base(p,ctx,old);
+ const r=ctx.ref.player,{x,end,y,z,pads,decks}=route;
+ let s=states.get(p);if(!s){s={};states.set(p,s);}
+ const vertical=G.input.z||0,moving=G.input.x||0;
+ const free=['idle','walk','jump','land'].includes(r.state)&&!r.grabEnemy&&!r.tumble&&!p.dead&&r.hp>0&&!r.jAtk;
+ if(!free){s.stop=0;s.ladder=s.hop=null;p.skyClimb=false;return base(p,ctx,old);}
+ if(s.stop){
+  if(Math.sign(vertical)===s.stop&&Math.abs(moving)<.4&&r.state!=='jump'){
+   place(p,ctx,old.x,old.z,old.y,old.y);r.state='idle';return;
+  }
+  s.stop=0;
+ }
+ if(!s.ladder&&!s.hop&&old.onGround&&Math.abs(p.z-z)<.87&&Math.abs(vertical)>.52&&Math.abs(moving)<.55){
+  for(const [cx,top,i]of [[x,y,0],[end,pads[3].y,3]]){
+   if(Math.abs(old.x-cx)<.69&&(vertical<0&&old.y<.16||vertical>0&&Math.abs(old.y-top)<.1))
+    s.ladder={cx,top,i,h:old.y};
+  }
+ }
+ if(s.ladder&&r.state==='jump'){s.ladder=null;p.skyClimb=false;return base(p,ctx,old);}
+ if(s.ladder){
+  const l=s.ladder;l.h=G.U.clamp(l.h-vertical*.084,0,l.top);
+  p.skyClimb=true;
+  r.state='walk';r.vz=0;
+  place(p,ctx,l.cx,z,l.h,l.h);
+  if(l.h===0||l.h===l.top){
+   s.stop=Math.sign(vertical);p.supportSurface=l.h?decks[l.i].id:null;p.skyClimb=false;s.ladder=null;r.state='idle';
+  }
+  return;
+ }
+ if(s.hop&&moving<-.55){s.hop=null;r.djUsed=false;}
+ if(s.hop){
+  const h=s.hop,i=h.i,a=pads[i],b=pads[i+1],u=++h.t/h.frames;
+  const height=a.y+(b.y-a.y)*u+4*u*(1-u)*h.lift;
+  r.state='jump';r.vz=60*(height-old.y);
+  place(p,ctx,a.x+(b.x-a.x)*u,z,height,0);
+  if(h.t===h.frames){
+   if(i<2)launch(i+1);
+   else{
+    s.hop=null;p.supportSurface=decks[3].id;
+    ctx.surfaceFloor=b.y;r.djUsed=false;r.vz=0;r.state='idle';
+   }
+  }
+  return;
+ }
+ function launch(i){
+  s.hop={i,t:0,frames:30+i*7,lift:1.15+i*.77};p.supportSurface=null;
+  r.state='jump';r.vz=9;r.jAtk=0;r.avx=0;r.djUsed=true;
+  G.audio?.sfx('ok',{pitch:1+i*.28,vol:.68});
+  notify(['ホップ！','ステップ！','ジャンプ！'][i]);
+ }
+ if(old.onGround&&Math.abs(old.x-pads[0].x)<.6&&Math.abs(old.y-y)<.08&&Math.abs(old.z-z)<.86&&moving>.25){
+  place(p,ctx,pads[0].x,z,y,0);launch(0);return;
+ }
+ if(old.onGround&&Math.abs(old.x-(end-.93))<.76&&Math.abs(old.y-pads[3].y)<.12&&!claimed.has(p)){
+  const msg=G.camp?.cache?.(p,route.index);
+  if(msg){claimed.add(p);treasure.visible=!!G.coop?.enabled&&!G.coop.players.every(e=>claimed.has(e));G.audio?.sfx('levelup');notify(msg);}
+ }
+ if(old.onGround&&Math.abs(moving)>.2&&route.ramps.some(a=>Math.abs(old.x-a.x)<1.65&&Math.abs(old.z-a.z)<1.125)){
+  if(!s.boost)G.audio?.sfx('ok',{vol:.45});
+  s.boost=15;
+ }
+ if(s.boost>0){s.boost--;if(old.onGround)r.x+=(r.x-old.x*60)*.64;}
+ base(p,ctx,old);
+}
+const loadStage=G.stage.load,unload=G.stage.unload,native=G.platforms.native;
+G.stage.load=function(...args){const result=loadStage.apply(this,args);load();return result;};
+G.stage.unload=function(){clear();return unload.call(this);};
+G.platforms.native=(p,ctx,old)=>ride(p,ctx,old,native);
+G.bus.on('scene',d=>{if(d.name!=='play')clear();});
+G.skyway={get current(){return route;},get root(){return root;}};
+})();
+
+
 }
 </script>
-<script>(function(){'use strict';const BUILD="deb63053773f855cf43971eb373023b1f6ac38dcc826bec20154de54b8e0ec8d",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
+<script>(function(){'use strict';const BUILD="dacef3d6ab4edf37800c679fb7200bc2c7ee8c1028140f2926bedbe0b975d5e6",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
 let status='保存状態を確認しています。';const short=v=>v.slice(0,8),node=(tag,parent,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;};
 function say(text){status=text;if(panel?.status)panel.status.textContent=text;sync();}
 function sync(){if(!button)return;const hide=!!G&&(G.cham?.isOpen||G.sceneName==='play'&&!G.paused&&!G.scenes.play?.over);if(button.hidden!==hide)button.hidden=hide;button.textContent=(latest&&latest!==BUILD||waitingVersion&&waitingVersion!==BUILD||savedVersion&&savedVersion!==BUILD)?'アプリ・更新あり':'アプリ';}

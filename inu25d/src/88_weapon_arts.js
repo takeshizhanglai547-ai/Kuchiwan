@@ -233,8 +233,32 @@ function drawStaff(p,v,m,rig){
  }
 }
 const up=new T.Vector3(0,1,0);
+// Swing in the outside half-space of the shoulder, even during torso turns.
+// Move the paw with the grip and rotate the long axis away from the chest.
+const paw=new T.Vector3(),outward=new T.Vector3(),rot=new T.Quaternion(),inv=new T.Quaternion();
+function clearBody(rig,v){
+ const {armR:arm,handR:hand,wpn}=rig.n,weapon=wpn||v?.root;
+ if(!arm||!hand)return;
+ if(!weapon){arm.position.z=.185;arm.scale.setScalar(1);return;}
+ if(!wpn)weapon.quaternion.identity();
+ const reach=hand.position.length();
+ if(!reach)return;
+ paw.copy(hand.position).normalize().applyQuaternion(arm.quaternion);
+ outward.copy(paw);outward.z=Math.max(.75,outward.z);outward.normalize();
+ rot.setFromUnitVectors(paw,outward);arm.quaternion.premultiply(rot);
+ arm.scale.setScalar(1.18);
+ arm.position.z=Math.max(.205,.395-outward.z*reach*1.18);
+ inv.copy(arm.quaternion).invert();
+ paw.copy(up).applyQuaternion(weapon.quaternion).applyQuaternion(arm.quaternion);
+ if(paw.z<.11){
+  outward.copy(paw);outward.z=.12;outward.normalize();
+  rot.setFromUnitVectors(paw.applyQuaternion(inv),outward.applyQuaternion(inv));
+  weapon.quaternion.premultiply(rot);
+ }
+}
 function draw(p,rig){
  const m=p.publishedMotion,v=G.equipmentVisual?.inspect(p);
+ clearBody(rig,v);
  if(v?.id==='sansetsu'&&v.rig===rig)return drawStaff(p,v,m,rig);
  if(!v||v.id!=='kusarigama2'||v.rig!==rig)return;
  const active=!!m?.def?.castChain&&!p.dead;

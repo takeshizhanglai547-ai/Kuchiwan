@@ -19,6 +19,7 @@ window.G.marketStyle=`
 .cham-market .cham-item .cham-price{color:#865219;background:#fff3cf;padding:3px 7px;border-radius:9px;font-size:13px}
 .cham-market .cham-item h3{font-size:16px;margin:0;color:#56364a}
 .cham-market .cham-item p{font-size:13px;margin:0;color:#624d57;line-height:1.55}
+.cham-market .cham-item .forge-rank{grid-column:1/-1;text-align:center;font-variant-numeric:tabular-nums}
 .cham-handling,.cham-handling+small{grid-column:1/-1}
 .cham-handling{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:4px;margin:6px 0 2px;color:#694258;font-size:12px;text-align:center}
 .cham-handling span{background:#fff0df;border-radius:8px;padding:4px 0}

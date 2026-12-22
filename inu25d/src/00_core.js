@@ -228,6 +228,7 @@ G.cam = {
       const look = e.face*0.9 + this.halfW*this.rightCover()*0.5;
       const visual=G.inuGroundMotion?.cameraFocus(e)||G.publishedMotion?.cameraFocus(e);
       this.tx=e.x+look;this.ty=visual?visual.y:1.05+Math.max(0,e.y*.35);this.tz=U.lerp(-.2,e.z,.35);
+      if(G.skyway?.current&&e.y>2.8)this.ty=Math.max(this.ty,e.y+.48);
       this.visualFollow=!!visual;
     }else this.visualFollow=false;
     // camera centre must keep the lock range fully on screen (and out from under the touch buttons)
