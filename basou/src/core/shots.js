@@ -25,9 +25,27 @@ export const SHOTS = {
   w_lane: { hour: 7, cam: [[-31, 3.6, 24], [-41, 3, 70], 62], steps: 2 },
   w_high: { hour: 9, cam: [[-330, 70, 320], [40, 0, -60], 55], steps: 2 },
   w_sunset: { hour: 17.6, cam: [[110, 4.5, 60], [30, 6, 80], 60], steps: 2 },
+  w_villa: { hour: 10, cam: [[211, 14.6, -136], [218.5, 13.4, -186], 62], steps: 2 },
+  w_estate: { hour: 10, cam: [[196, 22, -146], [220, 12, -182], 60], steps: 2 },
+  w_terrace: { hour: 9.5, cam: [[14, 12, -150], [-60, 6, -210], 58], steps: 2 },
+  w_in_ume: { hour: 10, cam: [[-55.6, 3.9, 45], [-64, 3.0, 40], 68], steps: 2 },
+  w_in_store: { hour: 14, cam: [[63, 4.7, -50.6], [60, 4.0, -58], 68], steps: 2 },
+  w_in_villa: { hour: 14, cam: [[218, 14, -181], [222, 13.2, -191], 68], steps: 2 },
   // --- M 任務・遊び
   m_intro: { steps: 20, setup: (g) => { g.missions.start('m01', { force: true }); } },
   m_race: { hour: 13, steps: 500, setup: (g) => { g.player.teleport(317, 181, 2.9); g.activities.play('horserace', { horse: 1, stake: 500 }, () => {}); } },
   m_gateball: { hour: 9, steps: 60, setup: (g) => { g.player.teleport(-160, 126, 0); g.activities.play('gateball', { level: 0.6, turns: 5 }, () => {}); } },
   m_daikon: { hour: 9, steps: 60, setup: (g) => { g.player.teleport(-41, -66.5, 0); g.activities.play('daikon', {}, () => {}); } },
+  // --- H 人物
+  char_lineup: { hour: 10, cam: [[-51, 3.1, 57.2], [-51, 2.75, 46], 40], steps: 2, setup: (g) => charShot(g, ['ume', 'kiyo', 'jiji', 'baba', 'oyaji', 'okami', 'wakamono', 'musume', 'police', 'riot', 'saionji', 'worker', 'jockey'].map((id, i) => ({ id, x: -51 + (i - 6) * 0.95, z: 47, h: 0, clip: 'idle' }))) },
+  char_ume_face: { hour: 9.5, cam: [[-50.62, 3.42, 48.15], [-51, 3.31, 47], 28], steps: 2, setup: (g) => charShot(g, [{ id: 'ume', x: -51, z: 47, h: 0.1, clip: 'idle' }, { id: 'kiyo', x: -50.3, z: 46.75, h: 0.1, clip: 'idle' }]) },
+  char_clips: { hour: 10, cam: [[-51, 5, 56.5], [-51, 2.6, 46], 46], steps: 2, setup: (g) => charShot(g, ['run_mad', 'swing2h', 'swing', 'kick', 'bow', 'dance', 'taiso', 'farm', 'throw', 'aim_rifle', 'cower', 'cheer', 'sit', 'ride_scooter', 'phone', 'jump'].map((clip, i) => ({ id: i % 2 ? 'ume' : ['ume', 'oyaji', 'baba', 'police'][(i >> 1) % 4], x: -51 + ((i % 8) - 3.5) * 1.35, z: 48.5 - (i >> 3) * 2.6, h: 0.6, clip, u: 0.4 }))) },
+  // --- N 住民・警察・動物
+  n_home: { hour: 9, steps: 120 },
+  n_street: { hour: 10, steps: 420, setup: (g) => { g.player.teleport(30, -41, -1.4); } },
+  n_riot: { hour: 14, steps: 780, setup: (g) => { g.player.teleport(27, -60, 0); g.wanted.set(4); } },
 };
+async function charShot(g, L) {
+  const { Character } = await import('../chars/character.js');
+  for (const o of L) { const c = new Character(g, o.id, { seed: 1, variant: 0 }); await c.ready; c.root.position.set(o.x, g.world?.heightAt?.(o.x, o.z) ?? 0, o.z); c.root.rotation.y = o.h; g.scene.add(c.root); c.play(o.clip, { fade: 0, loop: true }); const n = Math.round((o.u ?? 0.3) * (c.clipDur(o.clip) || 1) * 60); for (let i = 0; i < n; i++) c.update(1 / 60); c.root.updateMatrixWorld(true); }
+}

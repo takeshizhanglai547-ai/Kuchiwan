@@ -45,15 +45,16 @@ const PATHS = [
   { id: 'p_cave', w: 1.8, s: 'dirt', pts: [[-232, 20], [-262, 26], [-292, 32], [-322, 41]] },
   { id: 'p_fall', w: 1.8, s: 'dirt', pts: [[-120, -225], [-140, -238], [-178, -262], [-196, -292], [-214, -312]] },
   { id: 'p_bus', w: 2.2, s: 'dirt', pts: [[20, -290], [60, -286], [104, -290], [136, -297]] },
-  { id: 'p_look', w: 1.8, s: 'dirt', pts: [[228, -164], [250, -184], [272, -214], [300, -236], [298, -256]] },
+  { id: 'p_look', w: 1.8, s: 'dirt', pts: [[214, -148], [236, -150], [255, -160], [262, -188], [276, -215], [300, -236], [298, -256]] },
   { id: 'p_site', w: 5, s: 'dirt', pts: [[-44, -334], [-62, -330], [-90, -326]] },
-  { id: 'p_villa', w: 5, s: 'gravel', pts: [[215, -160], [217, -172]] }, { id: 'p_shrine', w: 3.2, s: 'gravel', pts: [[-250, -168], [-253, -176]] },
+  { id: 'p_villa', w: 5, s: 'gravel', pts: [[215, -160], [215.5, -170]] }, { id: 'p_shrine', w: 3.2, s: 'gravel', pts: [[-250, -168], [-253, -176]] },
 ];
 for (const p of PATHS) p.pl = resample(p.pts, 2);
 
 // ---- 高さの土台
 const nz = makeNoise('height'), nz2 = makeNoise('detail'), nzf = makeNoise('forest');
 const riverD = (x, z) => nearestOnLine(river, x, z).d;
+const VR = (s) => 9.2 * clamp((s - 6) / 116, 0, 1);   // 見晴らし坂の登り(m)
 function basin(x, z) {   // 盆地の半径（競馬場側を膨らませる）
   const bump = 120 * Math.exp(-(((x - 285) / 120) ** 2 + ((z - 150) / 125) ** 2)) + 60 * Math.exp(-(((x + 62) / 70) ** 2 + ((z + 335) / 50) ** 2));
   return Math.hypot(x, z * 1.02) - bump + nz.fbm(x / 130, z / 130, 3) * 46;
@@ -64,7 +65,7 @@ function baseH(x, z, dr) {
   let y = 0.4 + 2.6 * smooth(14, 190, dr) + nz.fbm(x / 90, z / 90, 3) * 0.9;
   y += 7.5 * smooth(-120, -330, z) * smooth(12, 60, dr) * smooth(-260, -40, x);          // 北の棚田
   y += 3.5 * smooth(110, 205, x) * smooth(120, -20, z) * smooth(-90, -20, z);              // 東の段々田
-  y += 13 * Math.exp(-((((x - 224) / 62) ** 2 + ((z + 196) / 52) ** 2) ** 1.3));              // 西園寺邸の丘
+  { const t = clamp(((x - 200) * 26 + (z + 30) * -175) / (26 * 26 + 175 * 175), 0, 1), d = Math.hypot(x - 200 - 26 * t, z + 30 + 175 * t); y += VR(t * 177) * Math.exp(-((d / 60) ** 2.6)); }   // 見晴らし坂と西園寺邸の尾根
   y += 12 * Math.exp(-((((x + 266) / 52) ** 2 + ((z + 204) / 34) ** 2) ** 1.4));              // 神社の丘
   const ridge = nz.ridge(x / 300 + 3.1, z / 300 - 1.7, 2) * 0.8 + 0.2 * nz.ridge(x / 90, z / 90 + 4, 2);
   y += m * (26 + 78 * ridge) + edge * 4 * nz.fbm(x / 60, z / 60, 2) + m * 3 * nz.fbm(x / 26 + 9, z / 26, 2);
@@ -97,7 +98,8 @@ for (const r of roads) for (const e of [r.pts[0], r.pts[r.pts.length - 1]]) {   
 }
 const railY = 3.0, crossN = [];
 for (const n of nodes) { const q = nearestOnLine(rail, n.x, n.z); if (q.d < 7) { n.b = railY; n.hard = q.d < 4; crossN.push(n); } }
-for (let it = 0; it < 900; it++) for (const n of nodes) { let s = 0; for (const m of n.nb) s += m.y; const k = n.hard ? 0.7 : n.out ? 0 : n.dr < 26 ? 0.25 : 0.012; n.y = lerp(s / n.nb.length, n.b, k); if (n.join && it % 3 === 0) n.y = n.join.y = (n.y + n.join.y) / 2; }
+{ const v = roads.find((r) => r.id === 'villa'), y0 = 3.4; let s = 0; v.pts.forEach((p, i) => { if (i) s += Math.hypot(p[0] - v.pts[i - 1][0], p[1] - v.pts[i - 1][1]); if (s > 14) { p.n.b = lerp(y0, 12.05, clamp((s - 8) / 116, 0, 1)); p.n.k = 0.3; } }); }
+for (let it = 0; it < 900; it++) for (const n of nodes) { let s = 0; for (const m of n.nb) s += m.y; const k = n.hard ? 0.7 : n.out ? 0 : n.dr < 26 ? 0.25 : n.k || 0.012; n.y = lerp(s / n.nb.length, n.b, k); if (n.join && it % 3 === 0) n.y = n.join.y = (n.y + n.join.y) / 2; }
 
 // ---- 占有マップ 1m: 1=道路 2=川 3=線路 4=建物敷地 5=畑 6=競馬場 7=小道
 const OC = new Uint8Array(1024 * 1024), SF = new Uint8Array(1024 * 1024);
@@ -111,14 +113,15 @@ line(OC, river, RW / 2 + 7, 2); line(OC, rail, 4.5, 3); for (const p of PATHS) l
 for (let z = 70; z < 262; z++) for (let x = 212; x < 312; x++) if (dRace(x, z) < race.width / 2 + 3) { const c = cell(x + 0.5, z + 0.5); OC[c] = 6; }
 { const c = POI.spawn || pois.spawn; void c; }
 
+const walls = [];
 // ---- 建物の敷地（pad: 高さを均す）
 const inst = {}, pads = [], drives = [], plots = [];
 const put = (id, x, z, ry = 0, s = 1, y = null, tag = null) => { (inst[id] ||= []).push({ x, z, ry, s, y, tag }); };
 const roadNear = (x, z, maxd = 80) => { let b = null, bd = maxd; for (const r of roads) for (let i = 0; i < r.pts.length; i++) { const p = r.pts[i], d = Math.hypot(p[0] - x, p[1] - z) - r.width / 2; if (d < bd) { bd = d; b = { r, i, p, d }; } } return b; };
 const addPad = (o, w, d, y, blend = 5) => pads.push({ ...o, w, d, y, blend });
 const POI_B = { ume_house: 'house_ume', kiyo_house: 'house_kiyo', sato_house: 'house_a', gondo_house: 'house_d', yoshida_house: 'house_c', villa: 'villa', koban: 'koban', store: 'store', ja: 'ja_market', clinic: 'clinic', pawn: 'pawn', station: 'station', shrine: 'shrine_hall', school: 'school', racetrack: 'grandstand', bathhouse: 'bathhouse', garage: 'garage', gasstand: 'gasstand' };
-const YARD = { ume_house: [8, 13, 4], kiyo_house: [5, 8, 3], sato_house: [5, 7, 3], gondo_house: [5, 6, 3], yoshida_house: [5, 7, 3], villa: [22, 20, 12], koban: [3, 5, 2], store: [5, 6, 3], ja: [6, 9, 3], clinic: [5, 6, 3], pawn: [2, 4, 2], station: [14, 8, 1.2], shrine: [14, 9, 5], school: [10, 34, 6], racetrack: [14, 6, 18], bathhouse: [5, 8, 3], garage: [6, 8, 4], gasstand: [6, 9, 3] };
-const FIXY = { villa: 14.6, shrine: 9.4, station: 2.95, racetrack: RACE_Y };
+const YARD = { ume_house: [8, 13, 4], kiyo_house: [5, 8, 3], sato_house: [5, 7, 3], gondo_house: [5, 6, 3], yoshida_house: [5, 7, 3], villa: [21, 20, 11], koban: [3, 5, 2], store: [5, 6, 3], ja: [6, 9, 3], clinic: [5, 6, 3], pawn: [2, 4, 2], station: [14, 8, 1.2], shrine: [14, 9, 5], school: [10, 34, 6], racetrack: [14, 6, 18], bathhouse: [5, 8, 3], garage: [6, 8, 4], gasstand: [6, 9, 3] };
+const FIXY = { villa: 12.2, shrine: 9.4, station: 2.95, racetrack: RACE_Y };
 for (const p of pois.pois) {
   const id = POI_B[p.id]; const o = { x: p.x, z: p.z, h: p.heading };
   if (!id) continue;
@@ -130,7 +133,8 @@ for (const p of pois.pois) {
   obb({ x: c[0], z: c[1], h: o.h }, pw, pd, (q) => { if (OC[q] === 0 || OC[q] === 7) OC[q] = 4; });
   if (rn && p.id !== 'villa' && p.id !== 'shrine') {   // 玄関から最寄り道路へ
     const wd = { store: 9, gasstand: 12, garage: 8, ja: 8, clinic: 7, koban: 5, station: 8, bathhouse: 5, racetrack: 5, school: 0 }[p.id] ?? 3.2;
-    const g = L2W(o, 0, d / 2 + Math.min(front, 4)); if (wd && p.id !== 'racetrack') { const e = roadNear(g[0], g[1], 90); drives.push({ a: f, b: [e.p[0], e.p[1]], w: wd, s: ['store', 'gasstand', 'garage', 'ja', 'clinic', 'koban', 'station'].includes(p.id) ? 'asphalt' : 'yard', ya: y, yb: e.p.n.y }); }
+    const hm = p.kind === 'home', gx = (hashString('gate' + p.id) & 1 ? 1 : -1) * w * 0.175; if (hm) { plots.at(-1).gx = gx; const q = L2W(o, gx, d / 2 + front + 1.3), r2 = L2W(o, gx, d / 2 + 1); f[0] = r2[0]; f[1] = r2[1]; const e = roadNear(q[0], q[1], 90); drives.push({ a: q, b: [e.p[0], e.p[1]], w: 3, s: 'yard', ya: y, yb: e.p.n.y }); drives.push({ a: r2, b: q, w: 2.6, s: 'yard', ya: y, yb: y }); }
+    const g = L2W(o, 0, d / 2 + Math.min(front, 4)); if (wd && !hm && p.id !== 'racetrack') { const e = roadNear(g[0], g[1], 90); drives.push({ a: f, b: [e.p[0], e.p[1]], w: wd, s: ['store', 'gasstand', 'garage', 'ja', 'clinic', 'koban', 'station'].includes(p.id) ? 'asphalt' : 'yard', ya: y, yb: e.p.n.y }); }
   }
 }
 // 競馬場: 入口道路から観客席
@@ -168,7 +172,7 @@ for (const c of CL) {
       if (Math.abs(base.at(o.x, o.z) - y) > 4.5) continue;
       obb(o, pw, pd, (q) => { OC[q] = 4; }, 0.3); addPad(o, pw, pd, y, 4);
       const po = { x: m[0], z: m[1], h: o.h }; put(id, m[0], m[1], o.h, 1, y, 'h' + houses);
-      plots.push({ id: 'h' + houses++, model: id, ...po, w, d, side: sd, front: fr, back: bk, y, kind: shop ? 'shop' : id === 'warehouse' ? 'warehouse' : c.kind === 'farm' ? 'farm' : 'house' }); placed = true;
+      plots.push({ gx: (hashString('gate' + houses) & 1 ? 1 : -1) * w * 0.175, id: 'h' + houses++, model: id, ...po, w, d, side: sd, front: fr, back: bk, y, kind: shop ? 'shop' : id === 'warehouse' ? 'warehouse' : c.kind === 'farm' ? 'farm' : 'house' }); placed = true;
       i += Math.ceil((pw + c.gap * (0.5 + rH.next())) / 2); break;
     }
     if (!placed) i += 2;
@@ -200,12 +204,37 @@ for (const F of FR) for (let iz = 0; iz < F.nz; iz++) for (let ix = 0; ix < F.nx
   }
 }
 
+// ---- 余白を田畑で埋める（現実の谷は畦から畦まで耕されている）
+for (const d of drives) line(OC, [d.a, d.b], d.w / 2 + 0.7, 7, false);
+{ // 任務・遊び・住民が使う地点は踏み固めた空き地として残す
+  const keep = (o) => { if (!o || typeof o !== 'object') return; if (typeof o.x === 'number' && typeof o.z === 'number' && Math.abs(o.x) < 480 && Math.abs(o.z) < 480) disc(OC, o.x, o.z, 3, 7, false); if (Array.isArray(o) && o.length === 2 && o.every((v) => typeof v === 'number') && Math.hypot(o[0], o[1]) > 30) disc(OC, o[0], o[1], 3, 7, false); for (const k in o) keep(o[k]); };
+  for (const f of ['missions.json', 'activities.json', 'npcs.json', 'shops.json']) { try { keep(J(f)); } catch { /* 未着 */ } }
+  disc(OC, pois.spawn.x, pois.spawn.z, 4, 7, false);
+}
+{ const p = plots.find((q) => q.id === 'ume_house'), q = L2W(p, -(p.w / 2 + 4.4), -0.6), o = { x: q[0], z: q[1], h: p.h }, w = 5.4, d = 8.6; fields.push({ type: 'field', crop: 'daikon', poly: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const e = L2W(o, a * w / 2, b * d / 2); return [R2(e[0]), R2(e[1])]; }), level: p.y, o, w, d }); }   // 婆の家庭菜園
+const forestLine = (x, z) => basin(x, z) + nzf.fbm(x / 26, z / 26, 2) * 26, sheds = [];
+{ const rS = rs('sheds'); for (const [id, st] of [['farm1', 22], ['farm2', 24], ['west_farm', 26], ['lane_north', 26], ['race', 34], ['lane_south', 26], ['school', 40], ['back', 40], ['shrine', 34]]) { const r = roads.find((q) => q.id === id); for (let i = 8 + rS.int(0, 8); i < r.pts.length - 5; i += st + rS.int(-5, 6)) { const p = r.pts[i], q = r.pts[i + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]), sd = rS.chance(0.5) ? 1 : -1, nx = -(q[1] - p[1]) / l * sd, nzz = (q[0] - p[0]) / l * sd, o = { x: p[0] + nx * (r.width / 2 + 5.6), z: p[1] + nzz * (r.width / 2 + 5.6), h: Math.atan2(-nx, -nzz) }; if (p.n.dr < 30 || !free(o, 9, 7, 0.4)) continue; obb(o, 9, 7, (c) => { OC[c] = 4; }); addPad(o, 7, 5, p.n.y - 0.1, 3); sheds.push(o); } } }
+const FB = new Uint8Array(1024 * 1024); for (let j = 0; j < 1024; j++) for (let i = 0; i < 1024; i++) { const x = i - 511.5, z = j - 511.5, k = j * 1024 + i; if (OC[k] || Math.hypot(x, z) > 385) { FB[k] = 1; continue; } if (forestLine(x, z) > 312 || nzf.fbm(x / 34 + 50, z / 34, 2) > 0.40 || (dRace(x, z) < 12) || (x > 296 && x < 362 && z > 62 && z < 258) || (Math.abs(x - 218) < 35 && z > -210 && z < -156.5)) FB[k] = 1; }
+{ const rA = rs('fill'), hood = (x, z) => plots.some((p) => ['house', 'farm', 'home'].includes(p.kind) && Math.hypot(p.x - x, p.z - z) < 21);
+  const ZN = FR.map((f) => ({ x: f.c[0], z: f.c[1], a: f.a })), zone = (x, z) => { let b = 0, bd = 1e9; ZN.forEach((q, i) => { const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < bd) { bd = d; b = i; } }); return b; };
+  const PASS = [[15, 15, 27, 26], [10, 11, 20, 24], [6.5, 7, 14, 20], [4, 5, 9, 14]], R = 130;
+  ZN.forEach((Z, zi) => { const n = R * 2, B = new Uint8Array(n * n), hh = new Float32Array(n * n), O = { x: Z.x, z: Z.z, h: Z.a };
+    for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) { const q = L2W(O, u - R + 0.5, v - R + 0.5), c = cell(...q); B[v * n + u] = c < 0 || FB[c] || OC[c] || zone(...q) !== zi ? 1 : 0; hh[v * n + u] = H.at(...q); }
+    const okR = (u0, v0, u1, v1, lim) => { let a = 1e9, b = -1e9; for (let v = v0; v < v1; v++) for (let u = u0; u < u1; u++) { const k = v * n + u; if (B[k]) return false; if (hh[k] < a) a = hh[k]; if (hh[k] > b) b = hh[k]; } return b - a < lim; };
+    for (const [w0, d0, w1, d1] of PASS) { const a0 = Math.ceil(w0), b0 = Math.ceil(d0), lim = w0 > 9 ? 1.7 : 1.4; for (let v = 0; v < n - b0; v++) for (let u = 0; u < n - a0; u++) { if (B[v * n + u] || !okR(u, v, u + a0, v + b0, lim)) continue; if (w0 < 6) { const q = L2W(O, u - R + 2, v - R + 2); if (!hood(...q)) continue; } let w = a0, d = b0; const W1 = w1 - rA.int(0, 5), D1 = d1 - rA.int(0, 6); while (d < D1 && v + d + 1 < n && okR(u, v, u + w, v + d + 1, lim)) d++; while (w < W1 && u + w + 1 < n && okR(u, v, u + w + 1, v + d, lim)) w++;
+        const fw = w - 0.9, fd = d - 0.9, p = L2W(O, u - R + w / 2, v - R + d / 2), o = { x: p[0], z: p[1], h: Z.a }; for (let b = v; b < v + d; b++) for (let a = u; a < u + w; a++) B[b * n + a] = 1; obb(o, fw, fd, (q) => { OC[q] = 5; }, 0.2);
+        let s = 0, m = 0; obb(o, fw, fd, (_, __, ___, x, z) => { s += H.at(x, z); m++; }); let lv = s / m; const rn = roadNear(o.x, o.z, 30); if (rn) lv = lerp(lv, rn.p.n.y - 0.35, clamp(1 - rn.d / 30, 0, 0.7)); lv = Math.round(lv / 0.3) * 0.3;
+        const near = hood(o.x, o.z), k = rA.next(), sm = fw * fd < 70, veg = sm ? (near ? k < 0.95 : k < 0.6) : near ? k < 0.34 : k < 0.12, crop = veg ? rA.pick(['cabbage', 'negi', 'daikon', 'daikon', 'cabbage', 'soil']) : 'rice', poly = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const e = L2W(o, a * fw / 2, b * fd / 2); return [R2(e[0]), R2(e[1])]; });
+        fields.push({ type: veg ? 'field' : 'paddy', crop, poly, level: lv, o, w: fw, d: fd }); } } }); }
+
 // ---- 地形の焼き込み: 畑 → 敷地 → 小道 → 道路 → 線路 → 川
 const FIX = new Uint8Array(N * N);
 const area = (o, w, d, blend, fn) => { const r = Math.hypot(w, d) / 2 + blend + 3; stamp(o.x - r, o.z - r, o.x + r, o.z + r, (x, z, k) => { const px = x - o.x, pz = z - o.z, s = Math.sin(o.h), c = Math.cos(o.h), lx = Math.max(0, Math.abs(px * c - pz * s) - w / 2), lz = Math.max(0, Math.abs(px * s + pz * c) - d / 2); fn(k, Math.hypot(lx, lz)); }); };
 { // 重なる畑は最寄りの面が勝つ
   const best = new Float32Array(N * N).fill(1e9), val = new Float32Array(N * N);
   for (const f of fields) area(f.o, f.w, f.d, 7, (k, d) => { if (d < best[k]) { best[k] = d; val[k] = f.level - (f.type === 'paddy' ? 0.12 : 0); } });
+  // 段差のある隣同士は低い側を優先し、下の田に上の土手が食い込まないようにする
+  const lo = new Float32Array(N * N).fill(1e9); for (const f of fields) area(f.o, f.w, f.d, 2, (k, d) => { if (d < 1.9) lo[k] = Math.min(lo[k], f.level - (f.type === 'paddy' ? 0.12 : 0)); }); for (let k = 0; k < N * N; k++) if (lo[k] < 1e8) val[k] = Math.min(val[k], lo[k]);
   for (let k = 0; k < N * N; k++) if (best[k] < 7) { H.h[k] = lerp(val[k], H.h[k], smooth(0.9, 7, best[k])); if (best[k] < 0.9) FIX[k] = 1; }
 }
 for (const p of pads) if (p.y == null) p.y = H.at(p.x, p.z);
@@ -237,7 +266,7 @@ const portal = (x, z, dx, dz, y, w, kind) => { portals.push({ x: R2(x), y: R2(y)
 for (const r of roads) for (const [i, d] of [[0, 1], [r.pts.length - 1, -1]]) if (r.pts[i].out) { let j = i; while (r.pts[j].out) j += d; const a = r.pts[j], b = r.pts[j - d], l = Math.hypot(b[0] - a[0], b[1] - a[1]); portal(a[0], a[1], (b[0] - a[0]) / l, (b[1] - a[1]) / l, a.n.y, r.width + 2.4, 'road'); }
 for (const s of [-1, 1]) { let j = s < 0 ? 0 : rail.length - 1; while (Math.abs(rail[j][0]) > 474) j -= s; const a = rail[j], b = rail[j + s], l = Math.hypot(b[0] - a[0], b[1] - a[1]); portal(a[0], a[1], (b[0] - a[0]) / l, (b[1] - a[1]) / l, railY, 5.2, 'rail'); }
 let mn = 1e9, mx = -1e9; for (const v of H.h) { mn = Math.min(mn, v); mx = Math.max(mx, v); }
-const u16 = new Uint16Array(N * N); for (let k = 0; k < N * N; k++) u16[k] = Math.round((H.h[k] - mn) / (mx - mn) * 65535);
+const u16 = new Uint16Array(N * N); for (let k = 0; k < N * N; k++) u16[k] = Math.min(65528, Math.round((H.h[k] - mn) / (mx - mn) * 65535 / 8) * 8);   // 約1.4cm刻み（圧縮のため）
 const G = HeightGrid.fromU16(u16, mn, mx), gy = (x, z) => G.at(x, z);
 
 // ---- 地表の種類
@@ -248,8 +277,10 @@ const LAND = (x, z) => SF[cell(x, z)] ?? 0;
 obb({ x: -78, z: -330, h: 0 }, 80, 48, (q) => { SF[q] = SURF.mud; }); obb({ x: 276, z: 158, h: 0 }, 130, 196, (q) => { SF[q] = SURF.grass; });
 for (let z = 60; z < 270; z++) for (let x = 205; x < 320; x++) if (Math.abs(dRace(x + 0.5, z + 0.5)) < race.width / 2) SF[cell(x + 0.5, z + 0.5)] = SURF.track;
 for (const p of plots) { const c = L2W(p, 0, (p.front - p.back) / 2), w = p.w + p.side * 2, d = p.d + p.front + p.back; const s = ['store', 'gas', 'garage', 'market', 'clinic', 'koban', 'station'].includes(p.kind) ? SURF.asphalt : ['shop'].includes(p.kind) ? SURF.concrete : p.kind === 'villa' ? SURF.grass : p.kind === 'shrine' ? SURF.gravel : p.kind === 'racetrack' ? SURF.concrete : SURF.yard;
-  obb({ ...p, x: c[0], z: c[1] }, w, d, (q, lx, lz, x, z) => { if (OC[q] === 1) return; let v = s; if (s === SURF.yard && p.kind !== 'school') { const g = nz2(x / 3.1, z / 3.1) + (Math.min(w / 2 - Math.abs(lx), d / 2 - Math.abs(lz)) < 1.4 ? 0.55 : 0); if (g > 0.35) v = SURF.grass; } SF[q] = v; }); }
+  const yk = p.kind === 'house' || p.kind === 'farm' || p.kind === 'home' ? hashString('yk' + p.id) % 10 : 9, drv = p.gx ?? 0; obb({ ...p, x: c[0], z: c[1] }, w, d, (q, lx, lz, x, z) => { if (OC[q] === 1) return; let v = s; if (s === SURF.yard && yk < 4) v = SURF.gravel; if (s === SURF.yard && yk < 9 && Math.abs(lx - drv) < 1.7 && lz > p.back / 2 + p.d / 2 - p.front / 2) { SF[q] = yk % 2 ? SURF.concrete : SURF.gravel; return; } if (s === SURF.yard && p.kind !== 'school') { const g = nz2(x / 3.1, z / 3.1) + (Math.min(w / 2 - Math.abs(lx), d / 2 - Math.abs(lz)) < 1.4 ? 0.55 : 0); if (g > (p.id === 'ume_house' ? 0.12 : 0.35)) v = yk < 4 && g < 0.5 ? SURF.yard : SURF.grass; } SF[q] = v; }); }
 obb({ x: -160, z: 128, h: 0 }, 16, 22, (q) => { SF[q] = SURF.yard; });
+for (const o of sheds) obb(o, 9, 7, (q, lx, lz) => { SF[q] = Math.abs(lx) < 3.6 + nz2(o.x + lx, lz) && Math.abs(lz) < 3.2 ? SURF.yard : SURF.grass; });
+{ const c = POI.villa; obb({ x: c.x, z: c.z + 17, h: 0 }, 60, 22, (q, lx, lz) => { const r = Math.hypot(lx, lz + 1); if ((r > 3.6 && r < 8.2) || (Math.abs(lx + 2.5) < 2.8 && lz > 5)) SF[q] = SURF.gravel; if (lx > 2 && lx < 17 && lz < -3 && lz > -8.6) SF[q] = SURF.gravel; }); }
 for (const f of fields) obb(f.o, f.w, f.d, (q) => { SF[q] = f.type === 'paddy' ? SURF.paddy : SURF.field; });
 for (const p of PATHS) line(SF, p.pl, p.w / 2, SURF[p.s]); for (const d of drives) line(SF, [d.a, d.b], d.w / 2, SURF[d.s === 'yard' ? 'yard' : d.s]);
 for (const r of roads) { r.pts.forEach((p, i) => { if (!p.n.bridge && !p.out && i) line(SF, [r.pts[i - 1], p], r.width / 2 + 0.5, r.surface === 'asphalt' ? SURF.asphalt : r.surface === 'concrete' ? SURF.concrete : SURF[r.surface]); }); }
@@ -266,7 +297,7 @@ for (const p of plots) {
   const W = p.w / 2 + p.side, F = p.d / 2 + p.front, B = -(p.d / 2 + p.back), hw = p.w / 2, hd = p.d / 2;
   const f1 = L2W(p, 0, hd + 1.6);
   if (['home', 'house', 'farm'].includes(p.kind)) {
-    const t = rY.next(), wall = p.id === 'ume_house' ? 'hedge' : t < 0.45 ? 'blockwall' : t < 0.8 ? 'hedge' : 'fence', gate = rY.chance(0.5) ? 1 : -1, gx = gate * (hw * 0.35), i = 0.35; void i;
+    const t = rY.next(), wall = p.id === 'ume_house' ? 'hedge' : t < 0.5 ? 'blockwall' : 'hedge', gate = Math.sign(p.gx) || 1, gx = p.gx ?? hw * 0.35, i = 0.35; void i;
     p.wall = wall; p.gate = gx;
     wallRun(p, [-W + 0.2, F - 0.25], [gx - 2.1, F - 0.25], wall, 2); wallRun(p, [gx + 2.1, F - 0.25], [W - 0.2, F - 0.25], wall, 2);
     wallRun(p, [-W + 0.2, B + 0.3], [-W + 0.2, F - 0.4], wall, 2); wallRun(p, [W - 0.2, B + 0.3], [W - 0.2, F - 0.4], wall, 2); if (rY.chance(0.6)) wallRun(p, [-W + 0.3, B + 0.2], [W - 0.3, B + 0.2], rY.chance(0.6) ? 'hedge' : wall, 2);
@@ -299,11 +330,16 @@ const e = (pid) => ({ w: P[pid].w / 2, d: P[pid].d / 2 });
 { const a = e('station'); at('station', 'busstop', -a.w - 3, a.d + 4.2); at('station', 'bench', -a.w - 5, a.d + 3.6); at('station', 'jihanki', a.w + 1, a.d - 0.6); at('station', 'post', a.w + 2.4, a.d - 0.2); at('station', 'sakura', a.w + 8, a.d + 1, 1, 1.05); at('station', 'planter', -1.8, a.d + 0.8); at('station', 'planter', 1.8, a.d + 0.8); park('station', a.w + 5, a.d + 4, 0, ['sedan']); park('station', -a.w - 9, a.d + 1.5, 0, ['bicycle']); nspot('station', 'sit', -a.w - 5, a.d + 3.7); nspot('station', 'wait', 2, a.d + 2); }
 { const a = e('bathhouse'); at('bathhouse', 'bench', -a.w * 0.5, a.d + 0.8); at('bathhouse', 'lantern', a.w * 0.7, a.d + 2); at('bathhouse', 'jihanki', a.w - 0.8, a.d + 0.5); nspot('bathhouse', 'chat', 1.4, a.d + 2.2); park('bathhouse', a.w + 2.4, a.d + 3, 0, ['bicycle', 'scooter']); }
 { const a = e('pawn'); at('pawn', 'signboard', -a.w + 0.4, a.d + 0.7); at('pawn', 'bonsai', a.w - 0.7, a.d + 0.5); }
-{ const a = e('ume_house'); at('ume_house', 'mujin', 7.2, a.d + 11.6); at('ume_house', 'tea_set', 2, a.d + 1.6); at('ume_house', 'haystack', -a.w - 3.2, 1); at('ume_house', 'haystack', -a.w - 3.4, 3.2, 1); }
-{ const a = e('villa'); for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) at('villa', 'matsu', s * (a.w + 5 + (i % 2) * 5), -a.d + i * 7, i * 1.3, 0.9); at('villa', 'lantern', s * 3.2, a.d + 8); at('villa', 'lantern', s * 3.2, a.d + 14); for (let i = 0; i < 9; i++) at('villa', 'hedge', s * (a.w + 18), -a.d - 6 + i * 4 + 1, Math.PI / 2, 1); } for (let i = 0; i < 12; i++) if (Math.abs(i - 5.5) > 1.5) at('villa', 'hedge', (i - 5.5) * 3.4, a.d + 17.5, 0); at('villa', 'rock_a', -8, a.d + 7, 1, 0.8); at('villa', 'rock_b', -9.5, a.d + 8, 2, 0.7); park('villa', 7, a.d + 6, 0.5, ['sports']); park('villa', 11, a.d + 6, 0.5, ['sedan']); nspot('villa', 'guard', -3, a.d + 9); nspot('villa', 'guard', 3, a.d + 9); }
+{ const a = e('ume_house'); at('ume_house', 'mujin', 7.2, a.d + 11.6); at('ume_house', 'tea_set', 2, a.d + 1.6); at('ume_house', 'haystack', a.w + 3.2, 1); at('ume_house', 'haystack', a.w + 3.4, 3.2, 1); at('ume_house', 'flower_b', 4.4, a.d + 3); at('ume_house', 'flower_b', 5, a.d + 3.3, 2); at('ume_house', 'planter', 6.2, a.d + 0.8); at('ume_house', 'rock_a', a.w + 5.4, a.d + 7.4, 1, 0.6); at('ume_house', 'bush', a.w + 6, a.d + 6, 1, 0.8); }
+{ const a = e('villa'), F = a.d + 19.2, X = a.w + 20, B = -a.d - 10, w = (pts, k) => walls.push({ kind: k, h: 1.7, pts: pts.map(([x, z]) => { const q = L2W(P.villa, x, z); return [R2(q[0]), R2(q[1])]; }) });
+  w([[-6.2, F], [-X, F], [-X, B]], 'plaster'); w([[1.2, F], [X, F], [X, B]], 'plaster'); w([[-X, B], [X, B]], 'plaster');
+  for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) at('villa', i % 3 ? 'matsu' : 'broadleaf_b', s * (a.w + 7 + (i % 2) * 8), -a.d + 1 + i * 5.6, i * 1.3, 0.75 + (i % 3) * 0.1); at('villa', 'lantern', s * 4.4 - 2.5, F - 2.2); at('villa', 'lantern', s * 9.6, a.d + 9); for (let i = 0; i < 6; i++) at('villa', 'hedge', s * (5.6 + i * 1.62) - 2.5, F - 1.1, 0); for (let i = 0; i < 4; i++) at('villa', 'planter', s * (2.2 + i * 0.9), a.d + 0.8); for (let i = 0; i < 5; i++) at('villa', 'bush', s * (12 + i * 2.6), F - 2.2 - (i % 2), i, 0.8 + (i % 3) * 0.15); for (let i = 0; i < 6; i++) at('villa', 'flower_b', s * (9.8 + (i % 3) * 0.7), a.d + 4 + i, i); }
+  at('villa', 'matsu', 0, a.d + 9, 0.7, 0.62); at('villa', 'rock_b', 1.5, a.d + 10.2, 2, 0.6); at('villa', 'rock_a', -1.6, a.d + 9.6, 1, 0.7); at('villa', 'bush', -0.8, a.d + 11, 1, 0.7); at('villa', 'rock_a', -15, a.d + 7, 1, 0.9); at('villa', 'rock_b', -17, a.d + 8.4, 2, 0.8); at('villa', 'lantern', -13.4, a.d + 8.6);
+  park('villa', 9, a.d + 3.4, 1.57, ['sports']); park('villa', 14.5, a.d + 3.4, 1.57, ['sedan']); nspot('villa', 'guard', -7, F - 3.4); nspot('villa', 'guard', 2, F - 3.4); }
 { const a = e('school'); for (let i = 0; i < 6; i++) at('school', 'sakura', -a.w - 4 + i * 8.6, a.d + 30, i, 0.95 + (i % 3) * 0.08); at('school', 'yagura', 0, a.d + 17); for (let i = 0; i < 8; i++) { const t = i / 8 * 6.283; at('school', 'chochin', Math.sin(t) * 9, a.d + 17 + Math.cos(t) * 9, t); } for (const s of [-1, 1]) { at('school', 'stall', s * 11, a.d + 12, -s * 1.2); at('school', 'stall', s * 12, a.d + 18, -s * 1.57); } at('school', 'taiko', 2, a.d + 12); at('school', 'bench', -6, a.d + 2); nspot('school', 'dance', 4, a.d + 21, 1); nspot('school', 'dance', -4, a.d + 21, -1); nspot('school', 'dance', 5, a.d + 13, 2); }
 { const a = e('shrine'); at('shrine', 'saisen', 0, a.d + 0.9); at('shrine', 'lantern', -3, a.d + 5); at('shrine', 'lantern', 3, a.d + 5); at('shrine', 'lantern', -3, a.d + 7.5); at('shrine', 'lantern', 3, a.d + 7.5); at('shrine', 'bell', a.w + 5, 1, 0); at('shrine', 'jizo', -a.w - 4, 4, 1.2); at('shrine', 'jizo', -a.w - 4.1, 5, 1.2); at('shrine', 'jizo', -a.w - 4.2, 6, 1.2); at('shrine', 'bench', a.w + 5, 6, -1.5); nspot('shrine', 'pray', 0, a.d + 2.6, Math.PI); nspot('shrine', 'sweep', 4, a.d + 6); }
 { const a = e('racetrack'); at('racetrack', 'stall', a.w + 4, a.d + 1, 0); at('racetrack', 'stall', a.w + 8, a.d + 1, 0); at('racetrack', 'jihanki', -a.w - 1, a.d - 0.4); at('racetrack', 'signboard', a.w + 2, a.d + 3); for (let i = 0; i < 10; i++) nspot('racetrack', 'spectator', -a.w + 3 + i * (P.racetrack.w - 6) / 9, a.d + 2.4 + (i % 3) * 0.8); for (let i = 0; i < 4; i++) park('racetrack', -a.w - 6 - i * 0, -a.d - 5 - i * 3.4, Math.PI / 2, ['sedan', 'keitora', 'keivan']); nspot('racetrack', 'bookie', a.w + 1, a.d + 2); }
+{ const rI = rs('infield'); for (let i = 0; i < 26; i++) { const a = rI.range(0, 6.283), r = Math.sqrt(rI.next()) * 23, x = race.cx + Math.cos(a) * r, z = race.cz + Math.sin(a) * r * 2.6; put(rI.pick(['bush', 'bush', 'susuki', 'flower_b', 'rock_a']), x, z, a, rI.range(0.7, 1.3)); } for (const [x, z] of [[-9, -34], [7, 30], [-4, 52]]) put('broadleaf_b', race.cx + x, race.cz + z, x, 0.8); }
 // ゲートボール場
 for (const [i, g] of [[-4, -5], [4, 0], [-4, 5]].entries()) put('goal_gate', -160 + g[0], 128 + g[1], i); put('bench', -168, 124, 1.57); put('bench', -168, 130, 1.57); spot('gateball', -157, 126, 0.4); spot('gateball', -162, 131, 2); spot('sit', -167.6, 124, 1.57);
 // ゴミ集積所
@@ -312,6 +348,8 @@ for (const g of ['gomi1', 'gomi2']) { const p = POI[g]; put('gomi_net', p.x, p.z
 { const c = { x: -78, z: -330, h: 1.57 }; for (let i = 0; i < 12; i++) put('barricade', -42 + (i % 2) * 0.2, -350 + i * 3.4, 1.57); inst.barricade = inst.barricade.filter((b) => Math.abs(b.z + 334) > 4.5); for (let i = 0; i < 8; i++) put('cone', -48, -346 + i * 3.2, 0); for (let i = 0; i < 7; i++) put('drum', -100 + (i % 4) * 1.1, -346 + Math.floor(i / 4) * 1.1, i); put('shed', -98, -318, 1.57); put('warehouse', -98, -334, 1.57); for (let i = 0; i < 10; i++) put('crate', -88 + (i % 5) * 1.2, -314 + Math.floor(i / 5) * 1.3, i); put('signboard', -40, -341, 1.57); parking.push({ x: -70, z: -338, heading: 1.2, types: ['bulldozer'], owner: 'construction' }, { x: -60, z: -318, heading: 1.57, types: ['keitora'], owner: 'construction' }); for (let i = 0; i < 5; i++) spot('worker', -86 + i * 7, -326 - (i % 3) * 6, i); void c; }
 // 隠れた場所
 { const b = HID.old_bus; put('bus', b.x, b.z, b.h, 1, null, 'wreck'); for (let i = 0; i < 9; i++) { const t = i * 0.7; put(i % 3 ? 'susuki' : 'bush', b.x + Math.sin(t) * (3.6 + i % 2), b.z + Math.cos(t) * (5.5 + i % 3), t); } const l = HID.lookout; put('bench', l.x + 2, l.z + 1, l.h); put('bench', l.x - 2, l.z + 1.5, l.h); put('jihanki', l.x + 5, l.z - 2, l.h); for (let i = 0; i < 6; i++) { const q = L2W(l, -5 + i * 2, 5.2); put('fence', q[0], q[1], l.h); } const c = HID.cave; for (const [i, q] of [[-2.2, -9], [2.2, -9.5], [0, -11]].entries()) { const w = L2W(c, q[0], q[1]); put(['goldbar', 'safe', 'jizo'][i], w[0], w[1], c.h + 0.1); } loot.push({ kind: 'secret', id: 'cave', x: c.x, z: c.z }, { kind: 'secret', id: 'waterfall', x: HID.waterfall.x + 6, z: HID.waterfall.z + 6 }, { kind: 'secret', id: 'old_bus', x: b.x + 4, z: b.z }, { kind: 'secret', id: 'lookout', x: l.x, z: l.z }); }
+
+{ const rS = rs('shed2'); for (const o of sheds) { put('shed', ...L2W(o, 1.4, -1), o.h); const q = (id, x, z, h = 0) => put(id, ...L2W(o, x, z), o.h + h); if (rS.chance(0.5)) q('haystack', -2.6, -1.4); else { q('drum', -1.8, -1.6); q('crate', -1.7, 0.2, 0.3); } if (rS.chance(0.5)) q('tire', -3.4, 1.2); if (rS.chance(0.6)) q('bucket', -0.9, 1.3); if (rS.chance(0.6)) q('susuki', 3.6, -2.6); if (rS.chance(0.5)) q('bush', -3.8, -2.7); if (rS.chance(0.6)) { const c = L2W(o, -1.6, 2); parking.push({ x: R1(c[0]), z: R1(c[1]), heading: R2(o.h + 1.57), types: ['keitora', 'tractor'] }); } const c = L2W(o, 0.5, 2.6); spot('farm', c[0], c[1], o.h + Math.PI, { crop: 'rice' }); } }
 
 // ---- 道路沿い: 電柱・ガードレール・ミラー・標識・側溝・自販機・地蔵
 const poles = [], rP = rs('road'), nrm = (r, i) => { const a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(r.pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
@@ -333,7 +371,7 @@ for (const [id, side, a, b] of [['farm1', 1, 0.12, 0.95], ['farm2', 1, 0.05, 0.9
   const r = roads.find((q) => q.id === id), n = r.pts.length; let cur = [];
   for (let i = Math.floor(n * a); i < n * b; i++) { const p = r.pts[i], t = nrm(r, i), o = r.width / 2 + 0.75, x = p[0] - t[1] * side * o, z = p[1] + t[0] * side * o; let ok = p.n.dr > 30; for (const q of roads) if (q !== r && nearestOnLine(q.pts, x, z).d < q.width / 2 + 0.9) ok = false; for (const d of drives) if (nearestOnLine([d.a, d.b], x, z).d < d.w / 2 + 0.5) ok = false; for (const l of poles) for (const w of l.pts) if (Math.hypot(w[0] - x, w[2] - z) < 0.6) ok = false; if (ok) cur.push([R2(x), R2(z)]); else { if (cur.length > 4) ditches.push(cur); cur = []; } } if (cur.length > 4) ditches.push(cur);
 }
-{ const rH = rs('flowers'); for (const f of fields) if (f.type === 'paddy' && rH.chance(0.45)) { const sd = rH.chance(0.5) ? 1 : -1, n = 3 + Math.floor(rH.range(0, 7)); let v = rH.range(-0.4, 0.2) * f.d; for (let i = 0; i < n; i++) { v += rH.range(0.35, 1.1); if (Math.abs(v) > f.d / 2) break; const p = L2W(f.o, sd * (f.w / 2 + 0.55 + rH.sym(0.18)), v); if (OC[cell(...p)] === 0) put('flower_a', p[0], p[1], rH.range(0, 6), rH.range(0.8, 1.15)); } }
+{ const rH = rs('flowers'); for (const f of fields) if (f.type === 'paddy' && rH.chance(0.16)) { const sd = rH.chance(0.5) ? 1 : -1, n = 3 + Math.floor(rH.range(0, 7)); let v = rH.range(-0.4, 0.2) * f.d; for (let i = 0; i < n; i++) { v += rH.range(0.35, 1.1); if (Math.abs(v) > f.d / 2) break; const p = L2W(f.o, sd * (f.w / 2 + 0.55 + rH.sym(0.18)), v); if (OC[cell(...p)] === 0) put('flower_a', p[0], p[1], rH.range(0, 6), rH.range(0.8, 1.15)); } }
   for (const p of plots) for (let i = 0; i < 6; i++) if (rH.chance(0.5)) { const q = L2W(p, rH.sym(p.w / 2 + p.side * 0.7), p.d / 2 + rH.range(1.5, p.front * 0.8)); if (OC[cell(...q)] === 0 || p.kind === 'home') put('flower_b', q[0], q[1], rH.range(0, 6), rH.range(0.8, 1.2)); } }
 for (const f of fields) { const c = [f.o.x, f.o.z]; if (f.type === 'paddy' && rF.chance(0.16)) put('kakashi', c[0] + rF.sym(4), c[1] + rF.sym(6), rF.range(0, 6)); if (f.type === 'greenhouse') { const [gw, , gd] = size('greenhouse'), n = Math.max(1, Math.floor(f.w / (gw + 1.6))); for (let i = 0; i < n; i++) { const p = L2W(f.o, (i - (n - 1) / 2) * (gw + 1.6), 0), sc = Math.min(1, (f.d - 1) / gd); if (sc > 0.8) put('greenhouse', p[0], p[1], f.o.h, 1, f.level); } } if (f.type === 'paddy' && rF.chance(0.12)) { const p = L2W(f.o, f.w / 2 + 0.2, 0); if (OC[cell(...p)] === 0) put('haystack', p[0], p[1], 0); } if (rF.chance(0.35)) spot('farm', f.o.x + rF.sym(3), f.o.z + f.d / 2 + 0.8, Math.PI, { crop: f.crop }); }
 for (const [x, z, h] of [[31, 40, 1.57], [-88, 21.5, 0], [84, 6.5, 0]]) if (okPole(x, z)) put('mujin', x, z, h);
@@ -371,12 +409,12 @@ const bridges = []; for (const r of roads) { let s = -1; r.pts.forEach((p, i) =>
 { let s = -1; rail.forEach((p, i) => { const b = riverD(p[0], p[1]) < RW / 2 + 5; if (b && s < 0) s = i; if (!b && s >= 0) { bridges.push({ rail: true, width: 3, pts: rail.slice(s - 1, i + 1).map((q) => [R2(q[0]), railY - 0.25, R2(q[1])]) }); s = -1; } }); }
 const world = {
   version: 1, instances: out,
-  fields: fields.map((f) => ({ type: f.type, crop: f.crop, poly: f.poly, level: R2(f.level), angle: R3(f.o.h) })), loot, parking, npcSpots,
+  fields: fields.map((f) => ({ type: f.type, grow: R2(f.type === 'paddy' ? 0.35 + 0.65 * Math.min(1, Math.max(0, 0.62 + nz2(f.o.x / 55, f.o.z / 55) * 0.6 + ((Math.abs(f.o.x * 7.3 + f.o.z * 3.1) % 1) - 0.5) * 0.35)) : 1), crop: f.crop, poly: f.poly, level: R2(f.level), angle: R3(f.o.h) })), loot, parking, npcSpots,
   heightmap: { file: 'data/heightmap.bin', size: N, cell: 2, min: R3(mn), max: R3(mx) }, surface: { file: 'data/surface.bin', size: 1024, classes: SURF },
   roads: roads.map((r) => ({ id: r.id, name: r.name, width: r.width, surface: r.surface, lanes: r.lanes, pts: r.pts.filter((p) => !p.out).map((p) => [R2(p[0]), R2(p.n.y), R2(p[1])]) })),
   river: { width: RW, level: RL, pts: river.filter((_, i) => i % 2 === 0 || i === river.length - 1).map((p) => [R1(p[0]), R1(p[1])]) }, portals, railway: { y: railY, pts: rail.map((p) => [R2(p[0]), R2(p[1])]) },
-  sizes: SIZE, racetrack: { ...race, y: R2(RACE_Y), finish: { x: race.cx + race.r, z: 160 }, note: 'src/world/geom.js trackPoint(track,s,lane)' }, bridges, poles, drops, ditches, crossings: cr, stairs, drives: drives.map((d) => ({ a: d.a.map(R1), b: d.b.map(R1), w: d.w, s: d.s })),
-  plots: plots.map((p) => ({ id: p.id, model: p.model, x: R2(p.x), z: R2(p.z), y: R2(p.y), heading: R3(p.h), w: R1(p.w), d: R1(p.d), side: R1(p.side), front: R1(p.front), back: R1(p.back), kind: p.kind })), hidden: Object.fromEntries(Object.entries(HID).map(([k, v]) => [k, { x: v.x, z: v.z, heading: v.h, y: R2(v.y ?? gy(v.x, v.z)) }])),
+  sizes: SIZE, racetrack: { ...race, y: R2(RACE_Y), finish: { x: race.cx + race.r, z: 160 }, note: 'src/world/geom.js trackPoint(track,s,lane)' }, bridges, poles, drops, ditches, walls, paths: PATHS.map((p) => ({ id: p.id, w: p.w, pts: p.pl.filter((_, i) => i % 3 === 0 || i === p.pl.length - 1).map((q) => [R1(q[0]), R1(q[1])]) })), sheds: sheds.map((o) => [R1(o.x), R1(o.z)]), crossings: cr, stairs, drives: drives.map((d) => ({ a: d.a.map(R1), b: d.b.map(R1), w: d.w, s: d.s })),
+  plots: plots.map((p) => ({ id: p.id, model: p.model, x: R2(p.x), z: R2(p.z), y: R2(p.y), heading: R3(p.h), w: R1(p.w), d: R1(p.d), side: R1(p.side), front: R1(p.front), back: R1(p.back), kind: p.kind, gate: p.gx != null ? L2W(p, p.gx, p.d / 2 + p.front + 1.3).map(R1) : undefined })), hidden: Object.fromEntries(Object.entries(HID).map(([k, v]) => [k, { x: v.x, z: v.z, heading: v.h, y: R2(v.y ?? gy(v.x, v.z)) }])),
 };
 const oi = process.argv.indexOf('--out'), D = oi > 0 ? process.argv[oi + 1] : path.join(ROOT, 'data');
 fs.writeFileSync(path.join(D, 'world.json'), JSON.stringify(world)); fs.writeFileSync(path.join(D, 'heightmap.bin'), Buffer.from(u16.buffer)); fs.writeFileSync(path.join(D, 'surface.bin'), Buffer.from(SF));

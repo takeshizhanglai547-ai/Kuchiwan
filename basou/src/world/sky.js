@@ -5,7 +5,7 @@ import { cloudNoise, noise2D } from './noise3d.js';
 import { smooth, clamp, lerp } from './geom.js';
 const D2R = Math.PI / 180, LAT = 36.4 * D2R, DEC = 9 * D2R, E0 = 14, LW = 48, LH = 40;
 const WX = { // 雲量, 雲の濃さ, 濁り, 霞(1/m), 直射の残り, 雨, 灰色化
-  clear: { cov: 0.43, den: 1, turb: 1.0, haze: 1 / 3600, sun: 1, rain: 0, grey: 0.0, fogK: 0.008 },
+  clear: { cov: 0.43, den: 1, turb: 1.0, haze: 1 / 2700, sun: 1, rain: 0, grey: 0.0, fogK: 0.008 },
   cloudy: { cov: 0.74, den: 1.25, turb: 1.8, haze: 1 / 2600, sun: 0.42, rain: 0, grey: 0.5, fogK: 0.008 },
   rain: { cov: 0.98, den: 1.8, turb: 3, haze: 1 / 520, sun: 0.05, rain: 1, grey: 0.93, fogK: 0.006 },
   fog: { cov: 0.7, den: 1, turb: 4, haze: 1 / 85, sun: 0.22, rain: 0, grey: 0.75, fogK: 0.022 },
@@ -19,7 +19,7 @@ void main(){
   vec2 a = normalize( d.xz + 1e-5 ), s = normalize( uSun.xz + 1e-5 ); float az = acos( clamp( dot( a, s ), -1., 1. ) ) / PI_, el = asin( min( y, 1. ) ) / ( PI_ * .5 );
   vec3 c = texture2D( tLut, vec2( ( az * ${LW - 1}. + .5 ) / ${LW}., ( sqrt( el ) * ${LH - 1}. + .5 ) / ${LH}. ) ).rgb;
   float g = dot( c, vec3( .3, .55, .15 ) ); c = mix( c, vec3( .96, 1., 1.05 ) * g, .20 ); c = mix( c, vec3( .93, .98, 1.06 ) * mix( g, uGreyL, .7 ), uGrey );
-  if ( uEnv < .5 ) {
+  if ( uEnv < .5 ) { c *= mix( 1., 1.22, smoothstep( -.02, .3, uSun.y ) * ( 1. - uGrey ) );
     float cs = dot( d, uSun ); c += uSunCol * uDisc * ( smoothstep( .99994, .999965, cs ) * 220. + .10 * pow( max( cs, 0. ), 900. ) );
     if ( uNight > .01 ) {
       float cm = dot( d, uMoon ); vec3 mu = normalize( cross( vec3( 0., 1., 0. ), uMoon ) ), mv = cross( uMoon, mu ); vec2 q = vec2( dot( d, mu ), dot( d, mv ) ) / .0125; float r = length( q );
@@ -105,9 +105,9 @@ export default (game) => {
       const air = [0.62, 0.80, 1.0].map((v) => lerp(v, 1, Math.max(g, cur.haze > 1 / 400 ? 1 : 0))); ATMO.set([S.sunDir.x, S.sunDir.y, S.sunDir.z, S.daylight], 0); ATMO.set([H1[0] * air[0], H1[1] * air[1], H1[2] * air[2], cur.fogK], 4); ATMO.set([H2[0], H2[1], H2[2], 0.75 * (1 - g)], 8);
       const b = cur.haze, bl = Math.max(g, cur.haze > 1 / 400 ? 1 : 0); ATMO.set([b * lerp(0.62, 1, bl), b * lerp(0.86, 1, bl), b * lerp(1.35, 1, bl), -2], 12); ATMO[16] = S.wetness; ATMO[18] = S.night; ATMO[19] = game.time.t;
       U.uSunCol.value.set(T[0], T[1], T[2]).multiplyScalar(E0); U.uDisc.value = cur.sun ** 2; U.uNight.value = S.night * (1 - g); U.uGrey.value = g; U.uGreyL.value = lum(H1) * 0.85 + 0.01 * m; U.uTime.value = game.time.t;
-      const sk = 0.42 * lum(Z) + 0.15 * lum(H1), gd = (E0 * Math.max(0, sd) * dim * lum(T)) / 3.14 + sk; U.uGround.value.set(0.11, 0.12, 0.062).multiplyScalar(gd * 1.15);
+      const sk = 0.42 * lum(Z) + 0.15 * lum(H1), gd = (E0 * Math.max(0, sd) * dim * lum(T)) / 3.14 + sk; U.uGround.value.set(0.112, 0.108, 0.086).multiplyScalar(gd * 1.15);
       cu.uL.value.copy(S.lightDir); const cT = sunTransmittance(Math.max(sd + 0.045, -0.02), 0.6, [0, 0, 0]), k = E0 * smooth(-0.075, 0.03, sd) * lerp(1, 0.35, g); cu.uLC.value.set(cT[0] * k + 0.02 * S.night, cT[1] * k + 0.027 * S.night, cT[2] * k + 0.04 * S.night); cu.uAmbT.value.set(Z[0] * 1.5 + H1[0] * 0.5, Z[1] * 1.4 + H1[1] * 0.5, Z[2] * 1.2 + H1[2] * 0.5); cu.uAmbB.value.set(H1[0] * 0.55, H1[1] * 0.55, H1[2] * 0.6).multiplyScalar(lerp(0.8, 0.45, cur.rain)); cu.uHz.value.set(H1[0], H1[1], H1[2]); cu.uCov.value = cur.cov; cu.uDen.value = cur.den; cu.uT.value = game.time.t + S.day * 500;
-      const e = el / D2R; S.exposure = e > 0 ? lerp(0.90, 0.46, smooth(0, 26, e)) : lerp(3.6, 0.85, smooth(-9, 0, e)); S.exposure *= lerp(1, 1.75, g) * lerp(1, 1.12, cur.rain);
+      const e = el / D2R; S.exposure = e > 0 ? lerp(0.92, 0.62, smooth(0, 26, e)) : lerp(3.6, 0.85, smooth(-9, 0, e)); S.exposure *= lerp(1, 1.5, g) * lerp(1, 1.12, cur.rain);
     },
     _cloudTile(n) {
       const R = game.renderer, N = 8, s = SZ / N, keep = R.getRenderTarget(), sc = R.getScissorTest(), ac = R.autoClear; R.autoClear = false; const rt = rts[2]; 
@@ -121,7 +121,7 @@ export default (game) => {
       if (jump) { row.j = 0; S._rows(LH); S._cloudAll(); S._env(); jump = false; envT = 0; envKey = S.hour; S.jumped = true; }
       else { S._rows(2); S._cloudTile(game.settings.quality === 'low' ? 1 : 1); blend = Math.min(1, blend + 1 / 60); envT += real; if (envT > 5 && (Math.abs(S.hour - envKey) > 0.08 || wt < 1)) { S._env(); envT = 0; envKey = S.hour; } }
       S.U.uMix.value = blend; dome.position.copy(game.camera.position);
-      game.scene.environmentIntensity = 1 + 0.4 * S.daylight;
+      game.scene.environmentIntensity = 1 + 0.62 * S.daylight + 2.6 * smooth(-10, -4, S.sunEl / D2R) * smooth(6, -2, S.sunEl / D2R);
     },
     menuUpdate() {},
   };

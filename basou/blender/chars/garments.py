@@ -44,13 +44,13 @@ def top(S, H, hem=None, neck='crew', sleeve=1.95, ease=.014, sl_ease=.014, belly
         lp = [l for l in geo.loops(f) if abs(V[l, 1].mean() - cuty) < .02][0]; lp = np.array(lp); c = V0[lp].mean(0); P = V0[lp]; add, fa, att = [], [], []; prev = lp; o = len(V0)
         for r in range(1, rows + 1):
             t = r / rows; yy = cuty + (skirt - cuty) * t; q = P - c; rad = np.linalg.norm(q[:, [0, 2]], axis=1, keepdims=True); d = q / rad; d[:, 1] = 0; e = rad + (flare(t, d) if callable(flare) else flare * t)[:, None] if callable(flare) else rad + flare * t; p = c + d * e; p[:, 1] = yy; add.append(p); idx = o + (r - 1) * len(lp) + np.arange(len(lp)); a, b_ = prev, np.roll(prev, -1); fa.append(np.stack([b_, a, idx, np.roll(idx, -1)], 1)); prev = idx
-        V0 = np.concatenate([V0] + add); f = np.concatenate([f] + fa); m = len(V0) - n; d, i = S.B.query(V0[n:], k=16); wt = np.exp(-(d - d[:, :1]) / .05); wt /= wt.sum(1, keepdims=True); Wn = (S.W[i] * wt[..., None]).sum(1)
-        for sd in 'lr': cw = Wn[:, [BI['calf_' + sd], BI['foot_' + sd], BI['ball_' + sd]]].sum(1); Wn[:, BI['calf_' + sd]] = cw * .3; Wn[:, BI['thigh_' + sd]] += cw * .7; Wn[:, [BI['foot_' + sd], BI['ball_' + sd]]] = 0
+        V0 = np.concatenate([V0] + add); f = np.concatenate([f] + fa); m = len(V0) - n; d, i = S.B.query(V0[n:], k=16); wt = np.exp(-(d - d[:, :1]) / .02); wt /= wt.sum(1, keepdims=True); Wn = (S.W[i] * wt[..., None]).sum(1)
+        for sd in 'lr': cw = Wn[:, [BI['calf_' + sd], BI['foot_' + sd], BI['ball_' + sd]]].sum(1); Wn[:, BI['calf_' + sd]] = cw * .45; Wn[:, BI['thigh_' + sd]] += cw * .55; Wn[:, [BI['foot_' + sd], BI['ball_' + sd]]] = 0
         W = np.concatenate([W, Wn]); G['b'] = np.concatenate([G['b'], np.c_[V0[n:, 0], V0[n:, 1], V0[n:, 2]] / H.k / 1.0]); G['sa'] = np.concatenate([G['sa'], np.full(m, -1.)]); G['ang'] = np.concatenate([G['ang'], np.zeros(m)]); isarm = np.concatenate([isarm, np.zeros(m)])
         # 巻き方向の確認
         fn = np.cross(V0[fa[0][:, 1]] - V0[fa[0][:, 0]], V0[fa[0][:, 2]] - V0[fa[0][:, 0]]); out = V0[fa[0]].mean(1) - c
         if (fn * out).sum() < 0: f[-rows * len(lp):] = f[-rows * len(lp):, ::-1]
-        Wm = np.clip(ss(cuty + .05 * h, cuty - .05, V0[:, 1]), 0, 1) * (1 - isarm); W = geo.smooth(W, f, 7, .5, mask=Wm, keep_boundary=False); W /= W.sum(1, keepdims=True)
+        Wm = np.clip(ss(cuty + .05 * h, cuty - .05, V0[:, 1]), 0, 1) * (1 - isarm); W = geo.smooth(W, f, 3, .5, mask=Wm, keep_boundary=False); W /= W.sum(1, keepdims=True)
     n = len(V0); G.update(f=f, W=W, y=V0[:, 1]); M, hf = geo.subdiv(n, f); hv = M @ V0; hsa = M @ G['sa']; harm = M @ isarm; pin = np.zeros(len(hv)); bl = [np.array(l) for l in geo.loops(hf)]
     for l in bl:
         ymean = hv[l, 1].mean()
@@ -62,9 +62,11 @@ def top(S, H, hem=None, neck='crew', sleeve=1.95, ease=.014, sl_ease=.014, belly
             k = np.exp(-((hsa - s0) / w) ** 2) * (hsa > 0); _, i = S.B.query(hv); tight = S.V[i] + S.N[i] * sq; hv = hv * (1 - k[:, None]) + tight * k[:, None]; pin = np.maximum(pin, np.where(k > .6, 1, pin))
     bv, bt = S.body(); x = geo.cloth(hv, hf, bv, bt, thick=th, pin=pin, grow=gr, steps=steps, g=g, rest=None, bend=bend) if steps else hv
     x = geo.smooth(x, hf, 2, .4)
+    if gather is not None and sleeve > 1.8: x = cuff(S, x, M @ V0, hsa, sleeve)
+    W = G['W'] = rebind(S, x[:n], G['sa'], W, isarm if skirt is not None else None, cuty)
     if collide: S.col.append((x, tri(hf)))
     def key(V, ff, at):
-        k = np.zeros(ff.shape, int); a = (at['sa'][ff] > -.5).mean(1) > .5; c = V[ff].mean(1); nz = np.cross(V[ff[:, 2]] - V[ff[:, 0]], V[ff[:, 3]] - V[ff[:, 1]]); fr = c[:, 2] > side_z(S, c); k[:] = np.where(fr, 0, 1)[:, None]; an = at['ang'][ff]
+        k = np.zeros(ff.shape, int); a = tidy(((at['sa'][ff] > -.5).mean(1) > .5).astype(int), ff) > 0; c = V[ff].mean(1); nz = np.cross(V[ff[:, 2]] - V[ff[:, 0]], V[ff[:, 3]] - V[ff[:, 1]]); fr = c[:, 2] > side_z(S, c); k[:] = tidy(np.where(a, np.where(c[:, 0] > 0, 2, 4), np.where(fr, 0, 1)), ff)[:, None]; an = at['ang'][ff]
         ks = np.where(c[:, 0] > 0, 2, 4)[:, None] + np.zeros((1, 4), int); wrap = (np.ptp(an, 1) > np.pi); up = (an > 0).astype(int); ks = ks + 0; k[a] = ks[a]; m = a & wrap; k[m] += (an[m].mean(1) > 0).astype(int)[:, None] * 0 + 0
         ed = np.zeros(len(V), bool); ed[np.unique(geo.boundary(ff))] = True; sa_ = at['sa']; notarm = np.zeros(len(V), bool); notarm[ff[~a].ravel()] = True
         for sg in (1, -1):
@@ -72,6 +74,37 @@ def top(S, H, hem=None, neck='crew', sleeve=1.95, ease=.014, sl_ease=.014, belly
             if sel.sum() > 20: far = sa_ > sa_[np.unique(ff[sel])].max() - .12; k[tubecut(V, ff, at['ang'], sel, (notarm, ed & far))] += 1
         return k
     p = Part(name, V0, f, W, paint, lod, key=key, hi=x, attr=dict(b=G['b'], sa=G['sa'], ang=G['ang'], y=V0[:, 1:2][:, 0]), density=density); p.G = G; fin(p, S); return p
+
+def tidy(k, ff, amin=.04):
+    """面ごとの切り分けの飛び地をなくす（1点だけで繋がった面はUVが裂けて筋になる）"""
+    import scipy.sparse as sp; from scipy.sparse.csgraph import connected_components as cc
+    n = len(ff); a = ff; b = np.roll(ff, -1, 1); lo, hi = np.minimum(a, b).ravel(), np.maximum(a, b).ravel(); fi = np.repeat(np.arange(n), 4); m = lo != hi; key = lo[m] * (ff.max() + 1) + hi[m]; fi = fi[m]; o = np.argsort(key); key, fi = key[o], fi[o]; e = np.where(key[1:] == key[:-1])[0]; p, q = fi[e], fi[e + 1]; k = np.asarray(k).astype(int).copy()
+    for _ in range(12):
+        s = k[p] == k[q]; c, l = cc(sp.coo_matrix((np.ones(s.sum()), (p[s], q[s])), (n, n)), directed=False); z = np.bincount(l); big = np.array([z[np.unique(l[k == g])].max() if (k == g).any() else 0 for g in range(k.max() + 1)] if len(k) else []); bad = z[l] < amin * big[k]
+        if not bad.any(): break
+        for u, v in ((p, q), (q, p)): w = bad[u] & ~bad[v]; k[u[w]] = k[v[w]]
+    return k
+
+def cuff(S, x, hv, hsa, send, r0=.009, L0=.03, L1=.085):
+    """袖口を手首に沿った筒に整える（布シムで外へめくれるのを防ぐ）"""
+    J = S.H.J; x = x.copy()
+    for sd, sg in (('l', 1), ('r', -1)):
+        a, e, w = J['upperarm_' + sd], J['lowerarm_' + sd], J['hand_' + sd]; l2 = w - e; L = np.linalg.norm(l2); ax = l2 / L; end = (send - 1) * L; u = np.cross(ax, [0, 0, 1.]); u /= np.linalg.norm(u); v = np.cross(ax, u)
+        m = np.where((hsa > 1.2) & (hv[:, 0] * sg > 0))[0]; t = (hv[m] - e) @ ax; q = hv[m] - e - np.outer(t, ax); th = np.arctan2(q @ v, q @ u); t = np.minimum(t, end)
+        b = S.V - e; bt = b @ ax; k = (S.V[:, 0] * sg > 0) & (np.abs(bt - (L - .014)) < .012) & (np.linalg.norm(b - np.outer(bt, ax), axis=1) < .055); bq = b[k] - np.outer(bt[k], ax); br = np.linalg.norm(bq, axis=1); bth = np.arctan2(bq @ v, bq @ u); wg = np.exp(-((np.angle(np.exp(1j * (th[:, None] - bth[None])))) / .5) ** 2); R = (wg * br).sum(1) / (wg.sum(1) + 1e-9) + r0
+        n = np.cos(th)[:, None] * u + np.sin(th)[:, None] * v; tg = e + np.outer(t, ax) + n * R[:, None]; f = ss(end - L1, end - L0, t)[:, None]; x[m] = x[m] * (1 - f) + tg * f
+    return x
+
+def rebind(S, x, sa, W, isarm=None, cuty=None):
+    """垂れた後の位置で骨の重みを取り直す（裾がずり落ちた分、元の頂点の重みでは腿が突き抜けるため）。袖口は手首の曲げに巻き込まない"""
+    arm = sa > -.5; o = W.copy()
+    for g, m in ((S.sa > -.5, arm), (S.sa <= -.5, ~arm)):
+        if isarm is not None and not (m & arm).any(): m = m & (x[:, 1] > cuty + .02)
+        if not m.any(): continue
+        d, i = cKDTree(S.V[g]).query(x[m], k=8); w = np.exp(-(d - d[:, :1]) / .015); w /= w.sum(1, keepdims=True); q = (S.W[g][i] * w[..., None]).sum(1); k = ss(-.45, .1, sa[m])[:, None] if (m & arm).any() else 0; o[m] = q if np.isscalar(k) else q * k + o[m] * (1 - k)
+    for sd in 'lr':
+        ix = [b for n, b in BI.items() if n == 'hand_' + sd or n.split('_')[0] in ('index', 'middle', 'ring', 'pinky', 'thumb') and n.endswith('_' + sd)]; o[:, BI['lowerarm_' + sd]] += o[:, ix].sum(1); o[:, ix] = 0
+    return o / o.sum(1, keepdims=True)
 
 def fin(p, S):
     J = S.H.J; p.meta = dict(cz=J['spine_03'][2], h=S.H.height, ax=J['upperarm_l'][0] + .005, ay=J['upperarm_l'][1] - .05, wy=S.waist, cy=S.crotch + .02); hv, hf = p.hiw, p.hfw; b = np.unique(geo.boundary(hf)); p.hat['bd'] = (cKDTree(hv[b]).query(hv)[0] if len(b) else np.ones(len(hv)))[p.mp]
@@ -126,9 +159,10 @@ def pants(S, H, waist=None, end=None, ease=.010, grow=1.04, gather=None, steps=1
         if hv[l, 1].mean() > S.crotch: pin[l] = 1
         elif gather is not None: _, i = S.B.query(hv[l]); hv[l] = S.V[i] + S.N[i] * gather; hv[l, 1] = end; pin[l] = 1
     bv, bt = S.body(); gr = M @ (grow(t) if callable(grow) else np.full(n, grow)); x = geo.cloth(hv, hf, bv, bt, thick=thick, pin=pin, grow=gr, steps=steps, g=g, bend=bend); x = geo.smooth(x, hf, 2, .4); S.col.append((x, tri(hf)))
+    d, i = S.B.query(x[:n], k=8); w = np.exp(-(d - d[:, :1]) / .015); w /= w.sum(1, keepdims=True); W = G['W'] = (S.W[i] * w[..., None]).sum(1); W /= W.sum(1, keepdims=True)
     leg = np.where(V[:, 0] > 0, 1, -1); cx = np.where(leg > 0, 1, -1) * np.interp(-V[:, 1], [-H.J['thigh_l'][1], -H.J['calf_l'][1], -H.J['foot_l'][1]], [H.J['thigh_l'][0], H.J['calf_l'][0], H.J['foot_l'][0]]); cz = np.interp(-V[:, 1], [-H.J['thigh_l'][1], -H.J['calf_l'][1], -H.J['foot_l'][1]], [H.J['thigh_l'][2], H.J['calf_l'][2], H.J['foot_l'][2]]); an = np.arctan2(V[:, 2] - cz, (V[:, 0] - cx) * leg)   # 0=外側, ±π=内股
     def key(V, ff, at):
-        c = V[ff].mean(1); return np.where(c[:, 0] > 0, 0, 2) + (np.sin(at['ang'][ff]).mean(1) > 0)
+        c = V[ff].mean(1); return tidy(np.where(c[:, 0] > 0, 0, 2) + (np.sin(at['ang'][ff]).mean(1) > 0), ff)
     p = Part(name, V0, f, W, paint, lod, key=key, hi=x, attr=dict(b=G['b'], t=t, ang=an, y=V0[:, 1]), density=density); p.G = G; fin(p, S); return p
 
 def shoes(S, H, up=None, off=.006, sole=.018, toe=.012, name='shoes', lod=(420, 100), paint=None, density=.45, shaft=0.0, steps=0):

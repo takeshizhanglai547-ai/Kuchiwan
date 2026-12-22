@@ -3,10 +3,10 @@ from common import *
 from PIL import Image, ImageDraw, ImageFilter
 import math
 SZ = 1024; R = np.random.default_rng(7)       # セル作画解像度(最終512)
-CELLS = ['broad_a', 'broad_b', 'sakura', 'kaki', 'sugi', 'matsu', 'take', 'hedge', 'grass', 'rice', 'susuki', 'cosmos', 'higan', 'cabbage', 'daikon', 'veg']
+CELLS = ['broad_a', 'broad_b', 'sakura', 'kaki', 'sugi', 'matsu', 'take', 'hedge', 'grass', 'rice', 'susuki', 'cosmos', 'higan', 'cabbage', 'daikon', 'wall']
 RECT = {n: ((i % 4) / 4, (i // 4) / 4, .25, .25) for i, n in enumerate(CELLS)}      # x,y(上から),w,h
 BARK = {'sugi': (0, .25), 'broad': (.25, .25), 'sakura': (.5, .125), 'take': (.625, .125), 'rock': (.75, .25)}
-def jit(c, k): return tuple(int(max(0, min(255, v * (1 + R.normal(0, k)) + R.normal(0, 2)))) for v in c)
+def jit(c, k): z = 1 + R.normal(0, k); w = R.normal(0, k * .32); return tuple(int(max(0, min(255, v * z * (1 + h)))) for v, h in zip(c, (w, 0, -w)))
 class Cv:
     def __init__(s): s.im = Image.new('RGBA', (SZ, SZ), (0, 0, 0, 0)); s.d = ImageDraw.Draw(s.im)
     def leaf(s, x, y, a, l, w, c, fold=.25, tip=1.6, vein=True):
@@ -31,38 +31,51 @@ def cluster(cv, cols, ll, lw, n, twig=(92, 74, 52), rad=.46, droop=0, dark=.55):
     R.shuffle(pts)
     for i, (r, q) in enumerate(pts):
         t = i / n; x, y = c + math.cos(q) * r * .86, c + math.sin(q) * r * .86; a = q + R.normal(0, .8); a += droop * math.sin(math.pi / 2 - a) * .5; k = dark + (1.12 - dark) * t ** .8; k *= 1 - .12 * (y - c) / c; col_ = jit(cols[R.integers(len(cols))], .08); cv.leaf(x - math.cos(a) * ll * .5, y - math.sin(a) * ll * .5, a, ll * R.uniform(.75, 1.15), lw * R.uniform(.8, 1.1), tuple(int(v * k) for v in col_))
+def spray(cv, cols, ll, lw, tw, per, twig=(88, 74, 56), rad=.47, dark=.5, droop=.25):
+    """枝先の茂み: 小枝tw本に葉をper枚ずつ。奥は暗く、房ごとに明度が違う"""
+    c = SZ / 2; S = []
+    for k in range(tw): q = k * 2.399 + R.normal(0, .3); r = SZ * rad * R.uniform(.25, 1) ** .6; S.append((k / tw, q, r))
+    for t, q, r in S:
+        o = R.uniform(-.25, .22); bx, by = c + math.cos(q) * r * o, c + math.sin(q) * r * o; P, e = curve(bx, by, q + R.normal(0, .5), r * (.98 - o), R.normal(droop * math.cos(q), .3), 8); k0 = dark + (1.06 - dark) * t ** .9; k0 *= R.uniform(.86, 1.12); cv.stem(P, 6, 2, tuple(int(v * k0) for v in twig))
+        for j in range(per): u = R.uniform(.15, 1.05); b = min(7.99, u * 8); i = int(b); x = P[i][0] + (P[i + 1][0] - P[i][0]) * (b - i); y = P[i][1] + (P[i + 1][1] - P[i][1]) * (b - i); s_ = 1 if j % 2 else -1; a = e + s_ * R.uniform(.3, 1.2) + R.normal(0, .25); L = ll * R.uniform(.7, 1.2); k = k0 * R.uniform(.82, 1.12) * (1 - .10 * (y - c) / c); g = jit(cols[R.integers(len(cols))], .07); cv.leaf(x + R.normal(0, ll * .35), y + R.normal(0, ll * .35), a, L, lw * R.uniform(.8, 1.15), tuple(int(v * k) for v in g), .18, vein=ll > 60)
 def make(name):
     cv = Cv(); c = SZ / 2; d = cv.d
-    if name == 'broad_a': cluster(cv, [(66, 92, 36), (78, 104, 42), (56, 82, 34), (92, 112, 46)], 105, 27, 300)
-    if name == 'broad_b': cluster(cv, [(96, 122, 48), (110, 134, 54), (84, 112, 44), (124, 138, 60)], 120, 34, 230)
-    if name == 'sakura': cluster(cv, [(86, 112, 44), (98, 120, 48), (76, 102, 42), (92, 116, 46), (84, 108, 44), (104, 124, 50), (72, 98, 40), (134, 112, 46)], 112, 30, 235, (84, 60, 50), droop=.5)
-    if name == 'kaki': cluster(cv, [(84, 110, 40), (100, 122, 46), (74, 98, 38), (92, 114, 42), (80, 104, 40), (138, 122, 48)], 140, 46, 165)
-    if name == 'hedge': cluster(cv, [(60, 88, 36), (72, 100, 40), (50, 78, 34), (96, 118, 50)], 72, 20, 620, rad=.52)
-    if name == 'sugi':     # 垂れた杉の枝: 主軸上→下、鎌状の針葉房
-        for layer in range(3):
-            for k in range(15 if layer else 11):
-                x0 = SZ * R.uniform(.12, .88); y0 = SZ * R.uniform(.02, .42); P, _ = curve(x0, y0, math.pi / 2 + (x0 / SZ - .5) * -1.0, SZ * R.uniform(.36, .54), R.normal(0, .35), 14); kk = (.5, .78, 1.05)[layer]; cv.stem(P, 9, 4, tuple(int(v * kk) for v in (74, 78, 38)))
+    if name == 'broad_a': spray(cv, [(80, 98, 56), (90, 108, 62), (70, 88, 52), (104, 114, 70), (86, 96, 58)], 50, 14, 46, 26)
+    if name == 'broad_b': spray(cv, [(104, 122, 68), (114, 130, 72), (94, 114, 64), (126, 134, 80), (112, 116, 70)], 54, 15, 42, 24)
+    if name == 'sakura': spray(cv, [(94, 108, 60), (104, 116, 64), (86, 102, 58), (112, 122, 68), (100, 114, 62), (128, 112, 64)], 60, 17, 38, 21, (84, 64, 56), droop=.5)
+    if name == 'kaki': spray(cv, [(94, 110, 58), (106, 118, 62), (84, 102, 54), (98, 112, 60), (130, 114, 60)], 84, 27, 30, 13)
+    if name == 'hedge': spray(cv, [(76, 98, 54), (86, 108, 60), (68, 88, 50), (100, 118, 68), (90, 98, 60)], 36, 11, 56, 30, rad=.52)
+    if name == 'wall':     # 生垣の面: すき間なく葉で埋めたタイル
+        d.rectangle([0, 0, SZ, SZ], fill=(44, 54, 34, 255)); cs = [(76, 98, 54), (86, 108, 60), (68, 88, 50), (100, 118, 68), (90, 98, 60), (104, 104, 66)]
+        for i in range(5200):
+            t = i / 5200; x, y = R.uniform(0, SZ), R.uniform(0, SZ); cl = .5 + .5 * math.sin(x / SZ * 12.566 + 1.3 * math.sin(y / SZ * 12.566)) * math.sin(y / SZ * 18.85 + 1); k = (.62 + .52 * t ** .8) * (.84 + .24 * cl); g = tuple(int(v * k) for v in jit(cs[R.integers(6)], .08)); a = R.uniform(0, 6.283); L = 34 * R.uniform(.75, 1.2)
+            for ox in (0, SZ if x < 60 else -SZ if x > SZ - 60 else 0): cv.leaf(x + ox, y, a, L, 10.5, g, .22, vein=False)
+    if name == 'sugi':     # 杉の枝: 主軸(上辺)から房が垂れ、先は反って丸い
+        cs = [(66, 88, 56), (74, 97, 60), (58, 80, 52), (86, 102, 62), (100, 94, 60)]
+        for layer in range(4):
+            kk = (.55, .74, .92, 1.1)[layer]
+            for k in range((20, 19, 17, 13)[layer]):
+                x0 = SZ * R.uniform(.05, .95); w = 1 - abs(x0 / SZ - .5) * 1.1; y0 = SZ * R.uniform(.02, .16 + .22 * (layer > 1)); P, _ = curve(x0, y0, math.pi / 2 + (x0 / SZ - .5) * -.7, SZ * R.uniform(.34, .72) * (.45 + .55 * w), R.normal(0, .5), 16); k1 = kk * R.uniform(.88, 1.12); cv.stem(P, 12, 5, tuple(int(v * k1) for v in (62, 66, 40)))
                 for i, (x, y) in enumerate(P):
-                    for s in (1, -1, .4, -.4):
-                        a = math.pi / 2 + s * R.uniform(.35, .95); L = R.uniform(38, 74) * (1.15 - i / 20); g = jit(((54, 76, 36), (64, 84, 38), (76, 92, 42), (88, 88, 42))[R.integers(4)], .09); q, _ = curve(x, y, a, L, -s * .7, 4); cv.stem(q, 8, 3, tuple(int(v * kk) for v in g))
-        P, _ = curve(SZ * .04, SZ * .06, .08, SZ * .92, -.05, 10); cv.stem(P, 12, 8, (76, 56, 40))
+                    for s in (1, -1, .5, -.5, 0):
+                        a = math.pi / 2 + s * R.uniform(.5, 1.15); L = R.uniform(40, 84) * (1.2 - i / 22); g = jit(cs[R.integers(5)] if R.random() < .85 else cs[3], .08); q, _ = curve(x, y, a, L, -s * 1.1, 4); cv.stem(q, 9, 4, tuple(int(v * k1 * (.9 + .02 * i)) for v in g))
     if name == 'matsu':
         for layer in range(3):
             for k in range(16):
                 q = R.uniform(0, 6.28); r = SZ * .34 * R.uniform(0, 1) ** .5; x, y = c + math.cos(q) * r, c + math.sin(q) * r * .8; kk = (.5, .78, 1.08)[layer]; d.line([(c, c + 60), (x, y)], fill=(78, 58, 42, 255), width=7) if layer == 0 else None
-                for i in range(64): a = R.uniform(0, 6.283); L = R.uniform(80, 128); g = jit(((56, 82, 44), (68, 94, 46), (84, 104, 50))[R.integers(3)], .08); e = (x + math.cos(a) * L, y + math.sin(a) * L * .9 - 14); d.line([(x, y), e], fill=(*(int(v * kk) for v in g), 255), width=5)
+                for i in range(64): a = R.uniform(0, 6.283); L = R.uniform(80, 128); g = jit(((58, 74, 48), (68, 84, 52), (84, 94, 58))[R.integers(3)], .08); e = (x + math.cos(a) * L, y + math.sin(a) * L * .9 - 14); d.line([(x, y), e], fill=(*(int(v * kk) for v in g), 255), width=5)
     if name == 'take':
         for layer in range(3):
             for k in range(9):
                 P, _ = curve(SZ * R.uniform(.1, .5), SZ * R.uniform(.05, .5), R.uniform(-.2, .8), SZ * R.uniform(.35, .6), R.uniform(.2, .9), 9); kk = (.55, .82, 1.1)[layer]; cv.stem(P, 6, 3, (110, 116, 58))
                 for x, y in P[1:]:
-                    for s in range(3): a = R.uniform(.2, 2.6); cv.leaf(x, y, a, R.uniform(95, 165), R.uniform(9, 14), tuple(int(v * kk) for v in jit(((104, 128, 52), (122, 142, 58), (90, 114, 48), (152, 146, 74))[R.integers(4)], .07)), .18)
+                    for s in range(3): a = R.uniform(.2, 2.6); cv.leaf(x, y, a, R.uniform(95, 165), R.uniform(9, 14), tuple(int(v * kk) for v in jit(((104, 116, 64), (118, 128, 70), (90, 104, 58), (142, 134, 82))[R.integers(4)], .07)), .18)
     def blades(n, cols, w, h, lean, heads=None, spread=.34):
         for i in range(n):
             t = i / n; x = c + R.normal(0, SZ * .07); a = -math.pi / 2 + R.normal(0, lean); L = SZ * R.uniform(.55, 1) * h; P, e = curve(x, SZ * .995, a, L, R.normal(0, .5) + (a + math.pi / 2) * 1.2, 12); g = jit(cols[R.integers(len(cols))], .08); k = .55 + .55 * t
             for j in range(12): u = j / 12; ww = w * (1 - u ** 2.2) + 1.5; kk = k * (.55 + .6 * u); d.line([P[j], P[j + 1]], fill=(*(int(min(255, v * kk)) for v in g), 255), width=max(2, int(ww)))
             if heads: heads(P, e, i, k)
-    if name == 'grass': blades(70, [(96, 122, 50), (112, 134, 54), (134, 142, 66), (164, 152, 86)], 15, .92, .34)
+    if name == 'grass': blades(70, [(96, 112, 58), (110, 122, 62), (130, 132, 74), (160, 148, 94)], 15, .92, .34)
     if name == 'rice':
         def h(P, e, i, k):
             if i % 3 == 0:
@@ -90,15 +103,16 @@ def make(name):
             P, e = curve(c + R.normal(0, 100), SZ * .99, -math.pi / 2 + R.normal(0, .2), SZ * R.uniform(.5, .74), R.normal(0, .2), 8); cv.stem(P, 11, 9, jit((104, 134, 66), .06)); x, y = P[-1]
             for k in range(26): a = -math.pi / 2 + (k / 25 - .5) * 4.4 + R.normal(0, .1); sg = 1 if math.cos(a) > 0 else -1; Q, _ = curve(x, y, a, R.uniform(64, 128), -sg * 2.2 if k % 2 else sg * -.9, 7); cv.stem(Q, 11 if k % 2 else 4, 3, jit((204, 36, 30) if k % 2 else (232, 84, 66), .06))
     if name == 'cabbage':
-        P = [(c + math.cos(q) * SZ * (.44 + .025 * math.sin(q * 9) + .015 * math.sin(q * 17)), c + math.sin(q) * SZ * (.46 + .02 * math.sin(q * 11))) for q in np.linspace(0, 6.283, 90)]; d.polygon(P, fill=(122, 156, 96, 255)); d.line(P, fill=(160, 184, 128, 255), width=12); d.line([(c, SZ * .97), (c, SZ * .12)], fill=(198, 212, 170, 255), width=26)
+        P = [(c + math.cos(q) * SZ * (.44 + .025 * math.sin(q * 9) + .015 * math.sin(q * 17)), c + math.sin(q) * SZ * (.46 + .02 * math.sin(q * 11))) for q in np.linspace(0, 6.283, 90)]; d.polygon(P, fill=(104, 130, 88, 255)); d.line(P, fill=(136, 156, 114, 255), width=12); d.line([(c, SZ * .97), (c, SZ * .12)], fill=(170, 184, 148, 255), width=26)
         for k in range(7):
-            for s in (1, -1): Q, _ = curve(c, SZ * (.9 - k * .11), -math.pi / 2 + s * .75, SZ * (.36 - .02 * k), s * .5, 8); cv.stem(Q, 13, 4, (182, 202, 152)); [cv.stem(curve(*Q[j], -math.pi / 2 + s * (1.4 if j % 2 else .1), SZ * .11, 0, 4)[0], 5, 2, (164, 188, 134)) for j in range(2, 8)]
-    if name in ('daikon', 'veg'):
+            for s in (1, -1): Q, _ = curve(c, SZ * (.9 - k * .11), -math.pi / 2 + s * .75, SZ * (.36 - .02 * k), s * .5, 8); cv.stem(Q, 13, 4, (152, 170, 130)); [cv.stem(curve(*Q[j], -math.pi / 2 + s * (1.4 if j % 2 else .1), SZ * .11, 0, 4)[0], 5, 2, (138, 158, 116)) for j in range(2, 8)]
+    if name == 'daikon':
         N = 13 if name == 'daikon' else 9
         for i in range(N):
             a = -math.pi / 2 + (i / (N - 1) - .5) * 2.0 + R.normal(0, .06); L = SZ * R.uniform(.7, .92); P, e = curve(c, SZ * .99, a, L, (a + math.pi / 2) * .9, 14); cv.stem(P, 16, 6, (150, 176, 96)); k0 = .7 + .4 * R.uniform()
             for j in range(4, 15):
-                for s in (1, -1): x, y = P[j]; w = 34 + 20 * (j / 14) if name == 'daikon' else 54; cv.leaf(x, y, a + (a + math.pi / 2) * .9 * j / 14 + s * (1.15 if j < 14 else .3), 78 + j * 4, w * .62, tuple(int(v * k0) for v in jit(((82, 118, 46), (94, 130, 52))[j % 2] if name == 'daikon' else ((70, 104, 44), (84, 118, 50))[j % 2], .06)), .22)
+                for s in (1, -1): x, y = P[j]; w = 34 + 20 * (j / 14) if name == 'daikon' else 54; cv.leaf(x, y, a + (a + math.pi / 2) * .9 * j / 14 + s * (1.15 if j < 14 else .3), 78 + j * 4, w * .62, tuple(int(v * k0) for v in jit(((70, 92, 50), (82, 104, 56))[j % 2] if name == 'daikon' else ((70, 104, 44), (84, 118, 50))[j % 2], .06)), .22)
+    if name == 'wall': cv.im.putalpha(255)
     im = cv.im.resize((512, 512), Image.LANCZOS); a = np.asarray(im).astype(float); al = a[..., 3:] / 255; rgb = a[..., :3]
     n = noise(512, 512, 40, 40, hash(name) % 999 if False else CELLS.index(name) + 40)[..., None]; rgb = rgb * (.88 + .24 * n)
     # 縁の色を外へ滲ませる
@@ -110,8 +124,9 @@ def make(name):
                 q = np.concatenate([np.repeat(z.take([0], ax), r + 1, ax), z, np.repeat(z.take([-1], ax), r, ax)], ax).cumsum(ax); n = z.shape[ax]; z = (q.take(range(2 * r + 1, 2 * r + 1 + n), ax) - q.take(range(n), ax)) / (2 * r + 1)
             return z
         W = f(w); A = f(acc);  fill = flag & (W > 1e-3); out = np.where(fill, A / np.maximum(W, 1e-3), out); flag = flag & ~fill
-    al = np.clip((al - .5) * 1.7 + .55, 0, 1); al[:3] = al[-3:] = 0; al[:, :3] = al[:, -3:] = 0
-    if name in ('grass', 'rice', 'susuki', 'cosmos', 'higan', 'daikon', 'veg'): al[-3:] = al[-4:-3]
+    al = np.clip((al - .5) * 1.7 + .55, 0, 1); 
+    if name != 'wall': al[:3] = al[-3:] = 0; al[:, :3] = al[:, -3:] = 0
+    if name in ('grass', 'rice', 'susuki', 'cosmos', 'higan', 'daikon'): al[-3:] = al[-4:-3]
     return np.concatenate([np.clip(out, 0, 255), al * 255], -1).astype('u1')
 def bark():
     H, W = 512, 1024; im = np.zeros((H, W, 3))

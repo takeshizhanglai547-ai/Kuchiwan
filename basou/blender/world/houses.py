@@ -182,9 +182,97 @@ def villa(m):
         m.bx(-1.9, -.1, F, F + 1.2, zb + .0, zb + .35, 'granite', c=(1.35, 1.33, 1.3)); m.bx(-2.05, .05, F + 1.2, F + 1.3, zb, zb + .45, 'granite', c=(1.4, 1.38, 1.35)); m.bx(-1.5, -.5, F, F + .8, zb + .34, zb + .36, 'rubber', c=(.5, .5, .5))
         for i in range(3): m.lathe([(.0, 0), (.25 - i * .0, .02), (.0, .3)], -5.1 + [-.5, .5, 0][i], 2.7, 2.3 + [.3, .3, -.5][i], 8, 'tile', mat=None, c=(1.2, 1.1, .8)); m.tube([(-5.1 + [-.5, .5, 0][i], 2.95, 2.3 + [.3, .3, -.5][i]), (-5.1, 3.3, 2.3)], .012, 4, 'galva', c=(1, .85, .5))
         for x, z in ((-9.3, 5.6), (9.2, 5.6)): m.lathe([(.18, 0), (.25, .45), (.27, .46), (.22, .46), (0, .4)], x, F, z, 10, 'tile', c=(1, 1, 1)); [m.sphere(x + a, F + b, z + d, .28, 7, 5, mat='M_plastic', c=(.16, .32, .12)) for a, b, d in ((0, .8, 0), (.12, 1.15, .05), (-.1, 1.4, -.05))]
-        # 階段(飾り)
-        for i in range(9): m.bx(7.8, 9.8, F + i * .18, F + (i + 1) * .18, 3.0 - i * .28, 3.0 - i * .28 + .3, 'wplank', skip='-y-z')
+        # 階段: 天井の開口まで続く。側桁と手すりつき
+        for i in range(15): m.bx(7.84, 9.8, F + i * .2 + .14, F + (i + 1) * .2, 3.0 - i * .28, 3.0 - i * .28 + .32, 'wplank', c=(.8, .68, .58))
+        for x in (7.8, 9.76): q = [(x, F, 3.4), (x, F + .28, 3.4), (x, 3.3, -1.0), (x, 2.95, -1.0)]; [m.poly([(px + d, y, z) for px, y, z in (q if d else q[::-1])], 'beam', u=(0, .6, -.8), c=(.8, .6, .5)) for d in (0, .05)]
+        m.tube([(7.82, F + .95, 3.3), (7.82, 3.28, .15)], .025, 6, 'galva', c=(1, .85, .5)); [m.tube([(7.82, F + .1 + i * .4, 3.2 - i * .56), (7.82, F + .97 + i * .4, 3.2 - i * .56)], .012, 5, 'galva', c=(1, .85, .5)) for i in range(5)]
+        m.plain([(7.7, 3.295, -1.45), (9.8, 3.295, -1.45), (9.8, 3.295, .9), (7.7, 3.295, .9)], 'M_plastic', (.05, .045, .04)); [m.bx(x0_, x1_, 3.2, 3.3, z0_, z1_, 'beam', c=(.8, .6, .5)) for x0_, x1_, z0_, z1_ in ((7.6, 7.7, -1.5, .98), (7.6, 9.8, .9, .98))]
+        # 巾木・額・カーテン・ホールの丸敷物
+        for x0_, x1_ in ((-9.8, -2.1), (.1, 2.85), (3.05, 7.7)): m.bx(x0_, x1_, F, F + .14, zb, zb + .025, 'beam', c=(.8, .6, .5), skip='-y-z')
+        for x, y, w, h, c in ((-8.0, 1.95, .9, 1.15, 'kakejiku'), (4.6, 1.9, 1.3, .95, 'painting')): m.box(x, y, zb + .03, w + .14, h + .14, .05, 'galva', c=(1, .82, .42), bev=.015); m.cellq((x - w / 2, y - h / 2, zb + .062), (x + w / 2, y - h / 2, zb + .062), (x + w / 2, y + h / 2, zb + .062), (x - w / 2, y + h / 2, zb + .062), c)
+        for x, w in ((X0 + 1.0, .5), (X0 + 5.2, .75), (X0 + 10.2, .45)):
+            for i in range(int(w / .11)): xx = x + i * .11; m.plain([(xx, F + .02, Z1 - .30), (xx, 3.2, Z1 - .30), (xx + .055, 3.2, Z1 - .36), (xx + .055, F + .02, Z1 - .36)], 'M_plastic', (.40, .07, .09)); m.plain([(xx + .055, F + .02, Z1 - .36), (xx + .055, 3.2, Z1 - .36), (xx + .11, 3.2, Z1 - .30), (xx + .11, F + .02, Z1 - .30)], 'M_plastic', (.30, .05, .07))
+        m.tube([(X0 + .7, 3.2, Z1 - .33), (2.9, 3.2, Z1 - .33)], .02, 6, 'galva', c=(1, .85, .5)); m.cellq((4.0, F + .008, 5.4), (7.0, F + .008, 5.4), (7.0, F + .008, 3.0), (4.0, F + .008, 3.0), 'rug')
     for x, z, w, d, h in ((-5.1, .1, 2.6, .85, .5), (-8.2, 2.3, .85, 1.9, .5), (-5.1, 2.3, 1.5, .8, .4), (1.0, zb + .3, 2.6, .45, .5), (-9.2, -.9, .7, .5, .9), (2.55, 5.4, .5, .5, .9), (-1, zb + .2, 2, .4, 1.3)): m.COLc(x, F + h / 2, z, w, h, d)
-    for i in range(3): m.COL(7.8, 9.8, F, F + (i + 1) * .54, zb, 3.3 - (i) * .84)
+    m.COLM([(7.8, F, 3.42), (9.8, F, 3.42), (9.8, 3.25, -1.05), (7.8, F, 3.42), (9.8, 3.25, -1.05), (7.8, 3.25, -1.05)]); m.COL(7.8, 9.8, F, F + 1.5, zb, .9)
     for n, x, y, z, r in (('vase', 2.55, F + .9, 5.4, 0), ('painting', -5.1, F + 1.35, zb + .06, 0), ('tv', 1.0, F + .5, zb + .3, 0), ('tea_set', -5.1, F + .39, 2.3, 0), ('goldbar', -9.2, F + .9, -.9, .3), ('safe', 8.8, F, -.9, -PI / 2)): m.EMP('SPAWN_loot_' + n, x, y, z, r, loot=n)
     m.EMP('LIGHT_living', -5, 2.8, 2.3); m.EMP('LIGHT_hall', 6, 2.9, 2); m.EMP('LIGHT_porch', 4.8, 3.3, Z1 + 2); m.EMP('SPAWN_guard', 5, F, 3.5); m.EMP('SPAWN_owner', -4, F, 1.2)
+@B('house_e', 'house')
+def house_e(m):
+    # 茅葺きにトタンをかぶせた古民家: 急勾配の寄棟+煙出し、下屋は瓦。板壁と漆喰
+    W, D, h = 11.6, 7.6, 2.9; x0, x1, z0, z1 = -W / 2, W / 2, -D / 2, D / 2; f = .35; k = dict(koshi=(1.5, 'shitami')); RC = hexc('#8a4a38'); m.rng = np.random.default_rng(5); foundation(m, x0, x1, z0, z1, f, 'ashlar')
+    wall(m, (x0, z1), (x1, z1), f, h, opens=[W_(.8, 5.6, .5, 2.35, n=4, back='win_shoji', kind='wood', band='beam', grid=(0, 3)), W_(6.6, 8.6, .4, 2.4, 'door', grid=(4, 2), back='win_dark'), W_(9.4, 10.9, 1.1, 2.1, 'wood', back='win_lace', grid=(1, 1), band='beam')], **k)
+    wall(m, (x1, z1), (x1, z0), f, h, opens=[W_(1.6, 3.2, 1.1, 2.1, back='win_dark'), W_(5, 6.2, 1.3, 2.1, back='win_lace')], **k); wall(m, (x1, z0), (x0, z0), f, h, opens=[W_(1.6, 2.8, .4, 2.2, 'steel', c=(.62, .56, .48)), W_(6.4, 8.2, 1.1, 2.1, back='win_dark')], **k); wall(m, (x0, z0), (x0, z1), f, h, opens=[W_(3, 4.8, 1.0, 2.1, back='win_shoji')], **k)
+    shinkabe(m, x0, x1, z1, f, h, [.06, .7, 3.2, 5.7, 6.5, 8.7, W - .06], 1, .14, rails=(h - .08,)); shinkabe(m, x0, x1, z0, f, h, [.06, 3.0, 6.2, 8.4, W - .06], -1, .13, rails=(h - .08,))
+    # 下屋(瓦)の庇をぐるりと
+    w2, d2 = W - 1.7, D - 1.7; pt = .42; o = .95; ye = 2.62
+    for sg in (1, -1):
+        hw = W / 2 + o; R = D / 2 + o; r = R - d2 / 2; L = r * math.hypot(1, pt); slope(m, (0, ye, sg * R), (sg, 0, 0), (0, pt, -sg), L, pw((0, -hw), (L, -w2 / 2)), pw((0, hw), (L, w2 / 2)), 'kawara', (.92, .9, .88), o, rafters=.9)
+        rx = hw - w2 / 2; L2 = math.hypot(rx, r * pt); slope(m, (sg * hw, ye, 0), (0, 0, -sg), (-sg, r * pt / rx, 0), L2, pw((0, -R), (L2, -d2 / 2)), pw((0, R), (L2, d2 / 2)), 'kawara', (.92, .9, .88), o, rafters=.9)
+        for sz in (1, -1): ridge(m, (sg * hw, ye + .02, sz * R), (sg * w2 / 2, ye + r * pt + .02, sz * d2 / 2), (.92, .9, .88), .13, .22, (True, False), lod=False)
+    # 大屋根(トタン)。わずかに反らせ、継ぎ目の桟を立てる
+    yb = ye + r * pt - .05; ht = 3.35; xr = w2 / 2 - 2.3; a, b = w2 / 2 + .5, d2 / 2 + .5; ym = yb + ht * .46; ka = .50
+    def sk(t): return a + (xr - a) * t, b * (1 - t)
+    lv = [(0, yb), (.43, yb + ht * .40), (1, yb + ht)]
+    for (t0, y0), (t1, y1) in zip(lv[:-1], lv[1:]):
+        (xa, za), (xb, zb_) = sk(t0), sk(t1)
+        for sg in (1, -1):
+            for q, u in (([(-xa * sg, y0, za * sg), (xa * sg, y0, za * sg), (xb * sg, y1, zb_ * sg), (-xb * sg, y1, zb_ * sg)], (1, 0, 0)), ([(sg * xa, y0, sg * za), (sg * xa, y0, -sg * za), (sg * xb, y1, -sg * zb_), (sg * xb, y1, sg * zb_)], (0, 0, 1))):
+                q = [p for i, p in enumerate(q) if np.linalg.norm(V(p) - V(q[i - 1])) > .02]; m.poly(q, 'tin', u=u, c=RC); m.COLM([q[0], q[1], q[2]] + ([q[0], q[2], q[3]] if len(q) > 3 else []))
+                with m.lod1(): m.poly(q, 'tin', u=u, c=RC)
+    m.poly([(-a, yb, b), (a, yb, b), (a, yb, -b), (-a, yb, -b)][::-1], 'beam', c=(.6, .55, .5))
+    for sg in (1, -1):
+        for sz in (1, -1): m.tube([(sg * sk(t)[0], y + .03, sz * sk(t)[1]) for t, y in lv], .07, 5, 'paint', c=tuple(v * .8 for v in RC), caps=False)
+        for i in range(-3, 4): x = i * 1.25; m.tube([(x * (sk(t)[0] / a) if abs(x) > xr else x, y + .02, sg * sk(t)[1]) for t, y in lv], .028, 4, 'paint', c=tuple(v * .85 for v in RC), caps=False)
+    yt = yb + ht; m.box(0, yt + .04, 0, 2 * xr + .7, .22, .6, 'paint', c=tuple(v * .75 for v in RC), bev=.05); [m.box(x, yt + .2, 0, .16, .16, 1.0, 'beam') for x in np.linspace(-xr, xr, 5)]
+    # 煙出しの小屋根
+    m.bx(-1.1, 1.1, yt + .1, yt + .62, -.32, .32, 'shitami', skip='-y'); [m.poly([(-1.35 * s, yt + .58, .55 * s), (1.35 * s, yt + .58, .55 * s), (1.35 * s, yt + .92, 0), (-1.35 * s, yt + .92, 0)], 'tin', u=(1, 0, 0), c=RC) for s in (1, -1)]; [m.poly([(s * 1.1, yt + .6, .32 * s), (s * 1.1, yt + .6, -.32 * s), (s * 1.1, yt + .9, 0)], 'shitami') for s in (1, -1)]
+    # 縁側、沓脱石、薪、付属物
+    m.bx(x0 + .6, x0 + 5.8, .40, .46, z1, z1 + .75, 'wplank', c=(.8, .74, .68)); posts(m, [x0 + .7 + i * 1.65 for i in range(4)], z1 + .66, 0, .41, .1); m.COL(x0 + .6, x0 + 5.8, 0, .46, z1, z1 + .75); m.box(x0 + 3.2, .11, z1 + 1.1, 1.2, .22, .45, 'granite', bev=.04); m.box(x0 + 7.6, .09, z1 + .55, 2.5, .18, 1.0, 'granite'); m.COLc(x0 + 7.6, .09, z1 + .55, 2.5, .18, 1.0)
+    r = m.rng
+    for i in range(3):
+        for j in range(8 - i): x = x1 - 2.4 + (j + i * .5) * .24; m.tube([(x, .13 + i * .2, z0 - .75), (x, .13 + i * .2, z0 - .25)], .115 + r.uniform(-.02, .01), 6, 'beam', c=(1.5 + r.uniform(-.2, .3), 1.35, 1.1))
+    m.COLc(x1 - 1.5, .35, z0 - .5, 2.1, .7, .55); lpg(m, x1 + .3, -1.4, PI / 2); meter(m, x1, 1.8, 1.2, PI / 2); downspout(m, x1 + .85, z1 + .85, 2.5, z1 + .08); m.COL(x0, x1, 0, h, z0, z1)
+@B('house_f', 'house')
+def house_f(m):
+    # 増築を重ねた昭和の平屋: 色あせた赤トタン+波板の縁側サンルーム、緑のモルタル壁
+    W, D, h = 9.4, 6.6, 2.8; x0, x1, z0, z1 = -W / 2, W / 2, -D / 2, D / 2; f = .35; T = hexc('#b9c2ac'); RC = hexc('#a8604c'); k = dict(tint=T, koshi=(.9, 'cblock')); foundation(m, x0, x1, z0, z1, f)
+    wall(m, (x0, z1), (x1, z1), f, h, opens=[W_(.5, 4.3, .45, 2.35, n=4, c=SILVER, back='win_curtain'), W_(5.0, 6.7, .4, 2.35, 'door', back='win_lace', grid=(3, 1), c=(1.2, 1, .85)), W_(7.3, 8.8, 1.0, 2.1, c=SILVER, back='win_curtain2')], **k); wall(m, (x1, z1), (x1, z0), f, h, opens=[W_(.9, 2.5, 1.0, 2.1, c=SILVER), W_(4.2, 5.4, 1.2, 2.1, c=SILVER, back='win_dark')], **k); wall(m, (x1, z0), (x0, z0), f, h, opens=[W_(1.2, 2.8, 1.0, 2.1, c=SILVER, back='win_dark'), W_(5.4, 7.0, 1.0, 2.1, c=SILVER)], **k); wall(m, (x0, z0), (x0, z1), f, h, opens=[W_(2.2, 3.8, 1.0, 2.1, c=SILVER)], **k)
+    m.gutc = (.72, .7, .64); hip_roof(m, 0, 0, W, D, h, .40, .65, 'tin', RC, rafters=0)
+    cs = 1 / math.hypot(1, .4); R = D / 2 + .65; hw = W / 2 + .65; ye = h - .65 * .4 + .15
+    for i in range(-10, 11):     # 瓦棒
+        x = i * .455; t = min(1, (hw - abs(x)) / R)
+        if t > .06: [m.tube([(x, ye, s * R), (x, ye + R * t * .4, s * R * (1 - t))], .022, 4, 'paint', c=tuple(v * .9 for v in RC), caps=False) for s in (1, -1)]
+    for i in range(-6, 7):
+        z = i * .455; t = min(1, (R - abs(z)) / R)
+        if t > .06: [m.tube([(s * hw, ye, z), (s * (hw - R * t), ye + R * t * .4, z)], .022, 4, 'paint', c=tuple(v * .9 for v in RC), caps=False) for s in (1, -1)]
+    # 物干し場の波板屋根
+    shed_roof(m, x0 + .2, x0 + 4.6, z1, z1 + 2.0, 2.62, 2.25, 'tin', (.98, 1.0, .92), .03); posts(m, (x0 + .35, x0 + 2.4, x0 + 4.45), z1 + 1.85, 0, 2.28, .07, 'galva', col=True); m.bx(x0 + .2, x0 + 4.6, 0, .14, z1, z1 + 1.95, 'concrete', skip='-y'); m.COL(x0 + .2, x0 + 4.6, 0, .14, z1, z1 + 1.95); m.tube([(x0 + .3, 1.95, z1 + 1.5), (x0 + 4.5, 1.95, z1 + 1.5)], .015, 5, 'galva')
+    [m.cellq((x, 1.2, z1 + 1.5), (x + w, 1.2, z1 + 1.5), (x + w, 1.94, z1 + 1.5), (x, 1.94, z1 + 1.5), c) for x, w, c in ()]
+    # 風呂場の増築と煙突
+    m.bx(x0 - 1.9, x0, 0, 2.2, -2.6, .2, 'tin', c=hexc('#8fa0a6'), skip='+x-y'); m.COL(x0 - 1.9, x0, 0, 2.3, -2.6, .2)
+    q = [(x0 - 2.1, 2.2, .35), (x0 + .02, 2.55, .35), (x0 + .02, 2.55, -2.75), (x0 - 2.1, 2.2, -2.75)]; m.poly(q, 'tin', u=(0, 0, 1), c=(.8, .76, .7)); m.poly([V(p) - V(0, .05, 0) for p in q][::-1], 'paint', c=(.5, .48, .45)); m.cellq((x0 - 1.5, 1.2, .205), (x0 - .7, 1.2, .205), (x0 - .7, 1.8, .205), (x0 - 1.5, 1.8, .205), 'win_lace', mat='M_window')
+    with m.lod1(): m.bx(x0 - 1.9, x0, 0, 2.35, -2.6, .2, 'tin', c=hexc('#8fa0a6'), skip='+x-y')
+    m.tube([(x0 - 1.4, 1.4, -2.75), (x0 - 1.4, 3.5, -2.75)], .06, 7, 'galva'); m.lathe([(.13, 0), (.02, .12)], x0 - 1.4, 3.5, -2.75, 8, 'galva')
+    m.box(x0 + 5.85, .09, z1 + .5, 1.9, .18, .9, 'concrete'); m.COLc(x0 + 5.85, .09, z1 + .5, 1.9, .18, .9); shed_roof(m, x0 + 4.9, x0 + 6.8, z1, z1 + .95, 2.7, 2.5, 'tin', (.9, .88, .8), .04); ac_unit(m, x1 - 1.2, z1 + .35); lpg(m, x1 + .28, -2.2, PI / 2); meter(m, x1, 1.8, .4, PI / 2); m.COL(x0, x1, 0, h, z0, z1)
+    m.box(-1.2, h + 1.05, -2.2, .06, 1.9, .06, 'galva'); [m.box(-1.2, h + 1.5 + i * .14, -2.2, .7 - i * .1, .02, .02, 'galva') for i in range(3)]
+@B('kura', 'storehouse')
+def kura(m):
+    # 土蔵: 白漆喰となまこ壁、置き屋根、観音扉
+    W, D, h = 5.2, 6.4, 4.6; x0, x1, z0, z1 = -W / 2, W / 2, -D / 2, D / 2; k = dict(tint=(1.03, 1.02, 1.0), koshi=(1.5, 'slate'), kcolor=(.8, .82, .86)); foundation(m, x0, x1, z0, z1, .35, 'ashlar')
+    wall(m, (x0, z1), (x1, z1), .35, h, opens=[W_(1.7, 3.5, .4, 2.35, 'panel', back='win_dark'), W_(2.15, 3.05, 3.2, 3.9, 'panel', back='win_dark', fr=0)], **k); wall(m, (x1, z1), (x1, z0), .35, h, opens=[W_(2.8, 3.5, 3.1, 3.8, 'panel', back='win_dark', fr=0)], **k); wall(m, (x1, z0), (x0, z0), .35, h, **k); wall(m, (x0, z0), (x0, z1), .35, h, opens=[W_(2.8, 3.5, 3.1, 3.8, 'panel', back='win_dark', fr=0)], **k)
+    for sx, z, w, n in ((0, z1, W, 9), (0, z0, W, 9)):     # なまこ壁の目地
+        sg = 1 if z > 0 else -1
+        for i in range(n):
+            a = -w / 2 + w * i / n; b = a + w / n
+            if z > 0 and b > x0 + 1.6 and a < x0 + 3.6: continue
+            for s in (1, -1): p, q = V(a if s > 0 else b, .42, z + sg * .015), V(b if s > 0 else a, 1.46, z + sg * .015); t = V(.035, 0, 0); m.poly([p - t, p + t, q + t, q - t][::sg], 'plaster', u=(1, 0, 0), c=(1, .99, .96))
+    for sg in (1, -1):
+        for i in range(11):
+            a = z0 + D * i / 11; b = a + D / 11
+            for s in (1, -1): p, q = V(sg * (x1 + .015), .42, a if s > 0 else b), V(sg * (x1 + .015), 1.46, b if s > 0 else a); t = V(0, 0, .035); m.poly([p - t, p + t, q + t, q - t][::-sg], 'plaster', u=(0, 0, 1), c=(1, .99, .96))
+    m.bx(x0 - .04, x1 + .04, 1.46, 1.56, z0 - .04, z1 + .04, 'plaster', skip='-y') if False else [m.bx(a, b, 1.46, 1.56, c, d, 'plaster', c=(1, .99, .96)) for a, b, c, d in ((x0 - .03, x0 + 1.6, z1, z1 + .05), (x0 + 3.6, x1 + .03, z1, z1 + .05), (x0 - .03, x1 + .03, z0 - .05, z0), (x1, x1 + .05, z0, z1), (x0 - .05, x0, z0, z1))]
+    # 観音扉(開き)と窓の土扉
+    for s in (1, -1): m.box(s * 1.35 - .0, 1.4, z1 + .16, .85, 2.0, .16, 'plaster', c=(1.02, 1.01, .99), bev=.03); m.box(s * 1.35, 1.4, z1 + .25, .5, 1.6, .03, 'rubber', c=(1.3, 1.3, 1.35)); m.box(s * .72, 3.55, z1 + .1, .42, .72, .1, 'plaster', bev=.02)
+    m.bx(-1.1, 1.1, 2.4, 2.62, z1, z1 + .12, 'plaster'); m.box(0, .15, z1 + .6, 2.3, .3, 1.0, 'granite', bev=.03); m.COLc(0, .15, z1 + .6, 2.3, .3, 1.0)
+    m.bx(x0 - .1, x1 + .1, h - .18, h + .06, z0 - .1, z1 + .1, 'plaster', c=(.98, .97, .94)); gable_roof(m, 0, 0, W, D, h + .1, .52, .65, .6, axis='z', rafters=.9, gutter=False); m.lathe([(0, 0), (.24, .02), (.24, .05), (0, .06)], 0, 5.35, z1 + .02, 12, 'plaster', axis='z'); m.cellq((-.18, 5.17, z1 + .09), (.18, 5.17, z1 + .09), (.18, 5.53, z1 + .09), (-.18, 5.53, z1 + .09), 'win_dark') if False else None; shed_roof(m, -1.5, 1.5, z1, z1 + 1.2, 3.05, 2.65, 'kawara', side=.15); posts(m, (-1.5, 1.5), z1 + 1.05, 0, 2.7, .12, col=True); m.COL(x0, x1, 0, h, z0, z1)

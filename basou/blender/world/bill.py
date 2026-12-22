@@ -1,7 +1,7 @@
 """樹木ビルボードを焼く: 正射影・アルベド(発光)で Cycles CPU。 → bill.png / bill.json"""
 import sys; from kit import *; import nature
 from PIL import Image
-nature.BL.clear(); S = 2048; L = [('sugi', 0, 0, .25, .5), ('take', .25, 0, .25, .5), ('matsu', .5, 0, .25, .25), ('broadleaf_a', .75, 0, .25, .25), ('broadleaf_b', .5, .25, .25, .25), ('sakura', .75, .25, .25, .25), ('persimmon', 0, .5, .25, .25), ('bush', .25, .5, .25, .125), ('hedge', .25, .625, .25, .125)]
+nature.BL.clear(); S = 2048; L = [('sugi', 0, 0, .25, .5), ('take', .25, 0, .25, .5), ('matsu', .5, 0, .25, .25), ('broadleaf_a', .75, 0, .25, .25), ('broadleaf_b', .5, .25, .25, .25), ('sakura', .75, .25, .25, .25), ('persimmon', 0, .5, .25, .25), ('bush', .25, .5, .25, .125)]
 if __name__ == '__main__':
     A = np.zeros((S, S, 4), 'f4'); J = {}
     for id, x, y, w, h in L:

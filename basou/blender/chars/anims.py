@@ -52,11 +52,11 @@ def solve(p):
         g = SGN[s]; up, fw = P['sh_' + s]; cl = 'clavicle_' + s; R[cl] = Rc @ Rz(np.radians(up) * g) @ Ry(-np.radians(fw) * g); X[cl] = X['spine_03'] + Rc @ (J[cl] - J['spine_03']); ua, la, ha = 'upperarm_' + s, 'lowerarm_' + s, 'hand_' + s; X[ua] = X[cl] + R[cl] @ (J[ua] - J[cl])
         w = float(P['hs_' + s]); v = A(P['h_' + s], float); t = (C0 + Rc @ v) * w + v * (1 - w); Q = Rc if w > .5 else np.eye(3); pole = Q @ A(P['ep_' + s], float)
         r1, r2, n0 = REST['arm' + s]; m, e, n = two(X[ua], t, np.linalg.norm(r1), np.linalg.norm(r2), pole); R[ua] = frame(m - X[ua], n) @ frame(r1, n0).T; X[la] = m; X[ha] = e; f = frame(e - m, n) @ frame(r2, n0).T
-        hf = A(P['hf_' + s], float); hn = A(P['hn_' + s], float); fd = Q @ hf if np.linalg.norm(hf) > .1 else n1(e - m); pn = Q @ hn if np.linalg.norm(hn) > .1 else Rc @ A([-g, 0, .0]); pn = pn - fd * (pn @ fd)
+        hf = A(P['hf_' + s], float); hn = A(P['hn_' + s], float); fd = Q @ hf if np.linalg.norm(hf) > .1 else n1(e - m); pn = Q @ hn if np.linalg.norm(hn) > .1 else Rc @ A([-g, 0, -.55]); pn = pn - fd * (pn @ fd)
         if np.linalg.norm(pn) < .05: pn = np.cross(fd, [0, 1., 0])
         f0, p0 = PALM[s]; Rh = frame(fd, pn) @ frame(f0, p0).T; R[ha] = Rh
         # 前腕のひねり配分
-        rel = f.T @ Rh; ax = n1(r2); q = quat(rel); tw = 2 * np.arctan2(q[:3] @ ax, q[3]); tw = (tw + np.pi) % (2 * np.pi) - np.pi; R[la] = f @ axis(ax, tw * .55)
+        rel = f.T @ Rh; ax = n1(r2); q = quat(rel); tw = 2 * np.arctan2(q[:3] @ ax, q[3]); tw = (tw + np.pi) % (2 * np.pi) - np.pi; R[la] = f @ axis(ax, tw * .62); R[ua] = R[ua] @ axis(n1(r1), tw * .34)
         cu, tc = float(P['g_' + s]), float(P['th_' + s])
         for fi, k in (('index', 1.), ('middle', 1.03), ('ring', 1.06), ('pinky', 1.1)):
             axf = n1(np.cross(f0, p0)); par_ = ha

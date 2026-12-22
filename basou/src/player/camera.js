@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, damp, dampAngle, wrap, fwdOf, rightOf, heightAt } from './util.js';
 const V = THREE.Vector3; const _a = new V(), _b = new V(), _c = new V(), _r = new V(), _look = { x: 0, y: 0 }, ID = { x: 0, y: 0, z: 0, w: 1 };
 export default (game) => {
-  const piv = new V(), pivP = new V(), S = { dist: 3, distP: 3, sh: 0.4, shP: 0.4, fov: 60, fovP: 60, h: 1.4 }; let boom = 3, idle = 9, trauma = 0, shT = 0, shD = 1, kick = 0, kickY = 0, cine = null, cineK = 0, t = 0, ball = null, first = true, lookB = 0, air = 0, roll = 0, bodyVel = new V(), cPos = new V(), cLook = new V();
+  const piv = new V(), pivP = new V(), S = { dist: 3, distP: 3, sh: 0.4, shP: 0.4, fov: 60, fovP: 60, h: 1.4 }; let snapT = 0, snapY = 0, snapP = 0, boom = 3, idle = 9, trauma = 0, shT = 0, shD = 1, kick = 0, kickY = 0, cine = null, cineK = 0, t = 0, ball = null, first = true, lookB = 0, air = 0, roll = 0, bodyVel = new V(), cPos = new V(), cLook = new V();
   const nz = (x) => { const i = Math.floor(x), f = x - i, h = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; }; const u = f * f * (3 - 2 * f); return h(i) * (1 - u) + h(i + 1) * u; };
   const api = {
     name: 'camera', order: 500, yaw: 0, pitch: -0.14, override: null, lookBehind: false, mode: 'foot',
@@ -14,12 +14,14 @@ export default (game) => {
     aimRay(o, d) { o.copy(game.camera.position); if (api.override || cine) { fwdOf(api.yaw, d); return; } api.aimDir(d); pivotNow(1, _c); boomPos(_c, api.yaw, api.pitch, S.dist, S.sh, o); },
     aimDir(d) { const cp = Math.cos(api.pitch); return d.set(Math.sin(api.yaw) * cp, Math.sin(api.pitch), Math.cos(api.yaw) * cp); },
     setCinematic(c) { if (!c) { if (cine) { cine = null; first = true; } return; } cine = c; if (c.cut || cineK === 0) { cPos.copy(c.pos); cLook.copy(c.look); } cineK = 1; },
+    /** 構えた瞬間の照準補助: 構え位置から見て点 q が中央に来る向きへ 0.15秒ほどで寄せる */
+    aimAt(q) { let y = api.yaw, k = api.pitch; for (let i = 0; i < 5; i++) { boomPos(piv, y, k, 1.45, 0.46, _a); _b.copy(q).sub(_a); const l = _b.length() || 1; y = Math.atan2(_b.x, _b.z); k = Math.asin(clamp(_b.y / l, -1, 1)); } snapY = y; snapP = k; snapT = 0.16; },
     lateUpdate, frame,
   };
   const pivotNow = (al, o) => o.lerpVectors(pivP, piv, al);
   function boomPos(p, yaw, pitch, dist, sh, o) { const cp = Math.cos(pitch); rightOf(yaw, _r); o.set(p.x + _r.x * sh - Math.sin(yaw) * cp * dist, p.y - Math.sin(pitch) * dist, p.z + _r.z * sh - Math.cos(yaw) * cp * dist); return o; }
   function lateUpdate(dt) {
-    const p = game.player; if (!p?.actor) return; const v = p.vehicle, a = p.actor; pivP.copy(piv); S.distP = S.dist; S.shP = S.sh; S.fovP = S.fov; idle += dt; let tx, ty, tz, D, sh, fov, k = 14; const low = p.mode === 'ragdoll' || p.mode === 'ko', port = game.camera.aspect < 0.9 ? 1.25 : 1;
+    const p = game.player; if (!p?.actor) return; const v = p.vehicle, a = p.actor; pivP.copy(piv); if (snapT > 0) { snapT -= dt; api.yaw = dampAngle(api.yaw, snapY, 24, dt); api.pitch = damp(api.pitch, snapP, 24, dt); if (idle < dt * 2) snapT = 0; } S.distP = S.dist; S.shP = S.sh; S.fovP = S.fov; idle += dt; let tx, ty, tz, D, sh, fov, k = 14; const low = p.mode === 'ragdoll' || p.mode === 'ko', port = game.camera.aspect < 0.9 ? 1.25 : 1;
     if (v) {
       const c = v.def.camera, sp = Math.abs(v.speed), q = clamp(sp / 32, 0, 1); tx = v.cur.p.x; ty = v.cur.p.y + c.height * 0.78; tz = v.cur.p.z; D = c.dist * (1 + q * 0.16) + (v.boosting ? 0.7 : 0); sh = 0; fov = c.fov + q * 15 + (v.boosting ? 9 : 0); k = 22; api.mode = 'vehicle';
       if (idle > 0.9 && !api.lookBehind) { const vel = v.actor.vel; let h = v.heading; if (sp > 3 && v.speed > 0) h = Math.atan2(vel.x, vel.z) * 1; const hh = v.speed < -1.5 ? v.heading : v.heading + clamp(wrap(h - v.heading), -0.7, 0.7) * 0.7; const rate = clamp((idle - 0.9) * 3, 0, 1) * (1.2 + sp * 0.16); if (sp > 0.6) { api.yaw = dampAngle(api.yaw, hh, Math.min(5.5, rate), dt); api.pitch = damp(api.pitch, -0.17 + clamp(v.rig?.fwd?.y || 0, -0.35, 0.35) * 0.45, 1.6, dt); } }

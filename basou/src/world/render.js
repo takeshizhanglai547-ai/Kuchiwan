@@ -36,7 +36,7 @@ void main(){
 export default (game) => {
   const R = game.renderer, lights = [], _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4(), size = new THREE.Vector2(), last = [new THREE.Vector3(1e9, 0, 0), new THREE.Vector3(1e9, 0, 0), new THREE.Vector3(1e9, 0, 0)];
   let T = TIERS.high, tier = '', scale = 1, hdr = null, ao = null, ao2 = null, mips = [], quad, qs, qc, M = {}, fn = 0, slow = 0, good = 0, indoor = 0, refl = null, rcam = null, plane = new THREE.Plane(), cp = new THREE.Vector4(), qv = new THREE.Vector4(), shadowDir = new THREE.Vector3(0, 1, 0), dirT = 9, w0 = 1280, h0 = 720, exposure = 0;
-  const reflMat = new THREE.Matrix4();
+  const reflMat = new THREE.Matrix4(), camLast = new THREE.Vector3(1e9, 0, 0);
   const pass = (m, rt) => { quad.material = m; R.setRenderTarget(rt); R.render(qs, qc); };
   const mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: QVS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
   const S = {
@@ -88,7 +88,7 @@ export default (game) => {
     frame(alpha, real) {
       if (game.settings.quality !== tier) { S.setTier(game.settings.quality); S.resize(w0, h0); } S._auto(real); fn++;
       const cam = game.camera, sky = game.sky; cam.updateMatrixWorld(); S._shadows(real); game.world?.preRender?.(cam, S.fullShadow, fn);
-      const ind = game.world?.isIndoors?.(cam.position) ? 1 : 0; indoor += (ind - indoor) * Math.min(1, real * 3); if (sky?.jumped !== undefined && fn < 3) indoor = ind; const day = sky?.daylight ?? 1; exposure = (sky?.exposure ?? 0.4) * (1 + indoor * 1.5 * day);
+      const ind = game.world?.isIndoors?.(cam.position) ? 1 : 0; indoor += (ind - indoor) * Math.min(1, real * 3); if (fn < 3 || camLast.distanceToSquared(cam.position) > 400) indoor = ind; camLast.copy(cam.position); const day = sky?.daylight ?? 1; exposure = (sky?.exposure ?? 0.4) * (1 + indoor * 1.05 * day);
       R.toneMappingExposure = exposure; R.shadowMap.autoUpdate = true; S._reflect(); game.world?.postReflect?.();
       if (!T.post) { R.setRenderTarget(null); R.render(game.scene, cam); return; }
       R.setRenderTarget(hdr); R.clear(); R.render(game.scene, cam); const calls = R.info.render.calls, tris = R.info.render.triangles;

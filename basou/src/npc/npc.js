@@ -5,7 +5,7 @@ import { floorAt, heightAt, waterAt } from '../player/util.js';
 import { wrapAngle, headingTo, damp } from './nav.js';
 import { Report } from './wanted_core.js';
 import { npcProp } from './props.js';
-const V = THREE.Vector3, _a = new V(), _b = new V(), _q = [], TAU = Math.PI * 2;
+const _sq = new THREE.Quaternion(), _sr = new THREE.Quaternion(), V = THREE.Vector3, _a = new V(), _b = new V(), _q = [], TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const OLD = new Set(['jiji', 'baba']);
 const WEAPON = { cane: { clip: 'swing', dmg: 9, force: 4, range: 1.7, at: 0.3, cool: 1.2 }, daikon: { clip: 'swing', dmg: 10, force: 6, range: 1.6, at: 0.32, cool: 1.3 }, umbrella: { clip: 'swing', dmg: 11, force: 5, range: 1.8, at: 0.28, cool: 1.0 }, kuwa: { clip: 'swing2h', dmg: 17, force: 9.5, range: 2.0, at: 0.42, cool: 1.9 }, baton: { clip: 'swing', dmg: 8, force: 3, range: 1.6, at: 0.28, cool: 1.2 }, shield: { clip: 'kick', dmg: 9, force: 9, range: 1.5, at: 0.3, cool: 1.8 }, fist: { clip: 'punch1', dmg: 6, force: 2.5, range: 1.3, at: 0.22, cool: 1.15 } };
@@ -28,13 +28,13 @@ export class NPC {
     game.scene.add(ch.root); ch.root.visible = true; ch.root.position.copy(p); ch.root.rotation.set(0, this.actor.heading, 0); game.actors?.add(this.actor);
     this.behavior = null; this.bo = {}; this.base = { b: o.behavior || 'idle', o: o.bo || o }; this.setBehavior(this.base.b, this.base.o); if (o.weapon || t.weapon && o.armed) this.setWeapon(o.weapon || t.weapon);
   }
-  get down() { return this.actor.down; } get pos() { return this.actor.pos; } get heading() { return this.actor.heading; }
+  get archetype() { return this.arch; } get down() { return this.actor.down; } get pos() { return this.actor.pos; } get heading() { return this.actor.heading; }
   get weaponDef() { return WEAPON[this.weapon] || WEAPON.fist; }
 
   // ---- 命令
   setBehavior(b, opts = {}) {
     if (this.gone) return; if (!BEH[b] && !ACTS[b]) b = 'idle'; if (b !== 'report' && this.report.active) this.report.stop();
-    this.behavior = b; this.bo = opts || {}; this.bt = 0; this.clip = null; this.onArrive = null; this.stop(); if (b !== 'cower' && b !== 'handsup') this.held && !this.weapon && this.hold(null); if (b === 'attack') { this.target = opts.target || this.game.player?.actor; if (!this.weapon && this.trait.weapon) this.setWeapon(this.trait.weapon); } else if (b !== 'guard' && b !== 'follow') this.target = null; this._enter?.();
+    this.behavior = b; this.bo = opts || {}; this.bt = 0; this.duet = null; this.talkT = 0; this.clip = null; this.onArrive = null; this.stop(); if (b !== 'cower' && b !== 'handsup') this.held && !this.weapon && this.hold(null); if (b === 'attack') { this.target = opts.target || this.game.player?.actor; if (!this.weapon && this.trait.weapon) this.setWeapon(this.trait.weapon); } else if (b !== 'guard' && b !== 'follow') this.target = null; this._enter?.();
   }
   /** 一時的に別の行動をとり、sec 後に元へ戻る */
   react(b, sec, opts = {}) { if (!this.saved) this.saved = { b: this.behavior, o: this.bo }; const s = this.saved; this.setBehavior(b, opts); this.saved = s; this.reactT = sec; }
@@ -52,7 +52,7 @@ export class NPC {
   hold(id) { if (this.heldId === id) return; if (this.held) { this.character.detach?.(this.held); this.held.removeFromParent(); this.held = null; } this.heldId = id || null; if (!id) return; const g = new THREE.Group(), own = npcProp(id), m = own || propModel(id); g.add(m); const ch = this.character; if (ch.gripBasis) g.quaternion.copy(ch.gripBasis); if (ch.gripPos) g.position.copy(ch.gripPos); if (id === 'cane') { m.rotation.x = Math.PI; m.position.y = 0.78; } if (id === 'kuwa') m.position.y = -0.35; ch.attach?.(id === 'shield' ? 'handL' : 'handR', g); this.held = g; }
   say(text, sec = 0, { force = false, far = 26 } = {}) {
     if (!text || (!force && this.sayT > 0)) return false; const p = this.game.player?.actor?.pos; if (p && p.distanceToSquared(this.actor.pos) > far * far) return false;
-    sec ||= clamp(1.4 + text.length * 0.09, 1.8, 6); this.sayT = sec; this.lastText = text; this.character.setTalking?.(true); this.game.events.emit('npc:say', { npc: this, text, sec, name: this.name }); return true;
+    if (ME[this.arch] && text.includes('わし')) text = text.replaceAll('わし', ME[this.arch]); sec ||= clamp(1.4 + text.length * 0.09, 1.8, 6); this.sayT = sec; this.lastText = text; this.character.setTalking?.(true); this.game.events.emit('npc:say', { npc: this, text, sec, name: this.name }); return true;
   }
   teleport(x, z, h = this.actor.heading) { const p = this.actor.pos; if (this.vehicle) this.leaveVehicle(); p.set(x, floorAt(this.game, x, heightAt(this.game, x, z), z, 1.5, 4), z); this.gy = p.y; this.prev.copy(p); this.cur.copy(p); this.actor.heading = this.prevH = h; this.stop(); this.game.actors?.touch?.(this.actor); }
 
@@ -154,7 +154,7 @@ export class NPC {
     void a;
   }
   _bedFit() { const r = this.character.root, h = this.character.bone?.('hips'); if (!h) return; h.getWorldPosition(_a); r.worldToLocal(_a); const b = this.vehicle.def.bed; r.position.y = b.y + 0.1 - _a.y; r.position.z = b.z1 - 0.45 - _a.z; r.rotation.y = Math.PI; r.position.z = b.z1 - 0.45 + _a.z; }
-  frame(al) { if (this.mode !== 'walk') return; const r = this.character.root; r.position.lerpVectors(this.prev, this.cur, al); r.rotation.set(0, this.prevH + wrapAngle(this.actor.heading - this.prevH) * al, 0); }
+  frame(al) { if (this.mode !== 'walk') return; const r = this.character.root; r.position.lerpVectors(this.prev, this.cur, al); r.rotation.set(0, this.prevH + wrapAngle(this.actor.heading - this.prevH) * al, 0); if (this.heldId === 'shield' && this.held?.parent && this.held.visible && this.d2 < 6400) { r.updateWorldMatrix(true, false); this.held.parent.updateWorldMatrix(true, false); this.held.parent.matrixWorld.decompose(_a, _sq, _b); this.held.quaternion.copy(_sq.invert()).multiply(_sr.setFromAxisAngle(UP, r.rotation.y)); } }   // 盾は手の向きによらず正面に立てる
 
   // ---- 判断
   think(dt) {
@@ -167,8 +167,16 @@ export class NPC {
     const A = ACTS[act] || ACTS.idle, p = this.actor.pos; if (A.wander) return BEH.wander(this, dt); const hx = o.x ?? this.home.x, hz = o.z ?? this.home.z, R = A.roam || 0;
     if (this.path.length && this.pi < this.path.length || this.wait) return; if (Math.hypot(hx - p.x, hz - p.z) > Math.max(2.2, R + 2) && !o.fixed) { this.goTo(hx, hz, { onArrive: NOP }); return; }
     if (A.held && this.heldId !== A.held && !this.weapon) this.hold(A.held); this.poseClip = A.loop; this.poseSpeed = A.speed || 1; this.actT -= dt; if (o.heading != null && !this.faceT) this.faceH = o.heading;
-    if (A.pair) { const n = this.sys.nearNpc(this, 3.2); if (n) { this.faceT = n.actor; if (this.sayT <= 0 && n.sayT <= 0 && this.actT <= 0) { this.actT = this.rng.range(5, 11); this.poseClip = this.rng.chance(0.5) ? 'talk' : 'talk2'; this.say(this.villager?.lines?.gossip && this.rng.chance(0.4) ? this.sys.lines.from(this.villager.lines.gossip) : this.sys.lines.pick(this.rng.chance(0.25) ? 'gossipUme' : 'gossip'), 0, { far: 13 }); } else if (this.sayT <= 0) this.poseClip = 'idle'; } else { this.faceT = null; this.poseClip = 'idle'; } return; }
+    if (A.pair) { this._chat(dt); return; }
     if (this.actT <= 0) { this.actT = (A.every?.[1] || 9) * this.rng.range(0.6, 1.5); if (A.every) { this.busyT = Math.min(3, this.character.oneShot?.(A.every[0], {}) || 0.6); } if (R && this.rng.chance(0.55)) { const an = this.rng.next() * TAU, r = this.rng.next() * R; const x = hx + Math.sin(an) * r, z = hz + Math.cos(an) * r; if (this.sys.grid?.free(x, z)) this.goTo(x, z, { onArrive: NOP }); } if (A.talk && this.rng.chance(0.3)) this.say(this.sys.lines.pick(A.talk), 0, { far: 11 }); }
+  }
+  /** 立ち話。相手と向き合い、身ぶりを交代で。掛け合い(duets)は近くにいる時だけ聞こえる */
+  _chat(dt) {
+    const S = this.sys, n = S.nearNpc(this, 3.4); this.poseClip = 'idle'; if (this.d2 < 1200 && this.game.wanted?.level >= 2) { this.duet = null; this.talkT = 0; this.faceT = this.game.player.actor; if (this.sayT <= 0 && this.d2 < 380 && this.rng.chance(0.02)) this.say(S.lines.pick('wantedSeen')); return; } if (!n) { this.faceT = null; this.duet = null; this.talkT = 0; return; } this.faceT = n.actor; if (this.talkT > 0) { this.talkT -= dt; this.poseClip = this.talkClip; }
+    const D = this.duet; if (D) { if ((D.t -= dt) > 0) return; const l = D.L[D.i], who = D.i & 1 ? D.o : this; if (l == null || D.o.gone || D.o.actor.down || D.o.behavior !== 'gossip' && !D.o.soul) { this.duet = null; this.actT = this.rng.range(7, 15); return; } D.i++; const sec = clamp(1.4 + l.length * 0.09, 1.8, 6); D.t = sec + 0.5; who.say(l, sec, { force: true, far: 21 }); who.talkT = sec; who.talkClip = this.rng.chance(0.5) ? 'talk' : 'talk2'; return; }
+    if (this.actT > 0) { this.actT -= dt; return; } if (this.talkT > 0 || n.talkT > 0 || n.duet || this.sayT > 0 || n.sayT > 0) return;
+    if (this.d2 < 380 && S.data.duets?.length && this.rng.chance(0.6)) { const L = S.lines.duet(S.data.duets); if (L) { this.duet = { L, i: 0, o: n, t: 0 }; return; } }
+    this.actT = this.rng.range(3, 8); this.talkT = this.rng.range(2.5, 5); this.talkClip = this.rng.chance(0.5) ? 'talk' : 'talk2'; if (this.d2 < 225 && this.rng.chance(0.7)) { this.say(this.villager?.lines?.gossip && this.rng.chance(0.4) ? S.lines.from(this.villager.lines.gossip) : S.lines.pick(this.rng.chance(0.25) ? 'gossipUme' : 'gossip'), 0, { far: 15 }); this.talkT = Math.max(this.talkT, this.sayT); }
   }
   startReport(sev, x, z) { if (this.report.active || this.down || this.vehicle) return false; this.stop(); this.faceT = null; this.hold('phone'); this.report.start(sev, x, z, 0.8 + this.trait.phone * 0.4); this.clip = null; this.say(this.sys.lines.pick('phone'), 0, { force: true, far: 30 }); this.behavior0 = this.behavior; return true; }
   // ---- 攻撃
@@ -182,6 +190,7 @@ export class NPC {
   }
   dispose() { this.gone = true; if (this.vehicle) { if (this.mode === 'bed') this.leaveVehicle(); else this.vehicle.exit(this, { silent: true }); } this.hold(null); this.character.setTalking?.(false); this.character.setRagdoll?.(false); this.game.actors?.remove(this.actor); this.actor.alive = false; this.sys.release(this); }
 }
+const ME = { okami: 'わたし', musume: 'わたし', baba: 'わたし', wakamono: '俺', oyaji: '俺', worker: '俺' };   // 一人称
 const LOCO = { speed: 0, strafe: 0, turn: 0, crouch: false }, UP = new V(0, 1, 0), NOP = () => {};
 const turn = (a, b, m) => { const d = wrapAngle(b - a); return wrapAngle(a + clamp(d, -m, m)); };
 
@@ -212,7 +221,7 @@ export const BEH = {
     const r = n.bo.radius || 9; n.poseClip = 'idle'; const h = n.bo.x != null ? n.bo : n.home; if (pl && !pl.down && n.d2 < (r + 6) ** 2) { n.faceT = pl; const dx = pl.pos.x - h.x, dz = pl.pos.z - h.z; if (dx * dx + dz * dz < r * r && !n.warned) { n.warned = n.t; n.say(n.bo.warn || (n.police ? n.sys.lines.police('l1') : 'おい。そこから先は関係者だけだ。'), 0, { force: true }); } if (n.warned && dx * dx + dz * dz < (r * 0.65) ** 2 && n.t - n.warned > 2.5) { n.saved = { b: 'guard', o: n.bo }; const s = n.saved; n.setBehavior('attack', { target: pl }); n.saved = s; n.reactT = 40; n.say(n.sys.lines.pick('fight')); } } else { n.warned = 0; n.faceT = null; if (Math.hypot(h.x - n.pos.x, h.z - n.pos.z) > 1.5 && n.pi >= n.path.length && !n.wait) n.goTo(h.x, h.z, { onArrive: NOP }); else if (h.heading != null) n.faceH = h.heading; }
   },
   follow(n, dt, pl) {
-    const t = n.bo.target || pl; if (!t) return; const p = n.actor.pos, d = Math.hypot(t.pos.x - p.x, t.pos.z - p.z), R = n.bo.dist || 2.4; n.poseClip = 'idle'; if (d < R + 0.4) { if (n.pi < n.path.length) n.stop(); n.faceT = d < R ? t : null; return; }
+    const t = n.bo.target || pl; if (!t) return; if (t.alive === false && n.ambient) { n.base = { b: 'wander', o: {} }; n.setBehavior('wander'); return; } const p = n.actor.pos, d = Math.hypot(t.pos.x - p.x, t.pos.z - p.z), R = n.bo.dist || 2.4; n.poseClip = 'idle'; if (d < R + 0.4) { if (n.pi < n.path.length) n.stop(); n.faceT = d < R ? t : null; return; }
     if (n.pi < n.path.length && n.bt < 0.5) return; if (n.wait) return; n.bt = 0; const ts = Math.hypot(t.vel?.x || 0, t.vel?.z || 0), h = t.heading || 0, off = n.bo.side ?? 1.1, tx = t.pos.x + Math.cos(h) * off - Math.sin(h) * 1.2, tz = t.pos.z - Math.sin(h) * off - Math.cos(h) * 1.2; n.runSpeedNow = d > 14 ? 9.5 : d > 5 ? Math.max(5.5, ts + 1) : Math.max(1.6, ts); n.goTo(tx, tz, { run: d > 4.5, onArrive: NOP }); n.want = n.ally || n.bo.fast ? n.runSpeedNow : Math.min(n.runSpeed, n.runSpeedNow);
   },
 };

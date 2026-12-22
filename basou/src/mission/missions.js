@@ -2,21 +2,30 @@
 //   start(id,{force}) / fail(reason) / complete() / abandon() / retry('checkpoint'|'start') / available() / list / done / active
 import { Runner } from './runner.js';
 import { HANDLERS } from './steps.js';
+import { makeKeyLight } from './cutscene.js';
 import { resolvePos, playerPos, hyp } from './util.js';
 
+/** 任務を初めて終えたあとに一度だけ出す案内 */
+const TIPS = {
+  m01: ['橙の印は[[任務]]、緑の印は[[寄り道]]。地図（[[M]]）でいつでも見られる。', '見られて通報されると[[星]]がつく。見えない所でじっとしていれば消える。'],
+  m02: ['[[改造シニアカー]]は庭に置いてある。遠いときは[[携帯電話]]でキヨに頼めば届く。', '県道の旗は[[シニアGP]]。銅でも賞金は出る。'],
+  m03: ['いただいた物は[[質屋 まるふく]]で金になる。村の自販機の下も見ておくといい。', '縁側か布団で休むと[[全快]]して記録がつく。'],
+  m04: ['草競馬場では、いつでも[[賭ける]]ことも[[乗る]]こともできる。'],
+};
 export default (game) => {
+  const tips = [];
   const byId = new Map(); let hooks = [], pend = null, evCool = 45, lastEvent = null, evRng = null;
   const api = {
-    name: 'missions', order: 270, active: null, runner: null, event: null, done: new Set(), counts: {}, best: {}, phase: 'idle', autoChoice: false, HANDLERS,
+    name: 'missions', order: 270, active: null, runner: null, event: null, opening: null, left: null, done: new Set(), counts: {}, best: {}, phase: 'idle', autoChoice: false, HANDLERS,
     get list() { return [...byId.values()].filter((m) => m.kind !== 'event').map((m) => ({ id: m.id, title: m.title, sub: m.sub || '', kind: m.kind, no: m.no, giver: m.giver, poi: m.poi, reward: m.reward, done: api.done.has(m.id), available: api.isAvailable(m.id), desc: m.desc || '', pos: api.markerPos(m) })); },
     init() {
-      game.missions = api; evRng = game.rng?.stream('events'); byId.clear();
+      game.missions = api; makeKeyLight(game); evRng = game.rng?.stream('events'); byId.clear();
       const D = game.data.missions || { missions: [], sides: [], events: [] };
       D.missions?.forEach((m, i) => byId.set(m.id, Object.assign(m, { kind: 'story', no: i + 1 }))); D.sides?.forEach((m) => byId.set(m.id, Object.assign(m, { kind: m.kind || 'side' }))); D.events?.forEach((m) => byId.set(m.id, Object.assign(m, { kind: 'event' }))); game.data.activities?.gp?.forEach((m) => byId.set(m.id, Object.assign(m, { kind: 'gp' })));
-      const ev = game.events; ev.on('player:ko', () => { if (api.runner && !api.runner.outroing) api.runner.fail('[[ウメ]]、気絶'); if (api.event) api._endEvent(); });
+      const ev = game.events; ev.on('game:new', () => api.startOpening()); ev.on('mission:pass', (e) => { if (e.first && TIPS[e.id]) tips.push(...TIPS[e.id].map((t, i) => ({ t: i ? 8.5 : 7, text: t }))); }); ev.on('player:ko', () => { if (api.runner && !api.runner.outroing) api.runner.fail('[[ウメ]]、気絶'); if (api.event) api._endEvent(); });
       ev.on('player:arrested', () => { if (api.runner && !api.runner.outroing) api.runner.fail('[[駐在所]]に連れて行かれた'); if (api.event) api._endEvent(); });
     },
-    reset() { api._kill(); api._endEvent(); api.done.clear(); api.counts = {}; api.best = {}; api.phase = 'idle'; api.refresh(); },
+    reset() { api._kill(); api._endEvent(); tips.length = 0; api.done.clear(); api.counts = {}; api.best = {}; api.phase = 'idle'; api.refresh(); },
     def: (id) => byId.get(id) || null,
     markerPos(m) { const s = m.at || (m.poi ? { poi: m.poi, front: 10 } : null); return s ? resolvePos(game, s) : null; },
     isAvailable(id) {
@@ -39,7 +48,7 @@ export default (game) => {
     // ---- 開始・終了
     start(id, { force = false, from = 0, flags = null, pos = null, intro = true } = {}) {
       const m = byId.get(id); if (!m || api.active) return false; if (!force && !api.isAvailable(id)) return false; if (m.kind === 'event') return api.startEvent(id);
-      api._endEvent(); game.activities?.stop?.(true); api._kill(); api.active = m; api.phase = 'running'; pend = null;
+      api._endEvent(); game.activities?.stop?.(true); api._kill(); api.active = m; tips.length = 0; api.left = null; api.phase = 'running'; pend = null;
       if (from === 0) { game.wanted?.clear?.(); if (m.kind !== 'gp') game.ui?.missionTitle?.(m.title, m.kind === 'story' ? `任務 ${m.no}` : '寄り道'); }
       if (m.hour != null && from === 0) game.sky?.setHour?.(m.hour); if (m.weather) game.sky?.setWeather?.(m.weather, 3); if (m.music) game.audio?.music?.(m.music);
       const r = api.runner = new Runner(game, m, { onPass: (res) => api._passed(m, res), onFail: (why) => api._failed(m, why) });
@@ -63,13 +72,23 @@ export default (game) => {
     abandon() { const m = api.active; if (!m) return; if (api.runner) { const r = api.runner; r.state = 'aborted'; r.cleanup(); } api._close(); if (m.music) game.audio?.music?.(null); game.events.emit('mission:fail', { id: m.id, reason: '中止', aborted: true }); api.refresh(); },
     retry(where = 'checkpoint') {
       const m = api.active; if (!m) return false; const cp = where === 'checkpoint' ? api.cp : null; if (api.runner) { api.cp = { ...api.runner.checkpoint }; api.runner.state = 'aborted'; api.runner.cleanup(); api.runner = null; }
-      const c = cp || (where === 'checkpoint' ? api.cp : null); api._close(); game.wanted?.clear?.(); game.economy?.heal?.(999, 100);
-      if (c && c.i > 0) { api.start(m.id, { force: true, from: c.i, flags: c.flags, pos: c.pos, intro: false }); if (c.pos && api.runner) { api.runner.place({ x: c.pos.x, z: c.pos.z, h: c.pos.heading }); api.runner.checkpoint.pos = c.pos; } }
+      const c = cp || (where === 'checkpoint' ? api.cp : null); api._close(); game.wanted?.clear?.(); game.economy?.heal?.(999, 100); const L = api.left; api.left = null;
+      if (L && game.vehicles?.list?.includes(L)) { if (game.player?.vehicle === L) L.exit?.(game.player, { silent: true }); game.vehicles.despawn?.(L); }   // 前の挑戦で乗っていた車は、代わりが出るので片づける
+      if (c && c.i > 0) { api.start(m.id, { force: true, from: c.i, flags: c.flags, pos: c.pos, intro: false }); if (c.pos && api.runner) { api.runner.place({ x: c.pos.x, z: c.pos.z, h: c.pos.heading }); api.runner.checkpoint.pos = c.pos; api._reseat(c); } }
       else { const q = api.markerPos(m); if (q) { game.player?.teleport?.(q.x, q.z, q.heading); } api.start(m.id, { force: true, intro: false }); if (m.stage) api.runner?.place(m.stage); }
       return true;
     },
+    /** 乗っていた手順からやり直すときは、その車をそばに出して座らせる */
+    _reseat(c) { const r = api.runner, s = r.s, P = game.player, e = s?.vehicle && r.ent(s.vehicle), v = e?.obj; if (!v || e.phantom || !P?.enterVehicle || !r.steps.slice(0, r.i).some((x) => x.type === 'drive' && x.vehicle === s.vehicle)) return; v.teleport?.(c.pos.x, c.pos.z, c.pos.heading); P.enterVehicle(v, true); game.cam?.snap?.(c.pos.heading); },
     _close() { api.active = null; api.phase = 'idle'; pend = null; game.ui?.closeChoice?.(); },
-    _kill() { if (api.runner) { api.runner.state = 'aborted'; api.runner.cleanup(); api.runner = null; } api.active = null; pend = null; },
+    // ---- 幕開け。題名画面の「始める」(game:new) から。会話と手ほどきだけで、任務の数には入らない
+    startOpening() {
+      const d = game.data.missions?.opening; if (!d || api.active || api.opening || api.done.size) return false; api._endEvent(); if (d.hour != null) game.sky?.setHour?.(d.hour);
+      const end = () => { const r = api.opening; api.opening = null; if (r && r.state !== 'done') { r.state = 'aborted'; r.cleanup(); } };
+      const r = api.opening = new Runner(game, d, { onPass: () => { api.opening = null; game.events.emit('opening:end', {}); game.ui?.help?.('橙の印に近づいて[[E]]。村の用事は、だいたいこれで始まる。', 8); if (game.isTouch) game.ui?.help?.('橙の印に近づいて、出てきたボタンを押す。村の用事は、だいたいこれで始まる。', 8); }, onFail: end });
+      r.optional = true; r.start(); return true;
+    },
+    _kill() { if (api.opening) { const r = api.opening; api.opening = null; r.state = 'aborted'; r.cleanup(); } if (api.runner) { api.runner.state = 'aborted'; api.runner.cleanup(); api.runner = null; } api.active = null; pend = null; },
     async _offer() {
       const m = api.active, tok = (pend = {}); api.phase = 'offer'; if (!game.ui?.choice || api.autoChoice) { api.autoChoice ? (api.phase = 'wait') : api.abandon(); return; }
       let i = 2; try { i = await game.ui.choice(`任務失敗 — ${api.reason}`, [{ label: 'さっきの所からやり直す', enabled: api.cp?.i > 0 }, { label: '最初からやり直す' }, { label: 'あきらめて帰る', sub: '受けた場所でまた始められる' }]); } catch { /* あきらめる扱い */ }
@@ -85,7 +104,7 @@ export default (game) => {
     _endEvent() { const r = api.event; if (!r) return; api.event = null; if (r.state !== 'done') { r.state = 'aborted'; r.cleanup(); } },
     _events(dt) {
       const r = api.event; if (r) { try { r.update(dt); } catch (e) { console.warn('[missions] 出来事を中止', e); api._endEvent(); return; } const p = playerPos(game); if (api.event && p && (r.t0 > (r.def.maxSec || 150) || hyp(p.x, p.z, r.home.x, r.home.z) > (r.def.leash || 260))) { api._endEvent(); evCool = 50; } return; }
-      if (api.active || game.activities?.playing || game.params?.test && !api.eventsOn) return; const P = game.player; if (!P || (game.wanted?.level || 0) > 0 || (api.done.size === 0 && game.time.t < 90)) return;
+      if (api.active || game.activities?.playing || game.params?.test && !api.eventsOn || api.opening || api.done.size === 0) return; const P = game.player; if (!P || (game.wanted?.level || 0) > 0) return;
       evCool -= dt; if (evCool > 0) return; evCool = 55 + (evRng?.next?.() ?? 0.5) * 80; const p = playerPos(game), list = [...byId.values()].filter((m) => m.kind === 'event' && m.id !== lastEvent && api.inHours(m) && (!m.onFoot || !P.vehicle) && (!m.near || m.near.some((id) => { const q = resolvePos(game, id); return hyp(q.x, q.z, p.x, p.z) < 90; })) && (!m.minYen || game.economy.yen >= m.minYen)); if (list.length) api.startEvent(evRng.pick(list).id);
     },
     update(dt) {
@@ -93,6 +112,8 @@ export default (game) => {
         api.runner.result.sec = api.runner.t0;
         try { api.runner.update(dt); } catch (e) { console.error('[missions] 手順で例外:', e); const r = api.runner; if (r) { r.state = 'running'; r.outroing = false; r.fail('段取りがこんがらがった'); } }
       } else if (api.phase === 'failed') { api.failT += dt; const down = game.player?.down || game.player?.actor?.down || game.player?.respawning; if (api.failT > 3.6 && (!down || api.failT > 9)) api._offer(); }
+      if (api.opening) { try { api.opening.update(dt); } catch (e) { console.warn('[missions] 幕開けを中止', e); api._kill(); } }
+      if (tips.length && !api.active && !api.opening && game.state === 'play' && (tips[0].t -= dt) < 0) game.ui?.help?.(tips.shift().text, 7.5);
       api._events(dt);
     },
     // ---- 保存

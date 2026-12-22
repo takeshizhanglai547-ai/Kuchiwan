@@ -9,7 +9,7 @@ OUT = geo.TMP; os.makedirs(OUT + '/raw', exist_ok=True); os.makedirs(OUT + '/pre
 MORPHS = dict(hero=['smile', 'angry', 'surprise', 'jaw', 'blink'], crowd=['smile', 'angry', 'jaw', 'blink', 'id1'])
 
 def build(name, res=None, prev=True, save=True, q=None):
-    t0 = time.time(); H_alt = None; d = specs.ALL[name](); H, S, ps = d['H'], d['S'], d['parts']; hero = d.get('hero', False); res = res or (1024 if hero else 512); names = MORPHS['hero' if hero else 'crowd']
+    t0 = time.time(); H_alt = None; d = specs.ALL[name](); H, S, ps = d['H'], d['S'], d['parts']; hero = d.get('hero', False); res = res or (1024 if hero else 640); names = MORPHS['hero' if hero else 'crowd']
     if d.get('alt'):
         v = np.zeros_like(H.V); w = mh.morph(d['alt'], np.zeros_like(H.V)); dl = w * H.k; ps_h = [p for p in ps if p.name in ('head', 'mouth')]
         for p in ps_h: # 変種顔: 頭部のみ。位置で対応を取る
@@ -19,13 +19,18 @@ def build(name, res=None, prev=True, save=True, q=None):
         if 'blink' in p.mo: p.mo['blink'] = p.mo['blink'] * d.get('blink', .8)
     tp = [p for p in ps if p.name in ('top', 'apron', 'vest')]
     for p in ps:   # 下に隠れる服は少し引っ込める（遠景LODの突き抜け防止）
-        if p.name in ('pants', 'inner') and tp: hem = min(q.V[q.at['sa'] < -.5, 1].min() for q in tp); p.inset = .018 * PT.ss(hem + .0, hem + .05, p.V[:, 1]) * (.6 if p.name == 'inner' else 1)
-        if p.name == 'top' and len(tp) > 1: q = [z for z in tp if z is not p][0]; m = (p.at['sa'] < -.05); lo, hi = q.V[:, 1].min(), q.V[q.at['sa'] < -.5, 1].max(); p.inset = .014 * m * PT.ss(lo, lo + .05, p.V[:, 1]) * PT.ss(hi, hi - .08, p.V[:, 1])
+        if p.name in ('pants', 'inner') and tp: hem = min(q.V[q.at['sa'] < -.5, 1].min() for q in tp); sk = hem < H.J['thigh_l'][1] - .12; p.inset = (.05 if sk else .022) * PT.ss(hem + .0, hem + .06, p.V[:, 1]) * (.6 if p.name == 'inner' else 1)
+        if p.name == 'top' and len(tp) > 1: q = [z for z in tp if z is not p][0]; m = PT.ss(q.at['sa'].max() + .02, q.at['sa'].max() - .06, p.at['sa']); lo, hi = q.V[:, 1].min(), q.V[q.at['sa'] < -.5, 1].max(); p.inset = .014 * m * PT.ss(lo, lo + .05, p.V[:, 1]) * np.maximum(PT.ss(hi, hi - .08, p.V[:, 1]), p.at['sa'] > -.3)
     def drop(p, hide):   # 完全に隠れる面を消す（突き抜け・無駄ポリゴン・無駄テクセルの防止）
         t = p.t[~hide[p.t].all(1)]; u = np.zeros(len(p.V)); u[t.ravel()] = 1; hu = p.M2 @ u > .999; p.t = t; p.ht = p.ht[hu[p.ht].all(1)]; p.used = u > 0
     for p in ps:
-        if p.name == 'pants' and tp: hem = min(q.V[q.at['sa'] < -.5, 1].min() for q in tp); drop(p, p.V[:, 1] > hem + (.10 if hem < H.J['thigh_l'][1] - .12 else .06))
+        if p.name == 'pants' and tp: hem = min(q.V[q.at['sa'] < -.5, 1].min() for q in tp); drop(p, p.V[:, 1] > hem + (.09 if hem < H.J['thigh_l'][1] - .12 else .035))
         if p.name == 'top' and len(tp) > 1: q = [z for z in tp if z is not p][0]; lo = q.V[:, 1].min(); drop(p, (p.at['sa'] < -.3) & (p.V[:, 1] > lo + .06) & (p.V[:, 1] < H.J['upperarm_l'][1] - .13 * H.height))
+    sl = [p for p in ps if p.name == 'top']
+    for p in ps:   # 袖の中の手首は細く
+        if p.name == 'hands' and sl:
+            for s in 'lr':
+                w, e = H.J['hand_' + s], H.J['lowerarm_' + s]; ax = (e - w) / np.linalg.norm(e - w); t = (p.V - w) @ ax; m = (p.V[:, 0] > 0) == (s == 'l'); k = PT.ss(-.004, .022, t) * m; c = w + np.outer(t, ax); p.V = p.V + (c - p.V) * (.38 * k)[:, None]
     sh = [p for p in ps if p.name in ('shoes', 'boots')]; dy = -min(p.V[p.t].min(axis=(0, 1))[1] for p in sh) if sh else 0; print(name, 'sole dy %.3f' % dy, 'hem %.3f' % (min([p.V[p.t][..., 1].min() for p in ps if p.name == 'pants'] or [9]) + dy))
     for p in ps:
         p.V = p.V + [0, dy, 0]

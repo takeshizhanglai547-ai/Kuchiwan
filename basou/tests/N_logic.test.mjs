@@ -46,3 +46,12 @@ test('目撃者: 電話好きは通報、臆病は逃げる、横綱は戦う', 
 test('通報は途中で止められる', () => { const r = new Report().start(2, 0, 0); r.tick(1); assert.ok(r.progress > 0); r.stop(); for (let i = 0; i < 20; i++) assert.equal(r.tick(1), false); });
 test('crime重複除去', () => { const d = new CrimeDedup(), c = { type: 'assault', pos: { x: 0, z: 0 } }; assert.ok(d.ok(c, 0)); assert.ok(!d.ok(c, 0.2)); assert.ok(d.ok(c, 1)); });
 test('しきい値は単調', () => { for (let i = 1; i < 6; i++) { assert.ok(THRESH[i] > THRESH[i - 1]); assert.equal(levelOf(THRESH[i]), i); } });
+test('掛け合いは一巡するまで繰り返さない', async () => {
+  const { Lines } = await import('../src/npc/lines.js'); let k = 0; const l = new Lines(npcs, { next: () => (k = (k * 16807 + 11) % 2147483647) / 2147483647 }), s = new Set(); assert.ok(npcs.duets.length >= 20);
+  for (const d of npcs.duets) { assert.ok(d.length >= 2 && d.length <= 5); for (const t of d) assert.ok(t.length <= 32, t); } for (let i = 0; i < 12; i++) { const d = l.duet(npcs.duets); if (d) { assert.ok(!s.has(d)); s.add(d); } } assert.ok(s.size >= 8);
+});
+test('小芝居の配置が妥当（家の近くと中心に十分いる）', async () => {
+  const { ACTS } = await import('../src/npc/npc.js').catch(() => ({ ACTS: null })), S = npcs.ambient.scenes, at = (x, z, r, h) => S.filter((s) => Math.hypot(s.at[0] - x, s.at[1] - z) < r && h >= s.h[0] && h < s.h[1]).reduce((n, s) => n + s.cast.length, 0);
+  assert.equal(new Set(S.map((s) => s.id)).size, S.length); for (const s of S) for (const c of s.cast) { assert.equal(c.length, 4); if (ACTS) assert.ok(ACTS[c[1]], c[1]); }
+  assert.ok(at(-52, 46, 40, 9) >= 6, 'home'); assert.ok(at(30, -42, 50, 10) >= 8, 'centre');
+});

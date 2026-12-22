@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { Rig } from './rig.js';
 import { loadGroup, findModel, cloneModel, placeholderVehicle } from './models.js';
+import { streamStatics } from './statics.js';
 import { clamp, damp, heightAt, surfaceAt, waterAt, headingOf, turnToward, wrap, fwdOf, approach } from './util.js';
 const V = THREE.Vector3, Q = THREE.Quaternion; const _a = new V(), _b = new V(), _c = new V(), _d = new V(), _q = new Q(), _q2 = new Q(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _n = new V(), _out = [];
 const NEUTRAL = { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false, hold: false };
@@ -40,7 +41,7 @@ class Vehicle {
     this.model.traverse((n) => {
       const m = /^(WHEEL|LEG)_(FL|FR|RL|RR|F|R)$/.exec(n.name); if (m) { (m[1] === 'WHEEL' ? this.wheelN : this.legN).push({ n, k: m[2], y: n.position.y, q: n.quaternion.clone() }); n.rotation.order = 'YXZ'; }
       const s = /^SEAT_(\d)$/.exec(n.name); if (s) { const i = +s[1]; if (i < this.seatPos.length) { n.updateWorldMatrix(true, false); this.model.updateWorldMatrix(true, false); this.seatPos[i].setFromMatrixPosition(n.matrixWorld).applyMatrix4(_m.copy(this.model.matrixWorld).invert()); } }
-      if (n.name === 'STEER') { this.steerN = n; this.steerQ = n.quaternion.clone(); } if (n.name === 'SIREN') this.sirenN = n; if (/^(NECK|HEAD|TAIL)/.test(n.name)) (this.horseN ||= {})[n.name] = { n, q: n.quaternion.clone() };
+      if (n.name === 'PEDAL') this.pedalN = n; if (n.name === 'STEER') { this.steerN = n; const t = n.userData?.tilt; this.steerAx = t != null ? new V(0, Math.cos(t), Math.sin(t)) : null; this.steerQ = n.quaternion.clone(); } if (n.name === 'SIREN') this.sirenN = n; if (/^(NECK|HEAD|TAIL)/.test(n.name)) (this.horseN ||= {})[n.name] = { n, q: n.quaternion.clone() };
       if (/^LIGHT_(HEAD|TAIL)/.test(n.name)) this.lampN.push({ n, head: /HEAD/.test(n.name), p: null });
       if (n.isMesh) { const ms = Array.isArray(n.material) ? n.material : [n.material]; const r = ms.map((mm) => { if (!/paint|coat|tint/i.test(mm.name || '')) return mm; if (!seen.has(mm)) { const c = mm.clone(); c.color.set(color); c.userData = {}; seen.set(mm, c); } return seen.get(mm); }); n.material = Array.isArray(n.material) ? r : r[0]; }
     });
@@ -62,7 +63,7 @@ class Vehicle {
     const game = this.game, hit = { groups: G.RAY_SOLID, excludeBody: this.body };
     this.rig = new Rig(this.body, d, { raycast: (o, dir, m) => PH.raycast(o, dir, m, hit), surfaceAt: (x, z) => this.onDeck ? 'floor' : surfaceAt(game, x, z), wet: () => (game.sky?.weather === 'rain' ? 1 : 0) }); this.rig.applyMass();
   }
-  setControls(c) { const k = this.controls; k.throttle = clamp(c.throttle || 0, -1, 1); k.brake = clamp(c.brake || 0, 0, 1); k.steer = clamp(c.steer || 0, -1, 1); k.handbrake = !!c.handbrake; k.boost = !!c.boost; k.hold = !!c.hold; this.ctlT = 0; if (k.throttle || k.brake || k.steer) { if (this.body.isSleeping()) this.body.wakeUp(); } }
+  setControls(c) { if (this.dead) return; const k = this.controls; k.throttle = clamp(c.throttle || 0, -1, 1); k.brake = clamp(c.brake || 0, 0, 1); k.steer = clamp(c.steer || 0, -1, 1); k.handbrake = !!c.handbrake; k.boost = !!c.boost; k.hold = !!c.hold; this.ctlT = 0; if (k.throttle || k.brake || k.steer) { if (this.body.isSleeping()) this.body.wakeUp(); } }
 
   // ---- 乗り降り
   freeSeat(from = 0) { for (let i = from; i < this.seats.length; i++) if (!this.seats[i]) return i; return -1; }
@@ -73,7 +74,7 @@ class Vehicle {
     out.set(side * w, 0, this.def.style === 'car' ? clamp(s.z + 0.05, -this.def.dims[2] / 2, this.def.dims[2] / 2) : s.z).applyQuaternion(this.cur.q).add(this.cur.p); const g = heightAt(this.game, out.x, out.z); if (Math.abs(out.y - g) < 1.5) out.y = g; return out;
   }
   enter(x, seat = 0) {
-    const r = occupant(x); if (!r || this.wreck) return false; if (seat == null || seat < 0 || (this.seats[seat] && this.seats[seat].actor !== r.actor)) seat = this.freeSeat(seat > 0 ? 1 : 0); if (seat < 0) return false;
+    const r = occupant(x); if (!r || this.wreck || this.dead) return false; if (seat == null || seat < 0 || (this.seats[seat] && this.seats[seat].actor !== r.actor)) seat = this.freeSeat(seat > 0 ? 1 : 0); if (seat < 0) return false;
     if (r.actor.inVehicle) r.actor.inVehicle.exit(r.actor, { silent: true });
     this.seats[seat] = r; r.seat = seat; r.actor.inVehicle = this; if (r.obj !== r.actor) r.obj.vehicle = this; r.y = 0; r.fresh = 0;
     const ch = r.character; if (ch?.root) { this.tilt.add(ch.root); ch.root.position.copy(this.seatPos[seat]).y -= 0.45; ch.root.rotation.set(0, 0, 0); ch.play?.(seat === 0 ? this.def.anim : this.def.style === 'car' ? 'sit' : 'sit', { fade: 0.2 }); }
@@ -102,18 +103,20 @@ class Vehicle {
   horn(on) { if (on === this.hornOn) return; this.hornOn = on; if (on) { this.hornH?.stop?.(); this.hornH = this.game.audio?.play?.(this.def.style === 'horse' ? 'neigh' : this.type === 'bicycle' ? 'bell' : this.def.mass > 3000 ? 'horn_big' : 'horn', { pos: this.actor.pos, vol: 0.8, loop: this.def.style === 'car' }); this.game.events.emit('horn', { v: this, pos: this.actor.pos }); } else { this.hornH?.stop?.(); this.hornH = null; } }
   siren(on) { on = !!on && !!this.def.siren; if (on === this.sirenOn) return; this.sirenOn = on; if (on) this.sirenH = this.game.audio?.play?.('siren', { pos: this.actor.pos, vol: 0.6, loop: true }); else { this.sirenH?.stop?.(); this.sirenH = null; } }
   setRail(r) {
+    if (this.dead) return;
     if (!r === !this.rail && (!r || r === this.rail)) { this.rail = r; return; } const R = PH.R; const was = this.rail; this.rail = r;
     if (r && !was) { this.body.setBodyType(R.RigidBodyType.KinematicPositionBased, true); r.i ??= 0; }
     else if (!r && was) { this.body.setBodyType(R.RigidBodyType.Dynamic, true); fwdOf(this.heading, _a).multiplyScalar(this.speed); this.body.setLinvel({ x: _a.x, y: 0, z: _a.z }, true); }
   }
   teleport(x, z, h = this.heading, y = null) {
+    if (this.dead) return;
     const yy = (y ?? heightAt(this.game, x, z)) + 0.05; _q.setFromEuler(_e.set(0, h, 0)); this.body.setTranslation({ x, y: yy, z }, true); this.body.setRotation(_q, true); if (!this.rail) { this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); }
     this.cur.p.set(x, yy, z); this.cur.q.copy(_q); this.prev.p.copy(this.cur.p); this.prev.q.copy(_q); this.actor.pos.copy(this.cur.p); this.heading = this.actor.heading = h; this.v1.set(0, 0, 0); this.game.actors?.touch?.(this.actor); this.skipDv = 2; this.fallen = false; this.flooded = false;
   }
   repair(full = true) { this.hp = full ? this.def.hp : Math.min(this.def.hp, this.hp + this.def.hp * 0.5); this.burning = false; this.burnT = 0; }
   setColor(c) { this.color = c; for (const m of this.paints) m.color.set(c); }
   takeHit(hit) {
-    if (this.wreck) return; if (this.rail) this.setRail(null); this.lastHitter = hit.from || this.lastHitter; const f = hit.force || 0;
+    if (this.wreck || this.dead) return; if (this.rail) this.setRail(null); this.lastHitter = hit.from || this.lastHitter; const f = hit.force || 0;
     if (hit.dir) { const k = Math.min(this.def.mass * 0.9, hit.type === 'blast' ? 900 : 160) * f / 10; this.body.applyImpulseAtPoint({ x: hit.dir.x * k, y: Math.max(0.1, hit.dir.y) * k, z: hit.dir.z * k }, { x: this.cur.p.x, y: this.cur.p.y + this.def.dims[1] * 0.6, z: this.cur.p.z }, true); }
     this.damage(hit.dmg * (hit.type === 'blast' ? 3.2 : hit.type === 'blunt' ? 0.45 : 1), hit.from); this.game.events.emit('actor:hit', { actor: this.actor, hit });
     if (this.def.style === 'horse' && this.driver && this.hp < this.def.hp * 0.4 && f > 5) this.ejectAll();
@@ -123,7 +126,7 @@ class Vehicle {
     if (this.hp <= 0) { if (this.def.style === 'horse' || this.type === 'bicycle' || this.type === 'seniorcar') { if (this.driver) this.ejectAll(); this.hp = this.def.style === 'horse' ? this.def.hp : 1; if (this.def.style === 'horse') { this.spookT = 5; } else this.broken = true; } else if (!this.burning) { this.burning = true; this.burnT = 4.2; if (this.driver?.kind === 'player') this.game.ui?.help?.('燃えている。[[降りろ]]。', 3); } }
   }
   explode() {
-    if (this.wreck) return; this.wreck = true; this.burning = true; this.burnT = -1; const p = _n.copy(this.cur.p); p.y += 0.7; this.siren(false); this.horn(false); if (this.rail) this.setRail(null);
+    if (this.wreck || this.dead) return; this.wreck = true; this.burning = true; this.burnT = -1; const p = _n.copy(this.cur.p); p.y += 0.7; this.siren(false); this.horn(false); if (this.rail) this.setRail(null);
     for (const s of this.seats) if (s) { const dir = this.sys.rng; this.exit(s.actor, { force: new V(dir.sym(4), 9 + dir.next() * 3, dir.sym(4)).add(this.actor.vel) }); }
     this.actor.alive = false; const m = this.def.mass, sc = clamp(m / 1200, 0.45, 1.7), r = this.sys.rng; this.body.applyImpulse({ x: r.sym(1.5) * m, y: m * (this.def.mass > 3000 ? 3 : 6.5), z: r.sym(1.5) * m }, true); const I = this.rig.I; this.body.applyTorqueImpulse({ x: r.sym(2.6) * I.x, y: r.sym(1.5) * I.y, z: r.sym(2.6) * I.z }, true);
     if (this.game.combat?.explode) this.game.combat.explode(p, 5.5 * Math.sqrt(sc), 60, 13, this.lastHitter, { source: this.actor, scale: sc }); else this.game.fx?.burst?.('explosion', p, { scale: sc });
@@ -250,8 +253,9 @@ class Vehicle {
     const g = this.game, o = this.object; this._cull(); if (!o.visible) return; o.position.lerpVectors(this.prev.p, this.cur.p, al); o.quaternion.slerpQuaternions(this.prev.q, this.cur.q, al); const d = this.def, R = this.rig;
     if (d.style === 'bike') { const t = this.fallen || (!this.driver && this.speed < 0.5) ? (this.fallen ? 1.35 : 0.16) : clamp(-Math.atan(R.lat / 9.81) * 0.95, -0.72, 0.72) + (this.driver && Math.abs(this.speed) < 2.2 ? Math.sin(this.t * 3.1) * 0.05 : 0); this.lean = damp(this.lean, t, this.fallen ? 5 : 9, dt); this.tilt.rotation.z = this.lean; }
     else if (d.style === 'car' && this.near !== false) { const sf = /senior/.test(this.type) ? 1.6 : 1; this.lean = damp(this.lean, clamp(R.lat * 0.0035 * sf, -0.06, 0.06), 7, dt); this.tilt.rotation.z = this.lean; this.model.position.y = d.enginePower > 3 && this.driver && !this.wreck ? Math.sin(this.t * 55) * 0.0012 : 0; }
-    for (const w of this.wheelN) { const k = w.k, i = k === 'FL' ? 1 : k === 'FR' ? 0 : k === 'RL' ? 3 : k === 'RR' ? 2 : k === 'F' ? 0 : 2, r = R.wheels[i]; const st = (d.steer.rear ? i > 1 : i < 2) && !d.tank ? (d.steer.rear ? 1 : -1) * R.steer : 0; w.n.position.y = w.y + clamp(damp(w.n.position.y - w.y, r.y, 25, dt), -0.14, 0.14); _q.setFromAxisAngle(_a.set(0, 1, 0), st); _q2.setFromAxisAngle(_a.set(1, 0, 0), r.spin % 6.2831853); w.n.quaternion.copy(_q).multiply(_q2).multiply(w.q); }
-    if (this.steerN) { const bar = d.style === 'bike' || /senior/.test(this.type); _q.setFromAxisAngle(_a.set(bar ? 0 : 0, bar ? 1 : 0, bar ? 0 : 1), bar ? -R.steer : R.steer * 5); this.steerN.quaternion.copy(this.steerQ).multiply(_q); }
+    for (const w of this.wheelN) { const k = w.k, i = k === 'FL' || k === 'F' ? 0 : k === 'FR' ? 1 : k === 'RR' ? 3 : 2, r = R.wheels[i]; const st = (d.steer.rear ? i > 1 : i < 2) && !d.tank ? (d.steer.rear ? 1 : -1) * R.steer : 0; w.n.position.y = w.y + clamp(damp(w.n.position.y - w.y, r.y, 25, dt), -0.14, 0.14); _q.setFromAxisAngle(_a.set(0, 1, 0), st); _q2.setFromAxisAngle(_a.set(1, 0, 0), r.spin % 6.2831853); w.n.quaternion.copy(_q).multiply(_q2).multiply(w.q); }
+    if (this.steerN) { const bar = d.style === 'bike' || /senior/.test(this.type); _q.setFromAxisAngle(this.steerAx || _a.set(0, bar ? 1 : 0, bar ? 0 : 1), this.steerAx ? -R.steer * (bar ? 1 : 5) : bar ? -R.steer : R.steer * 5); this.steerN.quaternion.copy(this.steerQ).multiply(_q); }
+    if (this.pedalN) { this.pedalN.rotation.x = R.wheels[2].spin * 0.42 % 6.2831853; }
     if (d.style === 'horse') this._horse(dt);
     for (const s of this.seats) if (s?.character?.root && s.character.root.parent === this.tilt) { const r = s.character.root, h = s.character.bone?.('hips'); if (h) { h.getWorldPosition(_a); r.worldToLocal(_a); _a.multiplyScalar(r.scale.x); const sp = this.seatPos[s.seat]; const ty = sp.y + 0.09 - _a.y, tz = sp.z - _a.z; const k = s.fresh++ < 3 ? 1 : 1 - Math.exp(-14 * dt); r.position.x = sp.x; r.position.y += (ty - r.position.y) * k; r.position.z += (tz - r.position.z) * k; } }
     this._lamps(al);
@@ -273,11 +277,13 @@ class Vehicle {
 }
 
 export default (game) => {
-  const list = [];
+  const list = [], tp = []; let tk = 0;
+  /** 樹・塀・柵などの当たり判定は、主人公と走っている車のまわりだけ */
+  const staticTick = (now = false) => { if (!api.statics || (!now && ++tk % 6)) return; let n = 0; tp[n++] = game.player?.actor?.pos || game.data.pois?.spawn || { x: 0, z: 0 }; for (const v of list) if (!v.rail && (v.driver || !v.body.isSleeping())) tp[n++] = v.cur.p; api.statics.update(tp, n); };
   const api = {
-    name: 'vehicles', order: 100, list, defs: {}, seq: 0, Vehicle,
+    name: 'vehicles', order: 100, list, staticTick, defs: {}, seq: 0, Vehicle,
     async init() {
-      PH = game.physics; api.game = game; api.rng = game.rng.stream('vehicles'); api.defs = game.data.vehicles || {}; game.vehicles = api; await loadGroup(game, 'vehicles'); await loadGroup(game, 'props');
+      PH = game.physics; api.game = game; api.rng = game.rng.stream('vehicles'); api.defs = game.data.vehicles || {}; game.vehicles = api; await loadGroup(game, 'vehicles'); await loadGroup(game, 'props'); api.statics = streamStatics(PH); staticTick(true);
       PH.onContactForce(({ a, b }) => { if (a?.vehicle) a.vehicle.hitWith = b; if (b?.vehicle) b.vehicle.hitWith = a; });
       const L = api.beam = new THREE.SpotLight(0xfff0d2, 0, 60, 0.5, 0.6, 1.1); L.castShadow = false; game.scene.add(L, L.target);
       if (!game.world?.heightAt && !game.world?.ground) { PH.addStaticBox({ x: 0, y: -0.5, z: 0, hx: 600, hy: 0.5, hz: 600 }, 'ground'); const g = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: '#7d8a5e', roughness: 1 })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; const gr = new THREE.GridHelper(400, 100, '#55603f', '#69764c'); gr.position.y = 0.01; const hl = new THREE.HemisphereLight(0xcfe4ff, 0x77806a, 1.6), sun = new THREE.DirectionalLight(0xfff2dd, 2.6); sun.position.set(40, 80, 30); game.scene.add(g, gr, hl, sun); game.scene.background ||= new THREE.Color('#a9c8e6'); }
@@ -288,7 +294,7 @@ export default (game) => {
     nearest(x, z, r = 30, filter = null) { let b = null, bd = r * r; for (const v of list) { const d = (v.actor.pos.x - x) ** 2 + (v.actor.pos.z - z) ** 2; if (d < bd && (!filter || filter(v))) { bd = d; b = v; } } return b; },
     /** 乗り降り用: 車体表面までの距離で選ぶ */
     nearestEnterable(p, r = 1.7) { let b = null, bd = r; for (const v of list) { if (v.wreck || v.burning || v.noEnter) continue; _a.copy(p).sub(v.cur.p); if (Math.abs(_a.y) > 2.2 || _a.lengthSq() > 64) continue; _a.applyQuaternion(_q.copy(v.cur.q).invert()); const dx = Math.max(0, Math.abs(_a.x) - v.def.dims[0] / 2), dz = Math.max(0, Math.abs(_a.z) - v.def.dims[2] / 2), D = Math.hypot(dx, dz); if (D < bd) { bd = D; b = v; } } return b; },
-    update(dt) { for (let i = list.length - 1; i >= 0; i--) { const v = list[i]; v.update(dt); if (v.wreck && v.wreckT < 0 && !v.persistent && v.actor.pos.distanceToSquared(game.camera.position) > 60 * 60) api.despawn(v); } },
+    update(dt) { staticTick(); for (let i = list.length - 1; i >= 0; i--) { const v = list[i]; v.update(dt); if (v.wreck && v.wreckT < 0 && !v.persistent && v.actor.pos.distanceToSquared(game.camera.position) > 60 * 60) api.despawn(v); } },
     lateUpdate(dt) { for (const v of list) v.lateUpdate(dt); },
     frame(al, dt) {
       for (const v of list) v.frame(al, dt); const v = game.player?.vehicle, L = api.beam; const on = v?.lights && v.def.style !== 'horse'; L.intensity = damp(L.intensity, on ? 900 : 0, 8, dt); if (on) { fwdOf(v.heading, _a); L.position.copy(v.object.position).addScaledVector(_a, v.def.dims[2] / 2 + 0.1); L.position.y += (v.def.light?.y || 0.7) + 0.15; L.target.position.copy(L.position).addScaledVector(_a, 12); L.target.position.y -= 1.5; }

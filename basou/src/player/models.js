@@ -13,10 +13,12 @@ export function findModel(group, id) {
   for (const c of g.scene.children) if (c.name === id) return c;
   return g.scene.getObjectByName(id) || null;
 }
+/** GLTFLoader は群ファイル内の同名ノードに _1,_2… を付ける。元の名前は userData.name に残る */
+const partRe = /^(WHEEL|LEG|SHIN|SEAT|STEER|SIREN|NECK|HEAD|TAIL|PEDAL|BLADE|CARGO|TRACK|LIGHT|LOD1|COL|COLM|SPAWN)/;
 const hideRe = /^(COL_|COLM_|SPAWN_)/;
 /** 複製して衝突用を外す。lod=true なら LOD1 を残す(呼び側が切替)。位置は原点に戻す */
 export function cloneModel(src, lod = false) {
-  const o = src.clone(true); const kill = [];
+  const o = src.clone(true); const kill = []; o.traverse((n) => { const u = n.userData?.name; if (u && n !== o && partRe.test(u)) n.name = u; });
   o.traverse((n) => { if (n !== o && (hideRe.test(n.name) || (!lod && /^LOD1/.test(n.name)))) kill.push(n); if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
   for (const k of kill) k.parent?.remove(k);
   o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); return o;

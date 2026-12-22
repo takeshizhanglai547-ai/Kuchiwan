@@ -6,7 +6,9 @@ const CSS = `.mh{position:absolute;left:50%;transform:translateX(-50%);font-fami
 .mh-b{left:auto;right:calc(var(--u,1px)*18);top:calc(var(--u,1px)*182);transform:none;background:#0a0d0ab8;border-left:3px solid #e2492f;padding:calc(var(--u,1px)*8) calc(var(--u,1px)*12) calc(var(--u,1px)*9);min-width:calc(var(--u,1px)*196);font-size:calc(var(--u,1px)*13.5);font-weight:700;line-height:1.75}.mh-b h4{margin:0 0 3px;font-size:calc(var(--u,1px)*13);font-weight:800;color:#ffd98a}.mh-b div{display:flex;gap:calc(var(--u,1px)*8);align-items:center;white-space:nowrap}.mh-b div span:nth-child(2){flex:1}.mh-b div.me{color:#ffb45c}.mh-b em{width:calc(var(--u,1px)*9);height:calc(var(--u,1px)*9);border-radius:50%;border:1px solid #fff9;display:inline-block}
 .mh-t{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);display:flex;gap:calc(var(--u,1px)*10);pointer-events:auto}.mh-t button{width:calc(var(--u,1px)*66);height:calc(var(--u,1px)*66);border-radius:50%;border:2px solid #fff;background:#000a;color:#fff;font-size:calc(var(--u,1px)*26);font-weight:900;touch-action:none}
 @media(max-height:480px){.mh-b{top:calc(var(--u,1px)*150)}.mh-r{bottom:30%}}`;
-const KEY = { L: ['←', '#c24a3a'], D: ['↓', '#3a7fae'], U: ['↑', '#c99a2b'], R: ['→', '#4c9a55'] };
+/** 矢印は字体に無いので絵で出す */
+const arrow = (d) => `<svg viewBox="0 0 24 24" width="62%" height="62%" style="transform:rotate(${d}deg);display:block;margin:auto;pointer-events:none"><path d="M3 9.5h9V4l9 8-9 8v-5.500H3z" fill="currentColor"/></svg>`;
+const KEY = { L: [arrow(180), '#c24a3a'], D: [arrow(90), '#3a7fae'], U: [arrow(270), '#c99a2b'], R: [arrow(0), '#4c9a55'] };
 export class MiniHud {
   constructor(game) { this.game = game; this.root = null; }
   _mk(cls) { if (typeof document === 'undefined') return null; if (!document.getElementById('mh-css')) { const s = document.createElement('style'); s.id = 'mh-css'; s.textContent = CSS; document.head.append(s); } const e = document.createElement('div'); e.className = 'mh ' + cls; (document.getElementById('ui') || document.body).append(e); return e; }
@@ -16,8 +18,8 @@ export class MiniHud {
   }
   rhythm(title, notes, onTap) {
     this.clearRhythm(); const r = this.r = this._mk('mh-r'); if (!r) return; r.innerHTML = '<div class="ln"></div><div class="hit"></div><div class="hd"><span></span><span></span></div><div class="mv"></div><div class="jd"></div>'; r.querySelector('.hd span').textContent = title;
-    this.ns = notes.map((n) => { const e = document.createElement('div'); e.className = 'n'; e.textContent = KEY[n.k][0]; e.style.background = KEY[n.k][1]; e.style.display = 'none'; r.append(e); return e; });
-    if (this.game.isTouch) { this.tp = document.createElement('div'); this.tp.className = 'mh-t'; for (const k of ['L', 'D', 'U', 'R']) { const b = document.createElement('button'); b.textContent = KEY[k][0]; b.addEventListener('pointerdown', (e) => { e.preventDefault(); onTap(k); }); this.tp.append(b); } (document.getElementById('ui') || document.body).append(this.tp); }
+    this.ns = notes.map((n) => { const e = document.createElement('div'); e.className = 'n'; e.innerHTML = KEY[n.k][0]; e.style.background = KEY[n.k][1]; e.style.display = 'none'; r.append(e); return e; });
+    if (this.game.isTouch) { this.tp = document.createElement('div'); this.tp.className = 'mh-t'; for (const k of ['L', 'D', 'U', 'R']) { const b = document.createElement('button'); b.innerHTML = KEY[k][0]; b.addEventListener('pointerdown', (e) => { e.preventDefault(); onTap(k); }); this.tp.append(b); } (document.getElementById('ui') || document.body).append(this.tp); }
   }
   rhythmTick(notes, t, score, combo, move, jd) {
     if (!this.r) return; for (let i = 0; i < notes.length; i++) { const n = notes[i], e = this.ns[i], x = 18 + (n.t - t) * 34, show = x > -8 && x < 106 && !(n.hit > 0); if (show !== e._s) { e.style.display = show ? '' : 'none'; e._s = show; } if (show) { e.style.left = x.toFixed(2) + '%'; e.style.opacity = n.hit < 0 ? '.35' : '1'; } }

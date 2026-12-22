@@ -1,9 +1,16 @@
 """和風建築の部品: 壁・建具・瓦屋根・棟・雨樋・縁側・室外機"""
 from kit import *
 DARK = hexc('#8a7a6c'); BROWN_AL = hexc('#5a4438'); SILVER = hexc('#c4c8ca'); WOOD = hexc('#d8c4a8')
+def dirt(m, c, y0, y1, k=1.0):
+    """外壁の経年: 裾の泥はねと軒下の陰りを頂点色で。m.clean で弱める"""
+    c = V(c if c is not None else m.tint); k *= 1 - m.__dict__.get('clean', 0)
+    def f(p):
+        y = p[1]; a = max(0, 1 - (y - y0) / .55) ** 1.0 * .34; b = max(0, 1 - (y1 - y) / .5) * .10; s = .5 + .5 * math.sin(p[0] * 1.7 + p[2] * 2.3 + y0); a = round(a * (.55 + .45 * s) * k * 10) / 10 if a > 0 else 0
+        return tuple(c * (1 - b * k) * (V(1, 1, 1) * (1 - a) + V(.66, .58, .46) * a))
+    return f
 def wall(m, p0, p1, y0, y1, ext='plaster', inn=None, th=.12, opens=(), koshi=None, tint=None, itint=None, col=True, kcolor=None, lod=True, backs=True, cornercap=False):
     """p0→p1: 外から見て左→右。opens=[dict(x0,x1,y0,y1,kind,...)]。koshi=(高さ,帯)"""
-    p0, p1 = V(p0), V(p1); d = p1 - p0; L = float(np.hypot(*d)); ry = math.atan2(-d[1], d[0]); ops = sorted(opens, key=lambda o: o['x0']); col = col and not m.solidbody
+    ptint, pk = tint, kcolor; tint = dirt(m, tint, y0, y1); kcolor = dirt(m, kcolor, y0, y0 + 9) if koshi else kcolor; p0, p1 = V(p0), V(p1); d = p1 - p0; L = float(np.hypot(*d)); ry = math.atan2(-d[1], d[0]); ops = sorted(opens, key=lambda o: o['x0']); col = col and not m.solidbody
     def rect(x0, x1, a, b, z, band, c, rev=False):
         if x1 - x0 < 1e-3 or b - a < 1e-3: return
         q = [(x0, a, z), (x1, a, z), (x1, b, z), (x0, b, z)]; m.poly(q if not rev else [q[1], q[0], q[3], q[2]], band, u=(1, 0, 0) if not rev else (-1, 0, 0), c=c, t0=None)
@@ -64,12 +71,13 @@ def slope(m, O, u, up, L, xl, xr, band='kawara', c=None, over=.7, eave=True, raf
     """屋根面。O=軒先中央, u=水平右向き(外から見て), up=流れ方向単位(上向き), xl(a),xr(a)=左右端"""
     O, u, up = V(O), unit(u), unit(up); n = unit(np.cross(u, up)); P = lambda x, a, h=0: O + u * x + up * a + n * h; brk = sorted({0, L} | {a for a in getattr(xl, 'k', ())}); N = max(1, round(L / step)); c = c or WHITE
     if band in ('kawara', 'slate'):
-        lift = .032 if band == 'kawara' else .014; bd = TL[band]; nr = 3 if band == 'kawara' else 2; rh = bd['m'] / nr
+        lift = .016 if band == 'kawara' else .012; bd = TL[band]; nr = 1; rh = bd['m']; N = max(1, round(L / rh))
+        nt = 30 if band == 'kawara' else 18
         for i in range(N):
-            a0, a1 = L * i / N, L * (i + 1) / N; k = i % nr
+            a0, a1 = L * i / N, L * (i + 1) / N; k = i % nr; sh = ((i * 7 + (i // 3) * 11) % nt) * PER / nt; w_ = (1.0, .96, 1.03, .98, 1.02)[(i * 3 + i // 5) % 5]; cr = tuple(v * w_ for v in c); cd = tuple(v * .62 for v in c)
             for q, tr in (([P(xl(a0), a0, lift), P(xr(a0), a0, lift), P(xr(a1), a1, 0), P(xl(a1), a1, 0)], (k * rh, rh)), ([P(xl(a0), a0, 0), P(xr(a0), a0, 0), P(xr(a0), a0, lift), P(xl(a0), a0, lift)], (k * rh, .02))):
                 if xr(a0) - xl(a0) < .02: continue
-                _strip(m, q, band, u, tr, c)
+                _strip(m, q, band, u, tr, cd if tr[1] == .02 else cr, 0, sh)
     else: m.poly([P(xl(0), 0), P(xr(0), 0)] + [P(xr(a), a) for a in brk[1:]] + [P(xl(a), a) for a in brk[:0:-1]], band, u=u, c=c)
     w0, w1 = xl(0), xr(0)
     if soffit: m.poly([P(xr(0), 0, -th), P(xl(0), 0, -th)] + [P(xl(a), a, -th) for a in brk[1:]] + [P(xr(a), a, -th) for a in brk[:0:-1]], 'beam', u=u, c=eavec or (.95, .9, .82))
@@ -81,16 +89,15 @@ def slope(m, O, u, up, L, xl, xr, band='kawara', c=None, over=.7, eave=True, raf
             if a1 > L: continue
             if x < xl(a1 * .5) or x > xr(a1 * .5): continue
             q = lambda dx, a, h: P(x + dx, a, h - th); w = .03; hh = -.07
-            m.quad(q(w, .04, hh), q(-w, .04, hh), q(-w, a1, hh), q(w, a1, hh), 'beam', u=up); m.quad(q(-w, .04, hh), q(w, .04, hh), q(w, .04, 0), q(-w, .04, 0), 'beam'); m.quad(q(w, .04, hh), q(w, a1, hh), q(w, a1, 0), q(w, .04, 0), 'beam', u=up); m.quad(q(-w, a1, hh), q(-w, .04, hh), q(-w, .04, 0), q(-w, a1, 0), 'beam', u=up)
+            m.quad(q(w, .04, hh), q(-w, .04, hh), q(-w, a1, hh), q(w, a1, hh), 'beam', u=up); m.quad(q(w, .04, hh), q(w, a1, hh), q(w, a1, 0), q(w, .04, 0), 'beam', u=up); m.quad(q(-w, a1, hh), q(-w, .04, hh), q(-w, .04, 0), q(-w, a1, 0), 'beam', u=up)
     if band == 'kawara' and eave:
         tw = PER / 30; x = math.ceil((w0) / tw) * tw
         s0 = float(np.dot(O, u)); first = math.ceil((s0 + w0) / tw); gd = m.gid
         for i in range(first, int((s0 + w1) / tw) + 1):     # 軒瓦: テクスチャの山に合わせた丸瓦当
             xc = (i + .85) * tw - s0
             if xc > w1 - .04: break
-            r = .052; ang = [PI / 2 + PI * 2 * j / 6 for j in range(6)]; g = m.gid(); f = [P(xc + r * math.cos(t), -.055, .012 + r * math.sin(t)) for t in ang]; b = [P(xc + r * math.cos(t), .10, .022 + r * math.sin(t)) for t in ang]
-            for j in (5, 0, 1): k = (j + 1) % 6; _strip(m, [f[k], f[j], b[j], b[k]][::-1] if False else [f[j], b[j], b[k], f[k]], 'kawara', up, (.02, .05), c, g)
-            m.poly(f, 'kawara', u=u, c=tuple(v * .95 for v in c), t0=.1)
+            r = .052; ang = [PI / 2 + PI * 2 * j / 6 for j in range(6)]; g = m.gid(); f = [P(xc + r * math.cos(t), -.042, .012 + r * math.sin(t)) for t in ang]; b = [P(xc + r * math.cos(t), .10, .022 + r * math.sin(t)) for t in ang]
+            f = f[:]; m.poly(f, 'kawara', u=u, c=tuple(v * (.82 if i % 3 else .95) for v in c), t0=.1)
         m.poly([P(w0, -.03, -.05), P(w1, -.03, -.05), P(w1, -.03, lift), P(w0, -.03, lift)], 'kawara', u=u, c=c, t0=.0); _strip(m, [P(w0, -.03, lift), P(w1, -.03, lift), P(w1, .0, lift), P(w0, .0, lift)], 'kawara', u, (.0, .03), c)
     for f, xx, sg in ((vergeL, xl, -1), (vergeR, xr, 1)):
         if not f: continue
@@ -115,11 +122,11 @@ def slope(m, O, u, up, L, xl, xr, band='kawara', c=None, over=.7, eave=True, raf
     if lod and m.lod is not None:
         with m.lod1():
             m.poly([P(xl(0), 0, .02), P(xr(0), 0, .02)] + [P(xr(a), a, .02) for a in brk[1:]] + [P(xl(a), a, .02) for a in brk[:0:-1]], band, u=u, c=c); m.poly([P(xr(0), 0, -th), P(xl(0), 0, -th), P(xl(over), over, -th), P(xr(over), over, -th)], 'beam', u=u, c=(.6, .6, .6)); m.poly([P(w0, 0, -th), P(w1, 0, -th), P(w1, 0, .02), P(w0, 0, .02)], band, u=u, c=c)
-def _strip(m, q, band, u, tr, c, g=0):
+def _strip(m, q, band, u, tr, c, g=0, sh=0):
     """帯のt範囲(tr=開始,高さ)に高さ方向を伸縮させて貼り、横は周期で分割"""
     P = [V(p) for p in q]; n = np.cross(P[1] - P[0], P[2] - P[0]); 
     if len(P) == 4: n = n + np.cross(P[2] - P[0], P[3] - P[0])
-    n = unit(n); u = V(u); u = unit(u - n * np.dot(u, n)); v = np.cross(n, u); b = TL[band]; S = [float(p @ u) for p in P]; T = [float(p @ v) for p in P]; t0, t1 = min(T), max(T)
+    n = unit(n); u = V(u); u = unit(u - n * np.dot(u, n)); v = np.cross(n, u); b = TL[band]; S = [float(p @ u) + sh for p in P]; T = [float(p @ v) for p in P]; t0, t1 = min(T), max(T)
     pl = [(P[i], S[i], tr[0] + (T[i] - t0) / max(t1 - t0, 1e-9) * tr[1]) for i in range(len(P))]
     for i in range(int(math.floor(min(S) / PER + 1e-6)), int(math.ceil(max(S) / PER - 1e-6))):
         f = pl

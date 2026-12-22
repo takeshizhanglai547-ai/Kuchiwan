@@ -40,13 +40,14 @@ export class Runner {
       if (!this.quiet) this.game.events.emit('mission:step', { id: this.def.id, i, type: s.type, text: plain(s.text) });
       if (!H.instant) {
         if (s.checkpoint !== false && s.type !== 'say' && s.type !== 'cutscene' && s.type !== 'wait') { const p = this.ppos(); this.checkpoint = { i, pos: s.at0 ? this.pos(s.at0) : p ? { x: p.x, y: p.y, z: p.z, heading: this.game.player?.heading ?? this.game.player?.actor?.heading ?? 0 } : null, flags: { ...this.flags }, wanted: this.game.wanted?.level || 0 }; }
-        if (s.text !== undefined) this.objective(s.text); if (s.help) this.game.ui?.help?.(s.help, 6);
+        if (s.text !== undefined) this.objective(s.text); if (s.help) this.game.ui?.help?.(this.helpText(s), 6);
       }
       H.enter?.(this, s, this.st); if (this.state !== 'running') return;
       if (s.say && s.type !== 'say') this.say(s.say);
       if (H.instant) { i++; continue; } return;
     }
   }
+  helpText(s) { return (this.game.isTouch && s.helpTouch) || s.help; }
   _exitStep() { if (this.s && this.st && !this.st.left) { this.st.left = true; try { HANDLERS[this.s.type]?.exit?.(this, this.s, this.st); } catch (e) { console.warn('[missions] exit', e); } } this.busy = false; if (this.s?.detect) this.game.ui?.progressBar?.('detect', '', null); }
   next() { this._exitStep(); let i = this.i + 1; if (this.jump) { const k = this.steps.findIndex((x) => x.id === this.jump); if (k >= 0) i = k; } this._go(i); }
   update(dt) {
@@ -94,7 +95,9 @@ export class Runner {
   say(lines) { for (const l of arr(lines)) if (l) this.sayQ.push(typeof l === 'string' ? { text: l } : l); }
   _sayTick(dt) { if (this.cut.active) return; this.sayT -= dt; if (this.sayT > 0 || !this.sayQ.length) return; const l = this.sayQ.shift(); const sec = l.sec || Math.min(6, 1.2 + plain(l.text).length * 0.1); this.sayT = sec + 0.15; this.game.ui?.subtitle?.(l.text, { who: l.who || '', sec, priority: 5 }); this.game.audio?.voice?.(l.text, l.who || ''); const a = this.cut.who.call({ game: this.game, ents: this.ents }, l.who); if (a && a !== this.game.player?.actor) { a.owner?.character?.setTalking?.(true); this.talker && this.talker !== a && this.talker.owner?.character?.setTalking?.(false); this.talker = a; } }
   play(lines, done) { this.cut.play(lines, { ents: this.ents, onDone: done }); }
-  place(spec) { const q = this.pos(spec), g = this.game, p = g.player; if (!p) return; if (p.vehicle) { try { p.vehicle.exit?.(p.actor, { force: true }); } catch { /* 次へ */ } } p.teleport?.(q.x, q.z, q.heading); if (!p.teleport && p.actor) { p.actor.pos.set(q.x, q.y, q.z); } g.cam?.snap?.(); }
+  place(spec) { const q = this.pos(spec), g = this.game, p = g.player; if (!p) return; if (p.vehicle) { try { p.vehicle.exit?.(p.actor, { silent: true }); } catch { /* 次へ */ } }
+    for (const v of g.vehicles?.list || []) { const d = v.def?.dims, w = d ? Math.max(d[0], d[2]) / 2 + 0.9 : 0; if (d && !v.driver && v.teleport && hyp(v.actor.pos.x, v.actor.pos.z, q.x, q.z) < w) { const a = q.heading || 0, k = w + 3; v.teleport(q.x + Math.cos(a) * k, q.z - Math.sin(a) * k); } }   // 立ち位置に車が残っていたら脇へどける
+    p.teleport?.(q.x, q.z, q.heading); if (!p.teleport && p.actor) { p.actor.pos.set(q.x, q.y, q.z); } g.cam?.snap?.(); }
   // ---- 登場物
   all(tag) { return this.ents.get(tag) || []; }
   ent(tag, i = 0) { return this.all(tag)[i] || null; }
@@ -110,9 +113,10 @@ export class Runner {
     if (d.villager) { const v = g.data.npcs?.villagers?.find?.((x) => x.id === d.villager) || (d.villager === 'kiyo' ? g.data.npcs?.kiyo : null); e.name = name || v?.name || ''; d = { npc: v?.archetype || 'jiji', seed: v?.seed, ...d }; }
     if (d.vehicle) {
       e.kind = 'vehicle'; e.name = name || g.data.vehicles?.[d.vehicle]?.name || '';
-      e.obj = g.vehicles?.spawn?.(d.vehicle, { x: q.x, z: q.z, heading: q.heading, color: d.color, locked: !!d.locked, persistent: true }) || null; e.actor = e.obj?.actor || null;
+      const own = d.own && g.vehicles?.list?.find?.((v) => v.owned && /senior/.test(v.type) && v.teleport && !(v.hp <= 0) && !v.driver); if (own) { own.teleport(q.x, q.z, q.heading); e.obj = own; }
+      else e.obj = g.vehicles?.spawn?.(d.vehicle, { x: q.x, z: q.z, heading: q.heading, color: d.color, locked: !!d.locked, persistent: true }) || null; e.actor = e.obj?.actor || null;
       if (!e.obj) { const ph = phantomActor(g, { kind: 'vehicle', name: e.name, pos: q, heading: q.heading, radius: 1, height: 1.5, color: 0xc9c9c4 }); e.obj = ph; e.actor = ph.actor; e.phantom = true; }
-      else { e.obj.mission = this.def.id; if (d.hp) { try { e.obj.hp = d.hp; } catch { /* - */ } if (e.actor) { e.actor.hp = d.hp; e.actor.maxHp = Math.max(d.hp, e.actor.maxHp || 0); } } if (d.driver) this._driver(e, d, q); if (d.route || d.hunt) this.drive(e, d); }
+      else { e.obj.mission = this.def.id; if (d.own) e.obj.owned = true; if (!d.driver && !d.locked) e.obj.free = true; if (d.hp) { try { e.obj.hp = d.hp; } catch { /* - */ } if (e.actor) { e.actor.hp = d.hp; e.actor.maxHp = Math.max(d.hp, e.actor.maxHp || 0); } } if (d.driver) this._driver(e, d, q); if (d.route || d.hunt) this.drive(e, d); }
     } else if (d.prop) {
       e.kind = 'prop'; e.obj = this.prop(d.prop, q, d.scale); if (d.hp) { const ph = phantomActor(g, { kind: 'prop', name: e.name, pos: q, hp: d.hp, radius: d.radius || 0.8, height: d.height || 1.2, object: e.obj.object }); e.actor = ph.actor; ph.onDown = () => this._wreck(e); e.ph = ph; }
       else e.actor = null;
@@ -144,6 +148,7 @@ export class Runner {
   ensureCast(lines) {
     const p = this.ppos(); if (!p) return; let k = 0; const seen = new Set();
     for (const l of lines || []) { if (!l.who || l.who === 'ウメ' || l.off || seen.has(l.who)) continue; seen.add(l.who); const a = this.cut.who.call({ game: this.game, ents: this.ents }, l.who); if (a && !a.down && hyp(a.pos.x, a.pos.z, p.x, p.z) < 9) continue;
+      if (a?.down) for (const [t, es] of this.ents) { const e = es.find((x) => x.actor === a); if (e) { this.release(e); this.ents.set(t, es.filter((x) => x !== e)); } }   // 寝ている本人と立っている本人が並ばないように
       const v = this.game.data.npcs?.villagers?.find?.((x) => x.name === l.who) || (l.who === 'キヨ' ? this.game.data.npcs?.kiyo : null); const side = [0, 1.4, -1.4, 2.6][k % 4]; k++;
       this.spawn({ tag: '_cast', villager: v?.id, npc: v?.archetype || 'oyaji', name: l.who, at: { player: true, front: 2 + Math.abs(side) * 0.2, side, turn: Math.PI } }); }
   }
@@ -157,9 +162,11 @@ export class Runner {
     e.obj.setBehavior?.(b, { ...opts, from: pl, target: pl });
   }
   _ents(dt) {
-    const g = this.game;
+    const g = this.game; if (!this.quiet && (this.miniOn || this.cut.active) && g.player) g.player.invuln = Math.max(g.player.invuln || 0, 0.4);   // 踊っている間と話している間は殴られない
     for (const [, l] of this.ents) for (const e of l) {
-      if (e.auto && !e.beaten) e.auto.update(dt); if (!e.actor || e.beaten) continue;
+      if (e.auto && !e.beaten) e.auto.update(dt);
+      if (e.beaten && !e.calm && e.kind === 'npc' && e.actor && !e.actor.down && !this.cut.active) { e.calm = true; this.behave(e, e.spec.villager ? 'idle' : 'flee'); }   // 起き上がっても、もう仕返しはしない
+      if (!e.actor || e.beaten) continue;
       const q = e.actor.pos;
       if (e.kind === 'npc' || e.kind === 'animal') {
         const lost = !e.phantom && g.actors?.get && !g.actors.get(e.actor.id) && !e.riding && e.kind === 'npc'; if (q.y < -60 || lost) { e.goneT = (e.goneT || 0) + dt; if (e.goneT > 1.5) this._respawn(e); } else e.goneT = 0;
@@ -176,7 +183,7 @@ export class Runner {
   _down(ev) { for (const l of this.ents.values()) for (const e of l) if (e.actor && e.actor === ev?.actor) { e.beaten = true; if (e.spec.onDown) this.say(e.spec.onDown); } }
   breakEnt(tag, i = 0) { const e = this.ent(tag, i); if (e && !e.beaten) this._wreck(e); }
   _wreck(e) { const g = this.game; e.beaten = true; const q = e.obj?.object?.position || e.actor?.pos; if (q) { g.fx?.burst?.('smoke', q, {}); g.fx?.burst?.('wood', q, {}); } if (e.kind === 'prop') { e.ph?.remove?.(); e.obj?.remove?.(); } else if (e.kind === 'vehicle') { if (e.obj.disable) e.obj.disable(); else e.obj.locked = true; } }
-  release(e) { if (!e || e.gone) return; const g = this.game; e.auto = null; if (e.obj) e.obj.mission = null; try { if (e.kind === 'npc') { if (e.borrowed) { if (e.obj === g.npcs?.kiyo) e.obj.follow?.(g.player?.actor, { dist: 2.2 }); else e.obj.setBehavior?.('routine', {}); } else if (e.phantom) e.obj.remove?.(); else g.npcs?.despawn?.(e.obj); } else if (e.kind === 'vehicle') { if (e.phantom) e.obj.remove?.(); else if (e.obj === g.player?.vehicle || e.spec.keep) { e.obj.persistent = !!e.spec.keep; } else { if (e.drv) g.npcs?.despawn?.(e.drv); g.vehicles?.despawn?.(e.obj); } } else if (e.kind === 'prop') { e.ph?.remove?.(); e.obj?.remove?.(); } else if (e.kind === 'animal') { if (e.obj.remove) e.obj.remove(); else g.animals?.despawn?.(e.obj); } } catch (x) { console.warn('[missions] release', x.message); } e.gone = GONE; }
+  release(e) { if (!e || e.gone) return; const g = this.game; e.auto = null; if (e.obj) e.obj.mission = null; try { if (e.kind === 'npc') { if (e.borrowed) { if (e.obj === g.npcs?.kiyo) e.obj.follow?.(g.player?.actor, { dist: 2.2 }); else e.obj.setBehavior?.('routine', {}); } else if (e.phantom) e.obj.remove?.(); else g.npcs?.despawn?.(e.obj); } else if (e.kind === 'vehicle') { if (e.phantom) e.obj.remove?.(); else if (e.obj === g.player?.vehicle || e.spec.keep) { e.obj.persistent = !!e.spec.keep; if (!e.spec.keep && g.missions) g.missions.left = e.obj; } else { if (e.drv) g.npcs?.despawn?.(e.drv); g.vehicles?.despawn?.(e.obj); } } else if (e.kind === 'prop') { e.ph?.remove?.(); e.obj?.remove?.(); } else if (e.kind === 'animal') { if (e.obj.remove) e.obj.remove(); else g.animals?.despawn?.(e.obj); } } catch (x) { console.warn('[missions] release', x.message); } e.gone = GONE; }
   despawn(tag) { for (const e of this.all(tag)) this.release(e); this.ents.delete(tag); this.mark('h_' + tag, null); }
   mini(name, opts, cb) { const t = this.token; this.miniOn = name; const A = this.game.activities, ok = A?.play?.(name, { ...opts, runner: this }, (x) => { this.miniOn = null; if (this.token === t && this.state === 'running') cb(x); }); if (!ok) { this.miniOn = null; cb({ win: true, skipped: true }); } }
   stopMini() { if (this.miniOn) { this.miniOn = null; this.game.activities?.stop?.(true); } }

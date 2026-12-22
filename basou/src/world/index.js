@@ -21,7 +21,7 @@ export default (game) => {
     async init() {
       game.world = S; for (const p of game.data.pois?.pois || []) S.pois[p.id] = p;
       const r = game.rng.stream('worldgen'); S.noise2 = noise2D(r); S.waterN = waterNormals(r); game.renderer.shadowMap.type = THREE.PCFShadowMap;
-      D = S.ground = await createTerrain(game); R = S.roads = createRoads(game, D); S.roadGraph = R.graph; Wt = S.water = createWater(game, D, R); parts.push(S.veg = createVeg(game, D, Wt));
+      D = S.ground = await createTerrain(game); R = S.roads = createRoads(game, D); S.roadGraph = R.graph; Wt = S.water = createWater(game, D, R); parts.push(Wt); parts.push(S.veg = createVeg(game, D, Wt));
       I = S.inst = await createInstances(game, D, S); parts.push(I); S.veg.setCrops?.(I); parts.push(S.trees = createTrees(game, D, I));
       L = S.line = createLine(game, D, I, S); parts.push(L); S.train = L.train; S._side = roadside();
       S.doors = I.doors; S.interiors = I.interiors; S.breakables = I.breakables; S.dynamicProps = I.dyn; S.spawns = I.spawns; S.models = I.models;

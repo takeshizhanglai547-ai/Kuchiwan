@@ -25,16 +25,16 @@ def b_kawara(h, m):
     edge = smooth(1.0, .95, fy)
     H = prof * 26 + (fy * 5) + (gap - 1) * 6 + (edge - 1) * 4 + noise(h, W, 200, 40, 3) * 2 + (v - .5) * 5 * (fx - .5)
     n = noise(h, W, 60, 10, 4); n2 = noise(h, W, 400, 50, 5)
-    c = mix(col(74, 78, 84), col(118, 121, 125), np.clip(.5 * v + .5 * n, 0, 1)); c = mix(c, col(98, 92, 84), smooth(.72, .95, v2) * .5)
-    c = mul(c, .78 + .32 * np.clip(prof + .35, 0, 1)); c = mul(c, .5 + .5 * smooth(-.02, .22, fy)); c = mul(c, .62 + .38 * gap)
-    c = mix(c, col(150, 152, 152), (1 - smooth(1, .93, fy)) * .45)                       # 欠けた縁の明るさ
+    c = mix(col(74, 78, 84), col(118, 121, 125), np.clip(.5 * v + .5 * n, 0, 1)); c = mix(c, col(104, 98, 90), smooth(.62, .95, v2) * .55); c = mul(c, .84 + .3 * noise(h, W, 9, .8, 8)); c = mix(c, col(120, 118, 110), smooth(.6, .85, noise(h, W, 30, .7, 9)) * .3)
+    c = mul(c, .78 + .32 * np.clip(prof + .35, 0, 1)); c = mul(c, .42 + .58 * smooth(-.02, .20, fy)); c = mul(c, .62 + .38 * gap)
+    c = mix(c, col(150, 152, 152), (1 - smooth(1, .93, fy)) * .10)                       # 欠けた縁の明るさ
     li = smooth(.62, .75, noise(h, W, 120, 14, 6)) * smooth(.45, .6, n2); c = mix(c, col(142, 146, 128), li * .55)
     mo = smooth(.62, .8, noise(h, W, 24, 4, 7)) * (prof < -.1); c = mix(c, col(66, 72, 48), mo * .5)
-    c = mul(c, .92 + .16 * n2); return c, H, .5 + .25 * n + li * .2, 0
+    c = mul(c, .76 + .13 * n2); return c, H, .72 + .2 * n, 0
 
 def b_plaster(h, m):
     n = noise(h, W, 14, 1.2, 10); n2 = noise(h, W, 220, 16, 11, 1.2); st = noise(h, W, 90, .35, 12)
-    c = mix(col(229, 225, 215), col(219, 214, 201), smooth(.35, .85, n)); c = mix(c, col(184, 176, 158), smooth(.66, .9, st) * .28); c = mul(c, .95 + .1 * n2)
+    c = mix(col(229, 225, 215), col(219, 214, 201), smooth(.35, .85, n)); c = mix(c, col(184, 176, 158), smooth(.6, .88, st) * .24); c = mix(c, col(176, 158, 128), smooth(.68, .8, noise(h, W, 26, 2.2, 15)) * .14); c = mul(c, .95 + .1 * n2)
     cr = np.abs(noise(h, W, 10, 1.2, 13) - .5); crk = smooth(.0035, .0, cr) * smooth(.52, .7, noise(h, W, 8, 1, 14)); c = mix(c, col(120, 112, 98), crk * .6)
     return c, n2 * 3 - crk * 5 + n * 4, .9 - .05 * n2, 0
 

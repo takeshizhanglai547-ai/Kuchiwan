@@ -7,7 +7,7 @@ import { RESPONSE } from './wanted_core.js';
 import { netMesh } from './props.js';
 import { heightAt } from '../player/util.js';
 const V = THREE.Vector3, _a = new V(), P = {}, Q = {}, NOP = () => {}, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const VCAP = [0, 7, 14, 17, 18.5, 20];   // ★ごとの車の最高速(m/s)。軽トラなら振り切れる
+const VCAP = [0, 7, 15, 19, 21, 23];   // ★ごとの車の最高速(m/s)。★2までは軽トラで振り切れる
 
 export class PoliceForce {
   constructor(game, wanted) { this.game = game; this.w = wanted; this.units = []; this.officers = []; this.t = 0; this.dirT = 0; this.nets = []; this.rng = game.rng.stream('police'); this.shoutT = 2; this.seq = 0; BEH.police = (n, dt, pl) => this.officer(n, dt, pl); this.slowT = 0; }
@@ -61,7 +61,10 @@ export class PoliceForce {
     if (d > 260 && u.t > 12 && !g.npcs.inView(pos, 3)) { this.removeUnit(u); return; }
     if (!v) { u.state = 'foot'; return; } const drv = v.driver, sp = Math.hypot(a.vel.x, a.vel.z), seen = this.w.core.seen; const bike = u.type === 'bike';
     if (u.state === 'chase') {
-      if (!drv) { u.state = 'foot'; return; } const near = d < (bike ? 5 : 12), slowT = !pl.vehicle || sp < 2.2; if (near && slowT && seen && Math.abs(v.speed) < (bike ? 9 : 5)) { u.state = 'foot'; for (const n of u.crew) if (n.vehicle === v && !n.actor.down) n.leaveVehicle(); v.setControls({ brake: 1, hold: true }); return; }
+      if (!drv) { u.state = 'foot'; return; }
+      // 離されて画面外にいる車は、近くの道から合流し直す（追跡の圧を切らさない。見える所には出さない）
+      u.lag = !bike && seen && pl.vehicle && d > 62 ? (u.lag || 0) + dt : 0; if (u.lag > 4.5 && g.npcs.canAppear(pos.x, pos.z, 40)) { u.lag = 1.5; const q = this.roadSpot(38, 80, true); if (q) { const x = q.x, z = q.z, h0 = q.heading, h = Math.cos(h0 - Math.atan2(a.pos.x - x, a.pos.z - z)) > 0 ? h0 : h0 + Math.PI; offRail(v); v.teleport(x, z, h); v.skipDv = Math.max(v.skipDv || 0, 3); u.path = null; u.pT = 0; u.st.stuck = 0; u.st.back = 0; return; } }
+      const near = d < (bike ? 5 : 12), slowT = !pl.vehicle || sp < 2.2; if (near && slowT && seen && Math.abs(v.speed) < (bike ? 9 : 5)) { u.state = 'foot'; for (const n of u.crew) if (n.vehicle === v && !n.actor.down) n.leaveVehicle(); v.setControls({ brake: 1, hold: true }); return; }
       const cap = bike ? 6.6 : VCAP[lv] * (u.type === 'van' ? 0.9 : 1); let tx, tz, want = cap, direct = false;
       if (seen) { u.goal = null; u.arrived = false; const lead = clamp(d / 18, 0, 1.4), hx = Math.sin(a.heading), hz = Math.cos(a.heading); let ox = 0, oz = 0; if (pl.vehicle && sp > 4 && d < 30) { const side = u.role === 1 ? 1 : u.role === 2 ? -1 : 0; ox = Math.cos(a.heading) * side * 1.6 + hx * (side ? 3.5 : 0); oz = -Math.sin(a.heading) * side * 1.6 + hz * (side ? 3.5 : 0); } tx = a.pos.x + a.vel.x * lead + ox; tz = a.pos.z + a.vel.z * lead + oz; want = Math.min(cap, sp > 3 ? sp + clamp(d * 0.25, 2.5, 8) : clamp(d * 0.6, 2.5, cap)); if (near && slowT) want = 0; direct = d < 45 && (g.npcs.grid.clear(pos.x, pos.z, tx, tz, 40) || d < 9); }
       else if (!u.arrived && Math.hypot(this.w.core.last.x - pos.x, this.w.core.last.z - pos.z) > 13) { tx = this.w.core.last.x; tz = this.w.core.last.z; } else { u.arrived = true; if (!u.goal || (u.goalT -= dt) <= 0 || Math.hypot(u.goal.x - pos.x, u.goal.z - pos.z) < 8) { const c = this.w.core, r = c.radius * (u.goal ? 0.85 : 0.2), an = this.rng.next() * 6.283, q = g.npcs.nav.nearest(c.last.x + Math.sin(an) * r, c.last.z + Math.cos(an) * r, Q); u.goal = { x: q.x, z: q.z }; u.goalT = 9; u.pT = 0; } tx = u.goal.x; tz = u.goal.z; want = cap * 0.7; }
@@ -91,10 +94,13 @@ export class PoliceForce {
     const w = this.w, core = w.core, p = n.actor.pos, u = n.unit; if (n.vehicle || n.boarding) return; if (!w.level || u?.state === 'leave' && !u.v) { n.target = null; if (n.soul) { n.persistent = false; n.setBehavior('routine'); return; } if (n.arrived() && !n.wait) { const q = this.game.npcs.strollTarget(n); if (q) n.goTo(q.x, q.z, { onArrive: NOP }); } if (n.d2 > 1200 && !this.game.npcs.inView(p)) this.game.npcs.despawn(n); return; }
     const pl = this.game.player, d = Math.sqrt(n.d2), dx = a.pos.x - p.x, dz = a.pos.z - p.z; n.runSpeed = n.arch === 'riot' ? 4.9 : n.villager ? 5.6 : 5.9; n.poseClip = 'idle';
     if (!core.seen) { if (n.post && u?.state === 'hold') { n.faceT = null; return; } if (n.arrived() && !n.wait) { if (n.rng.chance(0.4)) { n.busyT = 1; n.actor.heading += n.rng.sym(1); return; } const an = n.rng.next() * 6.283, r = Math.min(26, core.radius) * n.rng.next(); n.goTo(core.last.x + Math.sin(an) * r, core.last.z + Math.cos(an) * r, { run: n.rng.chance(0.5), onArrive: NOP }); } return; }
+    // 重ならないよう間を空け、手を出すのは近い3人まで。残りは輪になって囲む
+    let rank = 0; for (const o of this.officers) { if (o === n || o.gone || o.vehicle || o.actor.down) continue; if (o.d2 < n.d2) rank++; const ex = p.x - o.actor.pos.x, ez = p.z - o.actor.pos.z, e = Math.hypot(ex, ez) || 0.01; if (e < 0.8 && d < 8) { const k = (0.8 - e) * 2.6 / e; n.pushV.x += ex * k; n.pushV.z += ez * k; } }
     n.faceT = a; n.target = a; if (u?.state === 'hold' && d > 22) return; const v = pl.vehicle;
     if (n.netter && d > 3.5 && d < 12 && n.cd.net < n.t && !v && this.slowT <= 0 && !pl.down) { n.cd.net = n.t + 8; n.stop(); n.character.oneShot?.('throw', {}); n.busyT = 0.8; n.say(this.L.police('net'), 0, { force: true }); this.throwNet(p, a); return; } n.cd.net ??= n.t + 2;
     const fight = w.resisting || w.level >= 3 || n.actor.hp < n.actor.maxHp * 0.7; if (v) { if (Math.abs(v.speed) < 2.4 && d < 3.4) { w.nearCops++; n.pull = (n.pull || 0) + dt; if (n.pull > 1.3) { n.pull = 0; n.character.oneShot?.('pickup', {}); if (v.def.style !== 'car' || v.hp < v.def.hp * 0.6 || n.rng.chance(0.6)) { v.exit(pl, { force: false }); n.say('はい、降りましょうねー。', 0, { force: true }); } } n.stop(); return; } n.pull = 0; }
     else if (d < 1.75 && Math.abs(a.pos.y - p.y) < 1.4) { w.nearCops++; if (!fight || pl.down || w.core.arrestT > 0.6) { n.stop(); if (n.atkT <= 0) { n.atkT = 1.6; n.character.oneShot?.('pickup', { upper: true }); } return; } if (n.tryAttack(a)) return; }
+    if (rank >= 3 && !v && d < 9) { const g = (n.uid * 2.4) % 6.283, r = 2.7 + (n.uid % 3) * 0.45, x = a.pos.x + Math.sin(g) * r, z = a.pos.z + Math.cos(g) * r; if (d > 2.3 && Math.hypot(x - p.x, z - p.z) < 0.8 || !this.game.npcs.grid.free(x, z)) { n.stop(); return; } if (n.bt > 0.5) { n.bt = 0; n.goTo(x, z, { run: d > 5, direct: true, onArrive: NOP }); } return; }
     if (d < 1.2) { n.stop(); return; } if (n.wait || n.busyT > 0) return; if (n.pi < n.path.length && n.bt < 0.45) return; n.bt = 0; const G = this.game.npcs.grid, lead = clamp(d / 9, 0, 0.9), tx = a.pos.x + a.vel.x * lead, tz = a.pos.z + a.vel.z * lead; void dx; void dz; if (G.clear(p.x, p.z, tx, tz, 60) || !G.free(a.pos.x, a.pos.z) && d < 8) n.goTo(tx, tz, { run: true, direct: true, onArrive: NOP }); else if (n.pi >= n.path.length || n.t - (n.cd.path || -9) > 1.6) { n.cd.path = n.t; n.goTo(a.pos.x, a.pos.z, { run: true, onArrive: NOP }); }
   }
   // ---- 投網

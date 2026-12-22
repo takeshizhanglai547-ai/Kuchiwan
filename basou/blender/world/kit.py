@@ -60,9 +60,9 @@ class Model:
         u = V(u); u = unit(u - n * np.dot(u, n)); v = np.cross(n, u); b = TL[band]; H = b['m']
         O = V(0, 0, 0); S = (P - O) @ u; T = (P - O) @ v; te = T.max() - T.min()
         if s0 is not None: S = S - S.min() + s0
-        elif band in ('beam', 'whitewood', 'galva', 'paint', 'rubber', 'rust', 'granite'): S = S - S.min() + s.rng.uniform(0, PER)
+        elif band in ('beam', 'whitewood', 'galva', 'paint', 'rubber', 'rust', 'granite'): S = S - S.min() + s.rng.integers(0, 32) * PER / 32
         if t0 is not None: T = T - T.min() + t0
-        elif te <= H + 1e-6 and band not in ('cblock', 'shitami', 'tile', 'kawara', 'slate', 'siding'): T = T - T.min() + s.rng.uniform(0, max(0, H - te))
+        elif te <= H + 1e-6 and band not in ('cblock', 'shitami', 'tile', 'kawara', 'slate', 'siding'): T = T - T.min() + s.rng.integers(0, 5) / 4 * max(0, H - te)
         elif band in ('kawara',): T = T - T.min()
         pl = [(P[i], S[i], T[i]) for i in range(len(P))]
         def clip(pl, k, lo, hi):
@@ -308,6 +308,13 @@ def mesh_from(M, p, name, tree, aomin):
     me.set_sharp_from_angle(angle=math.radians(M.__dict__.get('sharp', 42)))
     if hasn: me.normals_split_custom_set(nrm)
     me.validate(clean_customdata=False); me.update(); return me
+def auto_lod(M, name, tree, target):
+    """LOD1を持たない小物: 全部品を合体→近接頂点を結合→縮約"""
+    p = Part('LOD1', ao=True); p.pivot = V(0, 0, 0); p.faces = [(P, U, m, g, c, N) for q in M.parts for (P, U, m, g, c, N) in q.faces if m not in ('M_glass', 'M_carglass')]
+    if not p.faces: return None
+    me = mesh_from(M, p, name, tree, M.aomin); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.012); bmesh.ops.triangulate(bm, faces=bm.faces[:]); n = len(bm.faces); bm.to_mesh(me); bm.free()
+    if n <= target * 1.3: return me
+    o = bpy.data.objects.new('_t', me); bpy.context.scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = target / n; d.use_collapse_triangulate = True; dg = bpy.context.evaluated_depsgraph_get(); me2 = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); bpy.data.objects.remove(o); me2.name = name; me2.set_sharp_from_angle(angle=math.radians(50)); return me2
 _colmesh = None
 def colmesh():
     global _colmesh
@@ -333,6 +340,9 @@ def emit(M, colln):
             for q in f[0]: lo = np.minimum(lo, q); hi = np.maximum(hi, q)
     if M.lod:
         me = mesh_from(M, M.lod, f'{M.id}_LOD1', tree, M.aomin); add('LOD1', me, ex={'lod': 1}); ltris = sum(len(q.vertices) - 2 for q in me.polygons)
+    elif getattr(M, 'autolod', 0) and tris > M.autolod * 1.5:
+        me = auto_lod(M, f'{M.id}_LOD1', tree, M.autolod)
+        if me: add('LOD1', me, ex={'lod': 1}); ltris = sum(len(q.vertices) - 2 for q in me.polygons)
     for i, c in enumerate(M.cols): o = add(f'COL_{i}', colmesh(), c[:3], ry=c[6], ex={'col': 1}); o.scale = (c[3], c[5], c[4])
     for i, t in enumerate(M.colm):
         me = bpy.data.meshes.new(f'{M.id}_COLM{i}'); vs = [bl(p) for p in t]; me.from_pydata(vs, [], [(k, k + 1, k + 2) for k in range(0, len(vs), 3)]); add(f'COLM_{i}', me, ex={'col': 2})

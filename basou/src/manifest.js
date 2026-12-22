@@ -1,6 +1,20 @@
 // 素材一覧。id -> {url, type:'gltf'|'texture'|'binary'|'json'}。ビルド時に単一HTMLへ埋め込まれる。各担当が自分の区画に追記。
 export const MANIFEST = {
   // --- H 人物
+  char_anims: { url: 'assets/chars/anims.glb', type: 'gltf' },
+  char_ume: { url: 'assets/chars/ume.glb', type: 'gltf' },
+  char_kiyo: { url: 'assets/chars/kiyo.glb', type: 'gltf' },
+  char_jiji: { url: 'assets/chars/jiji.glb', type: 'gltf' },
+  char_baba: { url: 'assets/chars/baba.glb', type: 'gltf' },
+  char_oyaji: { url: 'assets/chars/oyaji.glb', type: 'gltf' },
+  char_okami: { url: 'assets/chars/okami.glb', type: 'gltf' },
+  char_wakamono: { url: 'assets/chars/wakamono.glb', type: 'gltf' },
+  char_musume: { url: 'assets/chars/musume.glb', type: 'gltf' },
+  char_police: { url: 'assets/chars/police.glb', type: 'gltf' },
+  char_riot: { url: 'assets/chars/riot.glb', type: 'gltf' },
+  char_saionji: { url: 'assets/chars/saionji.glb', type: 'gltf' },
+  char_worker: { url: 'assets/chars/worker.glb', type: 'gltf' },
+  char_jockey: { url: 'assets/chars/jockey.glb', type: 'gltf' },
   // --- N 住民・動物
   animals: { url: 'assets/world/animals.glb', type: 'gltf' },
   // --- A 造形

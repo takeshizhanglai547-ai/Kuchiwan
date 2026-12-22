@@ -4,6 +4,7 @@ import { MINIS } from './games/minis.js';
 import { airTracker } from './games/core.js';
 import { MiniHud } from './minihud.js';
 import { Wear } from './wear.js';
+import { phoneApps } from './phoneapps.js';
 import { makeProp } from './phantom.js';
 import { resolvePos, playerPos, groundY, hyp, poiOf, yenText } from './util.js';
 
@@ -26,17 +27,17 @@ export default (game) => {
     init() { game.activities = api; D = game.data.activities || {}; S = mk(); hud = api.hud = new MiniHud(game); wear = new Wear(game); air = airTracker(); rng = game.rng.stream('activity');
       const ev = game.events; ev.on('wear', (w) => wear.apply(w)); ev.on('player:ko', () => { if (mini && !mopts.o.runner) api.stop(); }); ev.on('player:arrested', () => { if (mini && !mopts.o.runner) api.stop(); });
       ev.on('mission:pass', () => refreshBoard()); ev.on('event:pass', () => {}); ev.on('pension', ({ yen }) => say(`[[年金]] ${yenText(yen)}。生きているだけで偉い。`, '', 4)); setup(); },
-    reset() { api.stop(true); S = mk(); busy = false; air.reset(); wear.apply(game.economy?.wear); for (const l of streamed) { l.prop?.remove?.(); l.prop = null; } marks(); ownCar(); },
+    reset() { api.stop(true); S = mk(); busy = false; phone?.reset(); air.reset(); wear.apply(game.economy?.wear); for (const l of streamed) { l.prop?.remove?.(); l.prop = null; } marks(); ownCar(); },
     // ---- 遊びの開始・終了（任務の手順からも呼ばれる）
     play(name, o = {}, done = null) { if (mini) api.stop(true); const C = MINIS[name]; if (!C) return false; const m = new C(game, api); mopts = { name, o }; mini = m; cb = done; m.auto = api.auto; try { if (m.start(o) === false) { mini = null; return false; } } catch (e) { console.warn('[activities] 開始失敗', name, e); mini = m; api.stop(true); return false; } game.events.emit('activity:start', { name }); return true; },
     stop(silent = false) { if (!mini) return; const m = mini, c = cb; mini = null; cb = null; try { m.stop(); } catch (e) { console.warn('[activities] stop', e); } hud?.clear(); if (!m.o?.runner) game.ui?.help?.(null); game.player?.setControl?.(true); if (game.interact) game.interact.suspended = false; if (!silent) c?.({ win: false, aborted: true, reason: '中断した' }); },
     update(dt) {
       if (mini) { if (game.input?.pressed('dodge') && !mopts.o.runner && (api.quitT = (api.quitT || 0) + 1) > 0) { api.stop(); toast('やめた', 'item'); return; } let r = null; try { r = mini.update(dt); } catch (e) { console.warn('[activities] 遊びを中止', e); const run = mopts.o.runner; const c = cb; api.stop(true); if (run) c?.({ win: true, skipped: true }); return; } if (r) { const c = cb, n = mopts.name; api.stop(true); if (r.win) S.play[n] = (S.play[n] || 0) + 1; game.events.emit('activity:end', { name: n, ...r }); c?.(r); } }
-      stream(); stunt(dt); if ((dayT += dt) > 5) { dayT = 0; const u = game.economy.pensionDue() > 0; if (u !== api._pd) { api._pd = u; const q = resolvePos(game, { poi: 'store', front: 7 }); game.ui?.marker?.('pension', u ? { x: q.x, y: q.y, z: q.z, icon: 'yen', color: '#ffe08a', label: '年金' } : null); if (u) game.ui?.toast?.('年金の日。よろず屋で受け取れる', 'yen'); } if (wear.ch !== game.player?.character) wear.apply(game.economy.wear); }
+      phone?.update(dt); stream(); stunt(dt); if ((dayT += dt) > 5) { dayT = 0; const u = game.economy.pensionDue() > 0; if (u !== api._pd) { api._pd = u; const q = resolvePos(game, { poi: 'store', front: 7 }); game.ui?.marker?.('pension', u ? { x: q.x, y: q.y, z: q.z, icon: 'yen', color: '#ffe08a', label: '年金' } : null); if (u) game.ui?.toast?.('年金の日。よろず屋で受け取れる', 'yen'); } if (wear.ch !== game.player?.character) wear.apply(game.economy.wear); }
     },
     // ---- 店
     openShop(id) { const s = game.data.shops.shops[id]; if (!s) return; if (!game.economy.shopOpen(id)) { say(`[[${s.name}]]は${s.open[0]}時から${s.open[1]}時まで。`); return; } if (s.greet && s.clerk) say(s.greet, s.clerk); game.events.emit('shop:open', { id }); if (game.ui?.openShop && !api.plainShop) game.ui.openShop(id); else task(() => plainShop(id)); },
-    deliverVehicle(type, poi = 'garage') { const g = game.vehicles; if (!g?.spawn) return false; const p = playerPos(game), base = resolvePos(game, { poi, front: 12 }); const q = p && hyp(p.x, p.z, base.x, base.z) > 60 ? (game.world?.spawnPointNear?.(p.x, p.z, 5, 18) || { x: p.x + 4, z: p.z }) : base; if (/senior/.test(type)) for (const v of [...(g.list || [])]) if (v.owned && /senior/.test(v.type) && v !== game.player?.vehicle) g.despawn(v); const v = g.spawn(type, { x: q.x, z: q.z, heading: q.heading || 0, persistent: true }); if (!v) return false; v.owned = true; return true; },
+    deliverVehicle(type, poi = 'garage') { const g = game.vehicles; if (!g?.spawn) return false; const p = playerPos(game), base = resolvePos(game, { poi, front: 12 }); const q = p && hyp(p.x, p.z, base.x, base.z) > 60 ? (game.world?.spawnPointNear?.(p.x, p.z, 5, 18) || { x: p.x + 4, z: p.z }) : base; if (/senior/.test(type)) for (const v of [...(g.list || [])]) if (v.owned && /senior/.test(v.type) && v !== game.player?.vehicle) g.despawn(v); const v = g.spawn(type, { x: q.x, z: q.z, heading: q.heading || 0, persistent: true }); if (!v) return false; if (/senior/.test(type)) own(v); else v.owned = true; return true; },
     // ---- 銭湯・寝床
     bathe() { const inM = !!game.missions?.active; task(async () => { await game.ui?.fade?.(1, 0.5); game.audio?.play?.('splash'); game.economy.heal(999, 100); game.wanted?.clear?.(); st().baths++; if (!inM && game.sky) skip(1); await game.ui?.fade?.(0, 0.8); say('[[いい湯]]だった。罪も流れた。', 'ウメ'); }); return { ok: true, msg: 'いい湯だった。' }; },
     sleepUntil(h) { const inM = game.missions?.active; if (inM) { say('任務の途中で寝ると、[[起きたとき気まずい]]。', 'ウメ'); return; } task(async () => { await game.ui?.fade?.(1, 0.9); const now = game.sky?.hour ?? 12; if (game.sky) { if (h <= now) game.sky.day++; game.sky.setHour(h); } game.economy.heal(999, 100); game.wanted?.clear?.(); st().slept++; const ok = game.save?.save?.('auto'); await game.ui?.fade?.(0, 0.9); if (h < 12) say('四時に[[目が覚めて]]、六時まで待った。', 'ウメ'); toast(ok === false ? '記録できなかった' : '記録した', 'item'); }); },
@@ -49,12 +50,16 @@ export default (game) => {
     serialize: () => JSON.parse(JSON.stringify(S)),
     restore(d) { api.stop(true); S = { ...mk(), ...(d || {}) }; for (const l of streamed) { l.prop?.remove?.(); l.prop = null; } marks(); wear.apply(game.economy?.wear); },
   };
-  game.activities = api;
+  game.activities = api; let phone = null; const ph = () => (phone ??= phoneApps(game, api, { task, choice, say, toast }));
+  /** 携帯電話の追加項目（UIが呼ぶ） */
+  api.phoneApps = () => (game.missions && game.economy ? ph().list() : []);
 
   const skip = (h) => { const t = game.sky.hour + h; if (t >= 24) game.sky.day++; game.sky.setHour(t % 24); };
   async function plainShop(id) { const E = game.economy, s = game.data.shops.shops[id]; for (let k = 0; k < 30; k++) { const c = E.catalog(id), l = E.sellList(id), rows = [...c.map((r) => ({ label: r.label, sub: r.sub, cost: r.cost, enabled: r.enabled })), ...l.map((r) => ({ label: `売る: ${r.label}`, sub: yenText(r.price) })), { label: '出る' }]; const i = await choice(s.name, rows); if (i < 0 || i >= c.length + l.length) return; const r = i < c.length ? E.buy(id, c[i].id) : E.sell(id, l[i - c.length].id); toast(r.msg, 'item'); } }
-  function ownCar() { const p = (game.data.world?.parking || []).find((q) => q.owner === 'ume_house') || { x: -45.2, z: 44.6, heading: 1.57 }; if (!game.vehicles?.spawn) return; const t = game.economy.flags.mod_senior ? 'seniorcar_mod' : 'seniorcar'; const near = game.vehicles.nearest?.(p.x, p.z, 5, (v) => /senior/.test(v.type)); if (near && near.type === t) { near.owned = near.persistent = true; return; } if (near && near !== game.player?.vehicle) game.vehicles.despawn(near); const v = game.vehicles.spawn(t, { x: p.x, z: p.z, heading: p.heading, persistent: true }); if (v) v.owned = true; }
+  function ownCar() { const p = (game.data.world?.parking || []).find((q) => q.owner === 'ume_house') || { x: -45.2, z: 44.6, heading: 1.57 }; if (!game.vehicles?.spawn) return; const t = game.economy.flags.mod_senior ? 'seniorcar_mod' : 'seniorcar'; const near = game.vehicles.nearest?.(p.x, p.z, 5, (v) => /senior/.test(v.type)); if (near && near.type === t) { near.persistent = true; own(near); return; } if (near && near !== game.player?.vehicle) game.vehicles.despawn(near); const v = game.vehicles.spawn(t, { x: p.x, z: p.z, heading: p.heading, persistent: true }); if (v) own(v); }
   api.ownCar = ownCar;
+  /** ウメの愛車は一台だけ。駐車側(traffic)の持ち物欄にも同じ車を書いて、二台目が湧かないようにする */
+  function own(v) { v.owned = v.playerOwned = true; const k = game.traffic?.parked?.find?.((q) => q.owner === 'ume_house'); if (k && k.v !== v) { const o = k.v; k.v = v; k.keep = true; if (o && !o.dead && o !== game.player?.vehicle && !o.mission && /senior/.test(o.type)) game.vehicles.despawn?.(o); } }
 
   // ======== 設置 ========
   const JZ = [];

@@ -35,7 +35,7 @@ class Part:
         s.V = H[:n][src] if hi is not None or cc else V[src]
         s.N = s.hnw[:n][src] if not flat else None
         s.W = W[src]; s.at = {k: a[src] for k, a in at.items()}; s.mo = {k: a[src] for k, a in mo.items()}; s.imp = np.ones(len(src)) if imp is None else imp[src]
-        s.hV, s.hN = H[mp], s.hnw[mp]; s.huv = M2 @ s.uv; s.hat = {k: M2 @ a for k, a in s.at.items()}; s.M2 = M2; s.t = tri(f2); s.ht = tri(hf2); s.uvm = s.uv.copy(); s.huvm = s.huv.copy()
+        s.hV, s.hN = H[mp], s.hnw[mp]; s.huv = M2 @ s.uv; s.hat = {k: np.arctan2(M2 @ np.sin(a), M2 @ np.cos(a)) if k in ('ang', 'th') else M2 @ a for k, a in s.at.items()}; s.M2 = M2; s.t = tri(f2); s.ht = tri(hf2); s.uvm = s.uv.copy(); s.huvm = s.huv.copy()
 
 def lodgen(parts):
     ms = []
@@ -87,7 +87,8 @@ def bake(parts, res, variants, aoV=None, ss=2):
     for i, p in enumerate(parts):
         m = (tid >= 0) & (pid[np.maximum(tid, 0)] == i); yx = np.nonzero(m); t = p.ht[tid[m] - tr0[i]]; b = bc[m][:, :, None]
         I = lambda a: (a[t] * (b if a.ndim > 1 else b[:, :, 0])).sum(1)
-        x = Tex(); x.P = I(p.hV); n = I(p.hN); x.N = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9); x.uv = I(p.huvm); x.ao = I(p.hao); x.a = {k: I(a) for k, a in p.hat.items()}; x.part = p; x.lab = p.lab[p.f[0, 0]] * 0 + np.rint(I((p.M2 @ p.lab))).astype(int); x.n = len(t); x.yx = yx; x.shape = (R, R)
+        def Ia(a): q = a[t]; q = q - 2 * np.pi * np.round((q - q[:, :1]) / (2 * np.pi)); r = (q * b[:, :, 0]).sum(1); return (r + np.pi) % (2 * np.pi) - np.pi   # 角度は±πをまたいで補間しない
+        x = Tex(); x.P = I(p.hV); n = I(p.hN); x.N = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9); x.uv = I(p.huvm); x.ao = I(p.hao); x.a = {k: Ia(a) if k in ('ang', 'th') else I(a) for k, a in p.hat.items()}; x.part = p; x.lab = p.lab[p.f[0, 0]] * 0 + np.rint(I((p.M2 @ p.lab))).astype(int); x.n = len(t); x.yx = yx; x.shape = (R, R)
         if getattr(p, 'edge', False):
             z = np.zeros((R, R), bool); z[yx] = True; lb_ = np.full((R, R), -1); lb_[yx] = x.lab; b0 = z & ~((lb_ == np.roll(lb_, 1, 0)) & (lb_ == np.roll(lb_, -1, 0)) & (lb_ == np.roll(lb_, 1, 1)) & (lb_ == np.roll(lb_, -1, 1))); y0, y1, x0, x1 = yx[0].min(), yx[0].max() + 1, yx[1].min(), yx[1].max() + 1; dd = np.zeros((R, R), np.float32); dd[y0:y1, x0:x1] = distance_transform_edt(~b0[y0:y1, x0:x1]); x.edpx = dd[yx]
         # 接線（テクセル差分）: dP/du, dP/dv
@@ -124,7 +125,7 @@ def mesh(parts, lod, morphnames):
     for p in parts:
         t = p.lt[lod]
         if len(t) == 0: continue
-        u, inv = np.unique(t, return_inverse=True); T.append(inv.reshape(-1, 3) + off); off += len(u); V.append(p.V[u] - (p.N[u] * p.inset[u][:, None] * (1 if lod else .25) if hasattr(p, 'inset') else 0)); N.append(p.N[u]); U.append(p.auv[u]); w = p.W[u]; o = np.argsort(-w, 1)[:, :4]; w4 = np.take_along_axis(w, o, 1); w4[w4 < .02] = 0; w4 /= w4.sum(1, keepdims=True); o[w4 == 0] = 0; J.append(o); W.append(w4)
+        u, inv = np.unique(t, return_inverse=True); T.append(inv.reshape(-1, 3) + off); off += len(u); V.append(p.V[u] - (p.N[u] * p.inset[u][:, None] * (1 if lod else .55) if hasattr(p, 'inset') else 0)); N.append(p.N[u]); U.append(p.auv[u]); w = p.W[u]; o = np.argsort(-w, 1)[:, :4]; w4 = np.take_along_axis(w, o, 1); w4[w4 < .02] = 0; w4 /= w4.sum(1, keepdims=True); o[w4 == 0] = 0; J.append(o); W.append(w4)
         for m in morphnames: MO[m].append(p.mo[m][u] if m in p.mo else np.zeros((len(u), 3)))
     c = np.concatenate; return dict(v=c(V), n=c(N), uv=c(U), j=c(J), w=c(W), t=c(T), mo={m: c(a) for m, a in MO.items()})
 

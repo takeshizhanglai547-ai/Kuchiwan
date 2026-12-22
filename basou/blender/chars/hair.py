@@ -53,8 +53,9 @@ def _wrapkey(f, nu): k = np.zeros(f.shape, int); m = f % nu; w = np.ptp(m, axis=
 def cards(H, S, pts, dirs, nrms, L, Wd, lod, seg=3, curlk=.0, density=.12, seed=1, lift=.4, droop=.3, wbone='head'):
     """根元 pts から dirs へ伸びる束"""
     r = np.random.default_rng(seed); v, f, uv = [], [], []
-    for p, d, n in zip(pts, dirs, nrms):
-        l = L * r.uniform(.7, 1.25); w = Wd * r.uniform(.8, 1.2); s = np.cross(d, n); s /= np.linalg.norm(s) + 1e-9; b = len(v); o = p - n * .002; dd = d / np.linalg.norm(d) + n * lift * r.uniform(.5, 1.3) + s * r.uniform(-.35, .35)
+    L = np.broadcast_to(L, (len(pts),))
+    for p, d, n, L_ in zip(pts, dirs, nrms, L):
+        l = L_ * r.uniform(.7, 1.25); w = Wd * r.uniform(.8, 1.2); s = np.cross(d, n); s /= np.linalg.norm(s) + 1e-9; b = len(v); o = p - n * .002; dd = d / np.linalg.norm(d) + n * lift * r.uniform(.5, 1.3) + s * r.uniform(-.35, .35)
         for k in range(seg + 1):
             t = k / seg; ww = w * (1 - .55 * t * t); v += [o - s * ww / 2, o + s * ww / 2]; uv += [(0, t), (1, t)]; dd = dd / np.linalg.norm(dd); o = o + dd * l / seg; dd = dd + np.array([0, -1, 0]) * droop / seg - n * lift * 1.1 / seg + s * curlk * r.uniform(-1, 1)
         for k in range(seg): f.append([b + 2 * k, b + 2 * k + 1, b + 2 * k + 3, b + 2 * k + 2])

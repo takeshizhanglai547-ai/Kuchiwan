@@ -12,7 +12,7 @@ export const GRIP = {
   cane: { p: [0, 0, 0], tip: 'down', y: -0.78 }, umbrella: { tip: 'up' }, daikon: { tip: 'up' }, kuwa: { tip: 'up', y: -0.35 }, dentures: { tip: 'palm' }, geta: { tip: 'palm' }, soup: { tip: 'cup' }, airgun: { tip: 'gun' }, shotgun: { tip: 'gun' }, rocket: { tip: 'gun' },
 };
 export default (game) => {
-  const rng = game.rng.stream('combat'), pool = [], thrown = [], pickups = []; let stop = 0, slowT = 0, slowS = 1, base = null, cool = 0, atkT = 0, atk = null, combo = 0, comboT = 0, held = null, heldId = null, mag = {}, reloadT = 0, fired = 0, out = 0;
+  const rng = game.rng.stream('combat'), pool = [], thrown = [], pickups = []; let stop = 0, slowT = 0, slowS = 1, base = null, cool = 0, atkT = 0, atk = null, combo = 0, comboT = 0, held = null, heldId = null, mag = {}, reloadT = 0, fired = 0, out = 0, wasAim = false;
   const W = () => game.data.weapons || {};
   const api = {
     name: 'combat', order: 220, busy: 0, faceYaw: null, reticle: { active: false, target: null, spread: 1, kind: null }, GRIP,
@@ -84,7 +84,7 @@ export default (game) => {
     p.t += dt; const w = p.w, sp = p.vel.length(); p.obj.visible = true;
     if (p.kind === 'dentures' && p.st === 'bite') { const a = p.hit; p.nt -= dt; chest(a, p.pos); p.pos.y += 0.25; p.obj.position.copy(p.pos); p.obj.rotation.z = Math.sin(p.t * 40) * 0.35; if (p.nt <= 0 || a.alive === false) p.st = 'back'; return; }
     if (p.kind === 'dentures') { if (p.st === 'fly' && p.t > 0.62) p.st = 'back'; if (p.st === 'back') { _a.copy(p.from.pos); _a.y += p.from.height * 0.85; _a.sub(p.pos); const D = _a.length(); if (D < 0.6 || p.t > 6) { kill(p); game.audio?.play?.('denture_catch', { pos: p.from.pos }); return; } p.vel.lerp(_a.multiplyScalar((w.speed + 3) / D), 1 - Math.exp(-7 * dt)); if (p.t > 2.5) { p.pos.addScaledVector(p.vel, dt); p.obj.position.copy(p.pos); return; } } else { rightOf(headingOf(p.vel.x, p.vel.z), _a); p.vel.addScaledVector(_a, 9 * dt); } }
-    else if (p.kind === 'rocket') { const n = p.seed; p.vel.multiplyScalar(1 + 1.9 * dt); if (sp > w.speed) p.vel.multiplyScalar(w.speed / sp); const k = 11 * clamp(p.t * 1.6, 0.1, 1) * dt; p.vel.x += Math.sin(p.t * 13 + n) * k * 2.2; p.vel.y += (Math.sin(p.t * 9 + n * 2) + 0.05) * k * 1.4; p.vel.z += Math.cos(p.t * 11 + n * 3) * k * 2.2; _a.copy(p.vel).normalize(); game.fx?.burst?.('rocket', _b.copy(p.pos).addScaledVector(_a, -0.3), { dir: _a.multiplyScalar(-1), scale: 0.5 }); if (p.t > 1.9) { explode(p.pos, w.radius, w.dmg, w.force, p.from, { kind: 'firework', scale: 1 }); kill(p); return; } }
+    else if (p.kind === 'rocket') { const n = p.seed; p.vel.multiplyScalar(1 + 1.9 * dt); if (sp > w.speed) p.vel.multiplyScalar(w.speed / sp); const k = 11 * clamp(p.t * 1.6, 0.1, 1) * dt; p.vel.x += Math.sin(p.t * 13 + n) * k * 2.2; p.vel.y += (Math.sin(p.t * 9 + n * 2) + 0.05) * k * 1.4; p.vel.z += Math.cos(p.t * 11 + n * 3) * k * 2.2; _a.copy(p.vel).normalize(); game.fx?.burst?.('rocket', _b.copy(p.pos).addScaledVector(_a, -0.3), { dir: _a.multiplyScalar(-1), scale: 0.5 }); let near = p.t > 1.9; if (!near && p.t > 0.12) { const L = game.actors?.query?.(p.pos.x, p.pos.z, 1.5, null, _out) || []; for (const a of L) if (a !== p.from && a.kind !== 'prop' && a !== p.from?.inVehicle?.actor && !a.inVehicle && !a.down && p.pos.y > a.pos.y - 0.6 && p.pos.y < a.pos.y + a.height + 1) near = true; } if (near) { explode(p.pos, w.radius, w.dmg, w.force, p.from, { kind: 'firework', scale: 1 }); kill(p); return; } }
     else p.vel.y -= (p.kind === 'geta' ? 6 : 13) * dt;
     const s2 = p.vel.length(), L = s2 * dt; _d.copy(p.vel).multiplyScalar(1 / Math.max(1e-4, s2)); const h = game.physics.raycast(p.pos, _d, L + 0.08, { groups: game.physics.G.RAY_SOLID, excludeBody: p.from?.inVehicle?.body, filter: p.from?.kind === 'player' ? (c) => c.handle !== game.player.collider?.handle : null }); const ha = rayActors(game, p.pos, _d, h ? h.dist : L + 0.1, p.from, RH, 0.14);
     if (ha && !p.seen.has(ha.actor)) { const a = ha.actor; p.seen.add(a); if (onHit(p, a, _d)) return; }
@@ -134,9 +134,16 @@ export default (game) => {
       if (p.mode === 'drive') { if (at && cool <= 0 && p.vehicle?.def) { if (w.kind === 'melee') { if (p.vehicle.def.style !== 'car' || /senior/.test(p.vehicle.type)) { cool = 0.5; const c = w.combo[w.combo.length - 1]; p.character.oneShot?.('swing', { upper: true }); game.audio?.play?.('whoosh_big', { pos: p.actor.pos }); const sp = Math.abs(p.vehicle.speed); meleeHit(p.actor, 300, w.range + 0.7, c.dmg + sp, c.force + sp * 0.4, id); } } else useRanged(id, w); } }
       else if (at) { if (w.kind === 'melee') startMelee(w, id); else useRanged(id, w); }
     }
+    if (p.aiming && !wasAim && p.mode === 'foot') { _o.copy(p.actor.pos).y += p.actor.height * 0.8; fwdOf(game.cam?.yaw ?? p.actor.heading, _d); const t = softLock(_o, _d, Math.min(45, w?.range || 45), 0.32); if (t) game.cam?.aimAt?.(chest(t, _a)); } wasAim = p.aiming;
     const R = api.reticle; R.active = on && (p.aiming || (p.mode === 'drive' && w && w.kind !== 'melee')); R.kind = id; R.spread = (w?.spread || 0.5) + Math.min(3, p.speed * 0.3) + (cool > 0 ? 1.5 : 0); if (R.active && (R.tick = (R.tick || 0) + 1) % 4 === 0) { R.target = aimLine(w.range || 45); if (!p.aiming && !p.vehicle) api.faceYaw = null; } else if (!R.active) R.target = null;
     for (const q of pool) if (q.on) { if (q.st === 'rest') { q.restT -= dt; if (q.restT < 0) kill(q); } else stepProj(q, dt); } updThrown(dt); updPickups(dt);
   }
-  function frame() { /* 投射物は60Hz位置のまま描く */ }
+  /** 構えている間は銃身を実際に狙う向きへ合わせる（投射物は60Hz位置のまま描く） */
+  let gunK = 0; const _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _m = new THREE.Matrix4(), UP = new V(0, 1, 0), ZERO = new V();
+  function frame(al, dt = 1 / 60) {
+    const p = game.player; if (!held || held.userData.grip !== 'gun' || !held.parent) { gunK = 0; return; } gunK = clamp(gunK + (p._upper === 'aim_rifle' && !reloadT0() ? dt : -dt) / 0.16, 0, 1); const b = p.character.gripBasis; if (b) held.quaternion.copy(b); if (gunK <= 0) return;
+    held.parent.getWorldQuaternion(_q0).invert(); const h = p.actor.heading, k = p.aiming ? clamp(game.cam?.pitch || 0, -0.8, 0.6) : 0; _a.set(Math.sin(h) * Math.cos(k), Math.sin(k), Math.cos(h) * Math.cos(k)); _m.lookAt(_a, ZERO, UP); _q1.setFromRotationMatrix(_m).premultiply(_q0); held.quaternion.slerp(_q1, gunK * gunK * (3 - 2 * gunK));
+  }
+  const reloadT0 = () => reloadT > 0 && reloadT < (W()[heldId]?.reload || 0) - 0.3;
   game.combat = api; return api;
 };

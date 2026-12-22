@@ -130,6 +130,7 @@ export class Character {
     const live = this.W; live.set(P); const s = this.stoop * this.stoopW; if (s) { preX(live, ix.spine_01, s / 3); preX(live, ix.spine_02, s / 3); preX(live, ix.spine_03, s / 3); preX(live, ix.neck_01, -s * 0.42); preX(live, ix.head, -s * 0.42); }
     if (Math.abs(this.yaw) > 0.01 && this.base.loco && !sh) { preY(live, ix.pelvis, this.yaw); preY(live, ix.spine_01, -this.yaw * 0.6); preY(live, ix.spine_02, -this.yaw * 0.4); }
     this.lean = damp(this.lean, this.base.loco && !sh ? clamp(l.turn * Math.abs(this.sv) * 0.012, -0.22, 0.22) : 0, 6, dt); if (Math.abs(this.lean) > 0.004) preZ(live, ix.pelvis, -this.lean);
+    for (const side of SIDES) { const on = this.held.some((h) => h[0] === (side === 'r' ? 'handR' : 'handL')) ? 1 : 0, w = this['grip_' + side] = damp(this['grip_' + side] || 0, on, 14, dt); if (w > 0.02) this._curl(live, side, w); }   // 物を持つ手は握る
     this._look(dt, live); this._write(live); if (this.lod < 2) this._face(dt); if (this.sock.carry) this._carry();
   }
   _loco(dt) {
@@ -144,14 +145,19 @@ export class Character {
     let ty = 0, tp = 0; if (this.look && this.lod < 2) { _v.copy(this.look); this.root.updateWorldMatrix(true, false); this.root.worldToLocal(_v); _v.y -= this.height * 0.92 + (P[P.length - 3 + 1] - this.tpl.rest.pelvis.y); const h = Math.hypot(_v.x, _v.z); if (h > 0.15) { ty = Math.atan2(_v.x, _v.z); if (Math.abs(ty) > 1.9) ty = 0; else { ty = clamp(ty, -1.15, 1.15); tp = clamp(-Math.atan2(_v.y, h), -0.55, 0.6); } } }
     this.ly = damp(this.ly, ty, 7, dt); this.lp = damp(this.lp, tp, 7, dt); const y = this.ly, p = this.lp, ix = this.index; if (Math.abs(y) + Math.abs(p) < 0.004) { this.ly = ty ? y : 0; this.lp = tp ? p : 0; return; } preY(P, ix.spine_03, y * 0.15); preX(P, ix.neck_01, p * 0.35); preY(P, ix.neck_01, y * 0.35); preX(P, ix.head, p * 0.65); preY(P, ix.head, y * 0.5);
   }
+  _curl(P, side, w) {
+    const t = this.tpl; t.fist ||= (() => { const c = this.clips.get('ride_bike'), o = new Float32Array(P.length); if (c) sample(c, 0, o); const ix = { l: [], r: [] }; t.an.bones.forEach((n, i) => { const m = /^(index|middle|ring|pinky|thumb)_.*_([lr])$/.exec(n); if (m && c) ix[m[2]].push(i * 4); }); return { o, ix }; })();
+    const { o, ix } = t.fist; for (const j of ix[side]) { _q.set(P[j], P[j + 1], P[j + 2], P[j + 3]).slerp(_r.set(o[j], o[j + 1], o[j + 2], o[j + 3]), w); P[j] = _q.x; P[j + 1] = _q.y; P[j + 2] = _q.z; P[j + 3] = _q.w; }
+  }
   _write(P) { const B = this.bones, e = P.length - 3; for (let i = 0, j = 0; i < B.length; i++, j += 4) B[i].quaternion.set(P[j], P[j + 1], P[j + 2], P[j + 3]); B[this.index.pelvis].position.set(P[e], P[e + 1], P[e + 2]); }
   _carry() { const g = this.sock.carry; this.inner.updateWorldMatrix(true, true); this.bones[this.index.middle_01_r].getWorldPosition(_v); this.bones[this.index.middle_01_l].getWorldPosition(_w); _v.add(_w).multiplyScalar(0.5); this.inner.worldToLocal(_v); g.position.copy(_v); }
   _face(dt) {
     const m = this.meshes.LOD0, I = m?.morphTargetInfluences, D = this.morph; if (!I || !m.visible) return; let jaw = 0; this.blinkT -= dt; let bl = 0; if (this.blinkT < 0.16) { bl = Math.sin(clamp(1 - this.blinkT / 0.16, 0, 1) * Math.PI); if (this.blinkT <= 0) this.blinkT = 1.6 + hash(this.seed + ((this.t * 60) | 0)) * 4.2; }
     this.talkW = damp(this.talkW, this.talking ? 1 : 0, 14, dt); if (this.talkW > 0.01) { const t = this.t; jaw = this.talkW * clamp(0.34 + 0.42 * Math.sin(t * 17 + this.seed) * Math.sin(t * 6.3 + 1) + 0.22 * Math.sin(t * 29), 0, 0.85); }
-    for (const n in D) { if (n === 'id1') continue; const w = this.exprW[n] = damp(this.exprW[n] || 0, this.expr[n] || 0, 10, dt); I[D[n]] = n === 'jaw' ? Math.max(w, jaw) : n === 'blink' ? Math.max(w, bl) : w; }
+    for (const n in D) { if (n === 'id1') continue; const w = this.exprW[n] = damp(this.exprW[n] || 0, this.expr[n] ?? (n === 'smile' ? MOOD[this.id] || 0 : 0), 10, dt); I[D[n]] = n === 'jaw' ? Math.max(w, jaw) : n === 'blink' ? Math.max(w, bl) : w; }
     if (this.expr.surprise && D.surprise == null && D.jaw != null) I[D.jaw] = Math.max(I[D.jaw], this.expr.surprise * 0.6);
   }
   dispose() { this.disposed = true; if (this.ragdoll) { this.ragdoll.dispose(); this.ragdoll = null; } for (const h of this.held.splice(0)) h[1].removeFromParent(); this.skel?.dispose(); this.root.removeFromParent(); }
 }
+const MOOD = { ume: 0.22, kiyo: 0.18, baba: 0.25, okami: 0.15, musume: 0.12 };   // 素の表情（口角）
 const SIDES = ['l', 'r'], FEET = ['hand_', 'foot_', 'ball_'], ID = new Q(), _r2 = new Q();

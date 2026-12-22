@@ -48,5 +48,5 @@ A, B = Image.new('RGB', (S * 4, S * 2)), Image.new('RGB', (S * 4, S * 2))
 for k, (a, (h, s)) in enumerate(zip(L, H)):
     n = norm(h.astype(np.float32), s); q = np.stack([n[..., 0] * .5 + .5, n[..., 1] * .5 + .5, h], -1)
     P = (k % 4 * S, k // 4 * S); A.paste(Image.fromarray((np.clip(a, 0, 1) * 255).astype('u1')), P); B.paste(Image.fromarray((np.clip(q, 0, 1) * 255).astype('u1')), P)
-A.save(f'{OUT}/ground_col.webp', quality=66, method=6); B.save(f'{OUT}/ground_nrm.webp', quality=48, method=6)
+A.save(f'{OUT}/ground_col.webp', quality=66, method=6); B.save(f'{OUT}/ground_nrm.webp', quality=18, method=6)
 A.save(f'{SRC}/../ground_col.png')

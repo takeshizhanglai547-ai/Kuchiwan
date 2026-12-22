@@ -72,6 +72,9 @@ def seam(m, pts, w=.009, off=.003, c=(.04, .04, .045), mat='M_plastic', both=Tru
             if abs(n[0]) <= .2 and n[1] < 0: n = -n
             t = unit(np.cross(d, n)) * w / 2; a, b = P[i] + n * off, P[i + 1] + n * off; m.plain([a + t, a - t, b - t, b + t] if np.dot(np.cross(-2 * t, d), n) > 0 else [a - t, a + t, b + t, b - t], mat, c)
 def rowline(m, z, r0, r1, n=1): R = m.ring_(z); return [(R[r][0], R[r][1], z) for r in range(r0, r1 + 1)]
+def lampf(m, cell, cx, cy, w, h, ax='+z', nx=4, ny=2, flip=False, c=(.07, .07, .075), g=.022):
+    """灯火: 黒い縁取り+レンズ+下まぶたの影"""
+    proj(m, None, cx, cy - .004, w + g * 2, h + g * 2, ax, nx, ny, off=.004, col=c); proj(m, cell, cx, cy, w, h, ax, nx, ny, off=.011, flip=flip, mat='M_lamp')
 def beltline(m, za, zb, row, n=8): return [(*m.ring_(z)[row], z) for z in np.linspace(za, zb, n)]
 def proj(m, cell, cx, cy, w, h, ax='+z', nx=3, ny=2, off=.006, mat='M_detail', c=None, flip=False, ell=False, col=None):
     """車体へデカールを投影。ax=投影方向の外向き法線。cx=面を正面に見た右方向の座標ではなく世界座標(x or z)"""
@@ -142,7 +145,7 @@ def sedan_core(m, L=4.45, w=.85, paint=None, roof=1.43, lamp='lamp_rect', tail='
     for a, b in ((-1.16, -.30), (-.22, .80)): seam(m, beltline(m, a, b, 3, 5), .022, .004); seam(m, beltline(m, a, b, 4, 6), .022, .004); seam(m, rowline(m, a, 3, 4), .02, .004); seam(m, rowline(m, b, 3, 4), .02, .004)
     seam(m, [(x, ring(1.0)[7][1] - .0 - (x / .75) ** 2 * .03, 1.0) for x in (0, .3, .55, .72)], .03, .006)
     for z in (-.12, -.95): [m.box(s * (ring(z)[3][0] + .006), .80, z, .025, .035, .17, mat='M_metal', c=CHR, bev=.008) for s in (1, -1)]
-    for s in (1, -1): proj(m, lamp, s * .54, .632, .42, .17, '+z', 4, 2, flip=s > 0, mat='M_lamp'); proj(m, tail, s * .52, .755, .46, .15, '-z', 4, 2, flip=s < 0, mat='M_lamp')
+    for s in (1, -1): lampf(m, lamp, s * .53, .625, .40, .135, '+z', 4, 2, flip=s > 0); lampf(m, tail, s * .52, .755, .46, .14, '-z', 4, 2, flip=s < 0, g=.016)
     proj(m, 'grille', 0, .60, .62, .12, '+z', 4, 1); proj(m, 'mesh', 0, .33, .95, .11, '+z', 4, 1, c=(.7, .7, .7)); proj(m, None, 0, .27, 1.4, .05, '-z', 4, 1, col=BLK); seam(m, [(ring(z)[2][0] * 1.0, .545, z) for z in np.linspace(-.85, .85, 3)], .03, .005, BLK)
     plate(m, (.43, .58), z1, z0, plate_n); mirrors(m, w * .93, .95, .72, c=(paint(3, 0) if paint else WHITE), mat='M_paint'); m.tube([(.45, .23, z0 + .15), (.45, .23, z0 - .03)], .03, 8, mat='M_metal', c=CHR); [m.box(sx, .985 + .03, 1.06, .5, .012, .02, mat='M_plastic', c=BLK, ry=.12) for sx in (-.3, .28)]
     for i, (x, z) in enumerate(((.725, wb[0]), (-.725, wb[0]), (.725, wb[1]), (-.725, wb[1]))): wheel(m, 'WHEEL_' + ('FL', 'FR', 'RL', 'RR')[i], x, r, z, r, .19, hub)
@@ -173,20 +176,20 @@ def sports(m):
 @B('keivan', 'car')
 def keivan(m):
     L, w = 3.4, .735; z1, z0 = L / 2, -L / 2; r = .275; H = 1.87; m.sharp = 48; W = (1, 1, 1)
-    ring = shell(m, z0, z1, [(z0, H - .1), (z0 + .1, H - .02), (-.6, H), (.62, H - .01), (.92, H - .06), (1.46, 1.06), (z1 - .04, .97), (z1, .9)], [(z0, 1.03), (1.3, 1.0), (z1, .84)], [(z0, w * .95), (z0 + .3, w), (1.1, w), (z1 - .15, w * .96), (z1, w * .9)], .665, .2, .6, [(1.12, r, .33), (-1.05, r, .33)], side=[(-1.58, -.92), (-.84, .06), (.16, 1.2)], ws=(.92, 1.46), paint=lambda r_, z: W, er=.12, ex=.06, ey=.03, r5=(.93, .93, .965, .6, .995))
+    ring = shell(m, z0, z1, [(z0, H - .1), (z0 + .1, H - .02), (-.6, H), (.62, H - .01), (.92, H - .06), (1.46, 1.06), (z1 - .04, .97), (z1, .9)], [(z0, 1.03), (1.3, 1.0), (z1, .84)], [(z0, w * .95), (z0 + .3, w), (1.1, w), (z1 - .15, w * .96), (z1, w * .9)], .665, .2, .6, [(1.12, r, .33), (-1.05, r, .33)], side=[(-1.58, -.92), (-.84, .06), (.16, 1.2)], ws=(.92, 1.46), paint=lambda r_, z: (.86, .83, .77) if r_ <= 0 else W, er=.12, ex=.06, ey=.03, r5=(.93, .93, .965, .6, .995))
     cab_interior(m, 0, .62, .45, 1.13, 1.0, w * .9, seats=((-.34,), (.34,))); pl(m, 0, .5, -.7, 1.3, .1, 1.9, c=(.2, .2, .2)); seam(m, rowline(m, .11, 0, 4), .01); seam(m, rowline(m, 1.2, 2, 3), .009); seam(m, rowline(m, -.88, 1, 4), .01); seam(m, beltline(m, -.88, .8, 1, 5), .008); seam(m, [(ring(-.8)[2][0], .93, z) for z in (-1.6, -.9)], .02, .004)
     for a, b in ((-1.58, -.92), (-.84, .06), (.16, 1.2)): seam(m, beltline(m, a, b, 3, 4), .025, .004); seam(m, beltline(m, a, b, 4, 6), .025, .004); seam(m, rowline(m, a, 3, 4), .02, .004); seam(m, rowline(m, b, 3, 4), .02, .004)
-    for s in (1, -1): proj(m, 'lamp_rect', s * .5, .74, .27, .17, '+z', 3, 2, flip=s > 0, mat='M_lamp'); proj(m, 'lamp_tail', s * .58, .88, .11, .32, '-z', 1, 2, mat='M_lamp'); m.box(s * (w + .005), .9, .22, .025, .035, .14, mat='M_plastic', c=BLK); m.box(s * (w + .005), .9, -.76, .025, .035, .14, mat='M_plastic', c=BLK)
+    for s in (1, -1): lampf(m, 'lamp_rect', s * .5, .74, .27, .17, '+z', 3, 2, flip=s > 0); lampf(m, 'lamp_tail', s * .58, .88, .11, .32, '-z', 1, 2, g=.014); m.box(s * (w + .005), .9, .22, .025, .035, .14, mat='M_plastic', c=BLK); m.box(s * (w + .005), .9, -.76, .025, .035, .14, mat='M_plastic', c=BLK)
     proj(m, None, 0, 1.42, 1.12, .52, '-z', 3, 2, col=(.07, .085, .09), mat='M_paint'); proj(m, 'grille', 0, .74, .5, .1, '+z', 2, 1); pl(m, 0, .36, z1 + .0, 1.36, .2, .08, c=(.78, .78, .76), bev=.02); pl(m, 0, .36, z0, 1.36, .2, .08, c=(.78, .78, .76), bev=.02); proj(m, None, 0, 1.13, .3, .03, '-z', 1, 1, col=BLK); proj(m, 'sg_van', -.4, .80, .85, .21, '+x', 3, 1); proj(m, 'sg_van', -.4, .80, .85, .21, '-x', 3, 1); plate(m, (.38, .66), z1 + .045, z0 - .005, 0); mirrors(m, w * .98, 1.12, 1.18)
     for i, (x, z) in enumerate(((.63, 1.12), (-.63, 1.12), (.63, -1.05), (-.63, -1.05))): wheel(m, 'WHEEL_' + ('FL', 'FR', 'RL', 'RR')[i], x, r, z, r, .145, 'hub', .6)
     [m.box(sx, 1.09, 1.485, .45, .012, .02, mat='M_plastic', c=BLK, ry=.1) for sx in (-.3, .22)]; SEAT(m, 0, -.34, .7, .45); SEAT(m, 1, .34, .7, .45); LAMPS(m, .5, .74, z1, .58, .88, z0); m.COL(-w, w, .2, H, z0, 1.3); m.COL(-w, w, .2, 1.0, 1.3, z1); lodcar(m, z0, z1, w, .2, 1.02, H, (z0 + .02, 1.46, z0 + .05, .92), c=W, wheels=[(x, r, z, r, .15) for x in (.65, -.65) for z in (1.12, -1.05)])
 @B('keitora', 'car')
 def keitora(m):
     L, w = 3.4, .735; z1, z0 = L / 2, -L / 2; r = .275; H = 1.78; W = (1, 1, 1); zb = .42; m.sharp = 48
-    ring = shell(m, zb, z1, [(zb, H - .05), (zb + .06, H - .01), (.8, H), (.98, H - .06), (1.48, 1.04), (z1 - .04, .95), (z1, .88)], [(zb, .99), (1.3, .98), (z1, .82)], [(zb, w), (1.1, w), (z1 - .15, w * .96), (z1, w * .9)], .66, .22, .6, [(1.14, r, .33)], side=[(.52, 1.24)], ws=(.98, 1.48), paint=lambda r_, z: W, er=.12, ex=.06, ey=.03, rend=.05, r5=(.93, .93, .965, .6, .995))
+    ring = shell(m, zb, z1, [(zb, H - .05), (zb + .06, H - .01), (.8, H), (.98, H - .06), (1.48, 1.04), (z1 - .04, .95), (z1, .88)], [(zb, .99), (1.3, .98), (z1, .82)], [(zb, w), (1.1, w), (z1 - .15, w * .96), (z1, w * .9)], .66, .22, .6, [(1.14, r, .33)], side=[(.52, 1.24)], ws=(.98, 1.48), paint=lambda r_, z: (.80, .765, .69) if r_ <= 0 else (.93, .92, .885) if r_ <= 1 else W, er=.12, ex=.06, ey=.03, rend=.05, r5=(.93, .93, .965, .6, .995))
     cab_interior(m, 0, .6, .82, 1.2, .98, w * .9, seats=((-.34,), (.34,))); seam(m, rowline(m, .49, 1, 4), .01); seam(m, rowline(m, 1.26, 2, 3), .009); seam(m, beltline(m, .49, .8, 1, 3), .008); seam(m, beltline(m, .52, 1.24, 3, 4), .025, .004); seam(m, beltline(m, .52, 1.24, 4, 5), .025, .004); seam(m, rowline(m, .52, 3, 4), .02, .004); proj(m, None, 0, 1.36, 1.05, .44, '-z', 3, 1, col=(.07, .085, .09), mat='M_paint')
-    for s in (1, -1): proj(m, 'lamp_rect', s * .5, .72, .27, .17, '+z', 3, 2, flip=s > 0, mat='M_lamp'); m.box(s * (w + .005), .88, .58, .025, .035, .14, mat='M_plastic', c=BLK)
-    proj(m, None, 0, .72, .62, .1, '+z', 2, 1, col=(.12, .12, .125)); pl(m, 0, .36, z1, 1.36, .2, .08, c=(.25, .25, .26), bev=.02); plate(m, (.38, .42), z1 + .045, z0 + .02, 0)
+    for s in (1, -1): lampf(m, 'lamp_rect', s * .5, .72, .27, .17, '+z', 3, 2, flip=s > 0); m.box(s * (w + .005), .88, .58, .025, .035, .14, mat='M_plastic', c=BLK)
+    proj(m, None, 0, .72, .62, .115, '+z', 3, 1, off=.004, col=(.10, .10, .105)); [proj(m, None, 0, .695 + i * .025, .58, .008, '+z', 3, 1, off=.010, col=(.33, .33, .34)) for i in range(3)]; [m.box(sx, 1.075, 1.505, .46, .013, .02, mat='M_plastic', c=BLK, ry=.1) for sx in (-.3, .22)]; proj(m, None, 0, 1.012, 1.16, .035, '+z', 5, 1, off=.004, col=(.09, .09, .095)); [m.box(s * (w + .002), .60, 1.42, .015, .04, .08, mat='M_lamp', cells={'+x': 'lamp_amber', '-x': 'lamp_amber'}) for s in (1, -1)]; m.box(-(w + .003), .70, .60, .012, .13, .13, mat='M_paint', c=(.86, .86, .85), bev=.004); seam(m, rowline(m, .49, 1, 2), .02, .005, (.35, .33, .29)); pl(m, 0, .36, z1, 1.36, .2, .08, c=(.25, .25, .26), bev=.02); plate(m, (.38, .42), z1 + .045, z0 + .02, 0)
     # 荷台: 床+鳥居+あおり
     b1 = .37; fy = .66; m.box(0, fy, (z0 + b1) / 2, 2 * w, .06, b1 - z0, mat='M_paint', c=(.6, .62, .6)); [m.box(0, fy + .034, z0 + .1 + i * .13, 2 * w - .1, .012, .05, mat='M_plastic', c=(.42, .44, .43), skip='-y') for i in range(16)]
     hb = .29
@@ -266,15 +269,23 @@ def seniorcar(m, mod=False):
     C = WHITE; m.tintc = '#c0151b' if mod else '#8f1d22'; rf, rr = .13, (.16 if not mod else .21); wb = .45; m.sharp = 50; GR = (.30, .31, .33)
     # フロア・リアカウル
     pl(m, 0, .20, .14, .50, .07, .62, c=GR, bev=.02); [m.box(0, .238, .0 + i * .07, .4, .006, .03, mat='M_plastic', c=BLK) for i in range(5)]; m.extr([(-.60, .24), (-.58, .44), (-.48, .52), (-.18, .50), (-.12, .36), (-.12, .22), (-.52, .20)][::-1], -.27, .27, mat='M_paint', c=C, axis='x', smooth=1); pl(m, 0, .30, -.60, .5, .1, .06, c=GR, bev=.02); [m.box(s * .19, .36, -.6, .11, .07, .03, mat='M_lamp', cells={'-z': 'lamp_tail_h'}) for s in (1, -1)]
+    # 縁取り・反射材・マット
+    for s in (1, -1): m.box(s * .272, .275, -.36, .012, .035, .44, mat='M_plastic', c=GR); m.box(s * .275, .40, -.50, .008, .05, .10, mat='M_lamp', cells={'+x': 'lamp_amber', '-x': 'lamp_amber'}); m.box(s * .213, .24, .52, .012, .03, .20, mat='M_plastic', c=GR)
+    m.box(0, .505, .47, .30, .012, .08, mat='M_plastic', c=GR, rx=.0); m.box(0, .215, .672, .40, .05, .02, mat='M_plastic', c=GR, bev=.006)
     # 座席
     m.tube([(0, .5, -.34), (0, .58, -.34)], .05, 8, mat='M_metal', c=GRY); pl(m, 0, .62, -.30, .50, .11, .46, c=(.16, .16, .18), bev=.045); pl(m, 0, .92, -.53, .47, .52, .11, c=(.16, .16, .18), rx=-.12, bev=.045); pl(m, 0, .92, -.60, .42, .46, .04, c=(.3, .3, .32), rx=-.12, bev=.02)
     for s in (1, -1): m.tube([(s * .28, .62, -.44), (s * .29, .80, -.46)], .018, 6, mat='M_metal', c=GRY); pl(m, s * .29, .82, -.32, .07, .045, .32, c=BLK, bev=.018)
+    m.box(0, .695, -.29, .44, .05, .40, mat='M_plastic', c=(.42, .22, .34), cells={'+y': 'fab_navy' if mod else 'fab_green'}, bev=.018); m.box(0, .965, -.462, .36, .34, .028, mat='M_plastic', c=(.42, .22, .34), cells={'+z': 'fab_navy' if mod else 'fab_green'}, rx=-.12, bev=.008)     # 手縫いの座布団と背当て
+    for y in (.44, .84): m.tube([(-.235, y, -.655), (-.275, y, -.655)], .022, 7, mat='M_plastic', c=BLK)
+    m.tube([(-.262, .30, -.66), (-.262, 1.10, -.66), (-.262, 1.16, -.63), (-.262, 1.165, -.575), (-.262, 1.12, -.55)], .011, 6, mat='M_enamel', c=(.36, .20, .11))     # 杖
     # 前カウルとハンドル支柱
     m.extr([(.40, .18), (.62, .20), (.66, .30), (.60, .44), (.50, .56), (.42, .56), (.40, .38)][::-1], -.21, .21, mat='M_paint', c=C, axis='x', smooth=1); m.cellq((-.09, .32, .667), (.09, .32, .667), (.09, .42, .625), (-.09, .42, .625), 'lamp_round', mat='M_lamp') if False else None; m.tube([(0, .39, .60), (0, .385, .665)], .062, 12, mat='M_metal', c=CHR, capc=None); 
     with m.at(0, .385, .668): m.cellpoly([(.056 * math.cos(q), .056 * math.sin(q), 0) for q in np.arange(12) * PI / 6], 'lamp_round', [(.5 + .48 * math.cos(q), .5 + .48 * math.sin(q)) for q in np.arange(12) * PI / 6], mat='M_lamp')
     for s in (1, -1): pl(m, s * .24, .26, wb, .13, .035, .32, c=C if mod else GR, bev=.012); m.box(s * .13, .34, .645, .05, .05, .02, mat='M_lamp', cells={'+z': 'lamp_amber'}, rx=-.3)
     with m.part('STEER', (0, .55, .47), dict(steer=1, tilt=-.35)):
-        m.tube([(0, .52, .47), (0, .92, .33)], .032, 8, mat='M_plastic', c=GR); pl(m, 0, .95, .325, .26, .055, .16, c=BLK, rx=.5, bev=.02); m.cellq((-.1, .955, .375 - .01), (.1, .955, .375 - .01), (.1, 1.02, .28), (-.1, 1.02, .28), 'gauge') if False else None
+        m.tube([(0, .52, .47), (0, .92, .33)], .032, 8, mat='M_plastic', c=GR); pl(m, 0, .95, .325, .26, .055, .16, c=BLK, rx=.5, bev=.02)
+        with m.at(0, .95, .325, 0, .5): m.cellq((.085, .0285, -.055), (-.085, .0285, -.055), (-.085, .0285, .045), (.085, .0285, .045), 'gauge', mat='M_lamp'); m.lathe([(.017, 0), (.017, .018), (0, .02)], .105, .027, .0, 8, mat='M_plastic', c=(.75, .1, .08)); m.lathe([(.013, 0), (.013, .014), (0, .016)], -.108, .027, .02, 7, mat='M_plastic', c=(.85, .8, .2))
+        [m.tube([(s * .24, .93, .215), (s * .30, .925, .13)], .007, 5, mat='M_metal', c=CHR) for s in (1, -1)]; m.cellq((-.1, .955, .375 - .01), (.1, .955, .375 - .01), (.1, 1.02, .28), (-.1, 1.02, .28), 'gauge') if False else None
         m.tube([(-.31, .95, .16), (-.26, .97, .25), (-.1, .955, .33), (.1, .955, .33), (.26, .97, .25), (.31, .95, .16)], .014, 6, mat='M_metal', c=GRY); [m.tube([(s * .31, .95, .16), (s * .285, .96, .22)], .02, 7, mat='M_plastic', c=BLK) or m.tube([(s * .2, .96, .29), (s * .33, 1.12, .34)], .006, 4, mat='M_metal', c=GRY) or m.box(s * .35, 1.16, .34, .13, .09, .02, mat='M_plastic', c=BLK, bev=.008) for s in (1, -1)]
         # 前かご
         w0, w1 = .15, .19; y0, y1 = .60, .84; zf, zb = .53, .77

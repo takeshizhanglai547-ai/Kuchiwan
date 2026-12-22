@@ -99,7 +99,7 @@ export class Game {
   }
 
   _loop(now) {
-    const real = Math.min(0.1, (now - this._last) / 1000); this._last = now;
+    const real = Math.max(0, Math.min(0.1, (now - this._last) / 1000)); this._last = now;
     this.time.real += real; this.time.fps += ((1 / Math.max(real, 1e-3)) - this.time.fps) * 0.05;
     this._acc += real; let n = 0;
     while (this._acc >= STEP && n < 6) { this.step(); this._acc -= STEP; n++; }

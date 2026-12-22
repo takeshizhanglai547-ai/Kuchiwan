@@ -52,24 +52,36 @@ def crown(m, cell, tips, cen, sq, s, n, ymin, jitter=.5, hollow=.55, c=None):
                 if p[1] > ymin: break
                 p[1] = ymin + r.uniform(0, sq[1] * .5); break
         dep = np.linalg.norm((p - V(cen)) / V(sq)); hy = (p[1] - ymin) / max(.1, cen[1] + sq[1] - ymin); a = (.62 + .38 * min(1, dep)) * (.78 + .24 * hy); cc = c or (1, 1, 1); j = 1 + r.normal(0, .07); clump_(m, cell, p, s * r.uniform(.85, 1.2), cen, tuple(min(1.1, v * a * j) for v in cc), sq)
-def tree_(m, H, trunk_h, rad, sq, cell, bark_, s, n, lean=(0, 0), limbs=6, r0=.24, wig=.25, c=None, up0=.35, tipk=2, fork=.75):
+def lobes_(m, cell, L, s, n, cen, sq, c=None):
+    """L=[(中心,半径xyz)…] 各葉塊の殻に葉カード。葉塊の下面と奥は暗く、葉塊の間に空がのぞく"""
+    r = m.rng; W = np.array([l[1][0] * l[1][2] for l in L]); W = W / W.sum()
+    for li, (q0, rd) in enumerate(L):
+        k = max(5, int(round(n * W[li]))); lb = 1 + r.normal(0, .07); hy = (q0[1] - cen[1]) / sq[1]
+        for i in range(k):
+            y = 1 - 1.62 * (i + .5) / k; q = i * 2.399963 + li; rr = math.sqrt(max(0, 1 - y * y)); d = V(rr * math.cos(q), y, rr * math.sin(q)); p = V(q0) + d * V(rd) * r.uniform(.62, .98); a = lb * (.86 + .22 * y) * (.94 + .10 * hy) * (1 + r.normal(0, .05)); cc = c or (1, 1, 1)
+            clump_(m, cell, p, s * r.uniform(.82, 1.18), V(q0) * .7 + V(cen) * .3 - V(0, .15, 0), tuple(min(1.12, v * a) for v in cc), k=2 if i % 3 else 1)
+def tree_(m, H, trunk_h, cell, bark_, s, n, L, lean=(0, 0), r0=.24, wig=.25, c=None):
+    """L=葉塊[(x,y,z,rx,ry,rz)]。幹→各葉塊へ枝"""
     r = m.rng; m.aodist = .5; m.aomin = .72; T = [V(0, -.15, 0), V(.02, .25, 0)]; k = 5
     for i in range(1, k + 1): t = i / k; T.append(V(lean[0] * t + r.normal(0, wig * .3) * t, .25 + (trunk_h - .25) * t, lean[1] * t + r.normal(0, wig * .3) * t))
-    top = T[-1]; cen = V(top[0], H - sq[1], top[2]); T.append(V(top[0] * 1.1, trunk_h + (cen[1] - trunk_h) * .7 + .3, top[2] * 1.1)); R = [r0 * 1.7, r0 * 1.15] + list(np.linspace(r0, r0 * .62, k)) + [r0 * .3]; trunk(m, T, R, bark_, 9, flare=.25); tips = []
-    for i in range(limbs):
-        a = i * 2.399 + r.uniform(-.3, .3); f = r.uniform(fork, 1.02); b = np.interp(f * trunk_h, [p[1] for p in T], range(len(T))); j = int(b); p0 = T[j] + (T[min(j + 1, len(T) - 1)] - T[j]) * (b - j); e = cen + V(math.cos(a) * sq[0] * .72, r.uniform(-.25, .5) * sq[1], math.sin(a) * sq[2] * .72); mid = (p0 + e) * .5 + V(0, -abs(r.normal(0, .15)) * up0 + .25, 0) + r.normal(0, wig, 3) * .6; rr = r0 * .42; P = bez([p0, mid, e], 5); trunk(m, P, np.linspace(rr, rr * .22, 5), bark_, 6); tips.append(e)
-        for q in range(tipk): h = P[2 + q % 2]; e2 = h + unit(r.normal(0, 1, 3) * V(1, .5, 1) + (h - cen) / V(sq) + V(0, .5, 0)) * rad * .5; e2[1] = max(e2[1], cen[1] - sq[1] * .6); trunk(m, [h, (h + e2) / 2 + V(0, .1, 0), e2], [rr * .4, rr * .26, rr * .08], bark_, 4); tips.append(e2)
-    crown(m, cell, tips, cen, sq, s, n, cen[1] - sq[1] * .85, c=c); return cen, tips
+    top = T[-1]; T.append(V(top[0] * 1.1, H * .72, top[2] * 1.1)); trunk(m, T, [r0 * 1.7, r0 * 1.15] + list(np.linspace(r0, r0 * .62, k)) + [r0 * .22], bark_, 8, flare=.25); LB = []; tips = []
+    for x, y, z, rx, ry, rz in L:
+        e = V(x, y, z); f = min(1.0, .62 + .38 * (y - trunk_h) / max(.1, H - trunk_h) + r.uniform(-.08, .08)); b = np.interp(f * trunk_h, [p[1] for p in T], range(len(T))); j = int(b); p0 = T[j] + (T[min(j + 1, len(T) - 1)] - T[j]) * (b - j); e1 = e - V(0, ry * .35, 0); rr = r0 * (.30 + .12 * rx); P = bez([p0, (p0 + e1) * .5 + V(0, .1, 0) + r.normal(0, wig, 3) * .6, e1], 4); trunk(m, P, np.linspace(rr, rr * .25, 4), bark_, 5); LB.append((e, (rx, ry, rz))); tips.append(e)
+        for q in range(2): h = P[2]; e2 = e + r.normal(0, 1, 3) * V(rx, ry * .5, rz) * .5; trunk(m, [h, e2], [rr * .4, rr * .08], bark_, 3)
+    A = np.array(L); cen = V(A[:, 0].mean(), A[:, 1].mean() - .3, A[:, 2].mean()); lobes_(m, cell, LB, s, n, cen, (3, 2.5, 3), c); return cen, tips
 @B('broadleaf_a', 'tree')
-def broadleaf_a(m): tree_(m, 8.6, 3.2, 3.2, (3.3, 2.9, 3.2), 'broad_a', 'broad', 1.75, 205, limbs=7, r0=.26); m.COLc(0, 1.5, 0, .5, 3.2, .5)
+def broadleaf_a(m):
+    tree_(m, 9.0, 3.3, 'broad_a', 'broad', 1.35, 168, [(.2, 7.7, -.2, 1.55, 1.15, 1.5), (-1.7, 6.5, .5, 1.45, 1.0, 1.35), (1.75, 6.2, -.9, 1.4, .95, 1.3), (.5, 5.9, 1.8, 1.45, .95, 1.3), (-.6, 5.6, -1.9, 1.3, .9, 1.25), (2.3, 4.6, .9, 1.15, .7, 1.05), (-2.35, 4.7, -.8, 1.1, .7, 1.0), (-1.0, 4.3, 1.9, 1.0, .65, .95)], r0=.27); m.COLc(0, 1.5, 0, .5, 3.2, .5)
 @B('broadleaf_b', 'tree')
-def broadleaf_b(m): tree_(m, 6.4, 2.1, 2.5, (2.5, 2.2, 2.4), 'broad_b', 'broad', 1.5, 170, lean=(.3, .1), limbs=6, r0=.17); m.COLc(0, 1.1, 0, .36, 2.2, .36)
+def broadleaf_b(m):
+    tree_(m, 6.8, 2.0, 'broad_b', 'broad', 1.15, 140, [(.5, 5.75, .1, 1.15, .95, 1.1), (-.9, 4.85, .6, 1.15, .85, 1.0), (1.5, 4.5, -.6, 1.1, .8, 1.0), (.2, 4.2, -1.45, 1.0, .75, .95), (.5, 3.9, 1.5, 1.05, .7, .95), (-1.5, 3.5, -.6, .9, .6, .85), (1.7, 3.2, .8, .8, .5, .75)], lean=(.3, .1), r0=.17); m.COLc(0, 1.1, 0, .36, 2.2, .36)
 @B('sakura', 'tree')
-def sakura(m): tree_(m, 6.2, 1.9, 3.4, (3.9, 1.9, 3.7), 'sakura', 'sakura', 1.6, 195, lean=(.35, -.2), limbs=8, r0=.27, wig=.4, fork=.7); m.COLc(0, 1.0, 0, .55, 2.0, .55)
+def sakura(m):
+    tree_(m, 6.2, 1.8, 'sakura', 'sakura', 1.3, 165, [(.4, 5.2, .1, 1.5, .8, 1.4), (-2.0, 4.6, .4, 1.4, .7, 1.3), (2.3, 4.4, -.5, 1.4, .7, 1.25), (.4, 4.3, 2.1, 1.4, .65, 1.2), (-.4, 4.4, -2.1, 1.35, .65, 1.2), (3.2, 3.4, .9, 1.0, .5, .95), (-3.1, 3.5, -.9, 1.0, .5, .9), (-1.6, 3.4, 2.2, .95, .45, .9)], lean=(.35, -.2), r0=.27, wig=.4); m.COLc(0, 1.0, 0, .55, 2.0, .55)
 @B('persimmon', 'tree')
 def persimmon(m):
-    cen, tips = tree_(m, 4.8, 1.5, 2.0, (2.0, 1.75, 2.0), 'kaki', 'broad', 1.3, 110, lean=(.2, .2), limbs=6, r0=.14, wig=.35); r = m.rng
-    for i in range(20): p = cen + (V(tips[i % len(tips)]) - cen) * .85 + r.normal(0, .22, 3) + V(0, -.35, 0); m.sphere(*p, .06, 6, 4, sc=(1, .82, 1), mat='M_plastic', c=(.88, .40, .08))
+    cen, tips = tree_(m, 4.8, 1.4, 'kaki', 'broad', 1.0, 88, [(.3, 4.0, .1, 1.0, .75, .95), (-1.0, 3.3, .4, .95, .65, .9), (1.2, 3.2, -.4, .95, .65, .85), (.2, 2.9, 1.15, .85, .55, .8), (-.2, 3.0, -1.2, .9, .55, .8)], lean=(.2, .2), r0=.14, wig=.35); r = m.rng
+    for i in range(20): p = V(tips[i % len(tips)]) + r.normal(0, .5, 3) * V(1, .3, 1) + V(0, -.5, 0); m.sphere(*p, .06, 6, 4, sc=(1, .82, 1), mat='M_plastic', c=(.88, .40, .08))
     m.COLc(0, .8, 0, .3, 1.6, .3)
 @B('matsu', 'tree')
 def matsu(m):
@@ -81,14 +93,14 @@ def matsu(m):
     m.COLc(.1, 1.3, 0, .55, 2.8, .5)
 @B('sugi', 'tree')
 def sugi(m):
-    r = m.rng; m.aodist = .6; m.aomin = .7; H = 15.5; T = [V(0, -.2, 0), V(0, .5, 0)] + [V(r.normal(0, .02), .5 + (H - .7) * t, r.normal(0, .02)) for t in (.12, .3, .5, .72, .9, 1)]; trunk(m, T, [.5, .33, .30, .25, .19, .12, .05, .012], 'sugi', 9, flare=.3); n = 118
+    r = m.rng; m.aodist = .6; m.aomin = .7; H = 15.5; T = [V(0, -.2, 0), V(0, .5, 0)] + [V(r.normal(0, .02), .5 + (H - .9) * t, r.normal(0, .02)) for t in (.15, .4, .7, 1)]; trunk(m, T, [.5, .33, .29, .22, .12, .02], 'sugi', 8, flare=.3); n = 92; ph = r.uniform(0, 6.28, 3)
     for i in range(n):
-        t = (i / n) ** .92; y = 3.6 + (H - 3.7) * t; a = i * 2.399963; prof = (1 - t) ** .8 * 2.15 + .28; L = prof * r.uniform(.82, 1.15) * (1 if t > .1 else .55 + 4.5 * t); d = V(math.cos(a), 0, math.sin(a)); s = V(-d[2], 0, d[0]); dr = .32 + .25 * (1 - t); base = V(0, y, 0); tip = d * L + V(0, y - L * dr * .5, 0); k = r.uniform(.82, 1.12) * (.72 + .3 * t); c = (k, k, k); w = L * .95 + .35; hh = 1.25 * (1 - t * .45); cen = V(0, y - 1.2, 0)
-        # 枝を縦に吊るす1枚(放射方向)と外向きの1枚
-        a1 = tip - base; card(m, 'sugi', base + a1 * .55 + V(0, -hh * .82, 0), a1 * 1.05, V(0, hh, 0), cen + s * .6 * (1 if i % 2 else -1), c, up=.35); o = d * L * .78 + V(0, y - L * dr * .4 + .18, 0); card(m, 'sugi', o + V(0, -hh, 0) + d * .22, s * w * .9, V(0, hh, 0) - d * .42, cen, c, .22, up=.35, nseg=2)
-        if i % 2 == 0: card(m, 'sugi', d * L * .3 + V(0, y - .5, 0) - s * w * .1, s * w * 1.05, d * L * .62 + V(0, .55, 0), cen, tuple(v * .8 for v in c), up=.6)
-    for q in (0, PI / 2): card(m, 'sugi', V(0, H - 1.0, 0), V(math.cos(q), 0, math.sin(q)) * .7, V(0, 1.1, 0), (0, H - 1.5, 0), up=.2)
-    for i in range(9): a = i * 2.1; y = 1.9 + i * .28; d = V(math.cos(a), -.15, math.sin(a)); trunk(m, [V(0, y, 0) + d * .22, V(0, y, 0) + d * r.uniform(.4, .8)], [.02, .008], 'sugi', 3)
+        t = (i / n) ** .9; y = 4.3 + (H - 4.7) * t; a = i * 2.399963 + r.uniform(-.25, .25); prof = 1.95 * (1 - t ** 1.75) ** .85 * min(1, .62 + 2.6 * t) + .3 * (1 - t ** 4) + .06; L = prof * (1 + .16 * math.sin(a * 2 + y * 1.3 + ph[0]) + .10 * math.sin(a * 3 - y * 2.1 + ph[1])) * r.uniform(.85, 1.12); d = V(math.cos(a), 0, math.sin(a)); s = V(-d[2], 0, d[0]); k = r.uniform(.84, 1.10) * (.76 + .28 * t); c = (k, k, k); w = L * .85 + .10 + .45 * (1 - t ** 3); hh = 1.55 * (1 - t * .5); cen = V(0, y - 1.0, 0); sg = 1 if i % 2 else -1
+        o = d * L * .80 + V(0, y - L * .16 + .22, 0); card(m, 'sugi', o + V(0, -hh, 0) + d * .16, s * w, V(0, hh, 0) - d * .55, cen, c, .20, up=.35, nseg=2)
+        card(m, 'sugi', d * L * .62 + V(0, y - hh * .80 - L * .08, 0) + s * sg * .12, d * L * 1.0 + s * sg * .5, V(0, hh * .95, 0), cen + s * .8 * sg, tuple(v * .9 for v in c), up=.35)
+        if i % 3 == 0: card(m, 'sugi', d * L * .25 + V(0, y - .35, 0), s * w, d * L * .72 + V(0, .25, 0), cen, tuple(v * .95 for v in c), up=.7)
+    for q in (0, PI / 2): card(m, 'sugi', V(0, H - 1.35, 0), V(math.cos(q), 0, math.sin(q)) * .5, V(0, 1.5, 0), (0, H - 1.9, 0), up=.2)
+    for i in range(9): a = i * 2.1; y = 2.0 + i * .3; d = V(math.cos(a), -.15, math.sin(a)); trunk(m, [V(0, y, 0) + d * .22, V(0, y, 0) + d * r.uniform(.4, .8)], [.02, .008], 'sugi', 3)
     m.COLc(0, 2, 0, .56, 4.2, .56)
 @B('take', 'tree', 'cuttable')
 def take(m):
@@ -103,15 +115,21 @@ def bushy(m, cell, w, h, d, n, s, c=None):
     for i in range(n): y = .08 + .92 * ((i + .5) / n); q = i * 2.399963; k = math.sqrt(1 - (y * .95) ** 2) * r.uniform(.6, .9); p = V(math.cos(q) * w * .5 * k, h * y * .82, math.sin(q) * d * .5 * k); a = (.6 + .45 * y) * (1 + r.normal(0, .07)); clump_(m, cell, p, s * r.uniform(.85, 1.15), cen, tuple(v * a for v in (c or (1, 1, 1))), (w / 2, h, d / 2), bend=.1)
 @B('bush', 'shrub')
 def bush(m): m.aomin = 1; bushy(m, 'hedge', 1.7, 1.15, 1.6, 34, .85)
+def hwall(m, W, H, D, seg, k=1.0):
+    """刈り込んだ生垣の殻(両端とも閉じる)。上ほど明るい"""
+    r = np.random.default_rng(5); X = np.linspace(-W / 2, W / 2, seg + 1); Y = (.02, H * .5, H - .06); wob = lambda i, j: 0 if i in (0, seg) else r.uniform(-.045, .035); g = lambda y: k * (.60 + .36 * y / H); O = [[wob(i, j) for i in range(seg + 1)] for j in range(3)]; O2 = [[wob(i, j) for i in range(seg + 1)] for j in range(3)]; tp = [H + (0 if i in (0, seg) else r.uniform(-.03, .03)) for i in range(seg + 1)]
+    for f, Q in ((1, O), (-1, O2)):
+        for j in range(2):
+            for i in range(seg): q = [(X[i + a], Y[j + b], f * (D / 2 + Q[j + b][i + a] - (.05 if j + b == 2 else 0))) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]; uv = [leafuv('wall', (p[0] / W + .5) * .96 + .02, p[1] / H * .68 + .02 + (.28 if f < 0 else 0)) for p in q]; N = [unit(V(0, .35 + .5 * p[1] / H, f)) for p in q]; cs = [(g(p[1]),) * 3 for p in q]; o = 1 if f > 0 else -1; m.face(q[::o], uv[::o], 'M_leaf', 0, cs[::o], N[::o])
+    for i in range(seg): q = [(X[i], Y[2], D / 2 - .05), (X[i + 1], Y[2], D / 2 - .05), (X[i + 1], tp[i + 1], 0), (X[i], tp[i], 0)]; q2 = [(X[i], tp[i], 0), (X[i + 1], tp[i + 1], 0), (X[i + 1], Y[2], -D / 2 + .05), (X[i], Y[2], -D / 2 + .05)]; [m.face(z, [leafuv('wall', (p[0] / W + .5) * .96 + .02, .5 + p[2] * .33) for p in z], 'M_leaf', 0, (k,) * 3, [V(0, 1, 0)] * 4) for z in (q, q2)]
+    for f in (1, -1): q = [(f * W / 2, y, f * -z) for y, z in ((.02, -D / 2), (.02, D / 2), (H - .02, D / 2 - .05), (H - .02, -D / 2 + .05))]; m.face(q, [leafuv('wall', .1 + abs(p[2] + D / 2) * .5, p[1] / H * .7) for p in q], 'M_leaf', 0, [(g(p[1]),) * 3 for p in q], [unit(V(f, .4, 0))] * 4)
 @B('hedge', 'shrub')
 def hedge(m):
     """生垣2m"""
-    r = m.rng; m.aomin = 1; W, H, D = 2.0, 1.4, .62; cc = .52
-    for a, b, n in (((-1, .05, .24), (1, .05, .24), 0), ((1, .05, -.24), (-1, .05, -.24), 0)): m.face([V(*a), V(*b), V(b[0], H - .1, b[2]), V(a[0], H - .1, a[2])], [leafuv('hedge', u, v) for u, v in ((.2, .25), (.8, .25), (.8, .75), (.2, .75))], 'M_leaf', 0, (cc,) * 3, [V(0, .3, 1 if a[2] > 0 else -1)] * 4)
+    r = m.rng; m.aomin = 1; W, H, D = 2.0, 1.36, .60; hwall(m, W + .12, H, D, 4)
     for f in (1, -1):
-        for i in range(6):
-            for j in range(4): a = r.uniform(.8, 1.12) * (.62 + .13 * j); p = V(-1 + (i + .5) * W / 6 + r.uniform(-.06, .06), .14 + j * .33 + r.uniform(-.05, .05), f * (D / 2 - .04 + r.uniform(-.04, .04))); q = r.uniform(0, 6.28); u = V(math.cos(q), math.sin(q), r.normal(0, .2)); v = V(-math.sin(q), math.cos(q), r.normal(0, .2)); card(m, 'hedge', p - v * .33, u * .66, v * .66, (p[0], p[1] - .1, 0), (a, a, a), up=.25)
-    for i in range(7): a = r.uniform(.95, 1.12); p = V(-1 + (i + .5) * W / 7, H - .06, r.uniform(-.08, .08)); q = r.uniform(0, 6.28); u, v = V(math.cos(q), r.normal(0, .15), math.sin(q)), V(-math.sin(q), r.normal(0, .15), math.cos(q)); card(m, 'hedge', p - v * .38, u * .76, v * .76, (p[0], .6, 0), (a, a, a), up=1)
+        for i in range(12): y = .12 + 1.16 * ((i * .618) % 1); a = r.uniform(.9, 1.08) * (.52 + .32 * y / H); p = V(-1 + 2 * (i + .5) / 12, y, f * (D / 2 + .01)); q = r.uniform(0, 6.28); u = V(math.cos(q), math.sin(q), r.normal(0, .28)); v = V(-math.sin(q), math.cos(q), r.normal(0, .28)); z = r.uniform(.38, .58); card(m, 'hedge', p - v * z * .5, u * z, v * z, (p[0], p[1] - .1, 0), (a, a * .98, a * .95), up=.45)
+    for i in range(9): a = r.uniform(.82, .98); p = V(-.92 + i * .23, H - .02, r.uniform(-.2, .2)); q = r.uniform(-.5, .5) + (PI if i % 2 else 0); u, v = V(math.cos(q), r.normal(0, .1), math.sin(q)), unit(V(r.normal(0, .3), 1, r.normal(0, .6))); z = r.uniform(.28, .42); card(m, 'hedge', p - v * z * .55, u * z * 1.3, v * z, (p[0], .7, 0), (a, a, a), up=1)
     m.COLc(0, H / 2, 0, W, H, D * .8)
 def tuft(id, cell, w, h, n, tag='grass', lean=.12, c=WHITE):
     def f(m):
@@ -148,14 +166,16 @@ def rock_a(m): m.aomin = .6; rock(m, 1.5, .85, 1.2, 4); m.COLc(0, .35, 0, 1.15, 
 def rock_b(m): m.aomin = .6; rock(m, 3.0, 2.0, 2.4, 11, 14, 8); m.COLc(0, .8, 0, 2.3, 1.7, 1.8)
 BUILDERS['rock_a_LOD1'] = (lambda m: rock(m, 1.5, .85, 1.2, 4, 6, 3), ('rock', 'lod')); BUILDERS['rock_b_LOD1'] = (lambda m: rock(m, 3.0, 2.0, 2.4, 11, 7, 4), ('rock', 'lod'))
 # 樹木LOD1: ビルボード十字(bill.py が焼いた画像)
-BILL = ['sugi', 'take', 'matsu', 'broadleaf_a', 'broadleaf_b', 'sakura', 'persimmon', 'bush', 'hedge']
+BILL = ['sugi', 'take', 'matsu', 'broadleaf_a', 'broadleaf_b', 'sakura', 'persimmon', 'bush']
 def billboard(id):
     def f(m):
         m.aomin = 1; b = BL[id]; x, y, w, h = b['rect']; W, H, y0 = b['w'], b['h'], b['y0']; uv = lambda u, v: (x + w * u, 1 - (y + h * (1 - v))); cen = V(0, y0 + H * .5, 0)
-        for i in range(2 if id != 'hedge' else 1):
-            a = PI / 2 * i; d = V(math.cos(a), 0, math.sin(a)) * W / 2; n = V(-d[2], 0, d[0]); 
+        for i in range(2):
+            a = PI / 2 * i; d = V(math.cos(a), 0, math.sin(a)) * W / 2
             for s in (1, -1): P = [V(0, y0, 0) - d * s, V(0, y0, 0) + d * s, V(0, y0 + H, 0) + d * s, V(0, y0 + H, 0) - d * s]; N = [unit((p - cen) / V(W / 2, H / 2, W / 2) * .8 + unit(np.cross(P[1] - P[0], P[2] - P[0])) * .7 + V(0, .35, 0)) for p in P]; U = [uv(0, 0), uv(1, 0), uv(1, 1), uv(0, 1)]; m.face(P, U if s > 0 or i == 0 else U, 'M_bill', 0, WHITE, N)
-        if id == 'hedge': m.box(0, .66, 0, 1.98, 1.3, .4, mat='M_plastic', c=(.13, .20, .08), skip='-y')
     return f
 if BL:
     for i in BILL: BUILDERS[i + '_LOD1'] = (billboard(i), ('lod',))
+
+def _hl(m): m.aomin = 1; hwall(m, 2.12, 1.40, .62, 1)
+BUILDERS['hedge_LOD1'] = (_hl, ('lod',))

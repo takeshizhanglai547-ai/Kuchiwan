@@ -6,6 +6,8 @@ export class Lines {
     for (let i = 0; i < 6; i++) { l = list[Math.floor(this.rng.next() * list.length)]; if (!this.recent.includes(l)) break; }
     this.recent.push(l); if (this.recent.length > this.max) this.recent.shift(); return l;
   }
+  /** 二人の掛け合い。一巡するまで同じものは使わない */
+  duet(list) { const u = (this.used ||= []); if (u.length >= list.length) u.length = 0; for (let i = 0; i < 8; i++) { const k = Math.floor(this.rng.next() * list.length); if (!u.includes(k)) { u.push(k); return list[k]; } } return null; }
   pick(cat) { return this.from(this.d[cat]); }
   police(cat) { return this.from(this.p[cat]); }
   /** 状況 c: {hour, weather, wanted, vehicle, weapon, costume, rep, sinceMission, villager} → 台詞 */

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 // 肌: ORMのR=肌マスク。陰の境目を赤く柔らかく回す（プラスチック感を消す）
 const SKIN = `
 float gSkin = 0.0;
@@ -14,7 +15,8 @@ export function humanMaterial(m) {
   if (m.userData.human) return m; m.userData.human = true; m.userData.shared = true; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (m[k]) { m[k].userData.shared = true; m[k].anisotropy = 4; }
   m.alphaToCoverage = false; m.envMapIntensity = 0.9;
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + SKIN).replace('#include <lights_physical_fragment>', '#ifdef USE_ROUGHNESSMAP\n gSkin = texture2D( roughnessMap, vRoughnessMapUv ).r;\n#endif\n#include <lights_physical_fragment>');
+    // 両面材の裏返しを止める（髪束・裾の裏が黒く沈むのを防ぐ）
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + SKIN).replace('#include <lights_physical_fragment>', '#ifdef USE_ROUGHNESSMAP\n gSkin = texture2D( roughnessMap, vRoughnessMapUv ).r;\n#endif\n#include <lights_physical_fragment>');
   };
   m.customProgramCacheKey = () => 'basou-human'; return m;
 }

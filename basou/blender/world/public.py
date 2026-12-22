@@ -15,7 +15,7 @@ def store(m):
     X0, X1, Z0, Z1 = -5.4, 5.4, -4.2, 4.2; h = 3.25; F = .12; m.aodist = 1.6; m.aomin = .36; g = dict(tint=hexc('#e8dcc0'), inn='plaster', itint=(.95, .92, .84), th=.14); a = SILVER
     foundation(m, X0, X1, Z0, Z1, F)
     wall(m, (X0, Z1), (X1, Z1), 0, h, opens=[W_(.6, 4.0, .55, 2.5, n=3, back=None, c=a), W_(4.4, 6.6, F, 2.45, 'none'), W_(7.0, 10.2, .55, 2.5, n=3, back=None, c=a)], **g); wall(m, (X1, Z1), (X1, Z0), 0, h, opens=[W_(3, 4.8, 1.6, 2.5, back=None, c=a)], **g, koshi=(1.1, 'tin'), kcolor=hexc('#7f9a86')); wall(m, (X1, Z0), (X0, Z0), 0, h, opens=[W_(1.0, 2.2, F, 2.3, 'none')], **g, koshi=(1.1, 'tin'), kcolor=hexc('#7f9a86')); wall(m, (X0, Z0), (X0, Z1), 0, h, opens=[W_(3, 4.8, 1.6, 2.5, back=None, c=a)], **g, koshi=(1.1, 'tin'), kcolor=hexc('#7f9a86'))
-    m.poly([(X0, F, Z1), (X1, F, Z1), (X1, F, Z0), (X0, F, Z0)], 'concrete', c=(1.1, 1.08, 1)); m.COL(X0, X1, -.1, F, Z0, Z1); m.poly([(X0, 2.95, Z0), (X1, 2.95, Z0), (X1, 2.95, Z1), (X0, 2.95, Z1)], 'siding', c=(1.2, 1.2, 1.2))
+    m.poly([(X0, F, Z1), (X1, F, Z1), (X1, F, Z0), (X0, F, Z0)], 'concrete', c=(1.2, 1.06, .88)); m.COL(X0, X1, -.1, F, Z0, Z1); m.poly([(X0, 2.95, Z0), (X1, 2.95, Z0), (X1, 2.95, Z1), (X0, 2.95, Z1)], 'plaster', c=(1.04, 1.03, 1.0))
     for x in (-2.7, 0, 2.7): m.box(x, 2.92, 0, .22, .05, 1.3, 'paint', c=(1, 1, 1)); m.cellq((x - .08, 2.89, -.6), (x + .08, 2.89, -.6), (x + .08, 2.89, .6), (x - .08, 2.89, .6), 'white', mat='M_window')
     gable_roof(m, 0, -.2, X1 - X0, Z1 - Z0 - .4, h, .4, .5, .4, c=(1.0, .95, .9), wtint=hexc('#e8dcc0'), rafters=0)
     # 看板建築の正面+テント庇
@@ -232,15 +232,15 @@ def greenhouse(m):
     m.COL(-W / 2, W / 2, 0, 2.2, -L / 2 - .05, -L / 2 + .05); r = np.random.default_rng(4)
     for s in (-1, 1):
         for k_ in (-.38, .38):
-            for i in range(26): z = -L / 2 + 1 + i * .63; x = s * 1.45 + k_; hh = r.uniform(.9, 1.3); leafcross(m, x, .2, z, .55, hh, 'tomato')
+            for i in range(14): z = -L / 2 + 1 + i * 1.2; x = s * 1.45 + k_; hh = r.uniform(.9, 1.3); leafcross(m, x, .2, z, .85, hh, 'tomato')
     with m.lod1(): 
         for i in range(0, len(pts) - 1): (xa, ya), (xb, yb) = pts[i], pts[i + 1]; m.poly([(xa, ya, -L / 2), (xa, ya, L / 2), (xb, yb, L / 2), (xb, yb, -L / 2)], 'galva', u=(0, 0, 1), c=(.95, 1, .95))
 def leafcross(m, x, y, z, w, h, cell):
     # 建物GLBに葉テクスチャを増やさないため、低木はベタ色の菱形葉塊で表す
     r = m.rng; m.tube([(x, y, z), (x, y + h, z)], .012, 3, 'paint', c=(.3, .4, .2), caps=False)
     for i in range(5):
-        a = r.uniform(0, 6.28); yy = y + h * (.25 + .17 * i); l = w * .5 * r.uniform(.7, 1.1); d = V(math.cos(a), .15, math.sin(a)); s = V(-math.sin(a), 0, math.cos(a)); p = V(x, yy, z); t = r.uniform(.8, 1.2); q = [p, p + d * l * .5 + s * l * .28, p + d * l + V(0, -.08, 0), p + d * l * .5 - s * l * .28]; m.plain(q, 'M_plastic', (.16 * t, .34 * t, .1 * t)); m.plain(q[::-1], 'M_plastic', (.18 * t, .36 * t, .12 * t))
-        if i % 2: m.sphere(*(p + d * l * .45 + V(0, -.07, 0)), .04, 5, 3, mat='M_plastic', c=(.75, .14, .08))
+        a = r.uniform(0, 6.28); yy = y + h * (.25 + .17 * i); l = w * .5 * r.uniform(.7, 1.1); d = V(math.cos(a), .15, math.sin(a)); s = V(-math.sin(a), 0, math.cos(a)); p = V(x, yy, z); t = r.uniform(.8, 1.2); q = [p, p + d * l * .5 + s * l * .28, p + d * l + V(0, -.08, 0), p + d * l * .5 - s * l * .28]; m.plain(q, 'M_plastic', (.19 * t, .31 * t, .13 * t)); m.plain(q[::-1], 'M_plastic', (.21 * t, .33 * t, .15 * t))
+        if i % 2: m.sphere(*(p + d * l * .45 + V(0, -.07, 0)), .045, 4, 2, mat='M_plastic', c=(.75, .14, .08))
 @B('warehouse', 'warehouse')
 def warehouse(m):
     W, D, h = 13, 10, 5.0; x0, x1, z0, z1 = -W / 2, W / 2, -D / 2, D / 2; T = hexc('#aab6a4'); k = dict(ext='tin', tint=T, koshi=(.9, 'cblock')); wall(m, (x0, z1), (x1, z1), 0, h, opens=[W_(1.0, 5.6, .05, 3.8, 'shutter'), W_(6.6, 11.2, .05, 3.8, 'shutter'), W_(11.8, 12.7, .05, 2.1, 'steel')], **k); wall(m, (x1, z1), (x1, z0), 0, h, opens=[W_(2, 4.4, 2.6, 3.6, c=SILVER, back='win_dark'), W_(6, 8.4, 2.6, 3.6, c=SILVER, back='win_dark')], **k); wall(m, (x1, z0), (x0, z0), 0, h, **k); wall(m, (x0, z0), (x0, z1), 0, h, opens=[W_(2, 4.4, 2.6, 3.6, c=SILVER, back='win_dark'), W_(6, 8.4, 2.6, 3.6, c=SILVER, back='win_dark')], **k)

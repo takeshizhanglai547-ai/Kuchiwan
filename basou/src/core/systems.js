@@ -66,8 +66,10 @@ export class SystemRegistry {
   get(name) { return this.byName.get(name) || null; }
 
   _fault(sys, phase, err) {
-    sys.faulted = true;
-    console.error(`[systems] "${sys.name}" threw in ${phase}() and was disabled:`, err);
+    // 一時的な例外で機能が丸ごと消えないよう、init以外は累計20回まで続行（エラーは毎回記録）
+    sys.faults = (sys.faults || 0) + 1;
+    sys.faulted = phase === 'init' || sys.faults >= 20;
+    if (sys.faults <= 3 || sys.faulted) console.error(`[systems] "${sys.name}" threw in ${phase}()${sys.faulted ? ' and was disabled' : ''}:`, err);
   }
 
   reset() {

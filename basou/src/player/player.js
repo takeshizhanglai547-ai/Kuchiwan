@@ -10,7 +10,7 @@ const DRIVER = ['えっ、あ、はい……えっ？', 'まだローンが…�
 const HURT = ['いてて。[[湿布]]くれ。', '腰に来たぞ。', '……効かんな。', '今のは覚えた。'];
 const FLOAT = 0.36;
 export default (game) => {
-  let P = null, ctrl = null, ragVel = new V(), seatFrom = new V(), seatTo = new V(); const R = game.rng.stream('player'), hv = new V(), prev = new V(), cur = new V(); let vy = 0, prevH = 0, curH = 0, coyote = 0, jbuf = 0, airT = 0, fallV = 0, stepD = 0, crouchK = 0, halfH = 0, lockT = 0, bumpT = 0, regenWait = 0, koT = 0, promptShown = false, settle = 0, visY = 0, carryUp = false, idleT = 0;
+  let P = null, ctrl = null, ragVel = new V(), seatFrom = new V(), seatTo = new V(); const R = game.rng.stream('player'), hv = new V(), prev = new V(), cur = new V(); let vy = 0, prevH = 0, curH = 0, coyote = 0, jbuf = 0, airT = 0, fallV = 0, stepD = 0, crouchK = 0, halfH = 0, lockT = 0, bumpT = 0, regenWait = 0, koT = 0, promptShown = false, settle = 0, visY = 0, idleT = 0;
   const actor = { id: 'player', kind: 'player', pos: new V(), vel: new V(), heading: 0, radius: 0.27, height: 1.48, hp: 100, maxHp: 100, alive: true, down: false, faction: 'player', name: '鬼塚ウメ', takeHit: (h) => api.takeHit(h) };
   const api = {
     name: 'player', order: 200, actor, character: null, vehicle: null, mode: 'foot', stamina: 100, maxStamina: 100, weapon: 'fist', inventory: { fist: Infinity }, aiming: false, control: true, grounded: true, crouching: false, sprinting: false, speed: 0, exhausted: false, carrying: null, held: null, invuln: 0, kos: 0, moveSpeedScale: 1, TUNE,
@@ -30,7 +30,7 @@ export default (game) => {
       api.inventory = { fist: Infinity, cane: Infinity, dentures: Infinity }; api.setWeapon('fist');
     },
     teleport(x, z, h = actor.heading, y = null) {
-      if (api.vehicle) { api.vehicle.teleport(x, z, h, y); return; } if (api.mode === 'ragdoll' || api.mode === 'ko') { api.character.setRagdoll?.(false); actor.down = false; } api.mode = 'foot'; const gy = y ?? topFloor(x, z); actor.pos.set(x, gy + 0.02, z); prev.copy(actor.pos); cur.copy(actor.pos); actor.heading = curH = prevH = h; hv.set(0, 0, 0); vy = 0; actor.vel.set(0, 0, 0); fallV = 0; airT = 0; settle = 2;
+      if (api.vehicle) { api.vehicle.teleport(x, z, h, y); return; } if (api.mode === 'ragdoll' || api.mode === 'ko') { api.character.setRagdoll?.(false); actor.down = false; } api.mode = 'foot'; actor.pos.set(x, y ?? actor.pos.y, z); game.vehicles?.staticTick?.(true); const gy = y ?? topFloor(x, z); actor.pos.set(x, gy + 0.02, z); prev.copy(actor.pos); cur.copy(actor.pos); actor.heading = curH = prevH = h; hv.set(0, 0, 0); vy = 0; actor.vel.set(0, 0, 0); fallV = 0; airT = 0; settle = 2;
       if (P) { api.collider.setEnabled(true); syncBody(true); } game.actors?.touch?.(actor); game.cam?.snap?.(h);
     },
     respawn(reason = 'ko') {
@@ -107,10 +107,10 @@ export default (game) => {
   function release(speed = 0) {
     const h = api.held; if (!h) return; api.held = null; if (!h.body.isValid()) return; h.body.setBodyType(P.R.RigidBodyType.Dynamic, true); h.col.setCollisionGroups(h.groups); const v = _b;
     if (speed > 2) { game.cam?.aimDir?.(v) || fwdOf(actor.heading, v); v.y += 0.22; v.normalize().multiplyScalar(speed * clamp(1.25 - h.mass / 90, 0.45, 1.15)); h.body.setAngvel({ x: R.sym(5), y: R.sym(3), z: R.sym(5) }, true); game.combat?.trackThrown?.(h.body, actor, h.mass); } else { fwdOf(actor.heading, v).multiplyScalar(0.8).add(hv); }
-    h.body.setLinvel({ x: v.x + hv.x * 0.5, y: v.y, z: v.z + hv.z * 0.5 }, true); game.combat?.equip?.(api.weapon); if (carryUp) { carryUp = false; api.character.stopUpper?.(); }
+    h.body.setLinvel({ x: v.x + hv.x * 0.5, y: v.y, z: v.z + hv.z * 0.5 }, true); game.combat?.equip?.(api.weapon);
   }
   function updHeld(dt) {
-    const h = api.held; if (!h) return; h.t += dt; if (!h.body.isValid()) { api.held = null; return; } fwdOf(curH, _a); const k = smooth(h.t / 0.28), y = actor.pos.y + 1.0 + (h.mass > 25 ? 0.62 : 0); const fz = h.mass > 25 ? 0.05 : 0.52; const t = h.body.translation(); _b.set(cur.x + _a.x * fz, y, cur.z + _a.z * fz); const s = 0.25 + 0.75 * k; h.body.setNextKinematicTranslation({ x: t.x + (_b.x - t.x) * s, y: t.y + (_b.y - t.y) * s, z: t.z + (_b.z - t.z) * s }); _q.setFromAxisAngle(_c.set(0, 1, 0), curH); h.body.setNextKinematicRotation(_q);
+    const h = api.held; if (!h) return; h.t += dt; if (!h.body.isValid()) { api.held = null; return; } fwdOf(curH, _a); const k = smooth(h.t / 0.28), y = actor.pos.y + 0.87; const fz = h.mass > 25 ? 0.6 : 0.5; const t = h.body.translation(); _b.set(cur.x + _a.x * fz, y, cur.z + _a.z * fz); const s = 0.25 + 0.75 * k; h.body.setNextKinematicTranslation({ x: t.x + (_b.x - t.x) * s, y: t.y + (_b.y - t.y) * s, z: t.z + (_b.z - t.z) * s }); _q.setFromAxisAngle(_c.set(0, 1, 0), curH); h.body.setNextKinematicRotation(_q);
   }
 
   // ---- 壁登り
@@ -136,10 +136,16 @@ export default (game) => {
       case 'roll': roll(dt, I, on); break;
       default: foot(dt, I, on);
     }
-    updHeld(dt);
+    updHeld(dt); upperPose();
     if (api.mode !== 'drive' && api.mode !== 'ragdoll' && api.mode !== 'ko') { actor.vel.set(hv.x, vy, hv.z); }
     cur.copy(actor.pos); if (api.mode === 'foot' && api.grounded && Math.abs(visY - cur.y) < 0.6) cur.y = visY = damp(visY, cur.y, 24, dt); else visY = cur.y; actor.heading = curH; api.speed = api.vehicle ? Math.abs(api.vehicle.speed) : Math.hypot(hv.x, hv.z);
     const wantSt = api.sprinting || (api.vehicle && api.boostStam); if (!wantSt) api.stamina = Math.min(api.maxStamina, api.stamina + TUNE.stamRegen * dt * (api.speed < 1 ? 1.4 : 1)); if (api.exhausted && api.stamina > 28) api.exhausted = false;
+  }
+  /** 上半身だけの構え: 持ち上げ・銃の構え。切り替わる時だけ指示する(1回ものの動きは人物側が元の構えへ戻す) */
+  function upperPose() {
+    const C = game.combat, w = game.data.weapons?.[api.weapon], firing = !api.vehicle && (C?.busy || C?.reloading) && w && (w.kind === 'gun' || w.kind === 'rocket'); let want = null;
+    if (api.mode === 'foot' && !api.swimming) { if (api.held) want = 'carry_idle'; else if (w && (w.kind === 'gun' || w.kind === 'rocket') && (api.aiming || firing)) want = 'aim_rifle'; }
+    if (want === api._upper) return; api._upper = want; if (want) api.character.play?.(want, { upper: true, fade: 0.14 }); else api.character.stopUpper?.(0.2);
   }
   const pickSlot = (i) => { const w = game.data.weapons || {}, l = Object.keys(w).filter((k) => w[k].slot === i && api.inventory[k] !== undefined); if (!l.length) return; const j = l.indexOf(api.weapon); api.setWeapon(l[(j + 1) % l.length]); };
   const syncBody = (hard) => { cap(_a); if (hard) { api.body.setTranslation(_a, true); P.world.propagateModifiedBodyPositionsToColliders(); } api.body.setNextKinematicTranslation(_a); };

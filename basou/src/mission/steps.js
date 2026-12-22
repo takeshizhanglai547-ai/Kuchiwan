@@ -48,6 +48,18 @@ export const HANDLERS = {
   cutscene: { enter(r, s, st) { if (s.place) r.place(s.place); r.ensureCast(s.lines); r.play(s.lines || s.shots || [], () => { st.end = true; }); }, update: (r, s, st) => st.end || !r.cut.active },
   say: { enter(r, s) { r.say(s.lines || [{ who: s.who, text: s.line || s.say }]); }, update: () => true },
   wait: { update: (r, s, st) => st.t >= (s.sec || 1) },
+  /** 操作の手ほどき。やれば進む。やらなくても max 秒で進む（詰まらせない） */
+  learn: {
+    enter(r, s, st) { st.sum = 0; st.hT = 6; if (s.action === 'phone') st.off = r.game.events.on('phone:call', () => { st.ok = true; }); },
+    update(r, s, st, dt) {
+      const g = r.game, p = P(r); if (g.state !== 'play') return false;
+      if (s.action === 'look') { const e = g.camera.matrixWorld.elements, a = Math.atan2(e[8], e[10]); if (st.a != null) { let d = Math.abs(a - st.a); if (d > Math.PI) d = Math.PI * 2 - d; st.sum += d; } st.a = a; if (st.sum > 0.7) st.ok = true; }
+      else if (s.action === 'walk') { if (st.x != null) st.sum += Math.min(0.5, hyp(p.x, p.z, st.x, st.z)); st.x = p.x; st.z = p.z; if (st.sum > 4) st.ok = true; }
+      if ((st.hT -= dt) < 0 && !st.ok) { st.hT = 6; r.game.ui?.help?.(r.helpText(s), 6.2); }
+      return (st.ok && st.t > 1.2) || st.t > (s.max || 20);
+    },
+    exit(r, s, st) { st.off?.(); r.game.ui?.help?.('', 0); if (st.ok) r.game.audio?.play?.('confirm'); },
+  },
   choice: {
     enter(r, s, st) {
       st.pick = null; const opts = s.options, c = r.game.ui?.choice; r.busy = true;
@@ -80,9 +92,11 @@ export const HANDLERS = {
     exit(r, s, st) { st.off?.(); r.mark('go', null); r.guide(null); r.count(null); },
   },
   race: {   // checkpoints を順に通る。rivals が先に全部通ると負け
-    enter(r, s, st) { st.k = 0; st.lap = 0; st.pts = s.checkpoints.map((c) => r.pos(c)); st.laps = s.laps || 1; st.rk = {}; st.go = s.countdown ? 3.2 : 0; st.time = 0; if (st.go) r.game.player?.setControl?.(false); for (const t of arr(s.rivals)) for (const e of r.all(t)) if (e.auto) e.auto.paused = st.go; },
+    enter(r, s, st) { st.k = 0; st.lap = 0; st.pts = s.checkpoints.map((c) => r.pos(c)); st.laps = s.laps || 1; st.rk = {}; st.go = s.countdown ? 3.2 : 0; st.time = 0; },
     update(r, s, st, dt) {
-      const g = r.game; if (st.go > 0) { const a = Math.ceil(st.go - 0.2); st.go -= dt; const b = Math.ceil(st.go - 0.2); if (a !== b && b >= 0) { g.ui?.bigText?.(b > 0 ? String(b) : '発進!'); g.audio?.play?.(b > 0 ? 'count' : 'start'); } if (st.go <= 0) g.player?.setControl?.(true); return false; }
+      const g = r.game; if (st.go > 0) {
+        for (const t of arr(s.rivals)) for (const e of r.all(t)) if (e.auto) e.auto.paused = st.go; if (!needVehicle(r, s, st)) { r.guide(null); return false; } if (!st.held) { st.held = true; g.player?.setControl?.(false); }   // 乗ってから数え始める
+        const a = Math.ceil(st.go - 0.2); st.go -= dt; const b = Math.ceil(st.go - 0.2); if (a !== b && b >= 0) { g.ui?.bigText?.(b > 0 ? String(b) : '発進!'); g.audio?.play?.(b > 0 ? 'count' : 'start'); } if (st.go <= 0) g.player?.setControl?.(true); return false; }
       st.time += dt; g.ui?.timer?.(s.limit ? Math.max(0, s.limit - st.time) : st.time); if (!needVehicle(r, s, st)) { r.guide(null); return false; }
       if (s.limit && st.time > s.limit) { r.fail(s.limitText || '時間切れ'); return false; }
       const q = st.pts[st.k], n = st.pts[(st.k + 1) % st.pts.length]; r.mark('go', q, { icon: 'flag', label: `${st.lap * st.pts.length + st.k + 1}/${st.laps * st.pts.length}`, color: '#ffd23e' }); if (st.pts.length > 1) r.mark('next', st.k + 1 < st.pts.length || st.lap + 1 < st.laps ? n : null, { icon: 'dot', color: '#ffffff' }); r.guide(q);

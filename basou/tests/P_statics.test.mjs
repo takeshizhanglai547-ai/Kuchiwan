@@ -1,0 +1,17 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { makeGame } from './P_sim.mjs'; import { streamStatics } from '../src/player/statics.js'; import { cloneModel } from '../src/player/models.js'; import * as THREE from 'three';
+const flat = { heightAt: () => 0, surfaceAt: () => 'asphalt', waterHeightAt: () => null };
+test('樹の当たりは近くだけ置かれ、近づけば現れ、離れれば消える。車は幹を抜けない', async () => {
+  const g = await makeGame({ world: flat }), P = g.physics, { R } = P; P.addStaticBox({ x: 0, y: -1, z: 0, hx: 900, hy: 1, hz: 900 }, 'ground');
+  const n0 = P.world.colliders.len(); for (let i = 0; i < 4000; i++) { const x = (i % 63) * 14 - 434, z = Math.floor(i / 63) * 14 - 434; P.setData(P.world.createCollider(R.ColliderDesc.cylinder(2.2, 0.2).setTranslation(x, 2, z).setCollisionGroups(P.G.WORLD)), { tag: 'tree' }); }
+  const T = g.vehicles.statics = streamStatics(P); assert.equal(T.total, 4000); assert.equal(P.world.colliders.len(), n0); g.player.teleport(0, 5, 0); g.step(12); const c = T.count; assert.ok(c > 40 && c < 200, 'count ' + c); assert.equal(P.world.colliders.len(), n0 + c);
+  const at = (x, z) => P.raycast({ x, y: 1, z: z - 3 }, { x: 0, y: 0, z: 1 }, 6)?.tag; assert.equal(at(0, 14), 'tree'); assert.equal(at(280, 280), undefined); g.player.teleport(280, 270, 0); g.step(12); assert.equal(at(280, 280), 'tree'); assert.equal(at(0, 14), undefined); assert.ok(T.count < 260);
+  g.player.teleport(0, 2, 0); const v = g.vehicles.spawn('keitora', { x: 0, z: 2, heading: 0 }); g.step(10); g.player.enterVehicle(v); g.input.ax.moveY = 1; let mz = 0; g.step(80, () => { mz = Math.max(mz, v.cur.p.z); }); assert.ok(mz < 13, '幹を抜けた ' + mz); assert.deepEqual(g.faults(), []);
+});
+test('群GLBの重複名(_1…)を元の部品名に戻す', () => { const m = new THREE.Group(); m.name = 'sedan'; for (const [n, u] of [['WHEEL_FL_7', 'WHEEL_FL'], ['SEAT_1_3', 'SEAT_1'], ['COL_0_4', 'COL_0'], ['mesh_2', 'mesh_2']]) { const o = new THREE.Object3D(); o.name = n; o.userData.name = u; m.add(o); } assert.deepEqual(cloneModel(m).children.map((c) => c.name), ['WHEEL_FL', 'SEAT_1', 'mesh_2']); });
+
+test('塀の箱: 近くで復活し、壊された物は戻らない。建物と橋は常設', async () => {
+  const g = await makeGame({ world: flat }), P = g.physics; P.addStaticBox({ x: 0, y: -1, z: 0, hx: 900, hy: 1, hz: 900 }, 'ground'); const items = []; const box = (x, z, tag, item) => P.addStaticBox({ x, y: 0.6, z, hx: 1, hy: 0.6, hz: 0.1, ry: 0.3 }, item ? { tag, item } : tag);
+  for (let i = 0; i < 100; i++) { const it = { on: true, cols: [] }; it.x = (i % 10) * 40 - 180; it.z = Math.floor(i / 10) * 40 - 180; it.cols.push(box(it.x, it.z, 'hedge', it)); items.push(it); } box(300, 300, 'building', { on: true, cols: [] }); box(-300, 300, 'bridge'); const n0 = P.world.colliders.len();
+  g.vehicles.statics = streamStatics(P); assert.equal(g.vehicles.statics.boxes, 100); assert.equal(P.world.colliders.len(), n0 - 100); const a = items[0], z = items[99]; g.player.teleport(a.x, a.z + 3, 0); assert.ok(a.cols[0], '近い塀はすぐ在る'); assert.equal(z.cols[0], null); g.step(1); const q = P.raycast({ x: a.x, y: 0.5, z: a.z + 3 }, { x: 0, y: 0, z: -1 }, 5, { groups: P.G.RAY_WORLD }); assert.ok(q?.data?.item === a, q?.tag);
+  P.removeCollider(a.cols[0]); a.cols = null; a.on = false; g.player.teleport(z.x, z.z + 3, 0); assert.ok(z.cols[0]); g.player.teleport(a.x, a.z + 3, 0); g.step(10); assert.equal(a.cols, null); assert.equal(z.cols[0], null); assert.ok(P.raycast({ x: 300, y: 0.5, z: 303 }, { x: 0, y: 0, z: -1 }, 5)); assert.deepEqual(g.faults(), []);
+});

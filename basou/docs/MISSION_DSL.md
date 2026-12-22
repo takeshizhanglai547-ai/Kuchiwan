@@ -5,7 +5,7 @@ Web版（`src/mission/runner.js` + `steps.js`）と UE5 版が同じ JSON を読
 
 ## 全体
 ```
-{ missions:[物語12], sides:[寄り道10], events:[街の出来事8] }      data/activities.json の gp[] も同じ書式
+{ opening:{幕開け}, missions:[物語12], sides:[寄り道10], events:[街の出来事8] }      data/activities.json の gp[] も同じ書式
 ```
 | 任務の項目 | 意味 |
 |---|---|
@@ -21,6 +21,8 @@ Web版（`src/mission/runner.js` + `steps.js`）と UE5 版が同じ JSON を読
 | `failOn[]` | 全手順共通の失敗条件 |
 | `repeat medals` | 再挑戦可 / GPの金銀銅の秒数 |
 | `maxSec leash near` | events専用。寿命、離れたら消える距離、発生の近さ |
+
+`opening` は「始める」を選んだ直後だけ流れる場面と手ほどき。`hour cast stage intro steps` を任務と同じ書式で持つ。任務の数・報酬・記録には入らず、失敗もしない。途中で任務を始めたら捨てる（web: `missions.startOpening()`、合図は `game:new`、終わりは `opening:end`）。
 
 ## 位置
 | 形 | 意味 |
@@ -41,7 +43,7 @@ y は地面（屋内は床）の高さ。
 | 鍵 | 種別と追加項目 |
 |---|---|
 | `npc` | 体型の型。`hp weapon behavior anim seed`。`villager` を書くと data/npcs.json の村人本人を借りる |
-| `vehicle` | data/vehicles.json の車種。`color hp locked driver driverName route[] loop speed rubber hunt`。route は道なりの自動運転、hunt は対象を追う |
+| `vehicle` | data/vehicles.json の車種。`own`(ウメの愛車を新しく出さずに連れてくる) `color hp locked driver driverName route[] loop speed rubber hunt`。route は道なりの自動運転、hunt は対象を追う |
 | `prop` | data/models.json の造形。`hp radius height` があれば壊せる |
 | `animal` | `inoshishi saru` など。`hp behavior` |
 
@@ -50,6 +52,7 @@ y は地面（屋内は床）の高さ。
 ## 手順の共通項目
 | 項目 | 意味 |
 |---|---|
+| `helpTouch` | タッチ操作の端末で `help` の代わりに出す文 |
 | `text help say` | 目的文 / 操作の助言 / 開始時の台詞（ゲームは止まらない） |
 | `limit limitText` | 制限秒と失敗理由 |
 | `if unless` | 任務フラグによる実行条件 |
@@ -73,6 +76,7 @@ y は地面（屋内は床）の高さ。
 | type | 主な項目 | 完了 |
 |---|---|---|
 | `cutscene` | `lines place` | 会話が終わる |
+| `learn` | `action:look|walk|phone max` | 見回す(約40度) / 4m歩く / キヨに電話する。やらなくても max 秒で次へ |
 | `say` / `wait` | `lines` / `sec` | すぐ / 秒数 |
 | `choice` | `title options[{label,sub,cost,flag,value,say,goto}] default` | 選ぶ。閉じたら default |
 | `goto` | `at r onFoot vehicle` | r 以内 |
@@ -99,6 +103,8 @@ y は地面（屋内は床）の高さ。
 - 失敗（時間切れ、気絶、逮捕、条件違反）→ 約3秒後に「続きから / 最初から / やめる」。やめると受注印が戻る。
 - 「続きから」は最後の区切りの位置・フラグ・手配に戻し、そこまでの即時手順だけ実行し直す。すでに倒し終えた相手は出し直さない。報酬の `give yen` は二重に払わない。
 - 手順の実装が例外を出したら失敗扱いにして再開へ回す。未知の `type` は警告して飛ばす。
+- 車に乗っていた手順からやり直すときは、その車を区切りの位置に出して乗った状態で始める。前の挑戦の車は片づける。
+- `race` の秒読みは、指定の車に乗ってから始まる。
 - 記録（セーブ）に入るのは済んだ任務・最高記録・フラグで、任務の途中経過は入らない。
 
 ## イベント
