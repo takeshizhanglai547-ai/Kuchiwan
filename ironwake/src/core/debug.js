@@ -12,7 +12,8 @@
 //   __iw.press(action) / release(action) / tap(action)     input overrides (see core/input.js)
 //   __iw.setAim(yaw, pitch) / aimAt([x,y,z]) / teleport([x,y,z], yaw)
 //   __iw.godmode(bool) / killAll(type?) / damagePlayer(n) / restart() / startMission(opts)
-//   __iw.stage(i)                  jump to mission stage i (0..2)
+//   __iw.stage(i | id)             jump to an act: 0..3 or 'mt_squad' | 'relays' | 'heavy' | 'boss'
+//   __iw.retryCheckpoint()         RETRY FROM CHECKPOINT (act start)
 //   __iw.counts()                  leak metrics (scene objects, actors, listeners, GPU memory, DOM)
 //   __iw.shots()                   staged shot names
 import * as THREE from 'three';
@@ -49,6 +50,8 @@ export function getState(game) {
       stage: m.logic.stage, stageId: m.logic.current ? m.logic.current.id : null, status: m.status,
       progress: m.logic.progress, count: m.logic.current ? m.logic.current.count : 0, time: +m.logic.time.toFixed(2),
       damageTaken: m.logic.damageTaken, kitsUsed: m.logic.kitsUsed, result: m.result,
+      checkpoint: m.checkpoint ? { stage: m.checkpoint.stage, id: m.checkpoint.id } : null, checkpointsUsed: m.logic.checkpoints,
+      mood: game.env && game.env.mood ? game.env.mood : null, hazards: game.hazards ? game.hazards.activeCount() : 0,
     } : null,
     lock: lock ? { target: lock.target ? lock.target.id : null, missileLocks: lock.missileLocks.map((a) => a.id) } : null,
     fx: { active: game.fx.activeCount() },
@@ -150,6 +153,7 @@ export function installDebug(game) {
     restart() { current = null; game.cam.clearOverride(); game.hud.setVisible(null); game.startSession(); return getState(game); },
     startMission(opts = {}) { current = null; game.cam.clearOverride(); game.hud.setVisible(null); game.startSession(opts); return getState(game); },
     stage(i) { game.mission.forceStage(i); return getState(game); },
+    retryCheckpoint() { current = null; game.cam.clearOverride(); game.hud.setVisible(null); game.retryCheckpoint(); return getState(game); },
     counts() {
       let objs = 0;
       game.scene.traverse(() => { objs++; });

@@ -3,7 +3,8 @@
 //   createJetBed(ac, dest, r)     booster: roar bed (brown noise, LP by thrust) + high hiss +
 //                                 detuned turbine saws (pitch by speed) + compressor whine +
 //                                 AM rumble (AB / hover flutter) + air rush by speed.
-//                                 .set(targets, t, tau) glides every parameter.
+//                                 .set(targets, t, tau) glides every parameter; .attach(boost, ab)
+//                                 adds the rendered combustion loops (the synth roar drops back)
 //   jetTargets(m, out)            motor state -> targets (pure, allocation-free)
 //   createServoBed(ac, dest)      actuator whine (torso / arm servos), driven by aim slew rate
 //   createAmbience(ac, dest, r)   Pier 7 ash-storm wind, sea wash, foundry drone
@@ -19,11 +20,12 @@ export const JET = {
   turbF: { base: 70, perMs: 1.55, abCharge: [150, 520] },
   whine: { base: 1150, perMs: 13, gain: 0.012, abGain: 0.026 },
   rumble: { ab: [27, 0.36], hover: [12, 0.22], qb: [34, 0.3], abCharge: [19, 0.3] },
+  sample: { boost: 1.05, burn: 1.05, roar: 0.35, hiss: 0.45 }, // rendered loop levels; synth share under them
   wind: { from: 18, span: 115, gain: 0.34, f0: 380, perMs: 16 },
 };
 
 export function makeJetTargets() {
-  return { roar: 0, roarCut: 400, hiss: 0, turb: 0, turbF: 70, whine: 0, whineF: 1150, rumbleF: 12, rumble: 0, wind: 0, windF: 400 };
+  return { roar: 0, roarCut: 400, hiss: 0, turb: 0, turbF: 70, whine: 0, whineF: 1150, rumbleF: 12, rumble: 0, wind: 0, windF: 400, boost: 0, burn: 0, rate: 1 };
 }
 
 /**
@@ -51,6 +53,10 @@ export function jetTargets(m, out) {
   const w = Math.max(0, Math.min(1, (sp - J.wind.from) / J.wind.span));
   out.wind = w * w * J.wind.gain;
   out.windF = J.wind.f0 + sp * J.wind.perMs;
+  // rendered combustion loops: main booster vs. assault-boost / quick-boost burn, pitched by speed
+  const hot = mode === 'ab' || mode === 'qb' || mode === 'lunge' ? 1 : 0;
+  out.boost = out.roar * (hot ? 0.35 : 1); out.burn = hot ? out.roar : 0;
+  out.rate = 0.86 + Math.min(1.2, sp / 130) * 0.3 + (mode === 'qb' ? 0.12 : 0);
   return out;
 }
 
@@ -107,16 +113,30 @@ export function createJetBed(ac, dest, r = makeRng(99), scale = 1) {
     if (lv >= 0 && Math.abs(v - lv) <= Math.abs(lv) * 0.004 + 1e-5) return;
     last[i] = v; P[i].setTargetAtTime(v, tt, tau);
   };
+  // rendered loops (attach): boost + burn through the same saturator, synth roar as the low bed under them
+  let smp = null;
+  const last3 = [-1, -1, -1];
+  const put3 = (i, p, v, tt, tau) => { if (Math.abs(v - last3[i]) > 0.003) { last3[i] = v; p.setTargetAtTime(v, tt, tau); } };
   return {
     out,
+    attach(a, b) {
+      if (smp) return;
+      const g1 = gain(ac, 0), g2 = gain(ac, 0);
+      chain(a, g1, bus); chain(b, g2, bus); a.start(); b.start();
+      smp = { a, b, g1, g2 };
+    },
     /** Glide to targets (from jetTargets) with time constant tau (s). */
     set(x, tt, tau = 0.08) {
-      put(0, x.roar, tt, tau); put(1, x.roarCut, tt, tau * 1.2); put(2, x.hiss, tt, tau);
+      if (smp) {
+        put3(0, smp.g1.gain, x.boost * JET.sample.boost, tt, tau); put3(1, smp.g2.gain, x.burn * JET.sample.burn, tt, tau);
+        if (Math.abs(x.rate - last3[2]) > 0.004) { last3[2] = x.rate; smp.a.playbackRate.setTargetAtTime(x.rate, tt, tau * 2); smp.b.playbackRate.setTargetAtTime(x.rate, tt, tau * 2); }
+      }
+      put(0, x.roar * (smp ? JET.sample.roar : 1), tt, tau); put(1, x.roarCut, tt, tau * 1.2); put(2, x.hiss * (smp ? JET.sample.hiss : 1), tt, tau);
       put(3, x.turb, tt, tau * 1.5); put(4, x.turbF, tt, tau * 2.5); put(5, x.turbF, tt, tau * 2.5); put(6, x.turbF * 0.5, tt, tau * 2.5);
       put(7, x.turbF * 2.2, tt, tau * 2.5); put(8, x.whine, tt, tau * 2); put(9, x.whineF, tt, tau * 3);
       put(10, x.rumbleF, tt, tau); put(11, x.rumble, tt, tau); put(12, x.wind, tt, tau * 2); put(13, x.windF, tt, tau * 2);
     },
-    stop(tt) { for (const s of [roarSrc, hissSrc, windSrc, whSrc, lfo, o1, o2, o3, vib]) { try { s.stop(tt); } catch (e) { /* already stopped */ } } },
+    stop(tt) { for (const s of [roarSrc, hissSrc, windSrc, whSrc, lfo, o1, o2, o3, vib, ...(smp ? [smp.a, smp.b] : [])]) { try { s.stop(tt); } catch (e) { /* already stopped */ } } },
   };
 }
 
@@ -243,7 +263,7 @@ export function createEmitter(ac, dest, r = makeRng(3)) {
  * source pitched by the Doppler ratio (playbackRate) and the bands shifted with it.
  *   .set(amount 0..1, doppler ratio, t)
  */
-export const ROCKET = { roar: 0.5, band: 0.55, hiss: 0.16, bandF: 1500, roarF: 650, flutter: [23, 37], doppler: [0.6, 1.7] };
+export const ROCKET = { roar: 0.5, band: 0.55, hiss: 0.16, bandF: 1500, roarF: 650, flutter: [23, 37], doppler: [0.6, 1.7], sample: 1.1, synthUnder: 0.3 };
 export function createRocket(ac, dest, r = makeRng(17)) {
   const t = ac.currentTime;
   const out = gain(ac, 0); out.connect(dest);
@@ -254,12 +274,15 @@ export function createRocket(ac, dest, r = makeRng(17)) {
   chain(f1, fg1); fg1.connect(am.gain); chain(f2, fg2); fg2.connect(am.gain);
   const srcs = [noiseSrc(ac, 'brown', t, 1e6, r), noiseSrc(ac, 'pink', t, 1e6, r), noiseSrc(ac, 'white', t, 1e6, r)];
   const roarLP = filt(ac, 'lowpass', ROCKET.roarF, 0.8), bandBP = filt(ac, 'bandpass', ROCKET.bandF, 0.9), hissHP = filt(ac, 'highpass', 4200, 0.7);
-  chain(srcs[0], roarLP, gain(ac, ROCKET.roar), am);
-  chain(srcs[1], bandBP, gain(ac, ROCKET.band), am);
-  chain(srcs[2], hissHP, gain(ac, ROCKET.hiss), am);
+  const synth = gain(ac, 1); // drops when the rendered motor loop is attached
+  synth.connect(am);
+  chain(srcs[0], roarLP, gain(ac, ROCKET.roar), synth);
+  chain(srcs[1], bandBP, gain(ac, ROCKET.band), synth);
+  chain(srcs[2], hissHP, gain(ac, ROCKET.hiss), synth);
   f1.start(t); f2.start(t);
   let lastA = -1, lastD = -1;
   return {
+    attach(src) { synth.gain.value = ROCKET.synthUnder; chain(src, gain(ac, ROCKET.sample), am); src.start(); srcs.push(src); },
     set(amount, dop, tt) {
       if (Math.abs(amount - lastA) > 0.003) { lastA = amount; out.gain.setTargetAtTime(amount, tt, 0.04); }
       const d = Math.min(ROCKET.doppler[1], Math.max(ROCKET.doppler[0], dop || 1));

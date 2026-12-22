@@ -21,11 +21,13 @@
 //            base > { core (glowing column: rotates, hidden on death; r3: a mesh named core_glass*
 //                     under it gets the plasma-glass shader RELAY_GLASS), beacon (blinking lamp),
 //                     head (yaw) > barrel (pitch) > muzzle }
+//   heavy  (enemy_heavy, HV-9 "BULWARK" siege walker, act 3)   nodes: blender/enemies/build_heavy.py,
+//            animated by heavyanim.js (not makeAnimator)
 //   A node may carry glTF extras iw_eye_color / iw_eye_strength (flat emissive colour for crisp
 //   bloom, the same convention as src/mech/rig.js).
 //
 // API
-//   loadTemplates(game)              -> { mt, drone, turret } Object3D templates
+//   loadTemplates(game)              -> { mt, drone, turret, heavy } Object3D templates
 //   node(root, name)                 find a named node (creates an empty Group if missing)
 //   makeAnimator(type, model, enemy) -> { update(dt), fired(slotKey) } purely visual motion:
 //       mt: 2-bone-IK walk cycle (planted feet, stride from ground speed), two-part knee rams
@@ -46,7 +48,7 @@ import * as THREE from 'three';
 import { metalTexture, hazardTexture } from '../render/proctex.js';
 import { createFlameMaterial } from '../fx/flame.js'; // booster plume shader (VFX lane), same as the rigs
 
-const ASSET_IDS = { mt: 'enemy_mt', drone: 'enemy_drone', turret: 'enemy_relay' };
+const ASSET_IDS = { mt: 'enemy_mt', drone: 'enemy_drone', turret: 'enemy_relay', heavy: 'enemy_heavy' };
 const ENV_INTENSITY = 1.6;      // same art direction as the rigs: panel read in shaded sides
 const EYE_COLOR = 0xff2a2a;     // Grauwerk sensor red (AC6_BENCHMARK §5)
 
@@ -139,7 +141,43 @@ export function buildTurret() {
   return root;
 }
 
-const BUILDERS = { mt: buildMT, drone: buildDrone, turret: buildTurret };
+/** HV-9 stand-in with the full node contract (heavyanim.js), sizes as blender/enemies/build_heavy.py. */
+export function buildHeavy() {
+  const M = mats(), B = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+  const root = new THREE.Group();
+  const hull = grp('hull', root), body = grp('body', hull, 0, 6.2, 0);
+  mesh(body, B(9.4, 5, 10), M.olive, 0, 1.1, 0);
+  const vents = grp('vents', body, 0, 0.8, 5.4); mesh(vents, B(3.8, 0.3, 0.1), M.redEye);
+  const head = grp('head', body, 0, 3.82, 3.7); mesh(head, B(3.4, 1.2, 3), M.olive, 0, 0.7, 0);
+  mesh(grp('eye', head, 0, 0.6, 1.75), B(2.4, 0.2, 0.1), M.redEye);
+  const lamps = grp('lamps', head, 0, 0.8, 1.1);
+  for (const s of [1, -1]) mesh(lamps, B(0.5, 0.5, 0.1), M.core, s * 2.34, 0.34, 0);
+  const mortar = grp('mortar', body, 0, 3.82, -1.5), tubes = grp('tubes', mortar, 0, 1.73, -0.85);
+  const E = 56 * Math.PI / 180;
+  for (let i = 0; i < 2; i++) {
+    const x = i ? -0.98 : 0.98;
+    mesh(tubes, new THREE.CylinderGeometry(0.6, 0.75, 5, 16), M.steel, x, Math.sin(E) * 2.5, Math.cos(E) * 2.5, Math.PI / 2 - E);
+    const m = grp('muzzle_M' + i, tubes, x, Math.sin(E) * 5, Math.cos(E) * 5); m.rotation.x = -E;
+  }
+  const rad = grp('radiator', body, 0, 1.15, -4.7); mesh(rad, B(6.8, 3.8, 1.4), M.dark, 0, 0, -0.5);
+  mesh(grp('radcore', rad), B(5.7, 3.3, 0.1), M.redEye, 0, 0, -1.25);
+  mesh(grp('beacon', body, -3.55, 7, -4), B(0.3, 0.3, 0.3), M.redEye);
+  for (const [S, s] of [['L', 1], ['R', -1]]) {
+    const gun = grp('gun_' + S, body, s * 6, 3.05, 2.5); mesh(gun, B(1.2, 1.2, 2.4), M.olive);
+    mesh(grp('spin_' + S, gun), new THREE.CylinderGeometry(0.35, 0.35, 3, 10), M.steel, 0, 0, 2.8, Math.PI / 2);
+    grp('muzzle_G' + S, gun, 0, 0, 4.3);
+    mesh(grp('shield_' + S, body, s * 6, -0.8, 6.25), B(6.8, 7.8, 0.4), M.olive, -s * 2.6, -0.4, 3);
+    const m = grp('muzzle_S' + S, body, s * 3.35, 5.2, -2.5); m.rotation.x = -1.2;
+  }
+  for (const [n, sx, sz] of [['FL', 1, 1], ['FR', -1, 1], ['RL', 1, -1], ['RR', -1, -1]]) {
+    const leg = grp('leg_' + n, body, sx * 5.35, 0.15, sz * 3.3); mesh(leg, B(1.9, 3.4, 2.1), M.olive, sx * 0.2, -1.7, sz * 0.35);
+    const strut = grp('strut_' + n, leg); mesh(strut, B(1.3, 3.4, 1.4), M.steel, sx * 0.55, -3.4, sz * 0.8);
+    mesh(grp('foot_' + n, strut, sx * 0.8, -5.15, sz * 1.2), B(2.6, 1.2, 4.6), M.dark, 0, -0.6, 0);
+  }
+  return root;
+}
+
+const BUILDERS = { mt: buildMT, drone: buildDrone, turret: buildTurret, heavy: buildHeavy };
 
 // ------------------------------------------------------------------------------------------
 // GLB material preparation (once per template; clones share the results)
@@ -394,7 +432,7 @@ function eyeMaterial(m, color, strength, cache) {
   return e;
 }
 
-function isEmissive(m) { return !!m && !!m.emissive && (!!m.emissiveMap || m.emissive.getHex() !== 0); }
+export function isEmissive(m) { return !!m && !!m.emissive && (!!m.emissiveMap || m.emissive.getHex() !== 0); }
 
 /**
  * Armour-shard paint (r4, enemy modeler; critic r3: "death debris reads as grey concrete rocks"):
@@ -404,7 +442,7 @@ function isEmissive(m) { return !!m && !!m.emissive && (!!m.emissiveMap || m.emi
  */
 export const SHARD_SCORCH = { heavy: [0.56, 0.5, 0.45], light: [0.78, 0.73, 0.66], rough: 0.12 };
 const SHARD_OF = new WeakMap();
-function shardMaterial(m, heavy) {
+export function shardMaterial(m, heavy) {
   let e = SHARD_OF.get(m);
   if (!e) { e = {}; SHARD_OF.set(m, e); }
   const k = heavy ? 'h' : 'l';
@@ -689,7 +727,7 @@ const MODEL_FX = {
   ],
 };
 const _fxReady = new WeakSet();
-function ensureFx(game) {
+export function ensureFx(game) {
   const fx = game.fx;
   if (!fx || typeof fx.register !== 'function' || _fxReady.has(fx)) return;
   _fxReady.add(fx);
@@ -700,7 +738,7 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quatern
 const _c = new THREE.Vector3(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const _sprite = { scale: 1 };
 
-function smooth01(x) { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }
+export function smooth01(x) { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }
 
 /** Two-bone leg in the sagittal (y,z) plane of the pelvis. */
 class Leg {
@@ -760,7 +798,7 @@ class Ram {
 }
 
 /** Per-instance blinking of the emissive meshes under a named node (aviation-style strobe). */
-class Blinker {
+export class Blinker {
   constructor(model, name, period = 1.6, on = 0.18, phase = 0) {
     this.mats = [];
     this.period = period; this.on = on; this.t = phase;
@@ -801,7 +839,7 @@ class Blinker {
  * distance-scaled glow sprite on the iris cluster so it blooms to ~6-10 px at 100 m.
  */
 export const EYE = { near: 35, far: 140, boost: 1.4, flickerHz: 19 };
-class EyeCtl {
+export class EyeCtl {
   constructor(model, name = 'eye') {
     this.mats = [];
     this.node = model.getObjectByName(name) || null;

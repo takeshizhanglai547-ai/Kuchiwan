@@ -13,13 +13,20 @@
 //   pre -> glue compressor -> brickwall limiter -> tanh soft clip -> master -> destination
 // Ducking (sidechain-style): impact-bus sounds (explosions, cannon, blade hits) and stingers
 // duck the music hard and the sfx bus / beds softly; alerts + the comm voice duck the music.
-// Voice limiting: global cap + per-id cap; the lowest-priority / oldest voice is stolen.
+// A duck scales with the loudness that reaches the listener (a blast 300 m away does not duck the
+// mix), and while a big one is on top, faint low-priority sounds are not started at all (HDR-style
+// masking): the cannon and close explosions get the room they need.
+// Voice limiting: global cap + per-id cap; the lowest-priority, then least audible voice is stolen.
+// Sources: rendered samples (sets: id -> variants, sfx_table.js / sfx_mix.js) > synth bank > live synth.
 import { SFX, PRERENDER_ORDER, renderSfx } from './sfx.js';
 import { makeRng, hashStr, gain, filt, chain, shaper } from './dsp.js';
 import { makeFoundryIR } from './reverb.js';
-import { MusicPlayer, LAYER_NAMES } from './music.js';
+import { LAYER_NAMES } from './music.js';
+import { createScore } from './score.js'; // recorded score, falls back to music.js
 import { createJetBed, createServoBed, createAmbience, createEmitter, createRocket } from './beds.js';
 import { speak, transmit } from './voice.js';
+import { SFX_TABLE } from './sfx_table.js';
+import { EXT, FAR, MOOD_AMB, metaOf, sampleGain } from './sfx_mix.js';
 
 /** Mixer tunables (linear gains unless noted). */
 export const MIXER = {
@@ -32,7 +39,7 @@ export const MIXER = {
   air: { d0: 60, pow: 1.1, near: 19000, min: 900 },   // cutoff = near / (1 + d/d0)^pow
   distSend: { from: 30, per100: 0.12, max: 0.45 },    // extra reverb send with distance
   delay: { from: 70, c: 343, max: 0.6 },              // speed-of-sound delay (s) for 'delay' sounds
-  duckWorldShare: 0.55,       // sfx bus / beds duck by this fraction of the music duck depth
+  duckWorldShare: 0.72,       // sfx bus / beds duck by this fraction of the music duck depth
   alertDuck: [0.62, 0.35, 0.6],  // music duck under alarms / missile alerts / low AP
   voiceDuck: 0.62,            // music level while the comm voice talks
   emitters: 4,                // spatial machinery loops for the nearest enemies
@@ -40,6 +47,8 @@ export const MIXER = {
   rockets: 3,                 // spatial rocket-motor loops for the nearest missiles in flight
   rocketRange: 170,           // m
   occlusion: { cut: 0.22, gain: 0.55, send: 0.3 }, // fully occluded: LP x cut, gain x, + reverb send
+  sampleSend: 0.7,            // rendered samples carry their own early field: less live reverb
+  mask: { duck: 0.5, level: 0.05, prio: 3 }, // while music is ducked below `duck`: skip plays of <= prio quieter than level
 };
 
 /** Air-absorption low-pass cutoff (Hz) for a source `d` metres away (x occlusion factor). */
@@ -56,6 +65,8 @@ export class AudioEngine {
     this.ctx = ctx;
     this.volume = volume; this.musicVolume = musicVolume;
     this.bank = new Map(); this.samples = new Map(); this.norm = new Map();
+    this.sets = new Map();     // id -> [AudioBuffer] rendered variants (loops: one buffer)
+    this.mood = null; this.moodLoop = null;
     this.lastPlay = new Map(); this.lastVariant = new Map();
     this.voices = [];
     this.rng = makeRng(seed);
@@ -91,7 +102,7 @@ export class AudioEngine {
     bus.sfx.connect(this.duckWorld);
     const BE = MIXER.bedEQ;
     chain(bus.bed, filt(c, 'highpass', BE.hp, 0.7), filt(c, 'lowshelf', BE.shelfF, 0.7, BE.shelfDb), this.duckWorld);
-    bus.impact.connect(worldSum); bus.amb.connect(worldSum);
+    bus.impact.connect(worldSum); bus.amb.connect(this.duckWorld);
     bus.ui.connect(pre); bus.stinger.connect(pre);
     this.meter = c.createAnalyser(); this.meter.fftSize = 512;
     this.meterBuf = new Float32Array(this.meter.fftSize);
@@ -126,7 +137,7 @@ export class AudioEngine {
       this.rockets.push({ pan, lp, rk: createRocket(c, lp, r), p: null });
     }
     this.amb = createAmbience(c, bus.amb, r);
-    this.music = new MusicPlayer(c, bus.music);
+    this.music = createScore(c, bus.music);
   }
 
   _panner(ref) {
@@ -197,7 +208,7 @@ export class AudioEngine {
     if (same >= (D.max || 4)) { this._steal(oldest, now); return true; }
     if (this.voices.length < MIXER.maxVoices) return true;
     let low = null;
-    for (const v of this.voices) if (!low || v.prio < low.prio || (v.prio === low.prio && v.t0 < low.t0)) low = v;
+    for (const v of this.voices) if (!low || v.prio < low.prio || (v.prio === low.prio && v.aud * (v.end - now) < low.aud * (low.end - now))) low = v;
     if (low && low.prio <= (D.prio || 0)) { this._steal(low, now); return true; }
     return false;
   }
@@ -208,9 +219,13 @@ export class AudioEngine {
    */
   play(id, opts, at) {
     const ctx = this.ctx;
-    const def = SFX[id], sample = this.samples.get(id);
-    if (!def && !sample) return false;
-    const D = def || { bus: 'sfx', prio: 5, max: 4, gap: 0.02, gain: 0.8, dur: sample.duration };
+    const def = SFX[id], sample = this.samples.get(id), set = this.sets.get(id);
+    if (!def && !sample && !set) {              // sample-only id that is not decoded (yet): nearest synth
+      const alt = EXT[id] && EXT[id].alt;
+      if (!alt) return false;
+      return this.play(alt[0], { pos: opts && opts.pos, occl: opts && opts.occl, volume: ((opts && opts.volume) ?? 1) * alt[2], pitch: ((opts && opts.pitch) || 1) * alt[1] }, at);
+    }
+    const D = def || EXT[id] || { bus: 'sfx', prio: 5, max: 4, gap: 0.02, gain: 0.8, dur: sample.duration };
     const o = opts || NO_OPTS;
     const now = at ?? ctx.currentTime;
     if (now - (this.lastPlay.get(id) ?? -9) < (D.gap || 0)) return false;
@@ -224,8 +239,19 @@ export class AudioEngine {
     if (spatial) {
       dist = this.dist(o.pos);
       att = dist <= ref ? 1 : ref / dist;
-      if (vol * att * (D.gain || 1) < MIXER.cull) return false;
     }
+    const G = set ? sampleGain(id) : D.gain || 1;
+    // distance layer: hand over to the far recording (equal power) before the near one is started
+    const F = spatial && set ? FAR[id] : null;
+    if (F && dist > F.from && this.sets.has(F.id)) {
+      const k = Math.min(1, (dist - F.from) / (F.to - F.from)) * Math.PI / 2;
+      this.play(F.id, { pos: o.pos, occl: occl * 0.6, volume: (o.volume ?? 1) * F.vol * Math.sin(k), pitch: (o.pitch || 1) * F.pitch }, at);
+      vol *= Math.cos(k);
+    }
+    const aud = vol * att * G;
+    if (spatial && aud < MIXER.cull) return false;
+    const M = MIXER.mask;
+    if (aud < M.level && (D.prio || 0) <= M.prio && now < this.duckEnd && this.duckTarget < M.duck) return false;
     if (!this._acquire(D, id, now)) return false;
     this.lastPlay.set(id, now);
     const rng = this.rng;
@@ -237,7 +263,7 @@ export class AudioEngine {
 
     const out = ctx.createGain();
     const nodes = [out];
-    let tail = out, send = D.send || 0;
+    let tail = out, send = (D.send || 0) * (set ? MIXER.sampleSend : 1);
     if (spatial) {
       const lp = filt(ctx, 'lowpass', airCutoff(dist, occl), 0.5);
       const pan = this._panner(ref);
@@ -251,14 +277,19 @@ export class AudioEngine {
     } else out.connect(this.bus[D.bus] || this.bus.sfx);
     if (send > 0.001) { const sg = gain(ctx, send); chain(tail, sg, this.reverbIn); nodes.push(sg); }
 
-    const vbuf = sample ? [sample] : this.bank.get(id);
+    const vbuf = set || (sample ? [sample] : this.bank.get(id));
     let src, end;
     if (vbuf && vbuf.length) {
       let k = vbuf.length > 1 ? Math.floor(rng() * vbuf.length) : 0;
       if (vbuf.length > 1 && k === this.lastVariant.get(id)) k = (k + 1) % vbuf.length;
       this.lastVariant.set(id, k);
       src = ctx.createBufferSource(); src.buffer = vbuf[k]; src.playbackRate.value = pitch;
-      out.gain.value = (D.gain || 1) * vol;
+      out.gain.value = G * vol;
+      if (SFX_TABLE[id] && SFX_TABLE[id].loop) {   // a loop asked for as a one-shot: swell in and out
+        const T = vbuf[k].duration / pitch;
+        out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(G * vol, t + 0.12);
+        out.gain.setValueAtTime(G * vol, t + T * 0.6); out.gain.linearRampToValueAtTime(0, t + T - 0.01);
+      }
       src.connect(out); src.start(t);
       end = t + vbuf[k].duration / pitch;
     } else {
@@ -270,28 +301,74 @@ export class AudioEngine {
       end = t + D.dur;
     }
     src.onended = () => { for (const n of nodes) { try { n.disconnect(); } catch (e) { /* gone */ } } };
-    this.voices.push({ id, prio: D.prio || 0, t0: now, end, out, src });
+    this.voices.push({ id, prio: D.prio || 0, aud, t0: now, end, out, src });
     const li = this.logN++ & 63; this.logIds[li] = id; this.logT[li] = t;
     this.counts[id] = (this.counts[id] || 0) + 1;
-    if (D.duck) this.duck(D.duck[0], D.duck[1], D.duck[2], t);
+    if (D.duck) { const e = Math.min(1, vol * att * 1.15); if (e > 0.12) this.duck(1 - (1 - D.duck[0]) * e, D.duck[1], D.duck[2], t); }
     else if (D.bus === 'ui' && (D.prio || 0) >= 8) this.duckMusicOnly(MIXER.alertDuck[0], MIXER.alertDuck[1], MIXER.alertDuck[2], t);
     return true;
   }
 
-  /** Looping variant: {set({volume, pitch}), stop()}. */
+  /** Loop points of a rendered loop (padded with periodic material: codec delay never shows). */
+  _loopSrc(id, buf, rate = 1) {
+    const src = this.ctx.createBufferSource(), L = SFX_TABLE[id] && SFX_TABLE[id].loop;
+    src.buffer = buf; src.loop = true; src.playbackRate.value = rate;
+    if (L) { src.loopStart = L[0]; src.loopEnd = L[1]; }
+    return src;
+  }
+  /** Looping sound: {set({volume, pitch, pos, occl}), stop(tau)}. opts.pos makes it a 3D source. */
   loop(id, opts) {
-    const ctx = this.ctx;
-    const list = this.samples.has(id) ? [this.samples.get(id)] : this.bank.get(id);
-    if (!list || !list.length) return { set() {}, stop() {} };
-    const D = SFX[id] || {};
-    const src = ctx.createBufferSource(); src.buffer = list[0]; src.loop = true;
-    const g = gain(ctx, (D.gain || 1) * ((opts && opts.volume) ?? 1));
-    src.playbackRate.value = (opts && opts.pitch) || 1;
-    chain(src, g, this.bus[D.bus] || this.bus.sfx); src.start();
+    const ctx = this.ctx, o = opts || NO_OPTS;
+    const set = this.sets.get(id);
+    const list = set || (this.samples.has(id) ? [this.samples.get(id)] : this.bank.get(id));
+    if (!list || !list.length) return null;
+    const D = metaOf(id) || {}, G = set ? sampleGain(id) : D.gain || 1;
+    const src = this._loopSrc(id, list[0], o.pitch || 1);
+    const g = gain(ctx, 0), bus = this.bus[D.bus] || this.bus.sfx;
+    let lp = null, pan = null;
+    if (o.pos) {
+      pan = this._panner(D.ref || 20); lp = filt(ctx, 'lowpass', airCutoff(this.dist(o.pos), 0), 0.5);
+      AudioEngine.setPos(pan, o.pos.x, o.pos.y, o.pos.z);
+      chain(src, g, lp, pan, bus);
+    } else chain(src, g, bus);
+    g.gain.setTargetAtTime(G * (o.volume ?? 1), ctx.currentTime, o.fade ?? 0.02);
+    // random phase, so two instances never line up
+    src.start(ctx.currentTime, src.loopStart + this.rng() * Math.max(0, (src.loopEnd || list[0].duration) - src.loopStart - 0.05));
+    src.onended = () => { for (const n of [src, g, lp, pan]) if (n) n.disconnect(); };
+    const self = this;
     return {
-      set(o) { const t = ctx.currentTime; if (o.volume !== undefined) g.gain.setTargetAtTime((D.gain || 1) * o.volume, t, 0.05); if (o.pitch) src.playbackRate.setTargetAtTime(o.pitch, t, 0.05); },
-      stop() { try { g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); src.stop(ctx.currentTime + 0.3); } catch (e) { /* stopped */ } },
+      set(x) {
+        const t = ctx.currentTime;
+        if (x.volume !== undefined) g.gain.setTargetAtTime(G * x.volume, t, x.fade ?? 0.05);
+        if (x.pitch) src.playbackRate.setTargetAtTime(x.pitch, t, 0.05);
+        if (x.pos && pan) { AudioEngine.setPos(pan, x.pos.x, x.pos.y, x.pos.z, t); lp.frequency.setTargetAtTime(airCutoff(self.dist(x.pos), x.occl || 0), t, 0.12); }
+      },
+      stop(tau = 0.05) { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, tau); try { src.stop(t + tau * 6 + 0.05); } catch (e) { /* stopped */ } },
     };
+  }
+
+  // ---------------------------------------------------------------- rendered samples / mood beds
+  /** Register the decoded variants of a rendered sound (audio.js decodes them from the manifest). */
+  addSet(id, buffers) {
+    this.sets.set(id, buffers);
+    if (id === 'boost_loop' || id === 'ab_loop') {
+      if (this.sets.has('boost_loop') && this.sets.has('ab_loop')) for (const j of [this.jet, this.bossJet]) j.attach(this._loopSrc('boost_loop', this.sets.get('boost_loop')[0]), this._loopSrc('ab_loop', this.sets.get('ab_loop')[0]));
+    } else if (id === 'rocket_loop') for (const r of this.rockets) r.rk.attach(this._loopSrc(id, buffers[0]));
+  }
+  /**
+   * Crossfade the ambience bed to an env mood. The bed's buffer must be in `sets` (audio.js decodes
+   * it on demand); returns false if it is not, and the synth ambience carries on meanwhile.
+   */
+  setMood(name, seconds = 4) {
+    const M = MOOD_AMB[name];
+    if (!M || name === this.mood) return true;
+    if (!this.sets.has(M.loop)) return false;
+    const tau = Math.max(0.05, seconds / 3);
+    if (this.moodLoop) this.moodLoop.stop(tau);
+    this.moodLoop = this.loop(M.loop, { volume: 1, fade: tau });
+    this.amb.out.gain.setTargetAtTime(M.synth, this.ctx.currentTime, tau);
+    this.mood = name;
+    return true;
   }
 
   /**
@@ -349,11 +426,12 @@ export class AudioEngine {
   stopAll(minPrio = 99) { const now = this.ctx.currentTime; for (const v of this.voices.slice()) if (v.prio < minPrio) this._steal(v, now); }
 
   // ---------------------------------------------------------------- async rendering
-  /** Pre-render every SFX variant + the music layers, most urgent first. */
-  async renderAll(OAC, yieldFn = () => Promise.resolve(), sections = 3) {
+  /** Pre-render every synth SFX variant `skip(id)` does not exclude + the music layers, most urgent first. */
+  async renderAll(OAC, yieldFn = () => Promise.resolve(), sections = 3, skip = null) {
     const sr = this.ctx.sampleRate;
     const renderIds = async (ids) => {
       for (const id of ids) {
+        if (skip && skip(id)) continue;       // a rendered sample exists for it
         const def = SFX[id], list = [];
         for (let k = 0; k < (def.variants || 1); k++) {
           const { buffer, peak } = await renderSfx(OAC, id, k, sr);
@@ -377,8 +455,8 @@ export class AudioEngine {
   debug() {
     return {
       state: this.ctx.state, sampleRate: this.ctx.sampleRate, voices: this.voices.length,
-      bank: this.bank.size, bankTotal: PRERENDER_ORDER.length, musicLayers: this.music.ready, musicSections: this.music.sectionsReady, musicForm: this.music.form.join(''),
-      musicState: this.music.state, time: +this.ctx.currentTime.toFixed(2), counts: { ...this.counts },
+      bank: PRERENDER_ORDER.reduce((n, id) => n + (this.bank.has(id) || this.sets.has(id) ? 1 : 0), 0), bankTotal: PRERENDER_ORDER.length, sets: this.sets.size, mood: this.mood, musicLayers: this.music.ready, musicSections: this.music.sectionsReady, musicForm: this.music.form.join(''),
+      musicState: this.music.state, score: this.music.info ? this.music.info() : null, time: +this.ctx.currentTime.toFixed(2), counts: { ...this.counts },
       radio: this.ctx.currentTime < this.voiceEnd, comm: this.ctx.currentTime < this.voiceEnd ? this.commKind : 'off', occluded: this.occluded,
       vo: [...this.samples.keys()].filter((k) => k.startsWith('radio_')).length,
       rockets: this.rockets.reduce((n, s) => n + (s.p ? 1 : 0), 0), emitters: this.emitters.reduce((n, s) => n + (s.actor ? 1 : 0), 0),

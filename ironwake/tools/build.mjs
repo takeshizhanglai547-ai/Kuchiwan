@@ -17,7 +17,7 @@
 //            module script. A browser without DecompressionStream (pre-2020 Chrome/Edge, pre-2023
 //            Firefox, pre-16.4 Safari) gets a clear JP/EN "please use the latest Chrome or Edge".
 // The build verifies the pack round-trip (gunzip + byte compare) before writing.
-// Budget: warns above 24 MB, FAILS (exit 1) above 28 MB (decimal MB; the game is opened from disk, so there is
+// Budget: warns above 36 MB, FAILS (exit 1) above 42 MB (decimal MB; the game is opened from disk, so there is
 // no hosting limit). Sizes are printed in decimal MB (1 MB = 1,000,000 bytes).
 // --no-compress writes the old uncompressed layout (one big data: URI JSON); debugging only,
 // it is over budget.
@@ -32,8 +32,8 @@ const OUT_DIR = path.join(ROOT, 'dist');
 const OUT = path.join(OUT_DIR, 'ironwake.html');
 const MINIFY = !process.argv.includes('--no-minify');
 const COMPRESS = !process.argv.includes('--no-compress');
-const WARN_BYTES = 24e6;     // target
-const LIMIT_BYTES = 28e6;    // hard limit (docs/OVERHAUL.md §6)
+const WARN_BYTES = 36e6;     // target
+const LIMIT_BYTES = 42e6;    // hard limit (docs/OVERHAUL.md §6)
 const INLINE_CSS = new Set(['css/main.css']);   // stays plain text (styles the boot screen)
 
 const MIME = {

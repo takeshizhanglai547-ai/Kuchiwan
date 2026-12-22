@@ -1,0 +1,430 @@
+// src/audio/score.js — runtime of the recorded score "PIER SEVEN" (owner: music).
+//
+// The cues are rendered offline (assets/audio/score/*.py) to Ogg Opus. Combat cues are two additive
+// stems of identical length: base = the calm version, add = what the full-intensity version puts on top
+// (full = base + add), so calm <-> full is a gain move and can never drift.
+//
+// STREAMING. Decoding a whole two-minute stem would cost 45 MB, so nothing is ever decoded whole: the
+// Opus packets are cut into CHUNK-second pieces, re-wrapped as small Ogg files, decoded by
+// decodeAudioData ahead of time and scheduled back to back with a 20 ms linear crossfade of IDENTICAL
+// material. Decoded audio in memory stays below ~25 MB. Each piece starts PREROLL packets early so the
+// decoder has converged, and the encoded file carries 0.5 s of wrapped audio before and after the loop,
+// so the loop point is just another piece boundary. A browser that trims the codec delay differently
+// shifts every piece by the same amount: harmless.
+//
+// FORM. The cue follows mission.logic.current.id (mt_squad / relays / heavy / boss) and the boss phase;
+// changes land on a bar line of the running cue, or exactly at the time given to jump() (a stage
+// stinger's hit). mission:complete / mission:failed play a stinger, then the results cue.
+//
+// FALLBACK. If the table or a file is missing or does not decode, the procedural MusicPlayer (music.js)
+// takes over with the same interface.
+import { MusicPlayer } from './music.js';
+import { gain } from './dsp.js';
+
+export const SCORE = {
+  gain: 1.5,              // make-up: the cues are mastered at -18 LUFS, the synth score sat at about -14
+  calmGain: 1.2,          // base stem while the add stem is out
+  chunk: 6,               // s per decoded piece
+  xfade: 0.02,            // s crossfade between pieces
+  ahead: 9,               // s of audio kept scheduled
+  preroll: 4,             // packets decoded and thrown away in front of a piece (80 ms)
+  idle: 14,               // s without shots or hits before heavy / boss relax to the calm version
+  lead: 0.3,              // minimum s between a cue request and the bar line it lands on
+  actLead: 0.75,          // s before the first act opens: the act title's jump() can still place its downbeat
+  menuFade: 1.6,          // s crossfade between menu cues
+  resultsAt: 7.5,         // s into the stinger at which the results cue fades in
+};
+/** def.id -> cue. */
+export const CUE_OF = { mt_squad: 'act1', relays: 'act2', heavy: 'act3', boss: 'act4' };
+const NEXT = { title: 'briefing', briefing: 'act1', act1: 'act2', act2: 'act3', act3: 'act4', act4: 'boss2' };
+const BY_STATE = { title: 'title', briefing: 'briefing', aftermath: 'results', explore: 'act1', combat: 'act1', explore2: 'act2', combat2: 'act2', boss: 'act4' };
+const CALM = { explore: true, explore2: true };
+const FRAME = 960;        // samples per 20 ms packet at 48 kHz
+
+// ------------------------------------------------------------------ Ogg Opus surgery (pure functions)
+let CRC = null;
+function crc32(b) {
+  if (!CRC) {
+    CRC = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) { let r = i << 24; for (let k = 0; k < 8; k++) r = r & 0x80000000 ? (r << 1) ^ 0x04c11db7 : r << 1; CRC[i] = r >>> 0; }
+  }
+  let c = 0;
+  for (let i = 0; i < b.length; i++) c = ((c << 8) ^ CRC[((c >>> 24) ^ b[i]) & 255]) >>> 0;
+  return c;
+}
+
+/** Split an Ogg Opus file into its header and packets (views into the file, no copies). */
+export function parseOpus(ab) {
+  const u = new Uint8Array(ab), packets = [];
+  let p = 0, part = null;
+  while (p + 27 <= u.length) {
+    if (u[p] !== 0x4f || u[p + 1] !== 0x67 || u[p + 2] !== 0x67 || u[p + 3] !== 0x53) throw new Error('not an Ogg page');
+    const n = u[p + 26]; let q = p + 27 + n, from = q;
+    for (let i = 0; i < n; i++) {
+      const l = u[p + 27 + i]; q += l;
+      if (l < 255) {
+        let v = u.subarray(from, q);
+        if (part) { const j = new Uint8Array(part.length + v.length); j.set(part); j.set(v, part.length); v = j; part = null; }
+        packets.push(v); from = q;
+      } else if (i === n - 1) part = u.slice(from, q); // packet continues on the next page
+    }
+    p = q;
+  }
+  const head = packets.shift(); packets.shift(); // OpusHead, OpusTags
+  if (!head || String.fromCharCode(...head.subarray(0, 8)) !== 'OpusHead') throw new Error('not Opus');
+  return { head, packets, preSkip: head[10] | (head[11] << 8), channels: head[9] };
+}
+
+/** A stand-alone Ogg Opus file holding packets [a, b). Pre-skip is zeroed: sample 0 = first decoder output. */
+export function buildOgg(op, a, b) {
+  const TAGS = [0x4f, 0x70, 0x75, 0x73, 0x54, 0x61, 0x67, 0x73, 2, 0, 0, 0, 0x69, 0x77, 0, 0, 0, 0];
+  const head = op.head.slice(); head[10] = head[11] = 0;
+  const pages = [];
+  const page = (list, flags, gran) => {
+    let size = 0, segs = 0;
+    for (const x of list) { size += x.length; segs += Math.floor(x.length / 255) + 1; }
+    const o = new Uint8Array(27 + segs + size), d = new DataView(o.buffer);
+    o.set([0x4f, 0x67, 0x67, 0x53, 0, flags]);
+    d.setUint32(6, gran, true); d.setUint32(14, 7, true); d.setUint32(18, pages.length, true); o[26] = segs;
+    let s = 27, q = 27 + segs;
+    for (const x of list) { let l = x.length; while (l >= 255) { o[s++] = 255; l -= 255; } o[s++] = l; o.set(x, q); q += x.length; }
+    d.setUint32(22, crc32(o), true);
+    pages.push(o);
+  };
+  page([head], 2, 0); page([new Uint8Array(TAGS)], 0, 0);
+  let list = [], segs = 0;
+  for (let i = a; i < b; i++) {
+    const x = op.packets[i], s = Math.floor(x.length / 255) + 1;
+    if (segs + s > 255) { page(list, 0, (i - a) * FRAME); list = []; segs = 0; }
+    list.push(x); segs += s;
+  }
+  page(list, 4, (b - a) * FRAME);
+  let n = 0; for (const x of pages) n += x.length;
+  const out = new Uint8Array(n); n = 0;
+  for (const x of pages) { out.set(x, n); n += x.length; }
+  return out.buffer;
+}
+
+/** Packet range and read offset (s) for file time [t0, t0 + dur) of a parsed stream (t0 in s at 48 kHz). */
+export function pieceRange(op, t0, dur, preroll = SCORE.preroll) {
+  const s = t0 * 48000 + op.preSkip;
+  const a = Math.max(0, Math.floor(s / FRAME + 1e-6) - preroll);
+  const b = Math.min(op.packets.length, Math.ceil((s + dur * 48000) / FRAME - 1e-6) + 1);
+  return { a, b, offset: (s - a * FRAME) / 48000 };
+}
+
+/** Loop time -> pieces: [{a, b}] covering [0, D) in steps of `chunk` (a short last piece is merged). */
+export function pieceGrid(D, chunk = SCORE.chunk) {
+  const n = Math.max(1, Math.round(D / chunk)), out = [];
+  for (let i = 0; i < n; i++) out.push({ a: (D * i) / n, b: (D * (i + 1)) / n });
+  return out;
+}
+
+// ------------------------------------------------------------------ one playing cue
+export class Voice {
+  constructor(pl, name, cue, streams, t0, fadeIn) {
+    this.pl = pl; this.name = name; this.cue = cue; this.streams = streams; this.t0 = t0;
+    this.D = cue.samples / 48000; this.bar = (60 / cue.bpm) * cue.beatsPerBar;
+    this.grid = pieceGrid(this.D);
+    this.k = 0;                 // next piece to schedule (counts on through the loops)
+    this.busy = false; this.dead = false; this.stopAt = this.endAt = Infinity; this.live = [];
+    this.g = gain(pl.ctx, fadeIn > 0 ? 0 : 1); this.g.connect(pl.out);
+    if (fadeIn > 0) { this.g.gain.setValueAtTime(0, t0); this.g.gain.linearRampToValueAtTime(1, t0 + fadeIn); }
+    this.stem = {};
+    for (const k in streams) { const s = gain(pl.ctx, k === 'add' && streams.base ? pl.addGain() : pl.baseGain(streams)); s.connect(this.g); this.stem[k] = s; }
+  }
+  /** Context time of piece k. */
+  at(k) { const n = this.grid.length; return this.t0 + Math.floor(k / n) * this.D + this.grid[k % n].a; }
+  async pump(now) {
+    if (this.busy || this.dead) return;
+    this.busy = true;
+    try {
+      while (!this.dead && this.at(this.k) < Math.min(this.endAt, this.pl.ctx.currentTime + SCORE.ahead)) {
+        const n = this.grid.length;
+        if (!this.cue.loop && this.k >= n) break;
+        const k = this.k, bufs = await this.pl.piece(this.name, this.cue, this.streams, k % n);
+        if (this.dead) break;
+        this._schedule(k, bufs); this.k = k + 1;
+      }
+    } catch (e) { this.pl.fail(e); }
+    this.busy = false;
+  }
+  _schedule(k, bufs) {
+    const ctx = this.pl.ctx, X = SCORE.xfade, p = this.grid[k % this.grid.length], now = ctx.currentTime;
+    let when = this.at(k), late = 0; const len = p.b - p.a;
+    if (when < now + 0.005) { late = now + 0.02 - when; when += late; if (late > len) return; }
+    for (const s in bufs) {
+      const { buf, offset } = bufs[s];
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const g = gain(ctx, 0), f = k === 0 && !late ? 0.002 : X;
+      g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when + f);
+      if (this.cue.loop || k < this.grid.length - 1) { g.gain.setValueAtTime(1, when + len - late); g.gain.linearRampToValueAtTime(0, when + len - late + X); }
+      src.connect(g); g.connect(this.stem[s]);
+      src.start(when, offset + late, len - late + X + 0.005);
+      const rec = { src, g, bytes: buf.length * buf.numberOfChannels * 4 };
+      this.live.push(rec);
+      src.onended = () => { try { g.disconnect(); } catch (e) { /* gone */ } src.buffer = null; const i = this.live.indexOf(rec); if (i >= 0) this.live.splice(i, 1); };
+    }
+  }
+  /** Fade out from context time `at` over about `fade` s, then free everything. */
+  stop(at, fade) {
+    if (at >= this.stopAt) return;
+    this.stopAt = at;
+    const p = this.g.gain;
+    if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at);
+    p.setTargetAtTime(0, at, Math.max(0.01, fade / 4));
+    this.endAt = this.killAt = at + fade * 1.6 + 0.1;
+  }
+  kill() {
+    this.dead = true;
+    for (const r of this.live) { try { r.src.stop(); } catch (e) { /* not started */ } }
+    this.live.length = 0;
+    try { this.g.disconnect(); } catch (e) { /* gone */ }
+  }
+}
+
+// ------------------------------------------------------------------ player
+/** Same interface as MusicPlayer (state, setState, jump, nextBar, ready, form, renderAll, dispose) + bind(game). */
+export class ScorePlayer {
+  constructor(ctx, dest) {
+    this.ctx = ctx; this.dest = dest;
+    this.out = gain(ctx, SCORE.gain); this.out.connect(dest);
+    this.state = 'silent'; this.fade = 2;
+    this.synth = null;            // procedural fallback, created only when needed
+    this.table = null; this.game = null; this.boss = null;
+    this.files = new Map();       // manifest id -> Promise<parsed Opus>
+    this.primed = new Map();      // cue -> Promise of its first piece (decoded before it is needed)
+    this.voices = []; this.cur = null; this.sting = null; this.stingT = -99;
+    this.pending = 0;             // request token (a newer cue request wins)
+    this.want = null;
+    this.full = true; this.activity = 0;
+    this.form = [];               // cue history (debug)
+    this.disposed = false; this.offs = [];
+    this._decide = null;
+    this.decided = new Promise((r) => { this._decide = r; }); // -> true: recorded score, false: synth
+    this.timer = setInterval(() => this.tick(), 200);
+    this.bindBy = ctx.currentTime + 4;
+  }
+
+  /** Connect to the game: assets + mission / boss state. Called once after the engine is built. */
+  bind(game) {
+    this.game = game;
+    const on = (n, f) => { const off = game.events.on(n, f); if (typeof off === 'function') this.offs.push(off); };
+    const act = () => { this.activity = game.rawTime || 0; };
+    on('weapon:fired', act); on('actor:hit', act); on('mission:stage', act); on('mission:act', act);
+    on('boss:intro', (e) => { if (e && e.boss) this.boss = e.boss; act(); });
+    on('enemy:spawned', (e) => { if (e && e.type === 'boss') this.boss = e.enemy; });
+    on('session:start', () => { this.boss = null; this._endSting(0.4); act(); });
+    on('mission:complete', () => this._sting('victory'));
+    on('mission:failed', () => this._sting('defeat'));
+    this._load().catch((e) => this.fail(e));
+  }
+  async _load() {
+    const raw = await this.game.assets.arrayBuffer('music_cues');
+    if (!raw) throw new Error('no cue table');
+    const T = JSON.parse(new TextDecoder().decode(raw));
+    this.table = T;
+    const first = this._wanted() || 'title';
+    await this.prime(T[first] ? first : 'title');       // proves that this browser decodes the format
+    if (this.disposed || this.synth) return;
+    this._decide(true);
+    this.tick();
+  }
+  /** Switch to the procedural score for the rest of the session. */
+  fail(e) {
+    if (this.disposed || this.synth) return;
+    console.warn('[score] recorded score unavailable, using the synth score:', e && e.message);
+    for (const v of this.voices) v.kill();
+    this.voices.length = 0; this.cur = this.sting = null; this.primed.clear();
+    this.synth = new MusicPlayer(this.ctx, this.dest);
+    this.synth.setState(this.state, this.fade);
+    this._decide(false);
+  }
+
+  // ---------------------------------------------------------------- data
+  _stream(cue, stem) {
+    const id = `music_${cue}${this.table[cue].files.add && this.table[cue].files.base ? '_' + stem : ''}`;
+    if (!this.files.has(id)) {
+      this.files.set(id, this.game.assets.arrayBuffer(id).then((ab) => { if (!ab) throw new Error('missing ' + id); return parseOpus(ab); }));
+    }
+    return this.files.get(id);
+  }
+  async _streams(cue) {
+    const o = {}, ks = Object.keys(this.table[cue].files);
+    const v = await Promise.all(ks.map((k) => this._stream(cue, k)));
+    ks.forEach((k, i) => { o[k] = v[i]; });
+    return o;
+  }
+  /** Piece i of every stem (the first one usually sits in `primed`). */
+  async piece(name, cue, streams, i) {
+    if (i === 0 && this.primed.has(name)) { const p = this.primed.get(name); this.primed.delete(name); return (await p).bufs; }
+    return this._decode(name, cue, streams, i);
+  }
+  async _decode(name, cue, streams, i) {
+    const g = pieceGrid(cue.samples / 48000)[i], out = {}, t0 = cue.start / 48000 + g.a, dur = g.b - g.a + SCORE.xfade + 0.01;
+    // both stems at once: a busy main thread then costs one event-loop turn per piece, not two
+    await Promise.all(Object.keys(streams).map(async (k) => {
+      const r = pieceRange(streams[k], t0, dur);
+      const buf = await this.ctx.decodeAudioData(buildOgg(streams[k], r.a, r.b));
+      if (cue.loop && buf.duration < r.offset + g.b - g.a) throw new Error(`short decode in ${name}`);
+      out[k] = { buf, offset: r.offset };
+    }));
+    return out;
+  }
+  /** Load a cue and decode its first piece ahead of time. */
+  prime(name) {
+    if (!this.table || !this.table[name]) return Promise.resolve(null);
+    if (!this.primed.has(name)) {
+      if (this.primed.size > 3) this.primed.delete(this.primed.keys().next().value);
+      const job = (async () => { const streams = await this._streams(name); return { streams, bufs: await this._decode(name, this.table[name], streams, 0) }; })();
+      job.catch((e) => this.fail(e));
+      this.primed.set(name, job);
+    }
+    return this.primed.get(name);
+  }
+
+  // ---------------------------------------------------------------- form
+  _wanted() {
+    const s = this.state;
+    if (s === 'silent') return null;
+    if (s === 'title' || s === 'briefing' || s === 'aftermath') return BY_STATE[s];
+    const g = this.game, L = g && g.mission && g.mission.logic, id = L && L.current && L.current.id;
+    let cue = CUE_OF[id] || BY_STATE[s] || 'act1';
+    if (cue === 'act4' && this.boss && this.boss.phase >= 1) cue = 'boss2';
+    return cue;
+  }
+  _isFull() {
+    if (CALM[this.state]) return false;
+    if (this.state === 'boss' && this.game) return (this.game.rawTime || 0) - this.activity < SCORE.idle;
+    return true;
+  }
+  addGain() { return this.full ? 1 : 0; }
+  baseGain(streams) { return streams.base && streams.add && !this.full ? SCORE.calmGain : 1; }
+
+  /** Time of the first bar line of the running cue at or after `after`. */
+  nextBar(after) {
+    if (this.synth) return this.synth.nextBar(after);
+    const v = this.cur; if (!v) return after;
+    if (after <= v.t0) return v.t0;
+    const pos = (after - v.t0) % v.D, bar = Math.ceil(pos / v.bar - 1e-4) * v.bar;
+    return after - pos + Math.min(bar, v.D);
+  }
+  /** Start `name` at context time `at` (null = next bar line / right away). */
+  async _goto(name, at = null) {
+    const tok = ++this.pending; this.want = name;
+    if (!name) { if (this.cur) { this.cur.stop(this.ctx.currentTime + 0.02, Math.max(0.6, this.fade)); this.cur = null; } return; }
+    let data;
+    try { data = await this.prime(name); } catch (e) { return; }
+    if (tok !== this.pending || this.disposed || this.synth || !data) return;
+    const ctx = this.ctx, now = ctx.currentTime, old = this.cur, cue = this.table[name];
+    const menu = !/^(act|boss)/.test(name) || !old || !/^(act|boss)/.test(old.name);
+    let t = at, fadeIn = 0;
+    if (t === null || t < now + 0.02) {
+      if (menu) { t = now + (old && /^act/.test(name) ? SCORE.actLead : 0.06); fadeIn = old || name === 'results' ? SCORE.menuFade : 0.4; } else t = this.nextBar(now + SCORE.lead);
+    }
+    if (/^act|^boss/.test(name)) fadeIn = 0;           // the acts open on a hit
+    if (name === 'results' && this.stingT > 0) t = Math.max(t, this.stingT + SCORE.resultsAt);
+    if (old && old.t0 > now) { old.kill(); this.voices.splice(this.voices.indexOf(old), 1); } // re-timed before it was heard
+    else if (old) old.stop(t, menu ? SCORE.menuFade : 0.35);
+    else this._endSting(name === 'results' ? 4 : 0.8);
+    const v = new Voice(this, name, cue, data.streams, t, fadeIn);
+    this.primed.set(name, Promise.resolve(data));      // its first piece, consumed by the first pump
+    this.voices.push(v); this.cur = v;
+    this.form.push(name); if (this.form.length > 24) this.form.shift();
+    await v.pump(now);
+    if (NEXT[name]) this.prime(NEXT[name]);            // decode the opening of the next cue ahead
+    this.prime('defeat');
+  }
+  async _sting(name) {
+    if (this.synth || !this.table || !this.table[name]) return;
+    this.pending++; this.want = null;
+    const now = this.ctx.currentTime;
+    this.stingT = now;
+    if (this.cur) { this.cur.stop(now + 0.05, 0.7); this.cur = null; }
+    let data; try { data = await this.prime(name); } catch (e) { return; }
+    if (this.disposed || this.synth || !data) return;
+    const v = new Voice(this, name, this.table[name], data.streams, this.ctx.currentTime + 0.05, 0);
+    this.stingT = v.t0;
+    this.primed.set(name, Promise.resolve(data));
+    this.voices.push(v); this.sting = v; this.form.push(name);
+    v.pump(now);
+    this.prime('results');
+  }
+  _endSting(fade) { if (this.sting) { this.sting.stop(this.ctx.currentTime + 0.02, fade); this.sting = null; } if (fade < 1) this.stingT = -99; }
+
+  /** Scheduler (200 ms): follow the game, keep the pieces coming, free finished cues. */
+  tick() {
+    if (this.disposed || this.synth) return;
+    const now = this.ctx.currentTime;
+    if (!this.table) { if (!this.game && now > this.bindBy) this.fail(new Error('not bound to a game')); return; }
+    const w = this._wanted();
+    if (w !== this.want && !(w === null && this.sting)) this._goto(w);
+    const full = this._isFull();
+    if (full !== this.full) { this.full = full; this._mix(full ? 1.2 : 4); }
+    for (let i = this.voices.length - 1; i >= 0; i--) {
+      const v = this.voices[i];
+      if ((v.killAt && now > v.killAt) || (!v.cue.loop && now > v.t0 + v.D + 0.5)) { v.kill(); this.voices.splice(i, 1); if (this.sting === v) this.sting = null; } else v.pump(now);
+    }
+  }
+  _mix(fade) {
+    const now = this.ctx.currentTime, v = this.cur;
+    if (!v || !v.stem.base || !v.stem.add) return;
+    v.stem.add.gain.setTargetAtTime(this.addGain(), now, fade / 3);
+    v.stem.base.gain.setTargetAtTime(this.baseGain(v.streams), now, fade / 3);
+  }
+
+  // ---------------------------------------------------------------- MusicPlayer interface
+  setState(state, fade = 2) {
+    if (state === this.state) return;
+    this.state = state; this.fade = fade;
+    if (this.synth) { this.synth.setState(state, fade); return; }
+    const full = this._isFull();
+    if (full !== this.full) { this.full = full; this._mix(fade); }
+    this.tick();
+  }
+  /** A stinger hits at time `at`: a cue change that is due lands exactly there (section index is ignored). */
+  jump(sec, at) {
+    if (this.synth) return this.synth.jump(sec, at);
+    if (this.disposed || !this.table) return at;
+    const w = this._wanted();
+    if (w && (w !== this.want || !this.cur || this.cur.name !== w || Math.abs(at - this.cur.t0) < 12)) this._goto(w, at);
+    return at;
+  }
+  /** Synth layers are rendered only if the recorded score turned out to be unusable. */
+  async renderAll(OAC, order, between, sec = 0) {
+    if (await this.decided) return;
+    if (this.synth && !this.disposed) await this.synth.renderAll(OAC, order, between, sec);
+  }
+  add(name, buf, sec) { if (this.synth) this.synth.add(name, buf, sec); }
+  get buffers() { return this.synth ? this.synth.buffers : {}; }
+  get gains() { return this.synth ? this.synth.gains : {}; }
+  get mode() { return this.synth ? 'synth' : this.table ? 'score' : 'loading'; }
+  /** 5 / 3 = "everything is ready" in the units of the synth score (debug overlay, tools). */
+  get ready() { return this.synth ? this.synth.ready : this.cur || this.primed.size ? 5 : 0; }
+  get sectionsReady() { return this.synth ? this.synth.sectionsReady : this.ready ? 3 : 0; }
+  /** Debug: what is playing, where, and how much decoded audio is alive. */
+  info() {
+    const v = this.cur, now = this.ctx.currentTime; let bytes = 0;
+    for (const x of this.voices) for (const r of x.live) bytes += r.bytes;
+    return {
+      mode: this.mode, cue: v ? v.name : this.sting ? this.sting.name : null, full: this.full,
+      bar: v && now >= v.t0 ? Math.floor(((now - v.t0) % v.D) / v.bar) : -1, voices: this.voices.length,
+      pieces: this.voices.reduce((n, x) => n + x.live.length, 0), decodedMB: +(bytes / 1e6).toFixed(1), form: this.form.join(' '),
+    };
+  }
+  dispose() {
+    this.disposed = true;
+    clearInterval(this.timer);
+    for (const off of this.offs) off();
+    for (const v of this.voices) v.kill();
+    this.voices.length = 0; this.primed.clear(); this.files.clear();
+    if (this.synth) this.synth.dispose();
+    this._decide(true);
+  }
+}
+
+/** The score for a mixer: recorded in the live game, procedural in offline renders (tools/audio_sheet.mjs). */
+export function createScore(ctx, dest) {
+  const offline = typeof ctx.startRendering === 'function' || typeof setInterval !== 'function' || !ctx.decodeAudioData;
+  return offline ? new MusicPlayer(ctx, dest) : new ScorePlayer(ctx, dest);
+}

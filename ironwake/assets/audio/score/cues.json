@@ -1,0 +1,390 @@
+{
+ "title": {
+  "title": "PIER SEVEN",
+  "bpm": 76,
+  "bars": 16,
+  "key": "D minor",
+  "loop": true,
+  "seconds": 50.5263,
+  "samples": 2425263,
+  "beatsPerBar": 4,
+  "start": 24000,
+  "lufs": -18.0,
+  "truePeakDb": -2.29,
+  "sections": [
+   {
+    "name": "harbour",
+    "bar": 0
+   },
+   {
+    "name": "theme",
+    "bar": 4
+   },
+   {
+    "name": "tide",
+    "bar": 12
+   }
+  ],
+  "files": {
+   "add": "title.ogg"
+  }
+ },
+ "briefing": {
+  "title": "LEDGER",
+  "bpm": 80,
+  "bars": 12,
+  "key": "D minor",
+  "loop": true,
+  "seconds": 36.0,
+  "samples": 1728000,
+  "beatsPerBar": 4,
+  "start": 24000,
+  "lufs": -21.5,
+  "truePeakDb": -5.68,
+  "sections": [
+   {
+    "name": "intel",
+    "bar": 0
+   },
+   {
+    "name": "risk",
+    "bar": 8
+   }
+  ],
+  "files": {
+   "add": "briefing.ogg"
+  }
+ },
+ "act1": {
+  "title": "SLACK TIDE",
+  "bpm": 134,
+  "bars": 64,
+  "key": "D minor",
+  "loop": true,
+  "seconds": 114.6269,
+  "samples": 5502090,
+  "beatsPerBar": 4,
+  "start": 24000,
+  "lufs": -18.0,
+  "truePeakDb": -2.38,
+  "sections": [
+   {
+    "name": "approach",
+    "bar": 0
+   },
+   {
+    "name": "calls",
+    "bar": 8
+   },
+   {
+    "name": "theme",
+    "bar": 16
+   },
+   {
+    "name": "theme2",
+    "bar": 24
+   },
+   {
+    "name": "undertow",
+    "bar": 32
+   },
+   {
+    "name": "build",
+    "bar": 40
+   },
+   {
+    "name": "theme Fm",
+    "bar": 48
+   },
+   {
+    "name": "ebb",
+    "bar": 56
+   }
+  ],
+  "calmLufs": -23.3,
+  "files": {
+   "base": "act1_base.ogg",
+   "add": "act1_add.ogg"
+  }
+ },
+ "act2": {
+  "title": "BLACKOUT",
+  "bpm": 124,
+  "bars": 60,
+  "key": "G minor",
+  "loop": true,
+  "seconds": 116.129,
+  "samples": 5574194,
+  "beatsPerBar": 4,
+  "start": 24000,
+  "lufs": -18.0,
+  "truePeakDb": -1.47,
+  "sections": [
+   {
+    "name": "pulse",
+    "bar": 0
+   },
+   {
+    "name": "signal",
+    "bar": 8
+   },
+   {
+    "name": "pressure",
+    "bar": 20
+   },
+   {
+    "name": "theme Gm",
+    "bar": 28
+   },
+   {
+    "name": "blackout",
+    "bar": 36
+   },
+   {
+    "name": "theme Bbm",
+    "bar": 44
+   },
+   {
+    "name": "fallout",
+    "bar": 52
+   }
+  ],
+  "calmLufs": -22.55,
+  "files": {
+   "base": "act2_base.ogg",
+   "add": "act2_add.ogg"
+  }
+ },
+ "act3": {
+  "title": "BULWARK",
+  "bpm": 96,
+  "bars": 48,
+  "key": "C minor",
+  "loop": true,
+  "seconds": 120.0,
+  "samples": 5760000,
+  "beatsPerBar": 4,
+  "start": 24000,
+  "lufs": -18.0,
+  "truePeakDb": -2.02,
+  "sections": [
+   {
+    "name": "footfall",
+    "bar": 0
+   },
+   {
+    "name": "bulwark",
+    "bar": 8
+   },
+   {
+    "name": "siege",
+    "bar": 16
+   },
+   {
+    "name": "hull",
+    "bar": 28
+   },
+   {
+    "name": "breach Ebm",
+    "bar": 36
+   },
+   {
+    "name": "aftershock",
+    "bar": 44
+   }
+  ],
+  "calmLufs": -24.08,
+  "files": {
+   "base": "act3_base.ogg",
+   "add": "act3_add.ogg"
+  }
+ },
+ "act4": {
+  "title": "CINDERHOUND",
+  "bpm": 156,
+  "bars": 72,
+  "key": "D minor",
+  "loop": true,
+  "seconds": 110.7692,
+  "samples": 5316923,
+  "beatsPerBar": 4,
+  "start": 24000,
+  "lufs": -18.0,
+  "truePeakDb": -2.75,
+  "sections": [
+   {
+    "name": "draw",
+    "bar": 0
+   },
+   {
+    "name": "theme",
+    "bar": 4
+   },
+   {
+    "name": "theme2",
+    "bar": 12
+   },
+   {
+    "name": "chase",
+    "bar": 20
+   },
+   {
+    "name": "duel",
+    "bar": 28
+   },
+   {
+    "name": "ash",
+    "bar": 36
+   },
+   {
+    "name": "build",
+    "bar": 44
+   },
+   {
+    "name": "theme Fm",
+    "bar": 48
+   },
+   {
+    "name": "theme Gm",
+    "bar": 56
+   },
+   {
+    "name": "turn",
+    "bar": 64
+   }
+  ],
+  "calmLufs": -24.44,
+  "files": {
+   "base": "act4_base.ogg",
+   "add": "act4_add.ogg"
+  }
+ },
+ "boss2": {
+  "title": "LIMITER RELEASE",
+  "bpm": 166,
+  "bars": 64,
+  "key": "E minor",
+  "loop": true,
+  "seconds": 92.5301,
+  "samples": 4441446,
+  "beatsPerBar": 4,
+  "start": 24000,
+  "lufs": -18.0,
+  "truePeakDb": -2.91,
+  "sections": [
+   {
+    "name": "release",
+    "bar": 0
+   },
+   {
+    "name": "theme Em",
+    "bar": 8
+   },
+   {
+    "name": "theme Gm",
+    "bar": 16
+   },
+   {
+    "name": "furnace",
+    "bar": 24
+   },
+   {
+    "name": "chorale",
+    "bar": 32
+   },
+   {
+    "name": "climb",
+    "bar": 40
+   },
+   {
+    "name": "theme F#m",
+    "bar": 44
+   },
+   {
+    "name": "theme Am",
+    "bar": 52
+   },
+   {
+    "name": "turn",
+    "bar": 60
+   }
+  ],
+  "files": {
+   "add": "boss2.ogg"
+  }
+ },
+ "victory": {
+  "title": "SEVEN STANDS",
+  "bpm": 100,
+  "bars": null,
+  "key": "D major",
+  "loop": false,
+  "seconds": 11.5,
+  "samples": 552000,
+  "beatsPerBar": 4,
+  "start": 0,
+  "lufs": -18.0,
+  "truePeakDb": -3.36,
+  "sections": [
+   {
+    "name": "turn",
+    "bar": 0
+   },
+   {
+    "name": "stand",
+    "bar": 2
+   }
+  ],
+  "files": {
+   "add": "victory.ogg"
+  }
+ },
+ "defeat": {
+  "title": "SIGNAL LOST",
+  "bpm": 72,
+  "bars": null,
+  "key": "D minor",
+  "loop": false,
+  "seconds": 11.5,
+  "samples": 552000,
+  "beatsPerBar": 4,
+  "start": 0,
+  "lufs": -18.0,
+  "truePeakDb": -1.51,
+  "sections": [
+   {
+    "name": "fall",
+    "bar": 0
+   }
+  ],
+  "files": {
+   "add": "defeat.ogg"
+  }
+ },
+ "results": {
+  "title": "LOW WATER",
+  "bpm": 84,
+  "bars": 12,
+  "key": "D minor",
+  "loop": true,
+  "seconds": 34.2857,
+  "samples": 1645714,
+  "beatsPerBar": 4,
+  "start": 24000,
+  "lufs": -21.0,
+  "truePeakDb": -5.17,
+  "sections": [
+   {
+    "name": "ebb",
+    "bar": 0
+   },
+   {
+    "name": "still",
+    "bar": 6
+   }
+  ],
+  "files": {
+   "add": "results.ogg"
+  }
+ }
+}

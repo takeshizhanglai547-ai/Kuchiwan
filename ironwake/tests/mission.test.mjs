@@ -1,23 +1,77 @@
 // tests/mission.test.mjs — objective state machine + rank (src/game/missionLogic.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MissionLogic, computeRank, computePayout, radioCueForProgress, STAGES, PAYOUT } from '../src/game/missionLogic.js';
+import { MissionLogic, computeRank, computePayout, radioCueForProgress, stageIndex, STAGES, PAYOUT, PAR_TIME, TIME_LIMIT } from '../src/game/missionLogic.js';
+import { RADIO } from '../src/ui/radio.js';
 
-test('stages advance in order; wrong targets are ignored', () => {
+/** Clear acts up to (not including) `id`. */
+function advanceTo(m, id) {
+  let guard = 0;
+  while (m.active && m.current.id !== id && guard++ < 50) m.onKill(m.current.target);
+  return m;
+}
+
+test('the four acts are the contract: ids, moods, targets, counts and bilingual texts', () => {
+  assert.deepEqual(STAGES.map((s) => [s.id, s.mood, s.target, s.count]), [
+    ['mt_squad', 'dusk', 'mt', 5], ['relays', 'storm', 'turret', 3], ['heavy', 'night', 'heavy', 1], ['boss', 'furnace', 'boss', 1]]);
+  for (const s of STAGES) for (const k of ['act', 'title', 'jp', 'objective', 'objectiveJp']) assert.ok(s[k] && s[k].length, `${s.id}.${k}`);
+  assert.equal(PAR_TIME, 420); assert.equal(TIME_LIMIT, 1200);
+  assert.equal(stageIndex('heavy'), 2); assert.equal(stageIndex(3), 3); assert.equal(stageIndex('nope'), -1);
+});
+
+test('acts advance in order; wrong targets are ignored', () => {
   const m = new MissionLogic();
   assert.equal(m.stage, 0);
-  assert.equal(m.onKill('turret'), null, 'turret kills do not count in stage 1');
+  assert.equal(m.onKill('turret'), null, 'turret kills do not count in act 1');
   assert.equal(m.onKill('drone'), null);
   for (let i = 0; i < STAGES[0].count - 1; i++) assert.equal(m.onKill('mt').type, 'progress');
+  const seen = [];
   const ev = m.onKill('mt');
-  assert.equal(ev.type, 'stage'); assert.equal(ev.stage, 1); assert.equal(m.current.id, 'relays');
-  assert.equal(m.onKill('mt'), null, 'extra MT kills ignored after stage 1');
-  m.onKill('turret'); m.onKill('turret');
-  assert.equal(m.onKill('turret').type, 'stage');
-  assert.equal(m.current.target, 'boss');
+  assert.equal(ev.type, 'stage'); assert.equal(ev.def.id, 'relays'); seen.push(ev.def.id);
+  assert.equal(m.onKill('mt'), null, 'extra walker kills ignored after act 1');
+  assert.equal(m.onKill('turret').id, 'relays'); m.onKill('turret');
+  seen.push(m.onKill('turret').def.id);
+  assert.equal(m.onKill('boss'), null, 'the boss cannot be skipped to');
+  seen.push(m.onKill('heavy').def.id);
+  assert.deepEqual(seen, ['relays', 'heavy', 'boss']);
+  assert.ok(m.is('boss'));
   assert.equal(m.onKill('boss').type, 'complete');
   assert.equal(m.status, 'complete');
   assert.equal(m.onKill('boss'), null);
+});
+
+test('checkpoint: the books rewind to the act start, live counters stay detached', () => {
+  const m = advanceTo(new MissionLogic(), 'heavy');
+  m.tick(200); m.onDamageTaken(3000); m.onRepairUsed(); m.onShot('rifle_ar');
+  const cp = m.snapshot();
+  m.tick(60); m.onDamageTaken(9999); m.onRepairUsed(); m.onShot('rifle_ar'); m.onKill('drone');
+  m.onPlayerDestroyed(); assert.equal(m.status, 'failed');
+  m.restore(cp);
+  assert.equal(m.status, 'active'); assert.equal(m.failReason, ''); assert.equal(m.current.id, 'heavy'); assert.equal(m.progress, 0);
+  assert.equal(m.time, 200); assert.equal(m.damageTaken, 3000); assert.equal(m.kitsUsed, 1);
+  assert.deepEqual(m.shots, { rifle_ar: 1 }); assert.equal(m.kills.drone, undefined);
+  assert.equal(m.checkpoints, 1);
+  // a second failure from the same act counts again; the mission can still be won
+  const cp2 = m.snapshot(); m.onPlayerDestroyed(); m.restore(cp2); assert.equal(m.checkpoints, 2);
+  m.onKill('heavy'); assert.equal(m.onKill('boss').type, 'complete');
+});
+
+test('checkpoint: act 1 is a plain restart, a bad snapshot restarts the mission', () => {
+  const m = new MissionLogic(); m.restore(m.snapshot()); assert.equal(m.checkpoints, 0);
+  m.restore({ stage: 9 }); assert.equal(m.stage, 0); m.restore(null); assert.equal(m.time, 0);
+});
+
+test('rank cap: a checkpoint run never gets S, lower ranks are untouched, result() reports it', () => {
+  const base = { time: 200, damageTaken: 0, apMax: 10000, kitsUsed: 0 };
+  const r = computeRank({ ...base, checkpoints: 1 });
+  assert.equal(r.rank, 'A'); assert.equal(r.capped, true); assert.equal(r.score, 100);
+  const low = { time: 600, damageTaken: 9000, apMax: 10000, kitsUsed: 2 };
+  assert.equal(computeRank({ ...low, checkpoints: 3 }).rank, computeRank(low).rank);
+  const m = advanceTo(new MissionLogic(), 'boss'); m.restore(m.snapshot()); m.onKill('boss');
+  const res = m.result(10000);
+  assert.equal(res.rank, 'A'); assert.equal(res.rankCapped, true); assert.equal(res.checkpointsUsed, 1);
+  const clean = advanceTo(new MissionLogic(), 'boss'); clean.onKill('boss');
+  assert.equal(clean.result(10000).rank, 'S'); assert.equal(clean.result(10000).rankCapped, false);
 });
 
 test('player destruction fails the mission (once)', () => {
@@ -81,14 +135,19 @@ test('shots are tallied per weapon and reported in result()', () => {
   const r = m.result(10000);
   assert.deepEqual(r.shots, { rifle_ar: 2, cannon_heavy: 1 });
   assert.equal(r.payout.reward, 0, 'no reward while the mission is not complete');
-  assert.equal(r.stage, 0); assert.equal(r.parTime, 300);
+  assert.equal(r.stage, 0); assert.equal(r.parTime, PAR_TIME);
 });
 
-test('radio cues fire at the scripted progress beats only', () => {
-  assert.equal(radioCueForProgress({ type: 'progress', stage: 0, progress: 3, count: 5 }), 'mt_half');
-  assert.equal(radioCueForProgress({ type: 'progress', stage: 0, progress: 2, count: 5 }), null);
-  assert.equal(radioCueForProgress({ type: 'progress', stage: 1, progress: 2, count: 3 }), 'relay_last');
-  assert.equal(radioCueForProgress({ type: 'stage', stage: 1 }), null);
+test('radio cues fire at the scripted progress beats only, and every cue has a bilingual line', () => {
+  const ev = (id, progress, count) => ({ type: 'progress', id, progress, count });
+  assert.equal(radioCueForProgress(ev('mt_squad', 3, 5)), 'mt_half');
+  assert.equal(radioCueForProgress(ev('mt_squad', 2, 5)), null);
+  assert.equal(radioCueForProgress(ev('relays', 1, 3)), 'relay_first');
+  assert.equal(radioCueForProgress(ev('relays', 2, 3)), 'relay_last');
+  assert.equal(radioCueForProgress({ type: 'stage', id: 'relays' }), null);
+  for (const k of ['start', 'mt_half', 'storm', 'relays', 'relay_first', 'relay_last', 'heavy', 'heavy_shield', 'heavy_down', 'furnace', 'boss', 'checkpoint', 'complete', 'failed', 'timeout']) {
+    assert.ok(RADIO[k] && RADIO[k].en && RADIO[k].jp && RADIO[k].hold > 2, k);
+  }
 });
 
 // ---- HUD layout + naming (src/ui/layout.js, pure) ----------------------------------------

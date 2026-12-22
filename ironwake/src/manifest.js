@@ -18,6 +18,8 @@
 //   enemy_mt, enemy_drone, enemy_turret   assets/enemies/*.glb
 //   tex_*                         assets/textures/*.png|jpg|ktx2
 //   sfx_*, music_*                assets/audio/*.ogg|mp3
+import { SFX_MANIFEST } from './audio/sfx_table.js'; // generated: rendered sound effects
+
 export const MANIFEST = {
   // arena (owner: arena artist) — blender/arena/build_arena.py + textures.py
   arena: { url: 'assets/arena/arena.glb', type: 'gltf' },
@@ -51,6 +53,7 @@ export const MANIFEST = {
   enemy_mt: { url: 'assets/enemies/enemy_mt.glb', type: 'gltf' },
   enemy_drone: { url: 'assets/enemies/enemy_drone.glb', type: 'gltf' },
   enemy_relay: { url: 'assets/enemies/enemy_relay.glb', type: 'gltf' },
+  enemy_heavy: { url: 'assets/enemies/enemy_heavy.glb', type: 'gltf' },
   // UI fonts (owner: mission/HUD designer; OFL, built by assets/fonts/build_fonts.py;
   // registered with the FontFace API by src/ui/fonts.js)
   font_label_500: { url: 'assets/fonts/barlow-condensed-500.woff2', type: 'binary' },
@@ -77,4 +80,29 @@ export const MANIFEST = {
   sfx_radio_complete: { url: 'assets/audio/vo/radio_complete.mp3', type: 'audio' },
   sfx_radio_failed: { url: 'assets/audio/vo/radio_failed.mp3', type: 'audio' },
   sfx_radio_timeout: { url: 'assets/audio/vo/radio_timeout.mp3', type: 'audio' },
+  sfx_radio_storm: { url: 'assets/audio/vo/radio_storm.mp3', type: 'audio' },
+  sfx_radio_relay_first: { url: 'assets/audio/vo/radio_relay_first.mp3', type: 'audio' },
+  sfx_radio_heavy: { url: 'assets/audio/vo/radio_heavy.mp3', type: 'audio' },
+  sfx_radio_heavy_shield: { url: 'assets/audio/vo/radio_heavy_shield.mp3', type: 'audio' },
+  sfx_radio_heavy_down: { url: 'assets/audio/vo/radio_heavy_down.mp3', type: 'audio' },
+  sfx_radio_furnace: { url: 'assets/audio/vo/radio_furnace.mp3', type: 'audio' },
+  sfx_radio_checkpoint: { url: 'assets/audio/vo/radio_checkpoint.mp3', type: 'audio' },
+  // audio lane: rendered sound effects sfx_<id>_<variant> (assets/audio/sfx/build_sfx.py)
+  ...SFX_MANIFEST,
+  // music lane: recorded score "PIER SEVEN" (assets/audio/score/build.py; streamed by src/audio/score.js)
+  music_cues: { url: 'assets/audio/score/cues.json', type: 'json' },
+  music_act1_base: { url: 'assets/audio/score/act1_base.ogg', type: 'audio' },
+  music_act1_add: { url: 'assets/audio/score/act1_add.ogg', type: 'audio' },
+  music_act2_base: { url: 'assets/audio/score/act2_base.ogg', type: 'audio' },
+  music_act2_add: { url: 'assets/audio/score/act2_add.ogg', type: 'audio' },
+  music_act3_base: { url: 'assets/audio/score/act3_base.ogg', type: 'audio' },
+  music_act3_add: { url: 'assets/audio/score/act3_add.ogg', type: 'audio' },
+  music_act4_base: { url: 'assets/audio/score/act4_base.ogg', type: 'audio' },
+  music_act4_add: { url: 'assets/audio/score/act4_add.ogg', type: 'audio' },
+  music_boss2: { url: 'assets/audio/score/boss2.ogg', type: 'audio' },
+  music_title: { url: 'assets/audio/score/title.ogg', type: 'audio' },
+  music_briefing: { url: 'assets/audio/score/briefing.ogg', type: 'audio' },
+  music_victory: { url: 'assets/audio/score/victory.ogg', type: 'audio' },
+  music_defeat: { url: 'assets/audio/score/defeat.ogg', type: 'audio' },
+  music_results: { url: 'assets/audio/score/results.ogg', type: 'audio' },
 };

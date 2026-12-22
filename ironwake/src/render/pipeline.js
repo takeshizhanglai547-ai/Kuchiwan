@@ -8,7 +8,8 @@
 //   [slots 'ao', 'pre_bloom']        optional external THREE Pass objects (HDR in/out)
 //   MOTION BLUR full res             camera-motion reprojection from depth (high/medium); the
 //                                    player rig's projected box stays sharp
-//   AO         1/2 res               SAO-style obscurance from depth + 2 depth-aware blurs
+//   AO         1/2 res               two-scale SAO-style obscurance + 8-step screen-space contact
+//                                    shadow toward the sun, from depth, + 2 depth-aware blurs
 //   VOLUME     1/4 res               volumetric sun scattering: ray-march the height fog through
 //                                    both shadow cascades (shadow volumes of gantries, conveyors
 //                                    and rigs carve shafts into the lit ash at ANY sun angle)
@@ -19,7 +20,9 @@
 //                                    compensation (into-sun frames come down ~0.5 EV)
 //   BLOOM      1/2 .. 1/64 res       soft-knee threshold (emissives only) + compressive source
 //                                    clamp + 13-tap down / tent up mip chain (tight)
-//   COMPOSITE  full res -> LDR       AO (floored), volume, aerial-perspective chroma shift (hue
+//   STREAK     1/8 x 1/4 res         anamorphic streak of very hot cores (2 horizontal passes)
+//   COMPOSITE  full res -> LDR       AO (floored), contact shadow, volume, actor separation (gain +
+//                                    silhouette rim on rigs / enemies, see postfx.js), aerial-perspective chroma shift (hue
 //                                    toward the haze hue x fog opacity), shafts, bloom, exposure x adaptation,
 //                                    edge-only CA (<= 0.5 px), AgX + look (hue-preserving for
 //                                    near-primary emissives), split-tone grade (cool shadows,
@@ -29,7 +32,8 @@
 //   SUB-PIXEL RESOLVE full res (r4)  isolated outlier pixels (dotted far lattice / stays, glints,
 //                                    glitter) -> their coverage: excess spread over a 3x3 tent
 //                                    (2 x 9 taps, high/medium)
-//   AA         full res -> screen    SMAA (high/medium; high also has MSAA x4 on hardware GPUs)
+//   SHARPEN    full res -> screen    contrast-adaptive, after the AA (high/medium)
+//   AA         full res              SMAA (high/medium; high also has MSAA x4 on hardware GPUs)
 //                                    / FXAA (low)
 //
 // Per-pass cost estimate at 1920x1080 on a mid GPU (GTX 1660 / RX 6600 class), high:
@@ -42,6 +46,9 @@
 //   medium: no MSAA, near shadow 2048², AO 8 taps, volume 16 steps, shafts 24, blur 6 taps
 //   => post ≈ 2.05 ms.
 //   low: no AO / volume / shafts / far cascade, FXAA, 1800 ash flakes => post ≈ 0.6 ms.
+//
+// MOODS: applyMood() copies the grade / bloom / shaft / volume part of the mood tables (moods.js)
+// into `look` whenever game.env.moodVersion changes; entries set through &look= stay locked.
 //
 // API (game.pipeline):
 //   render(realDt)            called by the engine once per frame
@@ -65,17 +72,21 @@ import * as P from './postfx.js';
 import { softwareRendererName, atmosGLSL } from './atmosphere.js';
 
 const QUALITY = {
-  low: { msaa: 0, aa: 'fxaa', ao: 0, shafts: 0, bloomMips: 5, mblur: 0, vol: 0, speckle: 0 },
-  medium: { msaa: 0, aa: 'smaa', ao: 8, shafts: 24, bloomMips: 6, mblur: 6, vol: 16, speckle: 1 },
-  high: { msaa: 4, aa: 'smaa', ao: 12, shafts: 36, bloomMips: 6, mblur: 8, vol: 24, speckle: 1 },
+  low: { msaa: 0, aa: 'fxaa', ao: 0, shafts: 0, bloomMips: 5, mblur: 0, vol: 0, speckle: 0, streak: 0 },
+  medium: { msaa: 0, aa: 'smaa', ao: 9, shafts: 24, bloomMips: 6, mblur: 6, vol: 16, speckle: 1, streak: 1 },
+  high: { msaa: 4, aa: 'smaa', ao: 15, shafts: 36, bloomMips: 6, mblur: 8, vol: 24, speckle: 1, streak: 1 },
 };
 
-/** Art-direction tunables (live: game.pipeline.look). */
+/** Art-direction tunables (live: game.pipeline.look). Entries named in MOOD_LOOK follow the mood. */
 const LOOK = {
   exposure: 1.3,
   tonemap: 'agx',
-  ao: { radius: 2.8, intensity: 2.4, bias: 0.03, strength: 0.9, floor: 0.38, fade: 240 },
+  ao: { radius: 2.8, intensity: 2.4, bias: 0.03, strength: 0.92, floor: 0.32, fade: 240, contact: 0.62 },
   bloom: { threshold: 1.35, knee: 0.55, intensity: 0.24, clamp: 16, weights: [1.0, 0.72, 0.48, 0.3, 0.18, 0.1] }, // tight: small mips dominate
+  streak: { threshold: 2.2, intensity: 0.05, tint: '#FFC890' },
+  sharpen: 0.55,                  // contrast-adaptive sharpening after the AA (0 = off)
+  // actor separation: gain on rigs / enemies + key-side and opposite-side silhouette rims
+  actor: { gain: 1.1, down: 0.75, near: 0.16, rim: '#FFD0A0', rimI: 0.1, rimCool: '#9CC0E0', rimCoolI: 0.05, width: 0.085 },
   // gap = share of the source taken from ash-deck gaps (crepuscular rays, r4)
   shafts: { threshold: 0.45, radius: 0.5, length: 0.96, decay: 0.975, intensity: 2.4, tint: '#FFB27A', gap: 0.8 },
   // volumetric sun scattering: lit = boost of sun-lit in-scatter, occ = removal in shadow
@@ -86,7 +97,7 @@ const LOOK = {
   volume: { lit: 0.25, occ: 1.0, dust: 0.016, dustIso: 0.2, dustRange: 280, maxDist: 400 },
   // lift = display-space black level (sRGB #1C2126 x liftAmt), shadowAmt/Desat = cool split tone
   // below display-linear 0.3, gain = highlight hue at constant luminance
-  grade: { lift: '#1C2126', liftAmt: 0.72, shadowAmt: 0.45, shadowDesat: 0.35, gain: '#F2C79A', gainAmt: 0.16, sat: 0.95, contrast: 1.2, hiLift: 0.45 },
+  grade: { lift: '#1C2126', shadowTint: '#1C2126', liftAmt: 0.72, shadowAmt: 0.45, shadowDesat: 0.35, gain: '#F2C79A', gainAmt: 0.16, sat: 0.95, contrast: 1.2, hiLift: 0.45 },
   motionBlur: { shutter: 0.5, maxPx: 30, chaseVel: 0.85 },
   // eye adaptation: partial compensation of the centre-weighted log-average luminance toward
   // 'key' (EV range -down..+up). Into-sun frames come down, the storm side stays dark-of-mid.
@@ -99,6 +110,17 @@ const LOOK = {
   // protect = HDR luminance (after exposure) above which emissive cores are left crisp
   speckle: { amount: 1.0, gate: [0.015, 0.05], protect: [3.0, 8.0] },
 };
+
+/** look path <- moods.js key (hex colours become THREE.Color objects updated in place). */
+const MOOD_LOOK = [
+  ['exposure', 'exposure'], ['autoExposure.key', 'aeKey'], ['autoExposure.up', 'aeUp'], ['autoExposure.down', 'aeDown'],
+  ['grade.contrast', 'contrast'], ['grade.sat', 'sat'], ['grade.lift', 'lift'], ['grade.liftAmt', 'liftAmt'],
+  ['grade.shadowTint', 'shadowTint'], ['grade.shadowAmt', 'shadowAmt'], ['grade.shadowDesat', 'shadowDesat'],
+  ['grade.gain', 'gain'], ['grade.gainAmt', 'gainAmt'], ['grade.hiLift', 'hiLift'], ['vignette', 'vignette'], ['aerial', 'aerial'],
+  ['bloom.threshold', 'bloomT'], ['bloom.intensity', 'bloomI'], ['streak.intensity', 'streakI'], ['streak.tint', 'streakTint'],
+  ['shafts.intensity', 'shaftI'], ['shafts.tint', 'shaftTint'], ['volume.dust', 'dust'], ['volume.lit', 'volLit'], ['volume.occ', 'volOcc'],
+  ['actor.gain', 'actorGain'], ['actor.rim', 'rim'], ['actor.rimI', 'rimI'], ['actor.rimCool', 'rimCool'], ['actor.rimCoolI', 'rimCoolI'],
+];
 
 const SOFT_LAYER = 1;
 
@@ -124,6 +146,7 @@ export default function pipelineSystem(game) {
   const dev = devParams();
   let q = QUALITY.high, qName = 'high';
   let sceneRT, hdrTmpA, hdrTmpB, ldrRT, ldrB = null, spkE = null, aoA, aoB, shA, shB, mbRT, volA, volB, depthLinRT = null;
+  let stA = null, stB = null;
   let aeLum = null, aeA = null, aeB = null, aeTime = -1e9, aeDebugN = 0, aeLumValid = false;
   const bloomRT = [];
   let quad, smaa = null, fxaaMat, softEnabled = false;
@@ -175,6 +198,7 @@ export default function pipelineSystem(game) {
       shB = makeRT(Math.max(1, W >> 2), Math.max(1, H >> 2));
     }
     for (let i = 0; i < q.bloomMips; i++) bloomRT.push(makeRT(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1))));
+    if (q.streak) { stA = makeRT(Math.max(1, W >> 3), Math.max(1, H >> 2)); stB = makeRT(Math.max(1, W >> 3), Math.max(1, H >> 2)); }
     aeLum = makeRT(64, 36);   // linear: the shaft mask reads it as a smooth local mean
     aeA = makeRT(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     aeB = makeRT(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -191,8 +215,8 @@ export default function pipelineSystem(game) {
     depthUniforms.tIwDepth.value = depthLinRT.texture;
   }
   function disposeTargets() {
-    for (const rt of [sceneRT, hdrTmpA, hdrTmpB, ldrRT, ldrB, spkE, aoA, aoB, shA, shB, mbRT, volA, volB, depthLinRT, aeLum, aeA, aeB]) if (rt) { if (rt.depthTexture) rt.depthTexture.dispose(); rt.dispose(); }
-    sceneRT = hdrTmpA = hdrTmpB = ldrRT = ldrB = spkE = aoA = aoB = shA = shB = mbRT = volA = volB = depthLinRT = aeLum = aeA = aeB = null;
+    for (const rt of [sceneRT, hdrTmpA, hdrTmpB, ldrRT, ldrB, spkE, aoA, aoB, shA, shB, mbRT, volA, volB, depthLinRT, stA, stB, aeLum, aeA, aeB]) if (rt) { if (rt.depthTexture) rt.depthTexture.dispose(); rt.dispose(); }
+    sceneRT = hdrTmpA = hdrTmpB = ldrRT = ldrB = spkE = aoA = aoB = shA = shB = mbRT = volA = volB = depthLinRT = stA = stB = aeLum = aeA = aeB = null;
     for (const rt of bloomRT) rt.dispose();
     bloomRT.length = 0;
   }
@@ -222,6 +246,7 @@ export default function pipelineSystem(game) {
     m.uniforms.uIntensity.value = A.intensity;
     m.uniforms.uBias.value = A.bias;
     m.uniforms.uFade.value = A.fade;
+    if (game.env) m.uniforms.uSunV.value.copy(game.env.sunDir).transformDirection(cam.matrixWorldInverse);
     pass(m, aoA);
     const b = M.aoBlur;
     setDepthUniforms(b, cam);
@@ -329,7 +354,7 @@ export default function pipelineSystem(game) {
   }
 
   function renderBloom(hdrTex, aeTex) {
-    const B = api.look.bloom;
+    const L0 = api.look, B = L0.bloom;
     const pre = M.bloomPre;
     pre.uniforms.tIn.value = hdrTex;
     pre.uniforms.uTexel.value.set(1 / size.x, 1 / size.y);
@@ -344,6 +369,13 @@ export default function pipelineSystem(game) {
       dn.uniforms.tIn.value = bloomRT[i - 1].texture;
       dn.uniforms.uTexel.value.set(1 / bloomRT[i - 1].width, 1 / bloomRT[i - 1].height);
       pass(dn, bloomRT[i]);
+    }
+    if (q.streak && L0.streak.intensity > 0) { // (before the up chain adds the wide mips to mip 1)
+      const st = M.streak;
+      st.uniforms.tIn.value = bloomRT[1].texture; st.uniforms.uT.value = L0.streak.threshold;
+      st.uniforms.uStep.value.set(1.4 / stA.width, 0); pass(st, stA);
+      st.uniforms.tIn.value = stA.texture; st.uniforms.uT.value = 0;
+      st.uniforms.uStep.value.set(6.5 / stA.width, 0); pass(st, stB);
     }
     const up = M.bloomUp;
     const r = game.renderer, ac = r.autoClear;
@@ -365,7 +397,7 @@ export default function pipelineSystem(game) {
   const _c = new THREE.Vector3(), _p = new THREE.Vector3(), _p2 = new THREE.Vector2();
   const colorCache = new Map();
   /** Parsed THREE.Color for a LOOK hex string (cached: no per-frame parsing/allocation). */
-  function col(hex) { let c = colorCache.get(hex); if (!c) colorCache.set(hex, (c = new THREE.Color(hex))); return c; }
+  function col(hex) { if (hex.isColor) return hex; let c = colorCache.get(hex); if (!c) colorCache.set(hex, (c = new THREE.Color(hex))); return c; }
   function renderMotionBlur(cam, hdrRT) {
     const L = api.look.motionBlur;
     const t = game.time, dt = t - MB.time;
@@ -420,6 +452,53 @@ export default function pipelineSystem(game) {
     return p.needsSwap === false ? readRT : write;
   }
 
+  // ---- moods -> look
+  const lookLocks = new Set();   // paths set through &look= (dev) win over the moods
+  let moodSeen = -1, moodBind = null;
+  function applyMood(env) {
+    const S = env.moodState;
+    if (!moodBind) moodBind = MOOD_LOOK.filter(([p]) => !lookLocks.has(p)).map(([p, key]) => {
+      const keys = p.split('.'), last = keys.pop();
+      let o = LOOK;
+      for (const k of keys) o = o[k];
+      const isCol = typeof o[last] !== 'number';
+      if (isCol) o[last] = new THREE.Color();
+      return { o, last, key, isCol };
+    });
+    for (let i = 0; i < moodBind.length; i++) {
+      const b = moodBind[i];
+      if (b.isCol) S.color(b.key, b.o[b.last]); else b.o[b.last] = S.get(b.key);
+    }
+    moodSeen = env.moodVersion;
+  }
+
+  // ---- actor separation: nearest rigs / enemies -> ellipsoids for the composite
+  // gain: full `look.actor.gain` from 45 m on, `near` share of it inside 18 m (close rigs keep their own
+  // shading); the shader flips it to `down` against a bright sky.
+  const actD = new Float32Array(P.MAX_ACTOR_LIGHTS);
+  function gatherActors(u, cam) {
+    const A = u.uActA.value, B = u.uActB.value, C = u.uActC.value, G = api.look.actor, N = P.MAX_ACTOR_LIGHTS, list = game.actors || [];
+    let n = 0;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (!a.alive || !a.root || !a.root.visible) continue;
+      const p = a.root.position, d = p.distanceToSquared(cam.position);
+      if (d > 320 * 320) continue;
+      if (n === N && actD[N - 1] <= d) continue; // full: insertion by distance, farthest dropped
+      let j = n < N ? n++ : N - 1;
+      while (j > 0 && actD[j - 1] > d) { actD[j] = actD[j - 1]; A[j].copy(A[j - 1]); B[j].copy(B[j - 1]); C[j].copy(C[j - 1]); j--; }
+      const h = Math.max(a.height || 4, 3), oy = a.body && a.body.kind === 'sphere' ? 0 : h * 0.5;
+      actD[j] = d;
+      A[j].set(p.x, p.y + oy, p.z, Math.max((a.radius || 2) * 1.7, h * 0.62));
+      const g = (G.gain - 1) * (G.near + (1 - G.near) * THREE.MathUtils.smoothstep(Math.sqrt(d), 18, 45));
+      B[j].set(h * 0.78, a.body && a.body.kind === 'sphere' ? p.y - h * 2 : p.y, 1 + g, a.body && a.body.kind === 'sphere' ? 1 : 0);
+      _c.set(p.x, p.y + oy, p.z).project(cam);
+      C[j].set(_c.x * 0.5 + 0.5, _c.y * 0.5 + 0.5);
+    }
+    for (let i = n; i < N; i++) A[i].w = 0;
+    u.uActN.value = n;
+  }
+
   const api = {
     name: 'pipeline',
     order: 1000,
@@ -449,6 +528,8 @@ export default function pipelineSystem(game) {
       M.aeAdapt = P.adaptMaterial();
       M.spkE = P.speckleExcessMaterial();
       M.spkS = P.speckleSpreadMaterial();
+      M.streak = P.streakMaterial();
+      M.sharpen = P.sharpenMaterial();
       fxaaMat = new THREE.ShaderMaterial({ ...FXAAShader, uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms), depthTest: false, depthWrite: false });
       smaa = new SMAAPass();
       smaa.renderToScreen = true;
@@ -466,14 +547,14 @@ export default function pipelineSystem(game) {
         setTimeout(res, 4000);
       }))));
       if (dev.get('tonemap')) LOOK.tonemap = dev.get('tonemap');
-      if (dev.get('exposure')) LOOK.exposure = Number(dev.get('exposure')) || LOOK.exposure;
+      if (dev.get('exposure')) { LOOK.exposure = Number(dev.get('exposure')) || LOOK.exposure; lookLocks.add('exposure'); }
       // dev: &look=grade.contrast:1.2,bloom.intensity:0.2
       for (const kv of (dev.get('look') || '').split(',').filter(Boolean)) {
         const [path, val] = kv.split(':');
         const keys = path.split('.'), last = keys.pop();
         let o = LOOK;
         for (const k of keys) o = o && o[k];
-        if (o && last in o && Number.isFinite(Number(val))) o[last] = Number(val);
+        if (o && last in o && Number.isFinite(Number(val))) { o[last] = Number(val); lookLocks.add(path); }
       }
       api.setQuality(g.params.quality);
       g.pipeline = api;
@@ -530,6 +611,7 @@ export default function pipelineSystem(game) {
       const r = game.renderer, scene = game.scene, cam = game.camera;
       if (!sceneRT) buildTargets();
       if (game.env && game.env.preRender) game.env.preRender(cam);
+      if (game.env && game.env.moodState && game.env.moodVersion !== moodSeen) applyMood(game.env);
       frameNo++;
       if (frameNo === 1) { try { r.compile(scene, cam); } catch (e) { /* optional */ } } // actors spawned after init
       const calls0 = r.info.render.calls, tris0 = r.info.render.triangles; // excludes one-off bakes
@@ -574,6 +656,10 @@ export default function pipelineSystem(game) {
       }
       u.tScene.value = hdrRT.texture;
       u.tAO.value = aoTex; u.uHasAO.value = aoTex ? 1 : 0; u.uAO.value = L.ao.strength; u.uAOFloor.value = L.ao.floor;
+      u.uContact.value = L.ao.contact;
+      const stOn = !!(bloomTex && q.streak && L.streak.intensity > 0);
+      u.tStreak.value = stOn ? stB.texture : null;
+      if (stOn) u.uStreakTint.value.copy(col(L.streak.tint)).multiplyScalar(L.streak.intensity); else u.uStreakTint.value.setRGB(0, 0, 0);
       u.tBloom.value = bloomTex; u.uHasBloom.value = bloomTex ? 1 : 0; u.uBloom.value = L.bloom.intensity;
       u.tShafts.value = shaftI > 0 ? shA.texture : null; u.uHasShafts.value = shaftI > 0 ? 1 : 0;
       setDepthUniforms(c, cam);
@@ -582,6 +668,18 @@ export default function pipelineSystem(game) {
       u.uVolDust.value = L.volume.dust; u.uDustIso.value = L.volume.dustIso;
       if (game.env && game.env.sun) u.uSunCol.value.copy(game.env.sun.color).multiplyScalar(game.env.sun.intensity);
       u.uCamWorld.value.copy(cam.matrixWorld);
+      gatherActors(u, cam);
+      u.uActDown.value = L.actor.down;
+      const tc = u.uActTint.value.copy(col(L.actor.rim)), tl = tc.r * 0.2126 + tc.g * 0.7152 + tc.b * 0.0722;
+      tc.multiplyScalar(1 / Math.max(tl, 1e-4));
+      u.tLum.value = aeTex ? aeLum.texture : null;
+      u.uRim.value.copy(col(L.actor.rim)).multiplyScalar(L.actor.rimI);
+      u.uRimCool.value.copy(col(L.actor.rimCool)).multiplyScalar(L.actor.rimCoolI);
+      if (game.env) { // key direction on screen, biased upward (sky light from above)
+        _sun.copy(game.env.sunDir).transformDirection(cam.matrixWorldInverse);
+        const rx = _sun.x, ry = Math.max(_sun.y, 0) + 0.45, rl = Math.hypot(rx, ry) || 1;
+        u.uRimDir.value.set(rx / rl, ry / rl, (L.actor.width * 0.5 * size.y) / u.uTan.value.y, 1.35 * Math.max(0.75, size.y / 1080));
+      }
       if (game.scene.fog) { u.uFogColor.value.copy(game.scene.fog.color); u.uFogD0.value = game.scene.fog.density; }
       u.uAerial.value = game.scene.fog && q.vol ? L.aerial : 0; // (medium/high; low skips the per-pixel fog evaluation)
       u.uShaftTint.value.copy(col(L.shafts.tint)).multiplyScalar(shaftI);
@@ -600,7 +698,7 @@ export default function pipelineSystem(game) {
       const gm = u.uGain.value.r * 0.2126 + u.uGain.value.g * 0.7152 + u.uGain.value.b * 0.0722;
       u.uGain.value.multiplyScalar(1 / gm);
       u.uGainAmt.value = L.grade.gainAmt;
-      u.uShadowTint.value.copy(col(L.grade.lift));
+      u.uShadowTint.value.copy(col(L.grade.shadowTint));
       const sm = Math.max(u.uShadowTint.value.r, u.uShadowTint.value.g, u.uShadowTint.value.b);
       u.uShadowTint.value.multiplyScalar(1 / sm);
       u.uShadowAmt.value = L.grade.shadowAmt;
@@ -627,7 +725,16 @@ export default function pipelineSystem(game) {
         pass(M.spkS, ldrB);
         ldrOut = ldrB;
       }
-      if (aa === 'smaa') smaa.render(r, null, ldrOut);
+      if (aa === 'smaa') {
+        const sh = L.sharpen > 0 && ldrOut === ldrB; // ldrRT is free again: AA -> ldrRT -> sharpen -> screen
+        smaa.renderToScreen = !sh;
+        smaa.render(r, sh ? ldrRT : null, ldrOut);
+        if (sh) {
+          const su = M.sharpen.uniforms;
+          su.tIn.value = ldrRT.texture; su.uTexel.value.set(1 / size.x, 1 / size.y); su.uAmount.value = L.sharpen;
+          pass(M.sharpen, null);
+        }
+      }
       else if (aa === 'fxaa') { fxaaMat.uniforms.tDiffuse.value = ldrOut.texture; pass(fxaaMat, null); }
       r.setRenderTarget(null);
       // the very first frame compiles the actors' programs and uploads their textures: wait

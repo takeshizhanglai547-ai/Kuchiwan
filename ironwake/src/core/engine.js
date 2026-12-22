@@ -216,6 +216,17 @@ export class Game {
     this.setState(state);
   }
 
+  /**
+   * RETRY FROM CHECKPOINT: restart at the act the mission last entered (state -> 'playing').
+   * The mission restores its books and patches the rig up in reset(). Without a checkpoint this is
+   * a plain restart. Returns true when a checkpoint was used.
+   */
+  retryCheckpoint() {
+    const armed = !!(this.mission && this.mission.resume && this.mission.resume());
+    this.startSession();
+    return armed;
+  }
+
   // ------------------------------------------------------------------ actors
   addActor(a) {
     a.id = this._nextActorId++;

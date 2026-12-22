@@ -13,6 +13,7 @@ export const SYSTEM_MODULES = [
   { name: 'player', order: 100, load: () => import('./player/player.js') },
   { name: 'enemies', order: 200, load: () => import('./enemies/enemies.js') },
   { name: 'projectiles', order: 400, load: () => import('./weapons/projectiles.js') },
+  { name: 'hazards', order: 500, load: () => import('./world/hazards.js') },
   { name: 'mission', order: 600, load: () => import('./game/mission.js') },
   { name: 'fx', order: 700, load: () => import('./fx/particles.js') },
   { name: 'camera', order: 800, load: () => import('./player/camera.js') },

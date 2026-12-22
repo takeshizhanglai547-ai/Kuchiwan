@@ -4,6 +4,7 @@ assets/audio/score/work/
 assets/audio/sfx/work/
 *.blend1
 __pycache__/
+assets/audio/*/__pycache__/
 # generated build output; the single-file game dist/ironwake.html IS committed (it is the only
 # file the end user plays: README_JA step 1). Rebuild it with npm run build before committing.
 dist/*

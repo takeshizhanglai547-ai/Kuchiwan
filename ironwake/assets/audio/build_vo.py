@@ -52,6 +52,8 @@ WAV_DIR = OUT
 SAY = [
     (r'WAKE-01', 'Wake zero one'),
     (r'CINDERHOUND', 'Cinderhound'),
+    (r'BULWARK', 'Bulwark'),
+    (r'HV-9', 'H V nine'),
     (r'LEDGER', 'Ledger'),
     (r'PK-2', 'P K two'),
     (r'\bEN\b', 'E N'),
@@ -64,6 +66,7 @@ SAY = [
 DELIVERY = {
     'brief': 100, 'start': 104, 'mt_half': 106, 'relays': 104, 'relay_last': 100, 'boss': 108,
     'boss_stagger': 112, 'boss_half': 104, 'low_ap': 106, 'complete': 98, 'failed': 96, 'timeout': 104,
+    'storm': 100, 'relay_first': 104, 'heavy': 102, 'heavy_shield': 110, 'heavy_down': 98, 'furnace': 106, 'checkpoint': 102,
 }
 # Clause-level direction in Pico markup (respelled words; must say exactly the subtitle's words -
 # checked, a stale script falls back to the plain line). Punctuation here is phrasing, not text.
@@ -83,6 +86,16 @@ SCRIPT = {
                 '<speed level="96">Payment is cleared.</speed>',
     'failed': 'Wake zero one, respond... <speed level="88">Signal lost.</speed> <speed level="90">Contract void.</speed>',
     'timeout': 'Out of time. <speed level="106">Grouwerk reinforcements are on the pier.</speed> Pull out.',
+    'storm': 'Ash front is coming in off the water. <speed level="92">You will lose the horizon.</speed> So will they.',
+    'relay_first': 'One relay down. <speed level="106">That sector just went dark.</speed> Expect company.',
+    'heavy': 'The grid is dead, but something out there is still drawing power. '
+             '<speed level="94">H V nine, siege class.</speed> <speed level="84">Bulwark.</speed>',
+    'heavy_shield': '<speed level="108">Its shield is open.</speed> Put everything you have into it.',
+    'heavy_down': 'Bulwark is down. <speed level="96">That was an expensive machine.</speed> <speed level="88">Not ours.</speed>',
+    'furnace': 'They tapped the furnace. <speed level="106">Slag is running under the deck.</speed> '
+               'If the ground glows, <speed level="92">do not be there.</speed>',
+    'checkpoint': 'Link restored. <speed level="106">You are patched up and reloaded, Wake zero one.</speed> Same job. '
+                  '<speed level="88">Do it better.</speed>',
 }
 # Pitch accents (stressed content words, respelled; 'w!' = emphatic, 'w#2' = second occurrence)
 ACCENTS = {
@@ -97,6 +110,13 @@ ACCENTS = {
     'complete': ['target', 'down', 'seven', 'quiet', 'good', 'work', 'payment', 'cleared'],
     'failed': ['wake', 'respond', 'signal', 'lost', 'contract', 'void'],
     'timeout': ['out', 'time', 'reinforcements', 'pier', 'pull', 'out#2'],
+    'storm': ['ash', 'front', 'water', 'lose', 'horizon', 'they!'],
+    'relay_first': ['one', 'down', 'sector', 'dark', 'expect', 'company'],
+    'heavy': ['grid', 'dead', 'something', 'still', 'drawing', 'power', 'nine', 'siege', 'bulwark!'],
+    'heavy_shield': ['shield', 'open!', 'everything!', 'into'],
+    'heavy_down': ['bulwark', 'down', 'expensive', 'machine', 'ours'],
+    'furnace': ['tapped', 'furnace', 'slag', 'under', 'deck', 'ground', 'glows', 'not!', 'there'],
+    'checkpoint': ['link', 'restored', 'patched', 'reloaded', 'wake', 'same', 'job', 'better!'],
     'brief': ['ledger', 'here', 'security', 'still', 'seven', 'deep', 'foundry', 'picket', 'squad', 'ore', 'yard',
               'nat', 'support', 'three', 'far', 'quay', 'defense', 'grid', 'break', 'squad#2', 'cut', 'relays',
               'whatever', 'alarm', 'intercepts', 'rival', 'standby', 'payment', 'completion', 'wake'],
@@ -117,6 +137,13 @@ PERFORM = {
     'failed': dict(top=128, base=92, speed=0.94, nuclear=0.15, creak=0.12,
                    pause={',': 0.16, ':': 0.24, ';': 0.2, '.': 0.42, '!': 0.3, '?': 0.3, '...': 0.75}),
     'timeout': dict(top=136, base=101, speed=1.02),
+    'storm': dict(top=130, base=97, speed=0.99),
+    'relay_first': dict(top=134, base=100, speed=1.02),
+    'heavy': dict(top=138, base=99, speed=1.0, accent=0.26),
+    'heavy_shield': dict(top=152, base=110, speed=1.06, emph=0.34, acc_db=3.2, effort_db=2.0),
+    'heavy_down': dict(top=126, base=95, speed=0.96, nuclear=0.18),
+    'furnace': dict(top=142, base=104, speed=1.04, accent=0.26, acc_db=3.0),
+    'checkpoint': dict(top=130, base=98, speed=0.99),
 }
 MAX_OVER = 1.6      # s a line may run past its subtitle hold before it is sped up (HUD extends the hold)
 CHAIN = dict(hp=300, pres_f=2400, pres_q=1.1, pres_db=4.0, comp_thr=-26.0, comp_ratio=4.0,

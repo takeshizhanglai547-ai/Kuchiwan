@@ -515,8 +515,10 @@ export class Physics {
     if (b.kind === 'sphere') {
       return Math.hypot(point.x - p.x, point.y - (p.y + b.offsetY), point.z - p.z) - b.radius;
     }
-    const y = clamp(point.y, p.y + b.radius, p.y + Math.max(b.radius, b.height - b.radius));
-    return Math.hypot(point.x - p.x, point.y - y, point.z - p.z) - b.radius;
+    // body.surface: hull radius of a wide unit whose broadphase capsule is larger (splash, fuses)
+    const r = b.surface || b.radius;
+    const y = clamp(point.y, p.y + r, p.y + Math.max(r, b.height - r));
+    return Math.hypot(point.x - p.x, point.y - y, point.z - p.z) - r;
   }
 }
 

@@ -38,7 +38,7 @@ function installBot() {
   const iw = window.__iw, g = iw.game;
   window.__ai = {
     shots: { R: 0, L: 0, LB: 0, RB: 0 },
-    bot(maxSteps, stopStage, stopFn) {
+    bot(maxSteps, actId, stopFn) {   // plays while the act `actId` lasts
       const p = g.player;
       let t = 0, strafe = 1, hoverT = 0, los = true;
       const pressed = new Set();
@@ -47,7 +47,7 @@ function installBot() {
       const want = (a, on) => { if (on && !pressed.has(a)) { iw.press(a); pressed.add(a); } else if (!on && pressed.has(a)) { iw.release(a); pressed.delete(a); } };
       for (; t < maxSteps; t++) {
         const m = g.mission;
-        if (m.status !== 'active' || m.logic.stage >= stopStage || (stopFn && stopFn())) break;
+        if (m.status !== 'active' || m.logic.current.id !== actId || (stopFn && stopFn())) break;
         const cur = m.logic.current;
         let best = null, bd = Infinity;
         for (const e of g.enemies.list) {
@@ -124,10 +124,10 @@ async function main() {
         iw.restart(); iw.godmode(god); iw.step(2, { render: false });
         for (const k in ai.shots) ai.shots[k] = 0;
         const ap0 = g.player.ap;
-        const used = ai.bot(60 * 120, 1);
+        const used = ai.bot(60 * 180, 'mt_squad');
         const T = g.enemies.telemetry, st = iw.getState();
         return {
-          simSeconds: +(used / 60).toFixed(1), cleared: st.mission.stage >= 1, playerDamageTaken: god ? 'godmode' : ap0 - g.player.ap,
+          simSeconds: +(used / 60).toFixed(1), cleared: st.mission.stageId !== 'mt_squad', playerDamageTaken: god ? 'godmode' : ap0 - g.player.ap,
           mt: { ...ai.unit(T.mt), meanNearestSpacingM: T.mt.spacing[1] ? +(T.mt.spacing[0] / T.mt.spacing[1]).toFixed(1) : 0, pctOutsidePlayerView: T.mt.flankSamples[1] ? +(100 * T.mt.flankSamples[0] / T.mt.flankSamples[1]).toFixed(1) : 0 },
           drone: ai.unit(T.drone),
           playerShots: { ...ai.shots },
@@ -139,12 +139,12 @@ async function main() {
       report.relays = await page.evaluate((god) => {
         const iw = window.__iw, g = iw.game, ai = window.__ai;
         iw.restart(); iw.godmode(god); iw.step(2, { render: false });
-        g.mission.forceStage(1);
+        g.mission.forceStage('relays');
         iw.step(2, { render: false });
         for (const k in ai.shots) ai.shots[k] = 0;
-        const used = ai.bot(60 * 180, 2);
+        const used = ai.bot(60 * 240, 'relays');
         const T = g.enemies.telemetry, st = iw.getState();
-        return { simSeconds: +(used / 60).toFixed(1), cleared: st.mission.stage >= 2, relay: ai.unit(T.turret), drone: ai.unit(T.drone), playerShots: { ...ai.shots } };
+        return { simSeconds: +(used / 60).toFixed(1), cleared: st.mission.stageId !== 'relays', relay: ai.unit(T.turret), drone: ai.unit(T.drone), playerShots: { ...ai.shots } };
       }, GOD);
       console.log('relays:', JSON.stringify(report.relays));
     }
@@ -153,13 +153,13 @@ async function main() {
     const bossRun = (god, seed = SEED) => page.evaluate(([god, seed]) => {
       const iw = window.__iw, g = iw.game, ai = window.__ai;
       iw.startMission({ seed }); iw.godmode(god); iw.step(2, { render: false });
-      g.mission.forceStage(2);
+      g.mission.forceStage('boss');
       for (const k in ai.shots) ai.shots[k] = 0;
       const boss = g.enemies.boss;
       // let the drop-in play (the bot waits), then fight
       for (let i = 0; i < 900 && !(boss.spawned && boss.state === 'fight'); i++) g.advance(1, { render: false });
       const ap0 = g.player.ap, kits0 = g.player.repairKits;
-      const used = ai.bot(60 * 300, 3);
+      const used = ai.bot(60 * 300, 'boss');
       const L = boss.log;
       const st = iw.getState();
       const modeTotal = Object.values(L.modeSteps).reduce((a, b) => a + b, 0) || 1;

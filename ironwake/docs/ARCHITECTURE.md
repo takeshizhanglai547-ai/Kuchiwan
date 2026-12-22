@@ -324,7 +324,7 @@ The canonical list is in the header of `src/mech/rig.js`. Summary:
 `game.audio.play(id, {pos?, volume?, pitch?})` plays a one-shot.
 - It stays silent until `unlock()`, which the menus call on the first click or key (browser autoplay policy).
 - Continuous boost and AB hum is driven from the player motor in `frame()`.
-- To use a sample instead of the synth, add a manifest entry `sfx_<id>`.
+- Effects are rendered offline: recipes in `assets/audio/sfx/recipes.py`, one command `assets/audio/sfx/build_sfx.py --qc DIR` writes the opus files and `src/audio/sfx_table.js` (manifest ids `sfx_<id>_<variant>`). Levels, distance layers and mood beds: `src/audio/sfx_mix.js`. The live synth is the fallback. Measure the mix with `tools/sfx_mix.mjs`.
 - **Sound ids:**
   `rifle, enemy_gun, enemy_laser, blade, blade_hit, missile_launch, cannon, explosion_small, explosion_large, hit_confirm, damage_taken, stagger, qb, jump, land, ab_start, en_depleted, repair, lock, lock_switch, objective, objective_tick, alarm, mission_complete, mission_failed, ui_select, ui_confirm, reload`.
 

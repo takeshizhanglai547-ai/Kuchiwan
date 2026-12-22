@@ -1,6 +1,6 @@
 // src/ui/radio.js — handler LEDGER's radio lines (original writing; owner: mission/HUD designer).
 // Played by game.hud.radio(key) at the mission's key beats (src/game/mission.js decides when).
-// Each line: { en, jp, hold } — hold = seconds on screen (subtitles; no voice yet).
+// Each line: { en, jp, hold } — hold = seconds on screen (the HUD stretches it to the recorded line).
 export const SPEAKER = { en: 'LEDGER', jp: 'レジャー', tag: 'HANDLER' };
 
 export const RADIO = {
@@ -19,6 +19,34 @@ export const RADIO = {
   relay_last: {
     en: 'One relay left. Grauwerk will not ignore this.',
     jp: '残るは一基。グラウヴェルクも黙ってはいないだろう。', hold: 4.5,
+  },
+  storm: {
+    en: 'Ash front is coming in off the water. You will lose the horizon. So will they.',
+    jp: '海から灰の前線が来る。視界は落ちるぞ。条件は向こうも同じだ。', hold: 5.5,
+  },
+  relay_first: {
+    en: 'One relay down. That sector just went dark. Expect company.',
+    jp: '一基沈黙。その区画の灯が落ちた。増援が来るぞ。', hold: 4.5,
+  },
+  heavy: {
+    en: 'The grid is dead, but something out there is still drawing power. HV-9, siege class. BULWARK.',
+    jp: '送電網は落ちた。だが、まだ電力を食っている奴がいる。HV-9、攻城型。バルワークだ。', hold: 6.5,
+  },
+  heavy_shield: {
+    en: 'Its shield is open. Put everything you have into it.',
+    jp: 'シールドが破れた。全弾叩き込め。', hold: 3.8,
+  },
+  heavy_down: {
+    en: 'BULWARK is down. That was an expensive machine. Not ours.',
+    jp: 'バルワーク、沈黙。高い機体だったろうな。こちらの懐は痛まん。', hold: 4.8,
+  },
+  furnace: {
+    en: 'They tapped the furnace. Slag is running under the deck. If the ground glows, do not be there.',
+    jp: '高炉の栓を抜いたか。床下をスラグが走っている。地面が光ったら、そこに居るな。', hold: 6,
+  },
+  checkpoint: {
+    en: 'Link restored. You are patched up and reloaded, WAKE-01. Same job. Do it better.',
+    jp: '回線復旧。応急修理と補給は済ませた。仕事は同じだ、ウェイク01。今度はうまくやれ。', hold: 5.5,
   },
   boss: {
     en: 'Fast heat signature inbound. That is Grauwerk\'s rig, CINDERHOUND. Do not let it corner you.',

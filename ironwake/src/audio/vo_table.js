@@ -72,5 +72,47 @@ export const VO_TABLE = {
   "en": "LEDGER here. Grauwerk Consolidated Security still holds Pier 7 of the Halvard Deep Foundry. A PK-2 Picket walker squad patrols the ore yard with Gnat drones in support. Three relay generators on the far quay feed the port's defense grid. Break the squad, cut the relays, and deal with whatever answers the alarm. Intercepts mention a rival rig on standby. Payment on completion, WAKE-01.",
   "dur": 27.395,
   "rate": 100
+ },
+ "storm": {
+  "id": "radio_storm",
+  "en": "Ash front is coming in off the water. You will lose the horizon. So will they.",
+  "dur": 5.76,
+  "rate": 100
+ },
+ "relay_first": {
+  "id": "radio_relay_first",
+  "en": "One relay down. That sector just went dark. Expect company.",
+  "dur": 4.99,
+  "rate": 104
+ },
+ "heavy": {
+  "id": "radio_heavy",
+  "en": "The grid is dead, but something out there is still drawing power. HV-9, siege class. BULWARK.",
+  "dur": 7.89,
+  "rate": 102
+ },
+ "heavy_shield": {
+  "id": "radio_heavy_shield",
+  "en": "Its shield is open. Put everything you have into it.",
+  "dur": 3.42,
+  "rate": 110
+ },
+ "heavy_down": {
+  "id": "radio_heavy_down",
+  "en": "BULWARK is down. That was an expensive machine. Not ours.",
+  "dur": 4.955,
+  "rate": 98
+ },
+ "furnace": {
+  "id": "radio_furnace",
+  "en": "They tapped the furnace. Slag is running under the deck. If the ground glows, do not be there.",
+  "dur": 6.185,
+  "rate": 106
+ },
+ "checkpoint": {
+  "id": "radio_checkpoint",
+  "en": "Link restored. You are patched up and reloaded, WAKE-01. Same job. Do it better.",
+  "dur": 7.135,
+  "rate": 102
  }
 };

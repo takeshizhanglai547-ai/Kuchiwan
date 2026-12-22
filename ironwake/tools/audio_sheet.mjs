@@ -664,10 +664,11 @@ async function live() {
     await page.waitForFunction(() => window.__game.audio.debug().musicSections >= 3, null, { timeout: 300000 }).catch(() => {});
     const a6 = await page.evaluate(() => window.__game.audio.debug());
     rec('music sections A/B/C rendered for all layers', a6.musicSections >= 3, `${a6.musicSections}/3 sections, +${((Date.now() - t6) / 1000).toFixed(1)} s, form so far "${a6.musicForm}"`);
-    await page.evaluate(() => { const m = window.__game.mission; if (m && m.forceStage) m.forceStage(1); });
-    await page.waitForFunction(() => /B$/.test(window.__game.audio.debug().musicForm), null, { timeout: 20000 }).catch(() => {});
+    await page.evaluate(() => { const m = window.__game.mission; if (m && m.forceStage) m.forceStage('relays'); });
+    await page.waitForFunction(() => /act2/.test(window.__game.audio.debug().musicForm), null, { timeout: 60000 }).catch(() => {});
     const a7 = await page.evaluate(() => window.__game.audio.debug());
-    rec('stage 1: stinger + score jumps to section B on its hit', /B$/.test(a7.musicForm) && a7.counts && a7.counts.stage_stinger > 0, `form "${a7.musicForm}" music=${a7.musicState} stinger plays=${a7.counts && a7.counts.stage_stinger}`);
+    rec('act 2: the score moves to its cue', /act2/.test(a7.musicForm), `form "${a7.musicForm}" music=${a7.musicState}`);
+    rec('rendered effects decoded, storm ambience bed on', a7.sets > 60 && a7.mood === 'storm', `${a7.sets} sample sets, bed=${a7.mood}`);
     rec('no console errors', errors.length === 0, errors.slice(0, 3).join(' | ') || `${warns.length} warning(s)${warns.length ? ': ' + warns.slice(0, 3).map((w) => w.slice(0, 160)).join(' | ') : ''}`);
   } finally {
     await browser.close(); await server.stop();

@@ -128,3 +128,33 @@ test('music player sequences sections on the grid and never repeats a section 3x
   m.jump(1, at); assert.equal(m.segT, at); assert.equal(m.form[m.form.length - 1], 'B');
   m.dispose();
 });
+
+// ---- rendered sound effects (assets/audio/sfx/build_sfx.py)
+test('rendered effects: files, mix data and fallbacks line up', async () => {
+  const { SFX_TABLE, SFX_MANIFEST } = await import('../src/audio/sfx_table.js');
+  const { EXT, LOUD, FAR, MOOD_AMB, DECODE_FIRST, metaOf, sampleGain } = await import('../src/audio/sfx_mix.js');
+  const { MANIFEST } = await import('../src/manifest.js');
+  const fs = await import('node:fs');
+  let bytes = 0;
+  for (const [id, m] of Object.entries(SFX_MANIFEST)) {
+    assert.ok(MANIFEST[id], `${id} not in the manifest`);
+    bytes += fs.statSync(new URL('../' + m.url, import.meta.url)).size;
+  }
+  assert.ok(bytes < 1.6 * 1024 * 1024, `sfx budget: ${(bytes / 1048576).toFixed(2)} MB`);
+  for (const [id, t] of Object.entries(SFX_TABLE)) {
+    if (/^(boost|ab|rocket)_loop$/.test(id)) continue; // driven by the beds
+    assert.ok(metaOf(id), `no voice metadata for ${id}`);
+    assert.ok(LOUD[id] !== undefined, `no target loudness for ${id}`);
+    const g = sampleGain(id);
+    assert.ok(g > 0.02 && g <= 1.25, `${id} gain ${g}`);
+    if (t.loop) assert.ok(t.loop[1] > t.loop[0] && t.loop[0] > 0, `${id} loop points`);
+  }
+  for (const id of GAMEPLAY_IDS) assert.ok(SFX_TABLE[id], `gameplay sound "${id}" has no rendered sample`);
+  for (const id of ['rifle', 'enemy_gun', 'impact_metal', 'footstep', 'ricochet', 'heavy_rotary', 'explosion_small', 'qb']) assert.ok(SFX_TABLE[id].n >= 3, `${id} needs variants`);
+  for (const [id, d] of Object.entries(EXT)) if (d.alt) assert.ok(SFX[d.alt[0]], `${id}: fallback ${d.alt[0]} is not a synth recipe`);
+  for (const [id, f] of Object.entries(FAR)) assert.ok(SFX_TABLE[id] && SFX_TABLE[f.id] && f.to > f.from, `far layer of ${id}`);
+  for (const m of ['dusk', 'storm', 'night', 'furnace']) assert.ok(SFX_TABLE[MOOD_AMB[m].loop].loop, `ambience of ${m}`);
+  for (const id of DECODE_FIRST) assert.ok(SFX_TABLE[id], `decode order: ${id}`);
+  // the ranking the player should feel
+  assert.ok(LOUD.cannon > LOUD.rifle + 5 && LOUD.explosion_large > LOUD.explosion_small + 3 && LOUD.rifle > LOUD.enemy_gun && LOUD.qb > LOUD.footstep + 4);
+});

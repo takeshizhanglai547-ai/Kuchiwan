@@ -822,7 +822,7 @@ export default function hudSystem(game) {
 
       // ---- boss panel
       const boss = g.enemies && g.enemies.boss;
-      const bossOn = !!(boss && boss.alive && boss.spawned !== false && m && m.stage === 2);
+      const bossOn = !!(boss && boss.alive && boss.spawned !== false && m && m.logic.current && m.logic.current.id === 'boss');
       show(E.boss, bossOn);
       if (bossOn) {
         set(E.bsName, 'text', boss.name);

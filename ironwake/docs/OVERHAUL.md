@@ -79,8 +79,8 @@ from the background by ≥ 25 display-luma levels at 60 m in every mood.
 
 ## 6. Budgets (updated)
 
-- Single-file build: **warn > 24 MB, fail > 28 MB**. New raw bytes: music ≤ 6.0 MB, SFX ≤ 1.6 MB, VO ≤ 0.2 MB,
-  heavy ≤ 0.8 MB, mech re-bake ≤ +2.0 MB total, arena ≤ +0.8 MB.
+- Single-file build: **warn > 36 MB, fail > 42 MB** (the game is opened from disk). New raw bytes: music ≤ 13 MB, SFX ≤ 3 MB, VO ≤ 0.2 MB,
+  heavy ≤ 1.0 MB, mech re-bake ≤ +2.0 MB total, arena ≤ +0.8 MB.
 - Unchanged: ≤ 600 draw calls, ≤ 3.0 M triangles in the scene pass, constant light count, no per-frame
   allocations, no `Math.random` / `Date.now` in `src/`, leak-free restarts, determinism.
 - Decoded audio in memory ≤ 180 MB.

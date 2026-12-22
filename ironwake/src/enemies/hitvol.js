@@ -13,6 +13,7 @@
 //   body.ray = hv.ray                         (bound in the constructor: no per-hit closures)
 //   hv.lastPart / hv.lastFrame                part name + game.frame of the last accepted ray hit
 //   hv.partHit()                              that part if it was struck THIS step (else null)
+//   hv.setPart(name, on)                      switch a part off (blown armour no longer stops rounds)
 //
 // HitFlash = LOCAL hit pulse (r3): a short emissive glow around the impact point + a 2-frame
 // plating kick, on per-unit clones of the unit's own materials (see below); no draw call, no
@@ -115,7 +116,7 @@ export class HitVolume {
     this.parts = [];
     for (const name of names) {
       const g = grids.get(name), node = model.getObjectByName(name);
-      if (g && node) this.parts.push({ name, node, g });
+      if (g && node) this.parts.push({ name, node, g, off: false });
     }
     this.lastPart = ''; this.lastFrame = -1;   // part + step of the last accepted ray hit
     this._frame = -1;
@@ -124,6 +125,9 @@ export class HitVolume {
 
   /** The part a round struck during the current step (null for blades, splash, stale hits). */
   partHit() { const g = this.actor.game; return g && this.lastFrame === g.frame ? this.lastPart : null; }
+
+  /** Enable / disable the rounds-stopping volume of one part. */
+  setPart(name, on) { for (let i = 0; i < this.parts.length; i++) if (this.parts[i].name === name) this.parts[i].off = !on; }
 
   /** World ray (unit dir) -> distance to the first armour cell within maxT, or -1; outN = normal. */
   ray(o, d, maxT, pad, outN) {
@@ -140,6 +144,7 @@ export class HitVolume {
     let best = maxT, bi = -1, bAxis = -1, bSign = 0;
     for (let i = 0; i < this.parts.length; i++) {
       const P = this.parts[i];
+      if (P.off) continue;
       _inv.copy(P.node.matrixWorld).invert();
       _po.copy(o).applyMatrix4(_inv);
       // direction through the inverse's 3x3 WITHOUT normalising: t stays the world distance

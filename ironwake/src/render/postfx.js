@@ -2,7 +2,7 @@
 // Every factory returns a THREE.ShaderMaterial used with a FullScreenQuad. All inputs are
 // linear HDR unless stated. Depth = the scene pass DepthTexture (non-linear [0,1]).
 import * as THREE from 'three';
-import { atmosGLSL } from './atmosphere.js';
+import { atmosGLSL, atmosUniform } from './atmosphere.js';
 
 const VS = /* glsl */`
 varying vec2 vUv;
@@ -38,7 +38,11 @@ void main() { gl_FragColor = vec4(-iwViewZ(vUv), 0.0, 0.0, 1.0); }`, {
 
 /**
  * Scalable ambient obscurance (SAO-style estimator, McGuire 2012) at half resolution with
- * normals reconstructed from depth. R = AO (1 = open). Sky pixels return 1.
+ * normals reconstructed from depth. R = AO (1 = open), G = contact shadow (1 = lit). Sky = 1.
+ * Two scales share the taps: 2/3 gather uRadius (bays, under gantries), 1/3 a tight 0.8 m ring
+ * (feet, armour gaps, rubble on the slab). The contact shadow marches 1.8 m toward the sun
+ * through the depth buffer: it closes the ~10-20 cm gap the shadow-map bias leaves under feet and
+ * gives small debris a grounded shadow; fades out by 90 m.
  */
 export function aoMaterial(samples) {
   return mat('iw_ao', DEPTH_FNS + /* glsl */`
@@ -48,46 +52,74 @@ uniform float uProjScale;   // px per metre at 1 m (full res)
 uniform float uIntensity;
 uniform float uBias;
 uniform float uFade;        // fade out AO beyond this view distance
+uniform vec3 uSunV;         // direction towards the sun, view space
 varying vec2 vUv;
 void main() {
-  float d = texture2D(tDepth, vUv).x;
-  if (d >= 0.999999) { gl_FragColor = vec4(1.0); return; }
-  float z = iwViewZ(vUv);
-  vec3 P = iwViewPos(vUv, z);
   vec2 px = 1.0 / uRes;
+  // the depth fetches are nearest: reconstruct positions at the TEXEL CENTRES they came from
+  // (half-res pixel centres sit on full-res texel corners -> stripes on grazing ground otherwise)
+  vec2 uv0 = (floor(vUv * uRes) + 0.5) * px;
+  float d = texture2D(tDepth, uv0).x;
+  if (d >= 0.999999) { gl_FragColor = vec4(1.0); return; }
+  float z = iwViewZ(uv0);
+  vec3 P = iwViewPos(uv0, z);
   vec2 ux = vec2(px.x, 0.0), uy = vec2(0.0, px.y);
-  vec3 Pr = iwViewPos(vUv + ux, iwViewZ(vUv + ux));
-  vec3 Pl = iwViewPos(vUv - ux, iwViewZ(vUv - ux));
-  vec3 Pu = iwViewPos(vUv + uy, iwViewZ(vUv + uy));
-  vec3 Pd = iwViewPos(vUv - uy, iwViewZ(vUv - uy));
+  vec3 Pr = iwViewPos(uv0 + ux, iwViewZ(uv0 + ux));
+  vec3 Pl = iwViewPos(uv0 - ux, iwViewZ(uv0 - ux));
+  vec3 Pu = iwViewPos(uv0 + uy, iwViewZ(uv0 + uy));
+  vec3 Pd = iwViewPos(uv0 - uy, iwViewZ(uv0 - uy));
   vec3 dx = abs(Pr.z - P.z) < abs(P.z - Pl.z) ? Pr - P : P - Pl;
   vec3 dy = abs(Pu.z - P.z) < abs(P.z - Pd.z) ? Pu - P : P - Pd;
   vec3 N = normalize(cross(dx, dy));
   if (dot(N, -P) < 0.0) N = -N;
+  float jit = iwIGN(gl_FragCoord.xy);
+  // --- contact shadow
+  float cs = 1.0;
+  if (-z < 90.0 && dot(N, uSunV) > 0.05) {
+    float len = 1.8, occ = 0.0;
+    vec3 O = P + N * (0.02 + 0.0012 * -z);
+    float tol = 0.02 + 0.0015 * -z + 0.8 * (abs(dx.z) + abs(dy.z));   // depth slope of the receiver per texel
+    for (int i = 0; i < 8; i++) {
+      float t = (float(i) + jit) / 8.0; t = t * t * len + 0.03;
+      vec3 X = O + uSunV * t;
+      if (X.z > -uCam.x) break;
+      vec2 suv = X.xy / (-X.z * uTan) * 0.5 + 0.5;
+      if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) break;
+      float dz = iwViewZ(suv) - X.z;                 // > 0: the buffer is in front of the ray
+      if (dz > tol && dz < 0.7 + tol) { occ = 1.0 - 0.6 * t / len; break; }
+    }
+    cs = 1.0 - occ * (1.0 - smoothstep(55.0, 90.0, -z));
+  }
   float rs = min(uRadius * uProjScale / -z, uRes.y * 0.14);
-  if (rs < 1.0) { gl_FragColor = vec4(1.0); return; }
-  float ang0 = iwIGN(gl_FragCoord.xy) * 6.2831853;
-  float r2 = uRadius * uRadius;
-  float sum = 0.0;
+  if (rs < 1.0) { gl_FragColor = vec4(1.0, cs, 0.0, 1.0); return; }
+  float ang0 = jit * 6.2831853;
+  const float RT = 0.8;                               // tight ring radius (m)
+  float rsT = max(min(RT * uProjScale / -z, uRes.y * 0.1), 1.5);
+  float r2 = uRadius * uRadius, t2 = RT * RT;
+  float sum = 0.0, sumT = 0.0;
   for (int i = 0; i < SAMPLES; i++) {
     float a = (float(i) + 0.5) / float(SAMPLES);
     float ang = a * (7.0 * 6.2831853) + ang0;
-    vec2 o = vec2(cos(ang), sin(ang)) * (rs * a) * px;
-    vec2 suv = vUv + o;
+    bool tight = (i % 3) == 2;
+    vec2 o = vec2(cos(ang), sin(ang)) * ((tight ? rsT : rs) * a) * px;
+    vec2 suv = (floor((uv0 + o) * uRes) + 0.5) * px;
     vec3 Q = iwViewPos(suv, iwViewZ(suv));
     vec3 v = Q - P;
     float vv = dot(v, v);
-    float vn = dot(v, N);
-    float f = max(r2 - vv, 0.0);
-    sum += f * f * f * max((vn - uBias - 0.0015 * -z) / (0.02 + vv), 0.0);
+    float vn = max((dot(v, N) - uBias - 0.0015 * -z) / (0.02 + vv), 0.0);
+    float f = max((tight ? t2 : r2) - vv, 0.0);
+    if (tight) sumT += f * f * f * vn; else sum += f * f * f * vn;
   }
-  float ao = max(0.0, 1.0 - sum * uIntensity * 5.0 / (r2 * r2 * r2 * float(SAMPLES)));
+  float nT = float(SAMPLES / 3), nW = float(SAMPLES) - nT;
+  float ao = max(0.0, 1.0 - sum * uIntensity * 5.0 / (r2 * r2 * r2 * nW));
+  float aoT = max(0.0, 1.0 - sumT * uIntensity * 1.6 / (t2 * t2 * t2 * nT));
+  ao *= mix(aoT, 1.0, smoothstep(45.0, 90.0, -z));
   ao = mix(ao, 1.0, smoothstep(uFade * 0.55, uFade, -z));
-  gl_FragColor = vec4(ao, 0.0, 0.0, 1.0);
+  gl_FragColor = vec4(ao, cs, 0.0, 1.0);
 }`, {
     tDepth: { value: null }, uCam: { value: new THREE.Vector2() }, uTan: { value: new THREE.Vector2() },
     uRes: { value: new THREE.Vector2() }, uRadius: { value: 2.4 }, uProjScale: { value: 500 },
-    uIntensity: { value: 1.0 }, uBias: { value: 0.012 }, uFade: { value: 220 },
+    uIntensity: { value: 1.0 }, uBias: { value: 0.012 }, uFade: { value: 220 }, uSunV: { value: new THREE.Vector3(0, 1, 0) },
   }, { SAMPLES: samples });
 }
 
@@ -99,18 +131,18 @@ uniform vec2 uStep;       // texel step (in AO-buffer UV) along the blur axis
 varying vec2 vUv;
 void main() {
   float zc = iwViewZ(vUv);
-  float c = texture2D(tAO, vUv).r;
-  float sum = c * 0.25, wsum = 0.25;
+  vec2 c = texture2D(tAO, vUv).rg;
+  vec2 sum = c * 0.25; float wsum = 0.25;
   for (int i = 1; i <= 3; i++) {
     float wg = i == 1 ? 0.2 : (i == 2 ? 0.1 : 0.05);
     for (int s = -1; s <= 1; s += 2) {
       vec2 uv = vUv + uStep * float(i * s);
       float z = iwViewZ(uv);
       float w = wg * max(0.0, 1.0 - abs(z - zc) / (abs(zc) * 0.04 + 0.15));
-      sum += texture2D(tAO, uv).r * w; wsum += w;
+      sum += texture2D(tAO, uv).rg * w; wsum += w;
     }
   }
-  gl_FragColor = vec4(sum / wsum, 0.0, 0.0, 1.0);
+  gl_FragColor = vec4(sum / wsum, 0.0, 1.0);
 }`, {
     tDepth: { value: null }, uCam: { value: new THREE.Vector2() }, uTan: { value: new THREE.Vector2() },
     tAO: { value: null }, uStep: { value: new THREE.Vector2() },
@@ -241,7 +273,7 @@ void main() {
   gl_FragColor = vec4(occl, lit, min(-z, uMaxDist * 4.0), litRaw);
 }`, {
     tDepth: { value: null }, uCam: { value: new THREE.Vector2() }, uTan: { value: new THREE.Vector2() },
-    tShNear: { value: null }, tShFar: { value: null },
+    uIwA: atmosUniform, tShNear: { value: null }, tShFar: { value: null },
     uShNear: { value: new THREE.Matrix4() }, uShFar: { value: new THREE.Matrix4() }, uShBias: { value: new THREE.Vector2() },
     uHasNear: { value: 0 }, uHasFar: { value: 0 },
     uCamWorld: { value: new THREE.Matrix4() }, uCamPos: { value: new THREE.Vector3() },
@@ -455,6 +487,54 @@ void main() {
 }
 
 /**
+ * Anamorphic streak source / blur: two horizontal passes over the 1/4-res bloom mip. Only what is
+ * still above uT after the bloom prefilter and two downsamples (lamps, molten metal, muzzle cores,
+ * lightning) survives, so ordinary highlights never smear.
+ */
+export function streakMaterial() {
+  return mat('iw_streak', /* glsl */`
+uniform sampler2D tIn;
+uniform vec2 uStep;      // uv step per tap (x only)
+uniform float uT;        // threshold (first pass), 0 = plain blur
+varying vec2 vUv;
+void main() {
+  vec3 acc = vec3(0.0); float ws = 0.0;
+  for (int i = -5; i <= 5; i++) {
+    float w = exp(-float(i * i) * 0.09);
+    vec3 c = texture2D(tIn, vUv + uStep * float(i)).rgb;
+    float m = max(c.r, max(c.g, c.b));
+    acc += c * (max(m - uT, 0.0) / max(m, 1e-4)) * w; ws += w;
+  }
+  gl_FragColor = vec4(acc / ws, 1.0);
+}`, { tIn: { value: null }, uStep: { value: new THREE.Vector2() }, uT: { value: 0 } });
+}
+
+/**
+ * Contrast-adaptive sharpening after the AA (display-referred, 5 taps): strong on soft detail,
+ * fades to zero where the neighbourhood already spans the range, so edges get no halos.
+ */
+export function sharpenMaterial() {
+  return mat('iw_sharpen', /* glsl */`
+uniform sampler2D tIn;
+uniform vec2 uTexel;
+uniform float uAmount;   // 0..1
+varying vec2 vUv;
+void main() {
+  vec3 e = texture2D(tIn, vUv).rgb;
+  vec3 b = texture2D(tIn, vUv + vec2(0.0, uTexel.y)).rgb, h = texture2D(tIn, vUv - vec2(0.0, uTexel.y)).rgb;
+  vec3 d = texture2D(tIn, vUv - vec2(uTexel.x, 0.0)).rgb, f = texture2D(tIn, vUv + vec2(uTexel.x, 0.0)).rgb;
+  vec3 mn = min(e, min(min(b, h), min(d, f))), mx = max(e, max(max(b, h), max(d, f)));
+  vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-3), 0.0, 1.0));
+  // (film grain and dither are below the gate: only real detail is sharpened)
+  float w = -amp.g * 0.2 * uAmount * smoothstep(0.012, 0.045, mx.g - mn.g);
+  vec3 c = (e + (b + h + d + f) * w) / (1.0 + 4.0 * w);
+  gl_FragColor = vec4(clamp(c, mn - 0.02, mx + 0.02), 1.0);
+}`, { tIn: { value: null }, uTexel: { value: new THREE.Vector2() }, uAmount: { value: 0.5 } });
+}
+
+export const MAX_ACTOR_LIGHTS = 10;
+
+/**
  * Final composite (HDR -> display): AO, shafts, bloom, exposure, edge-only chromatic
  * aberration, filmic tone map (AgX w/ look or ACES), split-tone grade (lift shadows toward
  * #1C2126, highlights toward #F2C79A), saturation/contrast, vignette, film grain, sRGB encode.
@@ -559,6 +639,21 @@ uniform vec3 uFogColor;
 uniform float uFogD0;     // scene.fog.density (ground extinction, 1/m)
 uniform float uAerial;    // aerial-perspective chroma shift amount (0 = off)
 uniform vec2 uProtect;    // HDR luminance range -> alpha 1..0 (sub-pixel resolve protection); y = 0: alpha 1
+uniform float uContact;   // contact shadow strength
+uniform sampler2D tStreak;
+uniform vec3 uStreakTint; // tint x intensity (0 = off)
+// ACTOR SEPARATION (moods): rigs and enemies are readable against any background. Per actor an
+// ellipsoid (world space) selects its own pixels from the depth buffer; they get a small gain and
+// a screen-space rim (a depth silhouette facing the key light / the opposite side).
+uniform vec4 uActA[MAX_ACTORS];   // centre xyz, horizontal radius (0 = unused)
+uniform vec4 uActB[MAX_ACTORS];   // half height, feet y, gain, 1 = airborne unit (seen against sky / haze)
+uniform float uActN;
+uniform sampler2D tLum;           // 64x36 log2 luminance grid (eye adaptation) = local background
+uniform vec2 uActC[MAX_ACTORS];   // screen position (uv) of the actor centre
+uniform vec3 uActTint;            // key-light hue at unit luminance
+uniform float uActDown;           // gain against a bright background (silhouette)
+uniform vec3 uRim, uRimCool;
+uniform vec4 uRimDir;             // screen direction to the key (unit, aspect-corrected), rim width px at 1 m, min px
 varying vec2 vUv;
 // depth-aware (bilateral) 4-tap upsample of the quarter-res volumetric buffer
 vec3 iwVolume(vec2 uv) {
@@ -640,9 +735,12 @@ void main() {
   if (uHasAO > 0.5) {
     // AO darkens ambient-lit surfaces (floored: contact grounding, never black holes); directly
     // lit / emissive pixels keep most of their light
-    float ao = max(texture2D(tAO, uv).r, uAOFloor);
+    vec2 aoc = texture2D(tAO, uv).rg;
+    float ao = max(aoc.r, uAOFloor);
     float lit = smoothstep(0.06, 0.6, lum0 * uExposure);
     col *= mix(1.0, ao, uAO * (1.0 - 0.7 * lit));
+    // contact shadow: only where the pixel looks sun-lit (not emissive, not already in shade)
+    col *= 1.0 - uContact * (1.0 - aoc.g) * smoothstep(0.04, 0.25, lum0 * uExposure) * (1.0 - smoothstep(2.5, 5.0, lum0 * uExposure));
   }
   if (uHasVol > 0.5) {
     // shadowed in-scattering: remove the analytic fog's sun light where the ray is in shadow,
@@ -655,20 +753,53 @@ void main() {
     float mu = dot(dw, IW_SUN_DIR);
     col += uSunCol * (uVolDust * (uDustIso + (1.0 - uDustIso) * min(iwHG(mu, IW_DUST_G) * 12.566371, 14.0))) * vol.z;
   }
-  if (uAerial > 0.0) {
+  if (uAerial > 0.0 || uActN > 0.5) {
     // aerial perspective (chroma): with distance a surface's hue shifts toward the haze hue at
     // CONSTANT luminance, on top of the fog mix -> far rust/paint loses saturation without the
     // haze having to brighten it (the analytic fog does the luminance part)
     float dz = texture2D(tDepth, uv).x;
     if (dz < 0.999999) {
-      vec3 vp = iwViewPos(uv, iwViewZ(uv));
+      float zc = iwViewZ(uv);
+      vec3 vp = iwViewPos(uv, zc);
       vec3 cp = uCamWorld[3].xyz;
       vec3 wv = mat3(uCamWorld) * vp;
       float L = length(wv);
-      float F = 1.0 - exp(-iwFogOD(cp, cp + wv, uFogD0));
-      vec3 hz = iwFogInscatter(wv / max(L, 1e-3), L, uFogColor);
-      const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
-      col = mix(col, hz * (dot(col, LW) / max(dot(hz, LW), 1e-5)), uAerial * F);
+      if (uAerial > 0.0) {
+        float F = 1.0 - exp(-iwFogOD(cp, cp + wv, uFogD0));
+        vec3 hz = iwFogInscatter(wv / max(L, 1e-3), L, uFogColor);
+        const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
+        col = mix(col, hz * (dot(col, LW) / max(dot(hz, LW), 1e-5)), uAerial * F);
+      }
+      vec3 wp = cp + wv;
+      float m = 0.0; vec3 g = vec3(1.0);
+      for (int i = 0; i < MAX_ACTORS; i++) {
+        vec4 A = uActA[i];
+        if (A.w <= 0.0) break;
+        vec3 q = vec3(wp.xz - A.xz, wp.y - A.y) / vec3(A.w, A.w, uActB[i].x);
+        float k = (1.0 - smoothstep(0.72, 1.0, dot(q, q))) * smoothstep(0.1, 0.45, wp.y - uActB[i].y);
+        if (k > m) {
+          m = k; float ga = uActB[i].z, fly = uActB[i].w;
+          // against bright sky / haze the unit goes DARK instead (read around it, not on it)
+          if (uHasAE > 0.5 && ga > 1.0) {
+            vec2 c = uActC[i]; float ox = max(0.03, 0.75 * A.w / max(-zc * uTan.x, 1.0));
+            float bl = 0.5 * (texture2D(tLum, c + vec2(ox, 0.0)).r + texture2D(tLum, c - vec2(ox, 0.0)).r);
+            ga = mix(ga, uActDown * mix(1.0, 0.45, fly), smoothstep(mix(0.26, 0.012, fly), mix(0.55, 0.032, fly), exp2(bl) * uExposure * exp2(texture2D(tAE, vec2(0.5)).r)));
+          }
+          // the extra light takes the key's hue (sun-lit steel, not white paint)
+          g = ga * mix(vec3(1.0), uActTint, clamp((ga - 1.0) * 0.45, 0.0, 0.6));
+        }
+      }
+      if (m > 0.0) {
+        col *= mix(vec3(1.0), g, m);
+        // silhouette test: is the scene behind this pixel's neighbour (toward the light) far away?
+        vec2 wpx = uRimDir.xy * clamp(uRimDir.z / -zc, uRimDir.w, uRimDir.w * 3.5) / uRes;
+        float a1 = -iwViewZ(uv + wpx) + zc, a2 = -iwViewZ(uv + wpx * 0.5) + zc;
+        float b1 = -iwViewZ(uv - wpx) + zc;
+        float e = 0.6 * smoothstep(1.5, 4.0, a1) + 0.4 * smoothstep(1.5, 4.0, a2);
+        // close rigs get a soft rim light shaped by their own shading, far ones a readable edge
+        float far = mix(0.3 + 1.2 * smoothstep(0.0, 0.12, dot(col, vec3(0.2126, 0.7152, 0.0722)) * uExposure), 1.8, smoothstep(22.0, 60.0, -zc));
+        col += (uRim * e + uRimCool * smoothstep(1.5, 4.0, b1) * (1.0 - e)) * (m * far);
+      }
     }
   }
   if (uHasShafts > 0.5) col += texture2D(tShafts, uv).r * uShaftTint;
@@ -676,6 +807,7 @@ void main() {
   // alpha for the sub-pixel resolve: hot emissive cores (lamps, beacons, muzzle cores) stay crisp
   float outA = uProtect.y > 0.0 ? 1.0 - smoothstep(uProtect.x, uProtect.y, dot(col, vec3(0.2126, 0.7152, 0.0722))) : 1.0;
   if (uHasBloom > 0.5) col += texture2D(tBloom, uv).rgb * uBloom;
+  if (uStreakTint.g > 0.0) col += texture2D(tStreak, uv).rgb * uStreakTint;
   #ifdef TONEMAP_ACES
   vec3 t = aces(col);
   #else
@@ -731,6 +863,12 @@ void main() {
     tDepth: { value: null }, uCam: { value: new THREE.Vector2() }, uTan: { value: new THREE.Vector2() },
     tVol: { value: null }, uHasVol: { value: 0 }, uVolLit: { value: 0.5 }, uVolOcc: { value: 1 }, uVolMaxZ: { value: 1000 }, uVolDust: { value: 0.05 }, uDustIso: { value: 0.12 }, uSunCol: { value: new THREE.Color() },
     uCamWorld: { value: new THREE.Matrix4() }, uFogColor: { value: new THREE.Color() }, uFogD0: { value: 0.002 }, uAerial: { value: 0 },
-    uProtect: { value: new THREE.Vector2(0, 0) },
-  }, { AGX_POWER: '1.15', AGX_SAT: '1.22', IW_DUST_G: '0.72' });
+    uProtect: { value: new THREE.Vector2(0, 0) }, uIwA: atmosUniform, uContact: { value: 0 },
+    tStreak: { value: null }, uStreakTint: { value: new THREE.Color(0, 0, 0) },
+    uActA: { value: Array.from({ length: MAX_ACTOR_LIGHTS }, () => new THREE.Vector4()) },
+    uActB: { value: Array.from({ length: MAX_ACTOR_LIGHTS }, () => new THREE.Vector4()) },
+    uActC: { value: Array.from({ length: MAX_ACTOR_LIGHTS }, () => new THREE.Vector2()) }, tLum: { value: null }, uActDown: { value: 0.75 }, uActTint: { value: new THREE.Color(1, 1, 1) },
+    uActN: { value: 0 }, uRim: { value: new THREE.Color(0, 0, 0) }, uRimCool: { value: new THREE.Color(0, 0, 0) },
+    uRimDir: { value: new THREE.Vector4(0, 1, 100, 1) },
+  }, { MAX_ACTORS: MAX_ACTOR_LIGHTS, AGX_POWER: '1.15', AGX_SAT: '1.22', IW_DUST_G: '0.72' });
 }

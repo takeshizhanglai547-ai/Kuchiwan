@@ -1,11 +1,12 @@
 // src/enemies/enemies.js — enemy manager system (owner: enemy AI designer).
 //
 // API (game.enemies):
-//   spawn(type, spawnPoint {pos, yaw})  -> Enemy      types: 'mt' | 'drone' | 'turret' | 'boss'
+//   spawn(type, spawnPoint {pos, yaw})  -> Enemy      types: 'mt' | 'drone' | 'turret' | 'heavy' | 'boss'
 //   list                                all live + wreck enemies (array, do not mutate)
 //   count(type?, aliveOnly = true)
 //   killAll(type?)                      debug: kill instantly (fires normal death events)
 //   boss                                the boss instance (persistent, spawned by the mission)
+//   heavy                               the live siege walker or null (AP, shieldFrac, phase, name, nameJp)
 //   clear()                             remove everything (restart)
 // Squad / AI services used by the enemy classes:
 //   tokens                              attack tokens (ai.js Tokens): fair fire pacing per group
@@ -22,6 +23,8 @@ import { MT } from './mt.js';
 import { Drone } from './drone.js';
 import { Turret } from './turret.js';
 import { Boss } from './boss.js';
+import { Heavy } from './heavy.js';
+import { HeavyFx } from './heavyfx.js';
 import { MechRig } from '../mech/rig.js';
 import { Tokens, registerAiFx } from './ai.js';
 import { LaserSights } from './sights.js';
@@ -33,7 +36,7 @@ const ROLES = ['anchor', 'flank', 'anchor', 'flank', 'rush'];
 
 function newTelemetry() {
   const unit = () => ({ time: 0, stateSteps: {}, stillSteps: 0, shots: 0, bursts: 0, tells: 0, plans: 0, covers: 0, flankPlans: 0, evades: 0, dives: 0, suppress: 0, calls: 0, launched: 0, joins: 0, hitsOnPlayer: 0, dmgOnPlayer: 0, hitsTaken: 0, staggers: 0, kills: 0, spacing: [0, 0], flankSamples: [0, 0], ttk: [] });
-  return { mt: unit(), drone: unit(), turret: unit(), boss: unit() };
+  return { mt: unit(), drone: unit(), turret: unit(), heavy: unit(), boss: unit() };
 }
 
 export default function enemiesSystem(game) {
@@ -48,6 +51,8 @@ export default function enemiesSystem(game) {
     order: 200,
     list,
     boss: null,
+    heavy: null,
+    heavyFx: null,
     tokens: new Tokens(TOKENS),
     sights: null,
     telemetry: newTelemetry(),
@@ -58,6 +63,14 @@ export default function enemiesSystem(game) {
       g.scene.add(api.sights.mesh);
       api.boss = new Boss(g, rig);
       g.enemies = api;
+      // siege walker: telegraph meshes exist from boot (their programs compile behind the boot
+      // screen); a throw-away unit fills the hit-volume cache, its textures go to the GPU now
+      api.heavyFx = new HeavyFx(g);
+      new Heavy(g, templates.heavy).dispose();
+      if (g.renderer && g.renderer.initTexture) {
+        const seen = new Set();
+        templates.heavy.traverse((o) => { if (o.isMesh && o.material) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) { const t = o.material[k]; if (t && t.image && !seen.has(t)) { seen.add(t); g.renderer.initTexture(t); } } });
+      }
       // player fire -> boss dodges / walker evasion
       g.events.on('weapon:fired', (e) => {
         if (!e || e.owner !== g.player) return;
@@ -79,6 +92,7 @@ export default function enemiesSystem(game) {
         if (tgt === g.player) {
           const src = h && h.source;
           if (src && src.kind && T[src.kind]) { T[src.kind].hitsOnPlayer++; T[src.kind].dmgOnPlayer += h.damage || 0; }
+          if (src && src.onPlayerHit) src.onPlayerHit(h, e.result);
           if (src && src === api.boss) {
             const L = api.boss.log, k = h.weapon in L.hitsOnPlayer ? h.weapon : 'other';
             const dmg = (e.result && e.result.damage) || (h.damage || 0) * (h.splashFrac === undefined ? 1 : h.splashFrac);   // raw when the player is in godmode
@@ -117,6 +131,7 @@ export default function enemiesSystem(game) {
       else if (type === 'mt') e = new MT(game, templates.mt);
       else if (type === 'drone') e = new Drone(game, templates.drone);
       else if (type === 'turret') e = new Turret(game, templates.turret);
+      else if (type === 'heavy') e = api.heavy = new Heavy(game, templates.heavy);
       else throw new Error(`[enemies] unknown type "${type}"`);
       e.seq = seq++;
       e.spawn(sp.pos, sp.yaw || 0);
@@ -141,6 +156,7 @@ export default function enemiesSystem(game) {
         else e.dispose();
       }
       list.length = 0;
+      api.heavy = null;
       roleCount.mt = 0; seq = 0;
       api.tokens.reset();
       if (api.sights) api.sights.reset();
@@ -235,6 +251,7 @@ export default function enemiesSystem(game) {
       api.clear();
       if (api.boss) api.boss.dispose();
       if (api.sights) { game.scene.remove(api.sights.mesh); api.sights.dispose(); }
+      if (api.heavyFx) api.heavyFx.dispose();
     },
   };
   return api;

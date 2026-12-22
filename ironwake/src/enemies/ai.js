@@ -112,6 +112,45 @@ export const AI_FX = {
     { shape: 'glow', count: [1, 1], life: [0.025, 0.025], size: [1, 1], color0: [6.5, 0.18, 0.12], alpha: [0.95, 0.95], nosoft: true },
     { shape: 'glow', count: [1, 1], life: [0.025, 0.025], size: [2.2, 1.1], color0: [1.2, 0.05, 0.03], alpha: [0.2, 0.2], nosoft: true },
   ],
+  // BULWARK mantlet shrugging a round off: a short white-hot fan, no bloom core (reads as "no effect")
+  hv_deflect: [
+    { shape: 'spark', count: [4, 7], life: [0.12, 0.3], speed: [18, 46], dirMode: 'hemi', size: [0.16, 0.05], sizeVar: 0.5, stretch: 0.02, color0: [5, 4.4, 3.2], color1: [1.6, 0.8, 0.3], heat: [1, 0.4], gravity: 26, drag: 1.4, collide: true, bounce: 0.3 },
+    { shape: 'puff', count: [1, 1], life: [0.25, 0.45], speed: [2, 5], dirMode: 'hemi', size: [0.5, 1.9], color0: [0.42, 0.4, 0.37], alpha: [0.3, 0], erode: [0.1, 0.7], drag: 3, lit: true },
+  ],
+  // weak point struck: molten spatter + steam out of the radiator cores
+  hv_core_hit: [
+    { shape: 'glow', count: [1, 1], life: [0.05, 0.07], size: [2.4, 1.2], color0: [5, 2.0, 0.5], alpha: [0.9, 0], heat: [1, 1], nosoft: true },
+    { shape: 'spark', count: [8, 12], life: [0.3, 0.8], speed: [10, 34], dirMode: 'hemi', size: [0.26, 0.08], sizeVar: 0.6, stretch: 0.024, color0: [6, 2.8, 0.7], color1: [1.8, 0.35, 0.05], heat: [1, 0.3], gravity: 28, drag: 0.8, collide: true, bounce: 0.3 },
+    { shape: 'puff', count: [2, 3], life: [0.5, 1.0], speed: [6, 14], dirMode: 'hemi', size: [0.7, 3.4], sizePow: 1.6, color0: [0.72, 0.7, 0.67], alpha: [0.42, 0], fadeIn: 0.04, erode: [0.05, 0.64], drag: 2.6, rise: 3, turb: 1.6, lit: true },
+  ],
+  // hydraulics / furnace steam (small, repeated)
+  hv_steam: [
+    { shape: 'puff', count: [1, 2], life: [0.6, 1.2], speed: [7, 14], dirMode: 'dir', cone: 14, size: [0.5, 3.0], sizePow: 1.5, color0: [0.66, 0.64, 0.61], alpha: [0.34, 0], fadeIn: 0.05, erode: [0.05, 0.64], drag: 2.4, rise: 2.6, turb: 1.4, lit: true, inherit: 0.5 },
+  ],
+  // white-hot furnace breath out of the opened mantlet
+  hv_furnace: [
+    { shape: 'spark', count: [1, 3], life: [0.4, 0.9], speed: [5, 16], dirMode: 'dir', cone: 40, jitter: 1.6, size: [0.18, 0.05], sizeVar: 0.5, stretch: 0.02, color0: [6, 2.8, 0.8], color1: [1.6, 0.3, 0.05], heat: [1, 0.3], gravity: 6, drag: 0.8, turb: 5 },
+    { shape: 'puff', count: [1, 1], life: [0.5, 0.9], speed: [3, 7], dirMode: 'dir', cone: 26, jitter: 1.4, size: [1, 3.6], color0: [0.14, 0.12, 0.11], alpha: [0.28, 0], heat: [0.5, 0], coolPow: 2, erode: [0.1, 0.7], drag: 1.4, rise: 4, turb: 1.6, lit: true },
+  ],
+  // siege tube report: long tongue, side blast, thick white smoke that hangs over the roof
+  hv_mortar_blast: [
+    { shape: 'glow', count: [1, 1], life: [0.06, 0.08], size: [8, 4], color0: [5, 2.8, 1.0], alpha: [0.9, 0], heat: [1, 1], nosoft: true },
+    { shape: 'fire', count: [4, 5], life: [0.24, 0.42], speed: [26, 52], dirMode: 'dir', cone: 9, size: [2, 5.4], color0: [0.1, 0.09, 0.08], alpha: [1, 0], heat: [1.15, 0.8], add: [0.7, 0.2], erode: [0.0, 0.5], drag: 4, nosoft: true },
+    { shape: 'spark', count: [12, 16], life: [0.3, 0.8], speed: [30, 80], dirMode: 'dir', cone: 22, size: [0.24, 0.07], stretch: 0.022, color0: [6, 3.2, 1.0], color1: [1.6, 0.35, 0.05], heat: [1, 0.3], gravity: 24, drag: 1.2 },
+    { shape: 'puff', count: [7, 9], life: [1.4, 2.6], speed: [8, 26], dirMode: 'dir', cone: 34, size: [1.6, 8.5], sizePow: 1.8, sizeVar: 0.4, color0: [0.52, 0.5, 0.47], alpha: [0.5, 0], fadeIn: 0.03, heat: [0.25, 0], coolPow: 4, erode: [0.03, 0.66], drag: 2.8, rise: 2, turb: 1.8, lit: true },
+    { kind: 'light', color: [1, 0.6, 0.28], intensity: 420, range: 70, dur: 0.16 },
+    { kind: 'shake', amount: 0.22, range: 120 },
+  ],
+  // a 90-ton foot or the whole front of the hull landing on the slab
+  hv_slam: [
+    { shape: 'puff', count: [18, 22], life: [0.9, 1.9], speed: [18, 40], dirMode: 'ring', size: [2, 7.5], sizePow: 1.8, sizeVar: 0.4, color0: [0.36, 0.33, 0.29], alpha: [0.42, 0], fadeIn: 0.04, erode: [0.08, 0.7], drag: 2.6, rise: 1.2, turb: 1.4, lit: true },
+    { shape: 'spark', count: [16, 22], life: [0.3, 0.8], speed: [18, 50], dirMode: 'ring', size: [0.24, 0.07], stretch: 0.022, color0: [6, 3.0, 0.9], color1: [1.6, 0.35, 0.05], heat: [1, 0.3], gravity: 30, drag: 1, collide: true, bounce: 0.3 },
+    { shape: 'chunk', count: [14, 18], life: [1.0, 1.9], speed: [12, 30], dirMode: 'hemi', size: [0.7, 0.55], sizeVar: 0.6, color0: [0.2, 0.19, 0.17], variant: [0, 11], gravity: 30, collide: true, bounce: 0.3, spin: [-10, 10] },
+    { kind: 'chunks', count: 5, speed: [14, 28], size: [0.4, 1.0], hot: 0 },
+    { kind: 'decal', size: [14, 17], life: 30, glow: 0.4, ground: 6 },
+    { kind: 'distort', shape: 'ring', size: [4, 34], life: 0.5, strength: 0.5 },
+    { kind: 'shake', amount: 0.75, range: 150 },
+  ],
   // falling drone: oily smoke + cinders streaming off the wreck
   iw_wreck_smoke: [
     { shape: 'puff', count: [1, 1], life: [0.9, 1.6], speed: [0.5, 2], dirMode: 'sphere', size: [0.6, 2.6], sizePow: 1.8, color0: [0.07, 0.066, 0.064], alpha: [0.75, 0], fadeIn: 0.05, erode: [0.05, 0.64], drag: 1, rise: 1.5, turb: 1.4, lit: true, heat: [0.6, 0], coolPow: 5, spin: [-1.5, 1.5] },
@@ -133,6 +172,11 @@ export const TELL_SFX = {
   boss_abBlade: ['blade', 0.62, 1],
   boss_plunge: ['alarm', 0.85, 0.9],
   boss_posture: ['lock_switch', 0.6, 1],
+  heavy_mortar: ['alarm', 0.72, 0.9],
+  heavy_sweep: ['lock', 0.62, 1],
+  heavy_ram: ['alarm', 0.5, 1],
+  heavy_stomp: ['lock_switch', 0.35, 1],
+  heavy_swarm: ['missile_alert', 0.9, 0.9],
 };
 
 export function playTell(game, kind, pos) {
@@ -198,6 +242,21 @@ export const ENEMY_WEAPONS = {
     speed: 600, range: 380, spread: 1.0, auto: true, fireInterval: 2.6, burst: 5, burstInterval: 0.12,
     ammo: Infinity, projectile: 'bullet', tracerColor: [5, 1.5, 0.45], tracerWidth: 0.34, tracerLength: 12,
     muzzleFx: 'muzzle', impactFx: 'impact_sparks', impactScale: 0.9, sound: 'enemy_gun',
+  },
+  // BULWARK rotary guns (fired round by round along the barrels, Heavy._gun)
+  heavy_rotary: {
+    id: 'heavy_rotary', name: 'RC-6 GRINDER', type: 'ballistic', damage: 58, impact: 42,
+    speed: 430, range: 360, spread: 0.7, auto: true, fireInterval: 0.09, burst: 1, burstInterval: 0.09,
+    ammo: Infinity, projectile: 'bullet', tracerColor: [6, 1.9, 0.5], tracerWidth: 0.42, tracerLength: 13,
+    muzzleFx: 'muzzle', muzzleScale: 1.7, impactFx: 'impact_sparks', impactScale: 1.1, sound: 'heavy_rotary',
+  },
+  // BULWARK phase 2: twelve cells popped off both shoulder boxes, steep climb, then a wide-turning dive
+  heavy_missile: {
+    id: 'heavy_missile', name: 'VM-12 HAILSTORM', type: 'missile', damage: 125, impact: 110, splashRadius: 6, splashMul: 0.5,
+    count: 12, launchInterval: 0.075, maxTargets: 1, speed: 40, maxSpeed: 150, accel: 210, turnRate: 2.2,
+    homingDelay: 0.55, life: 5.5, reloadTime: 1, ammo: Infinity, magSize: 12,
+    projectile: 'missile', bodyColor: [0.26, 0.24, 0.23], glowColor: [7, 2.2, 0.9],
+    muzzleFx: 'muzzle_missile', impactFx: 'explosion_small', trailFx: 'missile_trail', trailEvery: 0.05, trailStep: 2.2, trailStyle: 'missile', sound: 'missile_launch',
   },
   // relay suppressor: long, wide, walking burst (area denial, not precision)
   relay_suppressor: {

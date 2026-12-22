@@ -63,7 +63,8 @@ export function makeShotContext(game, opts = {}) {
       const sp = game.arena.spawns.player, y = sp.yaw;
       return V(sp.pos.x + Math.sin(y) * fwd - Math.cos(y) * right, sp.pos.y + up, sp.pos.z + Math.cos(y) * fwd + Math.sin(y) * right);
     },
-    clearEnemies() { game.enemies.clear(); },
+    /** Remove every enemy and stop the act's encounter (no waves arrive in a staged shot). */
+    clearEnemies() { if (game.mission && game.mission.hold) game.mission.hold(); game.enemies.clear(); },
     enemy(type) { return game.enemies.list.find((e) => e.type === type && e.alive) || null; },
   };
   return S;
@@ -272,7 +273,7 @@ export const SHOTS = {
     async setup(S) {
       S.begin();
       S.place(S.rel(40), S.yaw);
-      S.game.mission.forceStage(2);
+      S.game.mission.forceStage('boss');
       // (enemies lane) the mission drops the rig ~2.5 s after the stage starts: wait for the
       // spawn, look up at the drop point, catch it braking on its boosters just before touchdown
       const boss = S.game.enemies.boss;
@@ -288,7 +289,7 @@ export const SHOTS = {
     async setup(S) {
       S.begin();
       S.place(S.rel(40, 10), S.yaw);
-      S.game.mission.forceStage(2);
+      S.game.mission.forceStage('boss');
       S.steps(300);
       const boss = S.game.enemies.boss, aim = V(0, 0, 0);
       // (enemies lane) the pilot keeps the rig in the reticle and fires; the drop-in plays out
@@ -338,8 +339,7 @@ export const SHOTS = {
     async setup(S) {
       S.begin();
       const g = S.game;
-      g.enemies.killAll('mt'); S.steps(80);
-      g.enemies.killAll(); S.steps(160);
+      g.mission.forceStage('boss'); S.steps(80);
       // UI lane: plausible run stats for the capture (a real clear takes minutes, not frames)
       Object.assign(g.mission.logic, { time: 251.82, damageTaken: 2140, kitsUsed: 1, shots: { rifle_ar: 214, missile_pod: 42, cannon_heavy: 7 } });
       g.player.ap = 7860;
@@ -629,8 +629,7 @@ export const SHOTS = {
       S.begin();
       const g = S.game;
       g.menus.revealInstant = false; // play the staggered reveal on the sim clock
-      g.enemies.killAll('mt'); S.steps(80);
-      g.enemies.killAll(); S.steps(160);
+      g.mission.forceStage('boss'); S.steps(80);
       Object.assign(g.mission.logic, { time: 251.82, damageTaken: 2140, kitsUsed: 1, shots: { rifle_ar: 214, missile_pod: 42, cannon_heavy: 7 } });
       g.player.ap = 7860;
       g.enemies.killAll(); S.steps(10);
@@ -892,7 +891,7 @@ export const SHOTS = {
       S.begin({ clear: true });
       // (enemies lane r3) the real stage-2 state (critic: the HUD read the stage-1 objective): the
       // mission spawns the relay ring; the shot uses the first relay instead of adding its own
-      S.game.mission.forceStage(1);
+      S.game.mission.forceStage('relays');
       const sp = S.game.arena.spawns.relay[0];
       const r = S.game.enemies.list.find((e) => e.type === 'turret' && e.pos.distanceTo(sp.pos) < 2) || S.spawn('turret', sp.pos, sp.yaw || 0);
       // player out toward the open middle of the arena, with a clear view of the mast
@@ -1104,7 +1103,165 @@ export const SHOTS = {
       S.orbit(V(p.x, p.y + 2.6, p.z), yaw + 40, 2, 9.0, 40);
     },
   },
+
+  // ---- render lane (overhaul): one gameplay framing per mood (rig + walkers at ~45-75 m)
+  mood_dusk: { desc: 'Mood DUSK (act 1): gameplay framing with rig + enemies', frames: [0], hud: false, setup: (S) => stageMood(S, 'dusk') },
+  mood_storm: { desc: 'Mood STORM (act 2): gameplay framing with rig + enemies', frames: [0], hud: false, setup: (S) => stageMood(S, 'storm') },
+  mood_night: { desc: 'Mood NIGHT (act 3): gameplay framing with rig + enemies', frames: [0], hud: false, setup: (S) => stageMood(S, 'night') },
+  mood_furnace: { desc: 'Mood FURNACE (act 4): gameplay framing with rig + enemies', frames: [0], hud: false, setup: (S) => stageMood(S, 'furnace') },
+  mood_storm_flash: {
+    desc: 'Mood STORM: 60 ms into a lightning strike ahead of the rig',
+    frames: [0], hud: false,
+    async setup(S) {
+      await stageMood(S, 'storm');
+      S.game.advance(1);                               // settle the eye adaptation on the unlit storm
+      if (S.game.env.lightning) S.game.env.lightning(1, { x: Math.sin(S.yaw + 0.46), z: Math.cos(S.yaw + 0.46) });
+      S.steps(4);
+    },
+  },
+
+  // ---- stage lane (overhaul): the four acts as they play
+  act1_wave2: {
+    desc: 'Act 1: the picket pair vaults off a roof into the flank',
+    frames: [0, 14], hud: true,
+    async setup(S) {
+      S.begin();
+      const g = S.game, L = g.enemies.list;
+      S.place(V(92, 0, 0), 2.45);
+      for (let i = 0; i < 2; i++) { const e = L.find((x) => x.alive && x.type === 'mt'); if (e) { e.invulnerable = false; e.kill(null); } S.steps(4); }
+      for (let i = 0; i < 400 && !L.some((e) => e.alive && e.encGroup === 1); i++) S.steps(1);
+      const a = L.find((e) => e.alive && e.encGroup === 1);
+      if (a) S.aimAt(a.aimPoint(V(0, 0, 0)));
+      S.steps(30);
+      if (a) S.aimAt(a.aimPoint(V(0, 0, 0)));
+      S.steps(12);
+    },
+  },
+  act2_relay: {
+    desc: 'Act 2: the first relay falls and its floodlight sector dies, storm overhead',
+    frames: [0, 30], hud: true,
+    async setup(S) {
+      S.begin();
+      const g = S.game;
+      g.mission.forceStage('relays'); S.steps(8);
+      const r = g.enemies.list.find((e) => e.type === 'turret' && e.relayIndex === 0);
+      S.place(V(-114, 0, 80), 0);
+      for (let i = 0; i < 40; i++) { S.aimAt(r.aimPoint(V(0, 0, 0))); S.steps(1); }
+      S.press('fire_r'); S.steps(30); S.release('fire_r');
+      r.invulnerable = false; r.kill(S.player); S.steps(26);
+    },
+  },
+  act3_lull: {
+    desc: 'Act 3 opens: the grid dies, title, supply pod landed',
+    frames: [0, 260], hud: true,
+    async setup(S) {
+      S.begin();
+      const g = S.game;
+      g.mission.forceStage('relays'); S.steps(8);
+      S.place(V(0, 0, -60), 0);
+      for (let i = 0; i < 3; i++) { const r = g.enemies.list.find((e) => e.alive && e.type === 'turret'); if (r) { r.invulnerable = false; r.kill(S.player); } S.steps(10); }
+      S.steps(40);
+    },
+  },
+  act4_eruption: {
+    desc: 'Act 4: slag rings fill and blow between the player and CINDERHOUND',
+    frames: [0, 30, 52], hud: true,
+    async setup(S) {
+      const b = stageBoss(S, 110, 14, 84);
+      const g = S.game; if (g.hazards) { g.hazards.setAct(null); g.hazards.clear(); }
+      S.aimAt(b.aimPoint(V(0, 0, 0))); S.steps(20);
+      const at = (f, r) => S.rel(f, r);
+      const p = at(72, -9), q = at(80, 22), t = at(56, 13);
+      g.hazards.erupt(p.x, p.z); S.steps(18);
+      g.hazards.erupt(q.x, q.z); S.steps(34);
+      g.hazards.erupt(t.x, t.z); S.steps(28);
+    },
+  },
+
+  // ---- enemies lane (overhaul): HV-9 BULWARK
+  heavy_showcase: {
+    desc: 'HV-9 BULWARK, low three-quarter front (presentation, night yard)',
+    frames: [0], hud: false,
+    async setup(S) { const h = stageHeavy(S, 70); h.p.headYaw = 0.2; S.steps(30); },
+    camera(S) { heavyCam(S, 34, 3, 33, 40); },
+  },
+  heavy_back: {
+    desc: 'HV-9 BULWARK from behind: the radiator bank (weak point)',
+    frames: [0], hud: false,
+    async setup(S) { stageHeavy(S, 70); S.steps(30); },
+    camera(S) { heavyCam(S, 205, 12, 31, 40); },
+  },
+  heavy_mortar: {
+    desc: 'HV-9 siege mortar: tubes firing, shells marked around the player',
+    frames: [0, 40, 95], hud: true,
+    async setup(S) {
+      const h = stageHeavy(S, 62);
+      h._start('mortar'); S.press('move_left');
+      for (let i = 0; i < 85; i++) { S.aimAt(h.aimPoint(V(0, 0, 0))); S.steps(1); }
+    },
+  },
+  heavy_sweep: {
+    desc: 'HV-9 gun sweep: leaves open, furnace door exposed',
+    frames: [0, 50], hud: true,
+    async setup(S) {
+      const h = stageHeavy(S, 52);
+      h._start('sweep');
+      for (let i = 0; i < 58; i++) { S.aimAt(h.aimPoint(V(0, 0, 0))); S.steps(1); }
+    },
+  },
+  heavy_ram: {
+    desc: 'HV-9 ram: lane telegraph, then the charge',
+    frames: [0, 45], hud: true,
+    async setup(S) {
+      const h = stageHeavy(S, 75);
+      h._start('ram');
+      for (let i = 0; i < 55; i++) { S.aimAt(h.aimPoint(V(0, 0, 0))); S.steps(1); }
+    },
+  },
+  heavy_stomp: {
+    desc: 'HV-9 stomp: rear-up footprint, then the shock ring rolling out',
+    frames: [0, 24, 40], hud: true,
+    async setup(S) {
+      const h = stageHeavy(S, 30);
+      h._start('stomp');
+      for (let i = 0; i < 40; i++) { S.aimAt(h.aimPoint(V(0, 0, 0))); S.steps(1); }
+    },
+  },
+  heavy_walk: {
+    desc: 'HV-9 walking (gait check: planted feet, struts, weight shift)',
+    frames: [0, 14, 28, 42], hud: false,
+    async setup(S) {
+      const h = stageHeavy(S, 88);
+      h._steer = Object.getPrototypeOf(h)._steer; h.p.headYaw = 0; h.losCached = () => { h.los = true; };
+      S.steps(100);
+    },
+    camera(S) { heavyCam(S, 70, 4, 30, 44); },
+  },
+  heavy_break: {
+    desc: 'HV-9 mantlet torn off: leaves flying, hull bared',
+    frames: [0, 8, 26, 60], hud: false,
+    async setup(S) { const h = stageHeavy(S, 60); h._breakShield(true); S.steps(5); },
+    camera(S) { heavyCam(S, 32, 6, 40, 44); },
+  },
+  heavy_phase2: {
+    desc: 'HV-9 phase 2: mantlet jettisoned, vents glowing',
+    frames: [0, 60], hud: false,
+    async setup(S) { const h = stageHeavy(S, 60); h.ap = h._apSeen = Math.floor(h.apMax * 0.45); S.steps(65); },
+    camera(S) { heavyCam(S, 48, 8, 38, 42); },
+  },
+  heavy_death: {
+    desc: 'HV-9 collapse: cook-off, magazine, wreck',
+    frames: [0, 50, 110, 420], hud: false,
+    async setup(S) {
+      const h = stageHeavy(S, 70);
+      h.ap = h._apSeen = 10; h._breakShield(false); h.phase = 1;
+      dealDamage(S.game, h, { damage: 9000, impact: 0, point: h.aimPoint(V(0, 0, 0)), dir: V(0, 0, 1), source: S.player, weapon: 'staged' });
+      S.steps(60);
+    },
+    camera(S) { heavyCam(S, 36, 9, 48, 44); },
+  },
 };
+
 
 export const SHOT_NAMES = Object.keys(SHOTS);
 
@@ -1305,6 +1462,21 @@ function sunlitVisual(S, pos, sunDir) {
   return true;
 }
 
+/** (render lane) Rig + walkers on the open yard under one mood; pure staging, no mission stage. */
+function stageMood(S, mood) {
+  S.begin({ clear: true });
+  S.place(S.rel(55), S.yaw);
+  const face = S.yaw + Math.PI;
+  const a = S.spawn('mt', S.rel(103, -9), face);
+  S.spawn('mt', S.rel(115, 15), face);
+  S.spawn('mt', S.rel(128, -24), face);
+  S.spawn('drone', S.rel(118, 26, 22), face);
+  S.aimAt(a.aimPoint(V(0, 0, 0)));
+  S.steps(24);
+  if (S.game.env.setMood) S.game.env.setMood(mood, 0);
+  S.steps(2);
+}
+
 /** (enemies AI lane) Rival rig already fighting: player at rel(fwdP), boss `dist` m ahead + right offset. */
 /**
  * (enemies lane r3) Enter mission stage `i` the way forceStage does (so the stage's opening radio
@@ -1319,7 +1491,7 @@ function quietStage(S, i) {
 function stageBoss(S, fwd, right, dist) {
   S.begin();
   S.place(S.rel(fwd - dist), S.yaw);
-  S.game.mission.forceStage(2);
+  S.game.mission.forceStage('boss');
   const boss = S.game.enemies.boss;
   for (let i = 0; i < 300 && !boss.spawned; i++) S.steps(1);
   const p = S.rel(fwd, right);
@@ -1359,3 +1531,21 @@ function viewClearVisual(S, cam, pts) {
   return true;
 }
 function targetsVisible(S, c, pts) { return pts.every((t) => S.game.physics.lineOfSight(c, t)); }
+
+/** (enemies lane) HV-9 in the night yard, past its intro, `dist` m from the player; idle (gapT) until told. */
+function stageHeavy(S, dist) {
+  S.begin({ clear: true });
+  if (S.game.env.setMood) S.game.env.setMood('night', 0);
+  S.place(S.rel(92 - dist, 6), S.yaw);
+  const h = S._heavy = S.spawn('heavy', S.rel(92, 6), S.yaw + Math.PI);
+  for (let i = 0; i < 240 && h.state === 'intro'; i++) S.steps(1);
+  h.gapT = 99; h._steer = () => { h.speed = 0; };
+  S.aimAt(h.aimPoint(V(0, 0, 0)));
+  S.steps(30);
+  return h;
+}
+/** Orbit camera on the staged HV-9: yaw 0 = its front. */
+function heavyCam(S, yaw, pitch, dist, fov) {
+  const h = S._heavy;
+  S.orbit(V(h.pos.x, h.pos.y + 7, h.pos.z), THREE.MathUtils.radToDeg(h.yaw) + yaw, pitch, dist, fov);
+}
