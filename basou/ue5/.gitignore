@@ -1,0 +1,15 @@
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.sln
+*.slnx
+Content/Data/
+Content/Basou/
+Content/Fonts/*.ttf
+Content/Fonts/*.otf
+Packaged/
+Content/Python/__pycache__/
+tests/__pycache__/
+tools/__pycache__/

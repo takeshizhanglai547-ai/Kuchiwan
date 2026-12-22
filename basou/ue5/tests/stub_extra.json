@@ -1,0 +1,114 @@
+{
+ "classes": [
+  "FCanvasItem",
+  "FCanvasTextItem",
+  "FCanvasTileItem",
+  "FCanvasTriangleItem",
+  "FSlateApplication",
+  "FSlateApplicationBase",
+  "FSlateRenderer",
+  "FSlateFontMeasure",
+  "FSlateFontCache",
+  "FJsonObject",
+  "FJsonValue",
+  "FJsonValueObject",
+  "FCoreStyle",
+  "FPaths",
+  "IFileManager",
+  "FTexture",
+  "FTextureResource"
+ ],
+ "headers": {
+  "USubsystem": "Subsystems/Subsystem.h",
+  "FKey": "InputCoreTypes.h",
+  "FInputActionValue": "InputActionValue.h",
+  "FCollisionObjectQueryParams": "CollisionQueryParams.h",
+  "FNavAgentProperties": "AI/Navigation/NavigationTypes.h",
+  "FCompactPose": "BonePose.h",
+  "FDeltaTimeRecord": "Animation/AnimationAsset.h"
+ },
+ "value_types": [
+  "FCollisionResponseParams",
+  "FCollisionQueryParams",
+  "FActorSpawnParameters",
+  "FHitResult",
+  "FFontOutlineSettings",
+  "FKAggregateGeom",
+  "FBodyInstance",
+  "FInputActionValue",
+  "FBodyInstanceCore",
+  "FEnhancedActionKeyMapping",
+  "FKey",
+  "FCompactPose",
+  "FReferenceSkeleton",
+  "FCompositeFont",
+  "FCanvasTextItemBase",
+  "FSlateFontInfo",
+  "FNavAgentProperties",
+  "FDeltaTimeRecord"
+ ],
+ "members": {
+  "FAnimExtractContext": [
+   "explicit FAnimExtractContext(double, bool = false);"
+  ],
+  "AActor": [
+   "TObjectPtr<USceneComponent> RootComponent;"
+  ],
+  "FSlateApplication": [],
+  "FCanvasItem": [],
+  "UBodySetup": [
+   "ECollisionTraceFlag CollisionTraceFlag;"
+  ],
+  "AHUD": [
+   "TObjectPtr<UCanvas> Canvas; // 5.9のページに載らない（HUD.h の protected メンバー）"
+  ],
+  "UPrimitiveComponent": [
+   "FBoxSphereBounds Bounds; // USceneComponent"
+  ],
+  "UNavMovementComponent": [
+   "FNavAgentProperties& GetNavAgentPropertiesRef();"
+  ],
+  "FJsonObject": [
+   "using FStringType = FString;",
+   "void RemoveIf(TFunctionRef<bool(const FStringType&, TSharedPtr<const FJsonValue>)>);"
+  ],
+  "FAnimInstanceProxy": [
+   "virtual ~FAnimInstanceProxy();"
+  ]
+ },
+ "includes": {
+  "InputAction.h": [
+   "InputActionValue.h"
+  ],
+  "Engine/World.h": [
+   "CollisionQueryParams.h",
+   "CollisionShape.h"
+  ],
+  "BoneContainer.h": [
+   "BoneIndices.h",
+   "ReferenceSkeleton.h"
+  ]
+ },
+ "raw": {
+  "x": [],
+  "CollisionQueryParams.h": [
+   "struct FCollisionObjectQueryParams { enum InitType { AllObjects, AllStaticObjects, AllDynamicObjects }; FCollisionObjectQueryParams(); FCollisionObjectQueryParams(ECollisionChannel); FCollisionObjectQueryParams(InitType); void AddObjectTypesToQuery(ECollisionChannel); };"
+  ],
+  "GameFramework/PlayerController.h": [
+   "struct FInputModeGameOnly : FInputModeDataBase {};"
+  ],
+  "Animation/AnimationAsset.h": [
+   "struct FDeltaTimeRecord { FDeltaTimeRecord(); FDeltaTimeRecord(float); };",
+   "struct FAnimExtractContext { FAnimExtractContext(); FAnimExtractContext(double InCurrentTime, bool InbExtractRootMotion = false, FDeltaTimeRecord InDeltaTimeRecord = {}, bool InbLooping = false); };"
+  ]
+ },
+ "handwritten": [
+  "InputActionValue.h",
+  "InputTriggers.h",
+  "TextureResource.h",
+  "InputCoreTypes.h",
+  "EnhancedInputComponent.h",
+  "CanvasItem.h_",
+  "BonePose.h"
+ ]
+}

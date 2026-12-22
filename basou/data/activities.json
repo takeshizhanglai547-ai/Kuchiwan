@@ -1,0 +1,50 @@
+{
+"version": 1,
+"_doc": "寄り道・収集・遊びの定義。UE版と共有。座標は CONTRACT §2",
+"gp": [
+ {"id":"gp1","title":"シニアGP 上区周回","giver":"丸山剛","at":{"x":-20,"z":13.5},"requires":["m02"],"repeat":true,"reward":4000,"medals":[42,55,80],"desc":"上区の道から川沿いへ。金42秒。","steps":[{"type":"spawn","ents":[{"tag":"gpv","vehicle":"seniorcar_mod","at":{"x":-30,"z":20,"h":-1.45},"name":"改造シニアカー"}]},{"type":"drive","text":"[[改造シニアカー]]に乗れ","vehicle":"gpv"},{"type":"race","text":"旗を順に通れ　[[金42秒]]","vehicle":"gpv","countdown":true,"r":9,"checkpoints":[{"x":-80,"z":26},{"x":-122,"z":47},{"x":-100,"z":78},{"x":-80,"z":100},{"x":-20,"z":100},{"x":26,"z":109},{"x":27,"z":60},{"x":25,"z":4},{"x":-28,"z":19}]}]},
+ {"id":"gp2","title":"シニアGP 県道スプリント","giver":"丸山剛","at":{"x":31,"z":-118},"requires":["gp1"],"repeat":true,"reward":6000,"medals":[34,44,62],"desc":"裏通りの角から駅前まで一直線。","steps":[{"type":"spawn","ents":[{"tag":"gpv","vehicle":"seniorcar_mod","at":{"x":25,"z":-124,"h":0},"name":"改造シニアカー"}]},{"type":"drive","text":"[[改造シニアカー]]に乗れ","vehicle":"gpv"},{"type":"race","text":"駅前まで飛ばせ　[[金34秒]]","vehicle":"gpv","countdown":true,"r":9,"checkpoints":[{"x":25,"z":-60},{"x":25,"z":0},{"x":27,"z":60},{"x":28,"z":110},{"x":32,"z":155},{"x":37,"z":192},{"x":61,"z":232}]}]},
+ {"id":"gp3","title":"シニアGP 農道耐久","giver":"丸山剛","at":{"x":117,"z":-32},"requires":["gp2"],"repeat":true,"reward":9000,"medals":[62,78,110],"desc":"土の道を東へ、競馬場を回って戻る。","steps":[{"type":"spawn","ents":[{"tag":"gpv","vehicle":"seniorcar_mod","at":{"x":110.5,"z":-33,"h":0},"name":"改造シニアカー"}]},{"type":"drive","text":"[[改造シニアカー]]に乗れ","vehicle":"gpv"},{"type":"race","text":"農道を抜けて戻れ　[[金62秒]]","vehicle":"gpv","countdown":true,"r":9,"checkpoints":[{"x":111,"z":10},{"x":113,"z":54},{"x":160,"z":80},{"x":198,"z":109},{"x":213,"z":68},{"x":239,"z":-14},{"x":200,"z":-30},{"x":150,"z":-34},{"x":112,"z":-37}]}]}
+],
+"race": {"hours":[9,17],"desk":{"x":316,"z":181.6},"paddock":{"x":304,"z":126},"fee":800,"prize":[6000,2500,1000],"stakes":[500,1000,3000,10000],"takeout":0.2,
+ "horses":[
+  {"name":"タクアンキング","ability":0.62,"style":0.3,"color":"#6b3f22","cap":"#e8e8e8","note":"漬かりはじめが肝心"},
+  {"name":"ヒザガワラウ","ability":0.48,"style":0.8,"color":"#3a2418","cap":"#1d1d1f","note":"後半に笑う"},
+  {"name":"ハルノイビキ","ability":0.55,"style":0.5,"color":"#8a5a30","cap":"#c22f2a","note":"寝起きは悪くない"},
+  {"name":"ネンキンデビ","ability":0.40,"style":0.2,"color":"#c9b48a","cap":"#2a5ca8","note":"偶数日に強い"},
+  {"name":"トナリノウシ","ability":0.30,"style":0.6,"color":"#4b4b4b","cap":"#e0b81f","note":"牛かもしれない"},
+  {"name":"モウサンジ","ability":0.70,"style":0.7,"color":"#24180f","cap":"#2f8a4a","note":"本命。昼寝の時間だけ心配"}]},
+"gateball": {"hours":[8,18],"x":-160,"z":128,"halfX":8.5,"halfZ":7,"fee":200,"prize":2000,"start":{"x":-156,"z":122.6},
+ "gates":[{"x":-164,"z":123,"ry":1.57},{"x":-156,"z":128,"ry":0},{"x":-164,"z":133,"ry":1.57}],"pole":{"x":-160,"z":128},"width":1.3},
+"songs": {
+ "taiso1":{"title":"八重咲体操 第一","bpm":112,"anim":"taiso","moves":["腕を前から上へ","膝を気にしながら曲げる","体を横に、戻れる所まで","腰に手を当てて反る","深呼吸、もう一度"],"chart":"U...U...L.R.U...|D...D...L.R.D...|U.D.U.D.L...R...|L.L.R.R.U...D...|U.U.D.D.L.R.L.R.|U...L.R.D...U..."},
+ "ondo":{"title":"八重咲音頭","bpm":120,"anim":"dance","moves":["掘って","担いで","腰を入れて","先祖に手を振って","もう一周"],"chart":"R.R.L.L.U...D...|R.R.L.L.U.U.D...|R.L.R.L.U.D.U.D.|L.L.R.R.DD..UU..|R.R.L.L.U.D.L.R.|R.L.U.D.R.L.U.D.|UU..DD..L.R.U..."}},
+"taiso": {"x":-198.5,"z":137.5,"hours":[5,9],"rewards":[[9000,1500],[7500,800],[5000,300]]},
+"fishing": {"spots":[{"x":-142.6,"z":20},{"x":-139.6,"z":-22},{"x":-139.4,"z":70},{"x":-146.4,"z":150},{"x":-139.5,"z":-300,"rare":true}],
+ "table":[["haya",38,0.35],["ayu",24,0.55],["nagagutsu",12,0.15],["namazu",12,0.7],["iwana",11,0.75],["koi_nushi",3,0.95]]},
+"daikon": {"x":-39,"z":-76,"at":{"x":-41,"z":-66.5},"hours":[5,18],"sec":60,"pay":90,"rows":2,"cols":7,"dx":2.3,"dz":2.6},
+"stunts": [
+ {"id":"j1","name":"学校橋ダイブ","x":-125.7,"z":96.1,"h":-1.96,"dist":14},
+ {"id":"j2","name":"一号橋わき飛び","x":-135.4,"z":-49.6,"h":-1.99,"dist":14},
+ {"id":"j3","name":"北農道の段々","x":-99.9,"z":-259,"h":-1.18,"dist":13},
+ {"id":"j4","name":"県道の下り","x":21.3,"z":-225.1,"h":-0.29,"dist":12},
+ {"id":"j5","name":"見晴らし坂の角","x":200,"z":-31.1,"h":-2.12,"dist":12},
+ {"id":"j6","name":"現場前","x":18.4,"z":-321,"h":-0.28,"dist":12},
+ {"id":"j7","name":"西の直線","x":-261.3,"z":-60.3,"h":1.81,"dist":12},
+ {"id":"j8","name":"上区の近道","x":-6.3,"z":13,"h":-0.89,"dist":11}],
+"stuntReward": 1500,
+"jizo": {"total":24,"reward":24000,"each":300,"extra":[[-52,-34],[36.5,-8],[118,58],[-84,30.5],[31.5,118],[66,226],[205,-24],[222,-150],[96,-131],[-186,86],[-236,-60],[-240,-128],[12,-262],[-34,-352],[-150,-190],[-300,-40],[205,116],[348,60],[92,300],[-88,312],[-170,-120],[160,86],[-10,-175],[250,-60]]},
+"mujin": {"price":100,"perDay":4},
+"vending": {"price":130,"kickChance":0.3,"kickMax":3},
+"travel": {"fare":200,"to":["ume_house","store","station","school","shrine","racetrack","garage","ja"]},
+"loot": {"respawnDays":3,
+ "villa":[{"item":"loot_vase","model":"vase","front":2.5,"side":4},{"item":"loot_painting","model":"painting","front":-3,"side":-4},{"item":"loot_tea","model":"tea_set","front":1.5,"side":-2},{"item":"loot_silver","model":"crate","front":-3,"side":5},{"item":"loot_tv","model":"tv","front":-1,"side":1},{"item":"loot_bonsai","model":"bonsai","front":13,"side":7},{"item":"loot_goldbar","model":"goldbar","front":-4,"side":0.5,"hold":2.5}],
+ "porch":[["loot_zabuton","zabuton"],["loot_coins","vase"],["loot_bonsai","bonsai"],["loot_dvd","crate"],["loot_melon","melon_box"],["loot_watch","crate"]],"porchMax":18},
+"secrets": [
+ {"id":"cave","name":"防空壕の金庫","text":"岩穴の[[金庫]]。番号は語呂合わせだった。","near":[-338.8,35.8],"yen":30000,"hold":4,"label":"金庫を開ける"},
+ {"id":"waterfall","name":"滝裏の竿","text":"滝の裏に[[誰かの竿]]と弁当箱。中身は現金だった。","near":[-226,-318],"yen":8000,"hold":1,"label":"弁当箱を開ける"},
+ {"id":"old_bus","name":"森の廃バス","text":"廃バスの棚に[[忘れ物の猟銃]]。持ち主は昭和にいる。","near":[142,-300],"item":"shotgun","hold":1.5,"label":"網棚を調べる"},
+ {"id":"lookout","name":"見晴台","text":"村が全部見える。悪くない。……[[悪くない]]。","near":[296,-262],"yen":5000,"rep":8,"hold":1,"label":"村を見下ろす"}],
+"sleep": {"bed":{"poi":"ume_house","front":0,"side":2},"porch":{"poi":"ume_house","front":6.6,"side":3.5}},
+"completion": [["story","物語の任務",40],["side","村の頼まれごと",15],["jizo","地蔵",14],["stunt","大ジャンプ",8],["gp","シニアGP",6],["fish","釣れた魚の種類",5],["secret","秘密の場所",4],["wear","衣装",4],["play","遊びの勝利",4]]
+}

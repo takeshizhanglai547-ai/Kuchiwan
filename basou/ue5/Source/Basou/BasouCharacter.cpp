@@ -1,0 +1,325 @@
+#include "BasouCharacter.h"
+#include "Basou.h"
+#include "BasouAnimInstance.h"
+#include "BasouData.h"
+#include "BasouFx.h"
+#include "BasouGameMode.h"
+#include "BasouVehicle.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/EngineTypes.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "UObject/ConstructorHelpers.h"
+
+ABasouCharacter::ABasouCharacter()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	GetCapsuleComponent()->InitCapsuleSize(30.f, 80.f);
+	MeshRelLoc = FVector(0.0, 0.0, -80.0);
+
+	USkeletalMeshComponent* M = GetMesh();
+	M->SetRelativeLocationAndRotation(MeshRelLoc, MeshRelRot);
+	M->SetCollisionProfileName(TEXT("CharacterMesh"));
+	M->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+
+	HandMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HandMesh"));
+	HandMesh->SetupAttachment(M, TEXT("hand_r"));
+	HandMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	Placeholder = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Placeholder"));
+	Placeholder->SetupAttachment(GetCapsuleComponent());
+	Placeholder->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Placeholder->SetRelativeScale3D(FVector(0.45, 0.45, 1.5));
+	Placeholder->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cyl(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (Cyl.Succeeded()) { Placeholder->SetStaticMesh(Cyl.Object); }
+
+	bUseControllerRotationYaw = false;
+	UCharacterMovementComponent* Mv = GetCharacterMovement();
+	Mv->bRunPhysicsWithNoController = true;
+	Mv->bOrientRotationToMovement = true;
+	Mv->RotationRate = FRotator(0.f, 540.f, 0.f);
+	Mv->MaxWalkSpeed = 160.f;
+	Mv->MaxAcceleration = 1600.f;
+	Mv->BrakingDecelerationWalking = 1400.f;
+	Mv->JumpZVelocity = 480.f;
+	Mv->AirControl = 0.35f;
+	Mv->MaxStepHeight = 45.f;
+	Mv->SetWalkableFloorAngle(50.f);
+	Mv->GetNavAgentPropertiesRef().bCanCrouch = true;
+}
+
+void ABasouCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	SetArchetype(Archetype);
+}
+
+UBasouData* ABasouCharacter::Data() const { return UBasouData::Get(this); }
+
+ABasouGameMode* ABasouCharacter::Mode() const
+{
+	return GetWorld() ? GetWorld()->GetAuthGameMode<ABasouGameMode>() : nullptr;
+}
+
+UBasouAnimInstance* ABasouCharacter::Anim() const { return Cast<UBasouAnimInstance>(GetMesh()->GetAnimInstance()); }
+
+bool ABasouCharacter::IsAnimalId(FName Id)
+{
+	static const TSet<FName> Ids = { TEXT("boar"), TEXT("monkey"), TEXT("cat"), TEXT("dog"), TEXT("crow"), TEXT("egret"), TEXT("chicken"), TEXT("horse") };
+	return Ids.Contains(Id);
+}
+
+void ABasouCharacter::SetArchetype(FName InArchetype)
+{
+	Archetype = InArchetype;
+	UBasouData* D = Data();
+	bAnimal = IsAnimalId(Archetype);
+	if (bAnimal)
+	{
+		// 動物は骨の動きを使わず、体ごと弾ませて走らせる（BasouNpc 側）
+		const bool bBig = Archetype == TEXT("boar") || Archetype == TEXT("horse");
+		GetCapsuleComponent()->SetCapsuleSize(bBig ? 42.f : 24.f, bBig ? 46.f : 26.f);
+		const float Half = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+		MeshRelLoc = FVector(0.0, 0.0, -Half);
+		if (USkeletalMesh* Beast = D ? D->LoadCharacter(Archetype) : nullptr) { GetMesh()->SetSkeletalMesh(Beast); GetMesh()->SetRelativeLocation(MeshRelLoc); return; }
+		UStaticMesh* Body = D ? D->LoadModel(Archetype) : nullptr;
+		if (Body) { Placeholder->SetStaticMesh(Body); Placeholder->SetRelativeScale3D(FVector(1.0)); }
+		else { Placeholder->SetRelativeScale3D(bBig ? FVector(0.6, 0.6, 0.6) : FVector(0.3, 0.3, 0.35)); }
+		Placeholder->SetRelativeLocationAndRotation(Body ? MeshRelLoc : FVector::ZeroVector, MeshRelRot);
+		Placeholder->SetVisibility(true);
+		return;
+	}
+	USkeletalMesh* Sk = D ? D->LoadCharacter(Archetype) : nullptr;
+	if (!Sk && D) { Sk = D->LoadCharacter(TEXT("ume")); }
+	if (Sk)
+	{
+		GetMesh()->SetSkeletalMesh(Sk);
+		GetMesh()->SetAnimInstanceClass(UBasouAnimInstance::StaticClass());
+		Placeholder->SetVisibility(false);
+	}
+	else { Placeholder->SetVisibility(true); }
+
+	if (UBasouAnimInstance* A = Anim())
+	{
+		const FName Id = Archetype;
+		if (Id == TEXT("ume")) { A->SetStyle(TEXT("idle"), TEXT("walk_old"), TEXT("run"), TEXT("run_mad")); }
+		else if (Id == TEXT("jiji") || Id == TEXT("baba") || Id == TEXT("kiyo")) { A->SetStyle(TEXT("idle2"), TEXT("walk_old"), TEXT("run"), TEXT("run")); }
+		else { A->SetStyle(TEXT("idle"), TEXT("walk"), TEXT("run"), TEXT("run")); }
+	}
+}
+
+float ABasouCharacter::PlayClip(FName Clip, float Fade, bool bLoop, float Rate, bool bUpper)
+{
+	UBasouAnimInstance* A = Anim();
+	return A ? A->PlayAction(Clip, Fade, bLoop, Rate, bUpper) : 0.f;
+}
+
+void ABasouCharacter::StopClip(float Fade)
+{
+	if (UBasouAnimInstance* A = Anim()) { A->StopAction(Fade); }
+}
+
+void ABasouCharacter::HoldModel(FName ModelId)
+{
+	if (Held == ModelId) { return; }
+	Held = ModelId;
+	UBasouData* D = Data();
+	UStaticMesh* Sm = (D && !ModelId.IsNone()) ? D->LoadModel(ModelId) : nullptr;
+	HandMesh->SetStaticMesh(Sm);
+	HandMesh->SetVisibility(Sm != nullptr);
+}
+
+FVector ABasouCharacter::HandLocation() const
+{
+	return GetMesh()->GetBoneIndex(TEXT("hand_r")) != INDEX_NONE
+		? GetMesh()->GetSocketLocation(TEXT("hand_r"))
+		: GetActorLocation() + GetActorForwardVector() * 35.0 + FVector(0.0, 0.0, 30.0);
+}
+
+FVector ABasouCharacter::BodyLocation() const
+{
+	if (Vehicle) { return Vehicle->GetActorLocation(); }
+	if (bRagdoll && GetMesh()->GetBoneIndex(TEXT("pelvis")) != INDEX_NONE) { return GetMesh()->GetSocketLocation(TEXT("pelvis")); }
+	return GetActorLocation();
+}
+
+FVector ABasouCharacter::FeetLocation() const
+{
+	if (Vehicle) { return Vehicle->GetActorLocation(); }
+	return GetActorLocation() - FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+}
+
+void ABasouCharacter::FaceTo(const FVector& Target, float DeltaSeconds, float DegPerSec)
+{
+	const FVector D = (Target - GetActorLocation()).GetSafeNormal2D();
+	if (D.IsNearlyZero()) { return; }
+	const FRotator Want(0.0, BasouMath::YawOf(D), 0.0);
+	SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Want, DeltaSeconds, DegPerSec));
+}
+
+void ABasouCharacter::Stun(float Seconds)
+{
+	if (bDown || Vehicle) { return; }
+	StunTime = FMath::Max(StunTime, Seconds);
+	PlayClip(TEXT("stunned"), 0.12f, true);
+}
+
+void ABasouCharacter::ReceiveHit(const FBasouHit& Hit)
+{
+	if (bDown)
+	{
+		// 倒れている相手には押すだけ
+		if (bRagdoll) { GetMesh()->AddImpulse(Hit.Dir * Hit.Force * 0.4, TEXT("pelvis"), true); }
+		return;
+	}
+	if (Vehicle && Hit.Type != EBasouHitType::Blast) { return; }
+	Hp -= Hit.Damage * (1.f - 0.5f * Toughness);
+	if (ABasouGameMode* G = Mode())
+	{
+		if (ABasouFx* Fx = G->GetFx())
+		{
+			Fx->Burst(Hit.Type == EBasouHitType::Shot ? EBasouFx::Dust : EBasouFx::Sweat, Hit.Point.IsZero() ? GetActorLocation() + FVector(0.0, 0.0, 40.0) : Hit.Point, 1.f);
+		}
+	}
+	const float Push = Hit.Force * (1.f - 0.6f * Toughness);
+	if (Hp <= 0.f || Push > 650.f)
+	{
+		const bool bKo = Hp <= 0.f;
+		KnockDown((Hit.Dir + FVector(0.0, 0.0, 0.45)).GetSafeNormal() * FMath::Clamp(Push, 250.f, 1800.f), (bKo ? 9.f : 2.2f) * DownScale);
+		if (bKo) { OnDowned(Hit); }
+		return;
+	}
+	LaunchCharacter(Hit.Dir * Push * 0.5 + FVector(0.0, 0.0, 60.0), true, false);
+	PlayClip(TEXT("hit"), 0.05f);
+	ActionTime = FMath::Max(ActionTime, 0.25f);
+}
+
+void ABasouCharacter::KnockDown(const FVector& Velocity, float Seconds)
+{
+	if (Vehicle) { Vehicle->Exit(this, true); }
+	bDown = true;
+	bGettingUp = false;
+	DownTime = Seconds;
+	RagdollAge = 0.f;
+	StunTime = 0.f;
+	ActionTime = 0.f;
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	USkeletalMeshComponent* M = GetMesh();
+	bRagdoll = M->GetSkeletalMeshAsset() != nullptr && M->GetPhysicsAsset() != nullptr;
+	if (bRagdoll)
+	{
+		M->SetCollisionProfileName(TEXT("Ragdoll"));
+		M->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+		M->SetSimulatePhysics(true);
+		M->SetAllPhysicsLinearVelocity(Velocity);
+	}
+	else { PlayClip(TEXT("knockdown"), 0.08f); }
+}
+
+void ABasouCharacter::UpdateDown(float DeltaSeconds)
+{
+	DownTime -= DeltaSeconds;
+	RagdollAge += DeltaSeconds;
+	USkeletalMeshComponent* M = GetMesh();
+	if (bRagdoll)
+	{
+		// 当たり判定の筒を、転がっている腰の位置に追従させる
+		const FVector P = BodyLocation();
+		UBasouData* D = Data();
+		const double Ground = D ? D->SnapToGround(P).Z : P.Z;
+		SetActorLocation(FVector(P.X, P.Y, FMath::Max(P.Z, Ground) + GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 0.5), false, nullptr, ETeleportType::TeleportPhysics);
+		const bool bSettled = M->GetPhysicsLinearVelocity(TEXT("pelvis")).Size() < 60.0 || RagdollAge > 8.f;
+		if (DownTime <= 0.f && bSettled) { GetUp(); }
+	}
+	else if (DownTime <= 0.f) { GetUp(); }
+}
+
+void ABasouCharacter::GetUp()
+{
+	if (!bDown) { return; }
+	USkeletalMeshComponent* M = GetMesh();
+	UBasouData* D = Data();
+	const FVector P = BodyLocation();
+	if (bRagdoll)
+	{
+		M->SetSimulatePhysics(false);
+		M->SetCollisionProfileName(TEXT("CharacterMesh"));
+		M->AttachToComponent(GetCapsuleComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		M->SetRelativeLocationAndRotation(MeshRelLoc, MeshRelRot);
+	}
+	const FVector Ground = D ? D->SnapToGround(P) : P;
+	SetActorLocation(Ground + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.0), false, nullptr, ETeleportType::TeleportPhysics);
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	bDown = false;
+	bRagdoll = false;
+	if (Hp <= 0.f) { Hp = MaxHp * 0.6f; }
+	ActionTime = FMath::Max(0.6f, PlayClip(TEXT("getup"), 0.05f) * 0.9f);
+}
+
+void ABasouCharacter::SeatIn(ABasouVehicle* InVehicle, int32 Seat, const FVector& SeatPos, FName SitClip)
+{
+	Vehicle = InVehicle;
+	SeatIndex = Seat;
+	StunTime = 0.f;
+	ActionTime = 0.f;
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AttachToActor(InVehicle, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	// 座席の点 = 座面。座る動きの腰の高さ（約45cm）ぶん下げて足元を合わせる
+	SetActorRelativeLocation(SeatPos + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 45.0));
+	SetActorRelativeRotation(FRotator::ZeroRotator);
+	HandMesh->SetVisibility(false);
+	PlayClip(SitClip, 0.15f, true);
+}
+
+void ABasouCharacter::Unseat(const FVector& At, double Yaw)
+{
+	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	Vehicle = nullptr;
+	SeatIndex = INDEX_NONE;
+	SetActorLocationAndRotation(At, FRotator(0.0, Yaw, 0.0), false, nullptr, ETeleportType::TeleportPhysics);
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+	HandMesh->SetVisibility(HandMesh->GetStaticMesh() != nullptr);
+	StopClip(0.2f);
+}
+
+void ABasouCharacter::FellOutOfWorld(const UDamageType& DmgType)
+{
+	// 奈落に落ちても消さずに道へ戻す
+	UBasouData* D = Data();
+	const FBasouRoadPoint R = D ? D->Roads.Nearest(GetActorLocation()) : FBasouRoadPoint();
+	const FVector Back = D ? D->SnapToGround(R.Edge >= 0 ? R.Pos : D->SpawnPos) : FVector::ZeroVector;
+	if (bDown) { GetUp(); }
+	SetActorLocation(Back + FVector(0.0, 0.0, 120.0), false, nullptr, ETeleportType::TeleportPhysics);
+	GetCharacterMovement()->StopMovementImmediately();
+}
+
+void ABasouCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	ActionTime = FMath::Max(0.f, ActionTime - DeltaSeconds);
+	if (StunTime > 0.f)
+	{
+		StunTime -= DeltaSeconds;
+		if (StunTime <= 0.f) { StopClip(0.2f); }
+	}
+	if (bDown) { UpdateDown(DeltaSeconds); }
+
+	if (UBasouAnimInstance* A = Anim())
+	{
+		const FVector V = GetVelocity();
+		const bool bAir = !Vehicle && !bDown && GetCharacterMovement()->IsFalling();
+		A->SetLocomotion(Vehicle ? 0.f : static_cast<float>(V.Size2D()), IsCrouched(), bAir, static_cast<float>(V.Z));
+	}
+}

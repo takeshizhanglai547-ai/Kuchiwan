@@ -1,0 +1,170 @@
+"""パーツ → LOD・アトラス・ベイク → GLB。"""
+import io, json, struct, numpy as np
+from PIL import Image
+from scipy.ndimage import distance_transform_edt
+from scipy.spatial import cKDTree
+import geo
+from human import BONES, PAR, BI
+from prev import uvras, normals, tri
+
+class Part:
+    """f は溶接済み四角形。key(面×4) か uv で切れ目を与える。hi=細分割後の頂点位置（無ければ細分割そのまま）"""
+    def __init__(s, name, V, f, W, paint, lod=(400, 80), key=None, uv=None, lab=None, hi=None, sub=True, cc=False, attr=None, morphs=None, density=1., imp=None, wnrm=1.0, flat=False, up=None, lod0only=False, trans=False):
+        f = np.asarray(f); s.name, s.paint, s.lod, s.density, s.wnrm, s.lod0only, s.trans = name, paint, lod, density, wnrm, lod0only, trans
+        f, used, (V, W) = geo.compact(f, np.asarray(V, float), np.asarray(W, float)); at = {k: np.asarray(a)[used] for k, a in (attr or {}).items()}; mo = {k: a[used] for k, a in (morphs or {}).items()}; n = len(V)
+        if uv is not None and not callable(uv) and np.ndim(uv) == 2 and len(uv) != n: uv = uv[used]
+        if imp is not None: imp = np.asarray(imp)[used]
+        if up is not None: up = np.asarray(up)[used]
+        if key is None: key = np.zeros(f.shape, int)
+        elif callable(key): key = key(V, f, at)
+        if np.ndim(key) == 1: key = np.repeat(np.asarray(key)[:, None], 4, 1)
+        if sub: M, hf = geo.subdiv(n, f, cc)
+        else:
+            import scipy.sparse as sp; M, hf = sp.identity(n, format='csr'), f
+        s.M, s.hfw = M, hf; H = M @ V if hi is None else hi; s.hiw = H; s.hnw = normals(H, tri(hf))
+        f2, src = geo.unweld(f, key); s.f, s.src = f2, src
+        if sub: M2, hf2 = geo.subdiv(len(src), f2, False)
+        else: M2, hf2 = __import__('scipy.sparse', fromlist=['x']).identity(len(src), format='csr'), f2
+        if sub:
+            Ml = M if not cc else geo.subdiv(n, f, False)[0]; R = np.random.default_rng(0).random((n, 3)); _, mp = cKDTree(Ml @ R).query(M2 @ R[src])
+        else: mp = src
+        s.hf, s.mp = hf2, mp
+        if callable(uv): s.uv, s.lab = uv(f2, src, V, at)
+        elif uv is not None: s.uv, s.lab = np.asarray(uv)[src], (np.zeros(len(src), int) if lab is None else lab[src])
+        else: s.uv, s.lab = geo.lscm(V[src], f2, None if up is None else up[src])
+        s.V = H[:n][src] if hi is not None or cc else V[src]
+        s.N = s.hnw[:n][src] if not flat else None
+        s.W = W[src]; s.at = {k: a[src] for k, a in at.items()}; s.mo = {k: a[src] for k, a in mo.items()}; s.imp = np.ones(len(src)) if imp is None else imp[src]
+        s.hV, s.hN = H[mp], s.hnw[mp]; s.huv = M2 @ s.uv; s.hat = {k: M2 @ a for k, a in s.at.items()}; s.M2 = M2; s.t = tri(f2); s.ht = tri(hf2); s.uvm = s.uv.copy(); s.huvm = s.huv.copy()
+
+def lodgen(parts):
+    ms = []
+    for p in parts:
+        md = np.stack([np.linalg.norm(d, axis=1) for d in p.mo.values()], 1) if p.mo else np.zeros((len(p.V), 1))
+        at = np.concatenate([p.N * p.imp[:, None], p.uv / (np.ptp(p.uv) + 1e-9), md * 40], 1); aw = [.6 * p.wnrm] * 3 + [.4, .4] + [.5] * md.shape[1]
+        ms.append(dict(v=p.V, t=p.t, attr=at, aw=aw, lock=getattr(p, 'lock', np.zeros(len(p.V))), targets=p.lod if not p.lod0only else (p.lod[0],)))
+    for p, r in zip(parts, geo.simplify(ms)): p.lt = [r[0], r[1] if len(r) > 1 else np.zeros((0, 3), int)]
+
+def layout(parts, res):
+    isl = []
+    for pi, p in enumerate(parts):
+        for l in range(p.lab.max() + 1):
+            m = (p.lab == l) & getattr(p, 'used', np.ones(len(p.V), bool))
+            if not m.any(): continue
+            lo = p.uv[m].min(0); isl.append((pi, l, lo, (p.uv[m].max(0) - lo) * p.density))
+    s, pl = geo.pack([tuple(i[3]) for i in isl], pad=6 / res if res >= 1024 else 4 / res)
+    for (pi, l, lo, wh), (x, y, rot) in zip(isl, pl):
+        p = parts[pi]
+        def tr(q):
+            q = (q - lo) * p.density * s
+            if rot: q = np.stack([q[:, 1], wh[0] * s - q[:, 0]], 1)
+            return np.stack([q[:, 0] + x, 1 - (q[:, 1] + y)], 1)
+        m = p.lab == l; hl = p.M2 @ (p.lab == l).astype(float) > .5
+        if not hasattr(p, 'auv'): p.auv = np.zeros_like(p.uv); p.hauv = np.zeros_like(p.huv)
+        p.auv[m] = tr(p.uv[m]); p.hauv[hl] = tr(p.huv[hl])
+    return s
+
+class Tex:
+    """1パーツ分のテクセル配列"""
+    pass
+
+def bake(parts, res, variants, aoV=None, ss=2):
+    """parts を ss 倍で描いて縮小。variants: 各パーツの paint(tx, var) に渡す設定の列。戻り dict(col=[..], nrm, orm)"""
+    R = res * ss; off = 0; tu, pid, tr0 = [], [], []
+    for i, p in enumerate(parts): tu.append(p.hauv[p.ht].reshape(-1, 6)); pid.append(np.full(len(p.ht), i)); tr0.append(off); off += len(p.ht)
+    tid, bc = uvras(R, R, np.concatenate(tu)); pid = np.concatenate(pid)
+    lt, lp = [], []
+    for i, p in enumerate(parts): lt.append(p.auv[p.lt[0]].reshape(-1, 6)); lp.append(np.full(len(p.lt[0]), i))
+    ltid, lbc = uvras(R, R, np.concatenate(lt)); lp = np.concatenate(lp); loff = np.cumsum([0] + [len(p.lt[0]) for p in parts])
+    allV = np.concatenate([p.hV for p in parts if not p.trans]); allN = np.concatenate([p.hN for p in parts if not p.trans]); o = 0; at = []
+    for p in parts:
+        if not p.trans: at.append(p.ht + o); o += len(p.hV)
+    aov = geo.ao(allV, allN, np.concatenate(at)); o = 0
+    for p in parts:
+        p.hao = np.ones(len(p.hV)) if p.trans else aov[o:o + len(p.hV)]; o += 0 if p.trans else len(p.hV)
+    nv = len(variants); col = [np.zeros((R, R, 4), np.float32) for _ in range(nv)]; nrm = np.zeros((R, R, 3), np.float32); nrm[..., 2] = 1; orm = np.zeros((R, R, 3), np.float32); orm[..., 1] = .8; cov = np.zeros((R, R), bool)
+    ex = {}
+    for i, p in enumerate(parts):
+        m = (tid >= 0) & (pid[np.maximum(tid, 0)] == i); yx = np.nonzero(m); t = p.ht[tid[m] - tr0[i]]; b = bc[m][:, :, None]
+        I = lambda a: (a[t] * (b if a.ndim > 1 else b[:, :, 0])).sum(1)
+        x = Tex(); x.P = I(p.hV); n = I(p.hN); x.N = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9); x.uv = I(p.huvm); x.ao = I(p.hao); x.a = {k: I(a) for k, a in p.hat.items()}; x.part = p; x.lab = p.lab[p.f[0, 0]] * 0 + np.rint(I((p.M2 @ p.lab))).astype(int); x.n = len(t); x.yx = yx; x.shape = (R, R)
+        if getattr(p, 'edge', False):
+            z = np.zeros((R, R), bool); z[yx] = True; lb_ = np.full((R, R), -1); lb_[yx] = x.lab; b0 = z & ~((lb_ == np.roll(lb_, 1, 0)) & (lb_ == np.roll(lb_, -1, 0)) & (lb_ == np.roll(lb_, 1, 1)) & (lb_ == np.roll(lb_, -1, 1))); y0, y1, x0, x1 = yx[0].min(), yx[0].max() + 1, yx[1].min(), yx[1].max() + 1; dd = np.zeros((R, R), np.float32); dd[y0:y1, x0:x1] = distance_transform_edt(~b0[y0:y1, x0:x1]); x.edpx = dd[yx]
+        # 接線（テクセル差分）: dP/du, dP/dv
+        T = p.hV[t]; U = p.hauv[t] * R; e1, e2 = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]; d1, d2 = U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]; det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]; det[np.abs(det) < 1e-12] = 1e-12
+        x.Tu = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) / det[:, None]; x.Tv = (e2 * d1[:, :1] - e1 * d2[:, :1]) / det[:, None]; x.mm = np.sqrt(np.linalg.norm(np.cross(x.Tu, x.Tv), axis=1).mean())
+        if hasattr(x, 'edpx'): x.ed = x.edpx * x.mm
+        for vi, var in enumerate(variants):
+            r = p.paint(x, var); c = np.clip(r['col'], 0, 1); al = r.get('alpha', None)
+            col[vi][yx] = np.concatenate([c, (np.ones(x.n) if al is None else np.clip(al, 0, 1))[:, None]], 1)
+            if vi: continue
+            orm[yx] = np.stack([np.broadcast_to(r.get('skin', 0.), x.n), np.broadcast_to(r.get('rough', .8), x.n), np.broadcast_to(r.get('metal', 0.), x.n)], 1)
+            N = x.N
+            if r.get('h') is not None:
+                g = np.zeros((R, R), np.float32); g[yx] = r['h']; ms = np.zeros((R, R), bool); ms[yx] = True
+                def diff(ax):
+                    a, b_ = np.roll(g, -1, ax), np.roll(g, 1, ax); ma, mb = np.roll(ms, -1, ax), np.roll(ms, 1, ax); a = np.where(ma, a, g); b_ = np.where(mb, b_, g); return ((a - b_) / np.maximum(ma.astype(int) + mb, 1))[yx]
+                hu, hv = diff(1), diff(0); G = np.cross(x.Tu, x.Tv); G2 = (G * G).sum(1, keepdims=True) + 1e-20; du = np.cross(x.Tv, G) / G2; dv = np.cross(G, x.Tu) / G2; gr = du * hu[:, None] + dv * hv[:, None]; l = np.linalg.norm(gr, axis=1, keepdims=True); gr *= np.minimum(1, 1.6 / (l + 1e-9)); N = N - gr; N /= np.linalg.norm(N, axis=1, keepdims=True)
+            # LOD0 の接空間へ
+            q = ltid[yx] - loff[i]; ok = (q >= 0) & (q < len(p.lt[0])); q = np.where(ok, q, 0); lt_ = p.lt[0][q]; lb = np.where(ok[:, None], lbc[yx], 1 / 3)[:, :, None]; ln = (p.N[lt_] * lb).sum(1); ln /= np.linalg.norm(ln, axis=1, keepdims=True) + 1e-9
+            T = p.V[lt_]; U = p.auv[lt_]; e1, e2 = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]; d1, d2 = U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]; det = np.sign(d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1])[:, None]; tu = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) * det
+            tu -= ln * (tu * ln).sum(1, keepdims=True); tu /= np.linalg.norm(tu, axis=1, keepdims=True) + 1e-12; tv = (e2 * d1[:, :1] - e1 * d2[:, :1]) * det; bt = np.cross(ln, tu); bt *= np.where((bt * tv).sum(1) > 0, -1., 1.)[:, None]
+            o = np.stack([(N * tu).sum(1), (N * bt).sum(1), (N * ln).sum(1)], 1); o[~ok] = [0, 0, 1]; o[:, 2] = np.maximum(o[:, 2], .15); o /= np.linalg.norm(o, axis=1, keepdims=True); nrm[yx] = o
+        cov |= m
+    ii = distance_transform_edt(~cov, return_distances=False, return_indices=True); far = ii[0], ii[1]
+    ds = lambda a: a.reshape(res, ss, res, ss, -1).mean((1, 3))
+    out = dict(col=[]); al0 = np.stack([c[..., 3] for c in col])
+    for c in col:
+        c = c.copy(); a = np.where(cov, c[..., 3], 1.); c = c[far]; k = ds(c[..., :3]); out['col'].append((np.dstack([k, ds(a[..., None])]) * 255 + .5).astype(np.uint8))
+    n = ds(nrm[far]); n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9; out['nrm'] = ((n * .5 + .5) * 255 + .5).astype(np.uint8); out['orm'] = (np.clip(ds(orm[far]), 0, 1) * 255 + .5).astype(np.uint8); return out
+
+def mesh(parts, lod, morphnames):
+    """LODの結合メッシュ（頂点は使う分だけ）"""
+    V, N, U, J, W, T, MO, off = [], [], [], [], [], [], {m: [] for m in morphnames}, 0
+    for p in parts:
+        t = p.lt[lod]
+        if len(t) == 0: continue
+        u, inv = np.unique(t, return_inverse=True); T.append(inv.reshape(-1, 3) + off); off += len(u); V.append(p.V[u] - (p.N[u] * p.inset[u][:, None] * (1 if lod else .25) if hasattr(p, 'inset') else 0)); N.append(p.N[u]); U.append(p.auv[u]); w = p.W[u]; o = np.argsort(-w, 1)[:, :4]; w4 = np.take_along_axis(w, o, 1); w4[w4 < .02] = 0; w4 /= w4.sum(1, keepdims=True); o[w4 == 0] = 0; J.append(o); W.append(w4)
+        for m in morphnames: MO[m].append(p.mo[m][u] if m in p.mo else np.zeros((len(u), 3)))
+    c = np.concatenate; return dict(v=c(V), n=c(N), uv=c(U), j=c(J), w=c(W), t=c(T), mo={m: c(a) for m, a in MO.items()})
+
+class Glb:
+    def __init__(s): s.j = dict(asset=dict(version='2.0', generator='basou'), scene=0, scenes=[dict(nodes=[])], nodes=[], bufferViews=[], accessors=[], buffers=[{}]); s.b = bytearray()
+    def view(s, data, target=None):
+        while len(s.b) % 4: s.b.append(0)
+        v = dict(buffer=0, byteOffset=len(s.b), byteLength=len(data));
+        if target: v['target'] = target
+        s.b += data; s.j['bufferViews'].append(v); return len(s.j['bufferViews']) - 1
+    def acc(s, a, typ, ct, target=None, mm=False):
+        a = np.ascontiguousarray(a, {5126: np.float32, 5123: np.uint16, 5125: np.uint32, 5121: np.uint8}[ct]); d = dict(bufferView=s.view(a.tobytes(), target), componentType=ct, count=len(a), type=typ)
+        if mm: q = a.reshape(len(a), -1); d['min'] = q.min(0).tolist(); d['max'] = q.max(0).tolist()
+        s.j['accessors'].append(d); return len(s.j['accessors']) - 1
+    def add(s, k, o): s.j.setdefault(k, []).append(o); return len(s.j[k]) - 1
+    def image(s, arr, name, fmt, **kw):
+        f = io.BytesIO(); Image.fromarray(arr).save(f, fmt, **kw); i = s.add('images', dict(bufferView=s.view(f.getvalue()), mimeType='image/' + fmt.lower(), name=name)); s.size = getattr(s, 'size', {}); s.size[name] = len(f.getvalue())
+        if fmt == 'WEBP': s.ext('EXT_texture_webp'); return s.add('textures', dict(extensions=dict(EXT_texture_webp=dict(source=i)), sampler=0))
+        return s.add('textures', dict(source=i, sampler=0))
+    def ext(s, n):
+        for k in ('extensionsUsed',):
+            if n not in s.j.setdefault(k, []): s.j[k].append(n)
+    def skeleton(s, J):
+        """レスト回転は全骨単位。戻り: 骨ノード番号"""
+        base = len(s.j['nodes'])
+        for i, b in enumerate(BONES): t = J[b] - (J[BONES[PAR[i]]] if PAR[i] >= 0 else 0); s.j['nodes'].append(dict(name=b, translation=[float(x) for x in t]))
+        for i, p in enumerate(PAR):
+            if p >= 0: s.j['nodes'][base + p].setdefault('children', []).append(base + i)
+        s.j['scenes'][0]['nodes'].append(base); return [base + i for i in range(len(BONES))]
+    def skin(s, nodes, J):
+        M = np.tile(np.eye(4), (len(BONES), 1, 1)); M[:, 3, :3] = [-J[b] for b in BONES]; return s.add('skins', dict(joints=nodes, inverseBindMatrices=s.acc(M.reshape(-1, 16), 'MAT4', 5126), skeleton=nodes[0]))
+    def mesh(s, name, m, mat, skin=None):
+        at = dict(POSITION=s.acc(m['v'], 'VEC3', 5126, 34962, True), NORMAL=s.acc(m['n'], 'VEC3', 5126, 34962), TEXCOORD_0=s.acc(m['uv'], 'VEC2', 5126, 34962), JOINTS_0=s.acc(m['j'], 'VEC4', 5121, 34962), WEIGHTS_0=s.acc(m['w'], 'VEC4', 5126, 34962))
+        pr = dict(attributes=at, indices=s.acc(m['t'].ravel(), 'SCALAR', 5125 if len(m['v']) > 65535 else 5123, 34963), material=mat); me = dict(name=name, primitives=[pr])
+        if m['mo']: pr['targets'] = [dict(POSITION=s.acc(d, 'VEC3', 5126, 34962, True)) for d in m['mo'].values()]; me['extras'] = dict(targetNames=list(m['mo'])); me['weights'] = [0.] * len(m['mo'])
+        n = dict(name=name, mesh=s.add('meshes', me))
+        if skin is not None: n['skin'] = skin
+        s.j['scenes'][0]['nodes'].append(s.add('nodes', n))
+    def save(s, path):
+        while len(s.b) % 4: s.b.append(0)
+        s.j['buffers'][0]['byteLength'] = len(s.b); j = json.dumps(s.j, ensure_ascii=False, separators=(',', ':')).encode()
+        while len(j) % 4: j += b' '
+        with open(path, 'wb') as f: f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(s.b)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(s.b), 0x4E4942) + bytes(s.b))
