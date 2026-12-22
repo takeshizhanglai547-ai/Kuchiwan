@@ -1,5 +1,7 @@
 node_modules/
 .shots/
+assets/audio/score/work/
+assets/audio/sfx/work/
 *.blend1
 __pycache__/
 # generated build output; the single-file game dist/ironwake.html IS committed (it is the only

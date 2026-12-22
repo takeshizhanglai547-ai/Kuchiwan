@@ -17,10 +17,10 @@
 //            module script. A browser without DecompressionStream (pre-2020 Chrome/Edge, pre-2023
 //            Firefox, pre-16.4 Safari) gets a clear JP/EN "please use the latest Chrome or Edge".
 // The build verifies the pack round-trip (gunzip + byte compare) before writing.
-// Budget: warns above 14 MB, FAILS (exit 1) above 15.5 MB (decimal MB: the file must fit a 16 MB
-// hosting limit). Sizes are printed in decimal MB (1 MB = 1,000,000 bytes).
+// Budget: warns above 24 MB, FAILS (exit 1) above 28 MB (decimal MB; the game is opened from disk, so there is
+// no hosting limit). Sizes are printed in decimal MB (1 MB = 1,000,000 bytes).
 // --no-compress writes the old uncompressed layout (one big data: URI JSON); debugging only,
-// it is over budget (~16+ MB).
+// it is over budget.
 import { build } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,8 +32,8 @@ const OUT_DIR = path.join(ROOT, 'dist');
 const OUT = path.join(OUT_DIR, 'ironwake.html');
 const MINIFY = !process.argv.includes('--no-minify');
 const COMPRESS = !process.argv.includes('--no-compress');
-const WARN_BYTES = 14e6;     // target
-const LIMIT_BYTES = 15.5e6;  // hard limit (16 MB hosting limit minus margin)
+const WARN_BYTES = 24e6;     // target
+const LIMIT_BYTES = 28e6;    // hard limit (docs/OVERHAUL.md §6)
 const INLINE_CSS = new Set(['css/main.css']);   // stays plain text (styles the boot screen)
 
 const MIME = {
@@ -129,7 +129,7 @@ const size = fs.statSync(OUT).size;
 console.log(`[build] ${report}`);
 console.log(`[build] dist/ironwake.html  ${mb(size)} (${size} bytes; ${(size / 1048576).toFixed(2)} MiB)  js ${mb(js.length)}, ${assets.length} embedded assets ${mb(assetBytes)} raw  ${Date.now() - t0} ms`);
 if (size > LIMIT_BYTES) {
-  console.error(`[build] ERROR: ${mb(size)} exceeds the hard limit of ${mb(LIMIT_BYTES)} (16 MB hosting limit)`);
+  console.error(`[build] ERROR: ${mb(size)} exceeds the hard limit of ${mb(LIMIT_BYTES)}`);
   console.log('BUILD FAILED');
   process.exit(1);
 }
