@@ -4,115 +4,96 @@ export const VO_TABLE = {
  "start": {
   "id": "radio_start",
   "en": "WAKE-01, you are on the pier. Picket squad dead ahead: five walkers. Take them apart.",
-  "dur": 7.705,
-  "rate": 104
+  "dur": 6.057
  },
  "mt_half": {
   "id": "radio_mt_half",
   "en": "Three down. Watch your EN. Do not let it hit the red.",
-  "dur": 3.74,
-  "rate": 106
+  "dur": 4.174
  },
  "relays": {
   "id": "radio_relays",
   "en": "Squad is scrap. Three relay generators feed the port grid. Cut them.",
-  "dur": 5.255,
-  "rate": 104
+  "dur": 4.868
  },
  "relay_last": {
   "id": "radio_relay_last",
   "en": "One relay left. Grauwerk will not ignore this.",
-  "dur": 3.76,
-  "rate": 100
- },
- "boss": {
-  "id": "radio_boss",
-  "en": "Fast heat signature inbound. That is Grauwerk's rig, CINDERHOUND. Do not let it corner you.",
-  "dur": 6.905,
-  "rate": 108
- },
- "boss_stagger": {
-  "id": "radio_boss_stagger",
-  "en": "It is reeling. Hit it now!",
-  "dur": 1.905,
-  "rate": 112
- },
- "boss_half": {
-  "id": "radio_boss_half",
-  "en": "It is bleeding coolant. Stay on it.",
-  "dur": 2.965,
-  "rate": 104
- },
- "low_ap": {
-  "id": "radio_low_ap",
-  "en": "Your frame is coming apart, WAKE-01. Use a repair kit.",
-  "dur": 4.58,
-  "rate": 106
- },
- "complete": {
-  "id": "radio_complete",
-  "en": "Target down. Pier 7 is quiet. Good work. Payment is cleared.",
-  "dur": 6.095,
-  "rate": 98
- },
- "failed": {
-  "id": "radio_failed",
-  "en": "WAKE-01, respond... Signal lost. Contract void.",
-  "dur": 6.2,
-  "rate": 96
- },
- "timeout": {
-  "id": "radio_timeout",
-  "en": "Out of time. Grauwerk reinforcements are on the pier. Pull out.",
-  "dur": 4.85,
-  "rate": 104
- },
- "brief": {
-  "id": "radio_brief",
-  "en": "LEDGER here. Grauwerk Consolidated Security still holds Pier 7 of the Halvard Deep Foundry. A PK-2 Picket walker squad patrols the ore yard with Gnat drones in support. Three relay generators on the far quay feed the port's defense grid. Break the squad, cut the relays, and deal with whatever answers the alarm. Intercepts mention a rival rig on standby. Payment on completion, WAKE-01.",
-  "dur": 27.395,
-  "rate": 100
+  "dur": 3.381
  },
  "storm": {
   "id": "radio_storm",
   "en": "Ash front is coming in off the water. You will lose the horizon. So will they.",
-  "dur": 5.76,
-  "rate": 100
+  "dur": 5.383
  },
  "relay_first": {
   "id": "radio_relay_first",
   "en": "One relay down. That sector just went dark. Expect company.",
-  "dur": 4.99,
-  "rate": 104
+  "dur": 4.238
  },
  "heavy": {
   "id": "radio_heavy",
   "en": "The grid is dead, but something out there is still drawing power. HV-9, siege class. BULWARK.",
-  "dur": 7.89,
-  "rate": 102
+  "dur": 6.499
  },
  "heavy_shield": {
   "id": "radio_heavy_shield",
   "en": "Its shield is open. Put everything you have into it.",
-  "dur": 3.42,
-  "rate": 110
+  "dur": 3.294
  },
  "heavy_down": {
   "id": "radio_heavy_down",
   "en": "BULWARK is down. That was an expensive machine. Not ours.",
-  "dur": 4.955,
-  "rate": 98
+  "dur": 4.305
  },
  "furnace": {
   "id": "radio_furnace",
   "en": "They tapped the furnace. Slag is running under the deck. If the ground glows, do not be there.",
-  "dur": 6.185,
-  "rate": 106
+  "dur": 6.2
  },
  "checkpoint": {
   "id": "radio_checkpoint",
   "en": "Link restored. You are patched up and reloaded, WAKE-01. Same job. Do it better.",
-  "dur": 7.135,
-  "rate": 102
+  "dur": 5.781
+ },
+ "boss": {
+  "id": "radio_boss",
+  "en": "Fast heat signature inbound. That is Grauwerk's rig, CINDERHOUND. Do not let it corner you.",
+  "dur": 5.738
+ },
+ "boss_stagger": {
+  "id": "radio_boss_stagger",
+  "en": "It is reeling. Hit it now!",
+  "dur": 1.702
+ },
+ "boss_half": {
+  "id": "radio_boss_half",
+  "en": "It is bleeding coolant. Stay on it.",
+  "dur": 2.333
+ },
+ "low_ap": {
+  "id": "radio_low_ap",
+  "en": "Your frame is coming apart, WAKE-01. Use a repair kit.",
+  "dur": 4.273
+ },
+ "complete": {
+  "id": "radio_complete",
+  "en": "Target down. Pier 7 is quiet. Good work. Payment is cleared.",
+  "dur": 4.163
+ },
+ "failed": {
+  "id": "radio_failed",
+  "en": "WAKE-01, respond... Signal lost. Contract void.",
+  "dur": 4.794
+ },
+ "timeout": {
+  "id": "radio_timeout",
+  "en": "Out of time. Grauwerk reinforcements are on the pier. Pull out.",
+  "dur": 4.119
+ },
+ "brief": {
+  "id": "radio_brief",
+  "en": "LEDGER here. Grauwerk Consolidated Security still holds Pier 7 of the Halvard Deep Foundry. A PK-2 Picket walker squad patrols the ore yard with Gnat drones in support. Three relay generators on the far quay feed the port's defense grid. Break the squad, cut the relays, and deal with whatever answers the alarm. Intercepts mention a rival rig on standby. Payment on completion, WAKE-01.",
+  "dur": 27.482
  }
 };

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """assets/audio/sfx/build_sfx.py - render every IRONWAKE sound effect (owner: audio designer).
 
-    python assets/audio/sfx/build_sfx.py [id ...] [--qc DIR] [--no-encode]      (from ironwake/)
+    python assets/audio/sfx/build_sfx.py [id ...] [--qc DIR] [--no-encode] [--encode]      (from ironwake/)
 
 One command renders all: recipes.py -> master WAVs (48 kHz / 24-bit, assets/audio/sfx/work,
 gitignored, source for the UE5 pack) -> Ogg Opus (assets/audio/sfx/<id>_<k>.ogg) ->
 src/audio/sfx_table.js (files, durations, loop points, measured loudness; spread into the manifest).
 Loops carry LOOP_PAD seconds of periodic material on both sides, so the runtime loops between
 sample-exact points that codec priming / padding can never touch.
+--encode skips the synthesis and encodes the masters already in work/ (bit rates changed).
 --qc DIR measures the masters against the design targets and draws contact sheets (qc.py).
 Deps: numpy scipy numba soundfile pyloudnorm, opusenc (opus-tools); matplotlib for --qc.
 """
@@ -29,6 +30,11 @@ from recipes import SOUNDS  # noqa: E402
 WORK = os.path.join(HERE, 'work')
 TABLE = os.path.join(ROOT, 'src', 'audio', 'sfx_table.js')
 LOOP_PAD = 0.1
+RATE = 1.85          # recipes give the relative bit rate per sound (it was tuned to the old 1.5 MB budget); this scales all of them
+
+
+def kbps(D):
+    return min(128 if D['ch'] == 2 else 96, round(D['kbps'] * RATE))
 
 
 def loudness(x):
@@ -86,9 +92,12 @@ def main():
         D = SOUNDS[id]
         rows = []
         for k in range(D['n']):
-            x = render(id, k)
             wav = os.path.join(WORK, f'{id}_{k + 1}.wav')
-            sf.write(wav, x, SR, subtype='PCM_24')
+            if '--encode' in sys.argv and os.path.exists(wav):
+                x = sf.read(wav)[0]
+            else:
+                x = render(id, k)
+                sf.write(wav, x, SR, subtype='PCM_24')
             enc = x
             if D['loop']:
                 p = N(LOOP_PAD)
@@ -97,7 +106,7 @@ def main():
             sf.write(tmp, enc, SR, subtype='PCM_24')
             out = os.path.join(HERE, f'{id}_{k + 1}.ogg')
             if '--no-encode' not in sys.argv:
-                subprocess.check_call(['opusenc', '--quiet', '--music', '--cvbr', '--comp', '10', '--bitrate', str(D['kbps']),
+                subprocess.check_call(['opusenc', '--quiet', '--music', '--cvbr', '--comp', '10', '--bitrate', str(kbps(D)),
                                        '--discard-comments', '--serial', '1', '--padding', '0', tmp, tmp + '.ogg'])
                 os.replace(tmp + '.ogg', out)      # the game may be running from this folder
             rows.append(dict(dur=round(len(x) / SR, 4), lufs=round(float(loudness(x)), 1)))

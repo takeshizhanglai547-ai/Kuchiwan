@@ -11,7 +11,12 @@
 //               debug kills only if the bot times out, reported as such) · event order · WIN -> results
 //   checkpoint  fail in act 3 -> RETRY FROM CHECKPOINT -> win with the rank capped at A
 //   hazards     slag eruption: telegraph >= 1.2 s, hurts both teams, never under a pinned rig
-//   balance     the same bot without godmode (information)
+//   fights      the act rules that are easy to break: spotter + mortars, relay barrier, leader's last stand,
+//               BULWARK crash / radiator, CINDERHOUND fissure, difficulty
+//   softlock    ways a mission could get stuck: lost or buried walkers, unreachable guard, act change while
+//               units are on the way / the player is dying / paused, retry during an eruption, double kills
+//   balance     whole missions WITHOUT godmode: the competent bot must win, the passive one must lose
+//               (tools/bots.mjs; distributions over many seeds: tools/balance.mjs)
 //   realtime    the RAF loop with real clicks, keys and mouse
 // Boot and "no console errors" are checked in every group.
 // Prints a PASS/FAIL table; exits non-zero on any failure.
@@ -25,6 +30,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { start as startServer } from './serve.mjs';
 import { CHROMIUM_ARGS, PAGE_TIMEOUT_MS, isHarnessError } from './shoot.mjs';
+import { installBots } from './bots.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -32,7 +38,7 @@ const DIST = argv.includes('--dist');
 const VERBOSE = argv.includes('--verbose');
 const SEED = Number((argv[argv.indexOf('--seed') + 1]) || 1337) || 1337;
 
-const GROUPS = ['core', 'mission', 'checkpoint', 'hazards', 'balance', 'realtime'];
+const GROUPS = ['core', 'mission', 'checkpoint', 'hazards', 'fights', 'softlock', 'balance', 'realtime'];
 const onlyArg = argv.includes('--only') ? String(argv[argv.indexOf('--only') + 1] || '') : '';
 const ONLY = onlyArg ? onlyArg.split(',') : GROUPS;
 for (const g of ONLY) if (!GROUPS.includes(g)) { console.error(`unknown group "${g}" (${GROUPS.join(', ')})`); process.exit(2); }
@@ -57,67 +63,10 @@ function installHelpers() {
   g.events.on('actor:hit', (e) => { if (e.target !== g.player) log.hits++; });
   window.__smoke = {
     log,
-    trace: [],
     resetLog() { log.stages.length = log.acts.length = log.relays.length = log.moods.length = 0; log.staggers = 0; log.kills = {}; log.hits = 0; },
     steps(n) { g.advance(n, { render: false }); },
-    /** Auto-aim bot: plays with real weapons while act `actId` lasts (null = to the end). Returns steps used. */
-    /** `hands` = a slower pair of hands: 0.7 s to pick a new target, lagging aim, bursts, no spam. */
-    bot(maxSteps, actId, hands = false) {
-      const p = g.player, soft = p.pos.clone(); let last = null, seenT = 0;
-      let t = 0, strafe = 1, hoverT = 0, los = true;
-      const pressed = new Set();
-      const want = (a, on) => { if (on && !pressed.has(a)) { iw.press(a); pressed.add(a); } else if (!on && pressed.has(a)) { iw.release(a); pressed.delete(a); } };
-      for (; t < maxSteps; t++) {
-        const m = g.mission;
-        if (m.status !== 'active' || (actId && m.logic.current.id !== actId)) break;
-        const cur = m.logic.current;
-        let best = null, bd = Infinity;
-        for (const e of g.enemies.list) {
-          if (!e.alive || !e.targetable) continue;
-          const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) + (cur && (e.missionType || e.type) === cur.target ? 0 : 500);
-          if (d < bd) { bd = d; best = e; }
-        }
-        const dry = p.loadout.slots.R.ammo < 110 && m.supply && m.supply.state === 'ready';   // break off and rearm
-        if (best && !dry) {
-          const aim = best.aimPoint(p.pos.clone());
-          if (hands) {
-            if (best !== last) { last = best; seenT = 0; }
-            if (++seenT > 42) soft.lerp(aim, 0.09);
-            p.controller.aimAt(soft);
-          } else p.controller.aimAt(aim);
-          const slow = hands ? 3 : 1, dist = Math.hypot(best.pos.x - p.pos.x, best.pos.z - p.pos.z);
-          if (t % 180 === 0 && !(hands && best.type === 'heavy')) strafe = -strafe;   // circle the siege walker: its back is soft
-          if (t % 15 === 0) los = g.physics.lineOfSight(p.getAimOrigin(p.pos.clone()), aim);
-          want('move_forward', dist > 110 || (!los && dist > 30));
-          want('move_back', dist < 45);
-          want('move_left', dist <= 110 && strafe > 0);
-          want('move_right', dist <= 110 && strafe < 0);
-          want('fire_r', hands ? seenT > 60 && t % 100 < 55 && dist < 230 : dist < 420);
-          // hover over obstacles
-          if (((p.motor.contact.wall) || (!los && t % 120 === 0)) && p.motor.grounded && hoverT <= 0) hoverT = 70;
-          want('jump', hoverT > 0);
-          if (hoverT > 0) hoverT--;
-          const tap = (a, every, cond = true) => { if (cond && t % every === 0) iw.press(a); else if (t % every === 1) iw.release(a); };
-          tap('fire_lb', 97 * slow, dist < 330);
-          tap('fire_rb', 211 * slow, dist < 260);
-          tap('fire_l', 61, dist < 50 && (best.type === 'boss' || best.type === 'heavy'));
-          tap('quick_boost', 150, dist < 200);
-          tap('repair', 30, p.ap < p.apMax * 0.3 && p.repairKits > 0);   // (enemies lane) a competent player patches up
-        } else if (m.supply && m.supply.state === 'ready') {   // quiet: walk to the supply pod
-          for (const a of ['move_back', 'move_left', 'move_right', 'fire_r', 'jump']) want(a, false);
-          p.controller.aimAt(m.supply.pos); want('move_forward', true);
-        } else {
-          for (const a of ['move_forward', 'move_back', 'move_left', 'move_right', 'fire_r', 'jump']) want(a, false);
-        }
-        if (t % 600 === 0) {
-          const e = best;
-          this.trace.push(`t=${t} act=${m.logic.current.id} p=(${p.pos.x.toFixed(0)},${p.pos.y.toFixed(0)},${p.pos.z.toFixed(0)}) mode=${p.motor.mode} tgt=${e ? e.type + '@' + e.pos.x.toFixed(0) + ',' + e.pos.z.toFixed(0) + ' ap=' + e.ap : '-'} lock=${g.lockon.target ? g.lockon.target.type : '-'} los=${los} R=${p.loadout.slots.R.ammo}`);
-        }
-        g.advance(1, { render: false });
-      }
-      iw.releaseAll();
-      return t;
-    },
+    /** Auto-aim bot (tools/bots.mjs) while act `actId` lasts (null = to the end). Returns steps used. */
+    bot(maxSteps, actId, kind = 'perfect') { return window.__bots.play({ kind, act: actId, maxSteps }).steps; },
     counts() { return iw.counts(); },
   };
 }
@@ -149,7 +98,7 @@ async function main() {
     const faulted = boot.systems.filter((s) => s.faulted).map((s) => s.name);
     record('boot + all systems loaded', boot.state.failedSystems.length === 0 && faulted.length === 0 && boot.state.state === 'title',
       `${boot.systems.length} systems, state=${boot.state.state}${faulted.length ? ' faulted: ' + faulted : ''}${boot.state.failedSystems.length ? ' failed: ' + boot.state.failedSystems : ''}`);
-    await ev(installHelpers);
+    await ev(installHelpers); await ev(installBots);
 
     let s;
     if (run('core')) {
@@ -391,30 +340,171 @@ async function main() {
       record('act 4 ground erupts on its own, never under a pinned rig', s.duel >= 5 && s.worst > 0, `${s.duel} eruptions, nearest ring edge to a staggered player ${s.worst.toFixed(1)} m`);
     }
 
-    if (run('balance')) {
-      // ---------------------------------------------------------------- balance probe (info)
+    // ---------------------------------------------------------------- act rules
+    if (run('fights')) {
       s = await ev(() => {
-        const iw = window.__iw, sm = window.__smoke;
-        iw.restart(); iw.godmode(false); iw.step(2, { render: false });
-        const used = sm.bot(26000, null);
-        const st = iw.getState();
-        return { used, status: st.mission.status, stage: st.mission.stage, id: st.mission.stageId, ap: st.player.ap, dmg: st.mission.damageTaken };
+        const iw = window.__iw, g = iw.game, m = g.mission, P = g.player, V = P.pos.clone(), steps = (n) => window.__smoke.steps(n), out = {};
+        const shoot = (t, dmg) => { const a0 = t.ap; const r = g.mission.testHit(t, dmg); return [a0 - t.ap, r]; };
+        // ACT 1: the leader's last stand
+        iw.restart(); iw.godmode(true); steps(2);
+        for (let i = 0; i < 200 && !g.enemies.list.some((e) => e.alive && /LEADER/.test(e.name)); i++) { for (const e of g.enemies.list) if (e.alive && !/LEADER/.test(e.name)) { e.kill(null); break; } steps(20); }
+        const boss1 = g.enemies.list.find((e) => e.alive && /LEADER/.test(e.name));
+        steps(300); let shells = 0; const off = g.events.on('hazard:warn', (e) => { if (e.kind === 'mortar') shells++; });
+        const d0 = g.enemies.count('drone'); boss1.ap = Math.round(boss1.apMax * 0.4);
+        iw.teleport([0, 0, -120], 0); steps(420);
+        out.stand = { shells, drones: g.enemies.count('drone') - d0, alive: boss1.alive, act: m.logic.current.id };
+        // ACT 2 west: mortars until the spotter dies
+        m.forceStage('relays'); steps(5); shells = 0;
+        iw.teleport([-60, 0, 60], 0);
+        for (let i = 0; i < 40 * 60 && shells < 4; i += 10) steps(10);
+        const spot = m.spawner.spotter, before = shells;
+        if (spot) spot.kill(null); steps(130); shells = 0; P.vel.set(0, 0, 0);
+        let camped = 0; for (let i = 0; i < 12; i++) { steps(60); iw.teleport([-60 + (i % 2) * 40, 0, 60], 0); } camped = shells;
+        out.spot = { before, after: camped, had: !!spot };
+        // ACT 2 east: the barrier
+        const relay = g.enemies.list.find((e) => e.type === 'turret' && e.relayIndex === 1), guard = relay.link;
+        const a = shoot(relay, 1000)[0]; const up = relay.linkUp; guard.kill(null); steps(3); const b = shoot(relay, 1000)[0];
+        out.link = { up, shielded: a, open: b, held: Math.hypot(guard.pos.x - 158, guard.pos.z + 92) };
+        off();
+        return out;
       });
-      record('balance probe: bot WITHOUT godmode (info)', true, `status ${s.status}, reached act ${s.stage + 1} (${s.id}), AP left ${s.ap}, damage taken ${s.dmg}, ${(s.used / 60).toFixed(0)} s`);
-    }
-    if (run('balance')) {
+      record('act 1: the leader at half armour calls mortars and gnats', s.stand.alive && s.stand.shells >= 3 && s.stand.drones > 0 && s.stand.act === 'mt_squad', JSON.stringify(s.stand));
+      record('act 2 west: mortar fire until the spotter is dead', s.spot.had && s.spot.before >= 3 && s.spot.after === 0, JSON.stringify(s.spot));
+      record('act 2 east: the barrier holds while its walker lives, then the relay is soft', s.link.up && s.link.shielded === 120 && s.link.open === 1000, JSON.stringify(s.link));
       s = await ev(() => {
-        const iw = window.__iw, m = iw.game.mission, out = {};
-        iw.restart(); iw.godmode(true); iw.step(2, { render: false });
-        for (const id of ['mt_squad', 'relays', 'heavy', 'boss']) {
-          if (m.status !== 'active' || m.logic.current.id !== id) break;
-          const t0 = m.logic.time; window.__smoke.bot(26000, id, true); out[id] = Math.round(m.logic.time - t0);
+        const iw = window.__iw, g = iw.game, m = g.mission, P = g.player, steps = (n) => window.__smoke.steps(n), out = {};
+        // ACT 3: a crash opens the back; the zone books stay exact
+        iw.restart(); iw.godmode(true); m.forceStage('heavy'); steps(260);
+        const H = g.enemies.heavy, ap0 = H.apMax;
+        const back = () => { const p = P.pos.clone(); p.set(H.pos.x - Math.sin(H.yaw) * 30, H.pos.y + 7, H.pos.z - Math.cos(H.yaw) * 30); return p; };
+        const a0 = H.ap; g.mission.testHit(H, 1000, back()); const n = a0 - H.ap;
+        H._crash(); const a1 = H.ap; g.mission.testHit(H, 1000, back()); const x = a1 - H.ap;
+        out.heavy = { ap: ap0, normal: n, exposed: x, seen: H._apSeen === H.ap, shieldLeft: Math.round(H.shieldFrac * 100) };
+        // P2: play on with the bot, count the backhand
+        H.ap = H._apSeen = Math.round(H.apMax * 0.49); steps(200);
+        // rams across the open yard, the player always 60 m ahead of it
+        for (let k = 0; k < 14 && !H.log.timeline.some((e) => e[3] === 'backhand'); k++) {
+          H.ap = H._apSeen = Math.round(H.apMax * 0.49); H._endAttack(); H.staggered && steps(240);
+          H.pos.set(0, 0, k % 2 ? -160 : -60); H.yaw = k % 2 ? 0 : Math.PI; iw.teleport([24, 0, k % 2 ? -100 : -120], 0);
+          steps(20); H._endAttack(); H._start('ram'); steps(85); iw.teleport([-22, 0, P.pos.z], 0); steps(215);   // he sidesteps the first ram
         }
-        return { out, status: m.status, time: Math.round(m.logic.time), dmg: m.logic.damageTaken, kills: { ...m.logic.kills } };
+        out.backhand = H.log.timeline.filter((e) => e[3] === 'backhand').length; out.rams = H.log.attacks.ram;
+        // ACT 4: the fissure
+        m.forceStage('boss'); steps(500); const B = g.enemies.boss; let slag = 0; const off = g.events.on('hazard:warn', () => { slag++; });
+        B.ap = B._apSeen = Math.round(B.apMax * 0.45);
+        let open = null;
+        for (let i = 0; i < 90 * 60 && !open; i += 10) { if (B.ap < B.apMax * 0.3) B.ap = B._apSeen = Math.round(B.apMax * 0.45); if (i % 300 === 0) iw.teleport([0, 0, -60], 0); steps(10); open = B.log.timeline.find((e) => e[3] === 'fissure_open'); }
+        const lead = (B.log.tellBy.fissure || [0])[0]; slag = 0; steps(90); off();
+        out.fissure = { open: !!open, lead, n: B.log.attacks.fissure, rings: slag };
+        return out;
       });
-      record('pacing probe: slow-handed bot, seconds per act (info)', true, `${JSON.stringify(s.out)} status ${s.status} at ${s.time} s, kills ${JSON.stringify(s.kills)}`);
+      record('act 3: ramming a wall exposes the radiator, zone damage stays exact', s.heavy.exposed > s.heavy.normal * 1.4 && s.heavy.seen && s.heavy.normal > 0, JSON.stringify(s.heavy));
+      record('act 3 phase 2: the backhand ram', s.backhand > 0, `${s.backhand} in ${s.rams} rams`);
+      record('act 4 phase 2: the fissure, told >= 0.7 s ahead', s.fissure.open && s.fissure.lead >= 0.7, JSON.stringify(s.fissure));
+      s = await ev(() => {
+        const iw = window.__iw, g = iw.game, P = g.player, out = {};
+        for (const d of ['easy', 'normal', 'hard']) {
+          g.setDifficulty(d); iw.restart(); iw.godmode(false); window.__smoke.steps(2); g.mission.hold();
+          const mt = g.enemies.list.find((e) => e.type === 'mt'), a0 = P.ap; g.mission.testHit(P, 1000);
+          out[d] = { name: g.difficulty, hit: a0 - P.ap, mt: mt.apMax, tokens: g.enemies.tokens.max.mt };
+        }
+        g.setDifficulty('normal'); return out;
+      });
+      record('difficulty: damage, armour and attackers', s.easy.hit < 1000 && s.normal.hit === 1000 && s.hard.hit > 1000 && s.easy.mt < s.normal.mt && s.hard.mt > s.normal.mt && s.easy.tokens < s.hard.tokens, JSON.stringify(s));
     }
-    if (VERBOSE) console.log((await ev(() => window.__smoke.trace)).join('\n'));
+
+    // ---------------------------------------------------------------- soft locks
+    if (run('softlock')) {
+      s = await ev(() => {
+        const iw = window.__iw, g = iw.game, m = g.mission, P = g.player, B = g.physics.bounds, steps = (n) => window.__smoke.steps(n), out = {};
+        const inside = (e) => e.pos.x > B.minX && e.pos.x < B.maxX && e.pos.z > B.minZ && e.pos.z < B.maxZ && e.pos.y > -1 && e.pos.y < 200;
+        const foes = (type) => g.enemies.list.filter((e) => e.alive && (e.missionType || e.type) === type);
+        const finish = (id, limit = 400) => { const target = m.logic.current.target; for (let i = 0; i < limit && m.status === 'active' && m.logic.current.id === id; i++) { const e = foes(target)[0]; if (e) { e.invulnerable = false; e.kill(null); } steps(20); } return m.status !== 'active' || m.logic.current.id !== id; };
+        // 1. walkers thrown off the map, under the slab, to NaN-safe extremes
+        iw.restart(); iw.godmode(true); steps(30);
+        const [w0, w1] = foes('mt'); w0.pos.set(400, 0, 0); w1.pos.set(20, -60, 20); steps(90); const back = inside(w0) && inside(w1); w1.pos.set(-210, 1, 60); steps(240);
+        out.lost = { ok: back && inside(w0) && inside(w1), at: [w1.pos.x, w1.pos.y, w1.pos.z].map(Math.round), rescues: m.spawner.rescues, done: finish('mt_squad') };
+        // 2. nobody kills anything: every walker of act 1 still arrives (max timers)
+        iw.restart(); iw.godmode(true); steps(2); const seen = new Set(foes('mt')); iw.teleport([0, 0, -205], 0);
+        const o1 = g.events.on('enemy:spawned', (e) => { if (e.type === 'mt') seen.add(e.enemy); });
+        steps(150 * 60); o1(); out.waves = { arrived: seen.size, alive: foes('mt').length };
+        out.waves.inside = foes('mt').every(inside);
+        // 3. an act ends while the last act's units are still on the way: they stay home, the books stay clean
+        m.forceStage('relays'); steps(5);
+        const T = foes('turret'); T[0].kill(null); T[1].kill(null); steps(60 * 3 + 5);     // counter-attacks 1 and 2 queued (drops, delays)
+        const queued = m.spawner.queue.filter((q) => q.on).length; T[2].kill(null); steps(1);
+        const act = m.logic.current.id; steps(60 * 6);
+        out.queue = { queued, act, strangers: g.enemies.list.filter((e) => e.alive && e.encAct !== 'heavy').length, kills: m.encounters.kills.join(',') };
+        // 4. barrier walker out of reach: the barrier burns out on its own
+        m.forceStage('relays'); steps(5); const R = foes('turret').find((e) => e.relayIndex === 1), G = R.link;
+        G.invulnerable = true; let t = 0;
+        for (; t < 75 && R.linkUp; t++) { g.mission.testHit(R, 1); steps(60); }
+        out.barrier = { seconds: t, down: !R.linkUp, guard: G.alive };
+        // 5. the same actor cannot be counted twice
+        const p0 = m.logic.progress; R.kill(null); R.kill(null); g.events.emit('actor:hit', { target: R, hit: { damage: 0 }, result: { damage: 0 } }); steps(2);
+        out.twice = m.logic.progress - p0;
+        return out;
+      });
+      record('lost or buried walkers come back to the pier and can be killed', s.lost.ok && s.lost.done, JSON.stringify(s.lost));
+      record('act 1: all five walkers arrive even if nobody dies', s.waves.arrived === 5 && s.waves.inside, JSON.stringify(s.waves));
+      record('act change with units still on the way: none of them arrives, no kill is misbooked', s.queue.queued > 0 && s.queue.act === 'heavy' && s.queue.strangers === 0 && /^0(,0)*$/.test(s.queue.kills), JSON.stringify(s.queue));
+      record('the relay barrier burns out when its walker cannot be reached', s.barrier.down && s.barrier.guard && s.barrier.seconds <= 70, JSON.stringify(s.barrier));
+      record('one relay killed twice counts once', s.twice === 1, `progress +${s.twice}`);
+      s = await ev(() => {
+        const iw = window.__iw, g = iw.game, m = g.mission, P = g.player, steps = (n) => window.__smoke.steps(n), out = {};
+        const foe = (type) => g.enemies.list.find((e) => e.alive && (e.missionType || e.type) === type);
+        const results = () => { for (let i = 0; i < 600 && g.state !== 'results'; i += 10) steps(10); return g.state; };
+        // 6. the last relay and the player die in the same step, both orders
+        const both = (playerFirst) => {
+          iw.restart(); iw.godmode(false); m.forceStage('relays'); steps(5);
+          for (const e of g.enemies.list.filter((x) => x.type === 'turret').slice(0, 2)) e.kill(null);
+          const last = foe('turret'); P.godmode = false;
+          if (playerFirst) { P.kill(null); last.kill(null); } else { last.kill(null); P.kill(null); }
+          const st = results(), id = m.logic.current && m.logic.current.id, status = m.status, cp = m.checkpoint && m.checkpoint.id;
+          const again = g.retryCheckpoint(); steps(400);
+          return { st, id, status, cp, again, state: g.state, alive: P.alive, act: m.logic.current.id, target: !!foe(m.logic.current.target) || m.encounters.pending };
+        };
+        out.playerFirst = both(true); out.relayFirst = both(false);
+        // 7. pause in the act change, then go on
+        iw.restart(); iw.godmode(true); m.forceStage('relays'); steps(5);
+        for (const e of g.enemies.list.filter((x) => x.type === 'turret')) e.kill(null);
+        g.setState('paused'); steps(60); g.setState('playing'); steps(60 * 12);
+        out.pause = { act: m.logic.current.id, bulwark: !!foe('heavy') };
+        // 8. retry in the middle of an eruption: no ring survives, the act can be won
+        iw.restart(); m.forceStage('boss'); m.checkpoint && (m.checkpoint.stage = 3, m.checkpoint.id = 'boss'); steps(60 * 8);
+        for (let i = 0; i < 5; i++) g.hazards.erupt(P.pos.x + i * 25 - 50, P.pos.z, { delay: i * 0.2 });
+        steps(80); P.godmode = false; P.kill(null); const during = g.hazards.activeCount(); results();
+        const ok = g.retryCheckpoint(); const left = g.hazards.activeCount(); const ap = P.ap; steps(60 * 3);
+        out.retry = { during, ok, left, act: m.logic.current && m.logic.current.id, unhurt: P.ap === ap };
+        P.godmode = true; for (let i = 0; i < 60 && !foe('boss'); i++) steps(30);
+        steps(300); const b = foe('boss'); if (b) { b.invulnerable = false; b.kill(null); } out.retry.end = results() + '/' + m.status;
+        return out;
+      });
+      const bOK = (x, id) => x.st === 'results' && x.status === 'failed' && x.again && x.state === 'playing' && x.alive && x.act === id && x.target;
+      record('player and last relay die in the same step: failed, and the retry is playable', bOK(s.playerFirst, 'relays') || bOK(s.playerFirst, 'mt_squad'), JSON.stringify(s.playerFirst));
+      record('same, relay first: failed in the new act, and the retry is playable', bOK(s.relayFirst, 'heavy'), JSON.stringify(s.relayFirst));
+      record('pause during the act change: act 3 goes on, BULWARK arrives', s.pause.act === 'heavy' && s.pause.bulwark, JSON.stringify(s.pause));
+      record('retry in the middle of an eruption: clean ground, act 4 can be won', s.retry.during > 0 && s.retry.ok && s.retry.left === 0 && s.retry.act === 'boss' && s.retry.unhurt && s.retry.end === 'results/complete', JSON.stringify(s.retry));
+    }
+
+    if (run('balance')) {
+      // ---------------------------------------------------------------- balance (no godmode)
+      const mission = (kind, seed) => ev(([kind, seed]) => {
+        const iw = window.__iw, g = iw.game, m = g.mission;
+        g.params.seed = seed; iw.startMission({ seed }); iw.godmode(false); iw.step(2, { render: false });
+        const out = [];
+        for (const id of ['mt_squad', 'relays', 'heavy', 'boss']) {
+          const r = window.__bots.play({ kind, act: id, maxSteps: 60 * 400 });
+          out.push(`${id} ${r.seconds} s -${r.damage}`); if (m.status !== 'active') break;
+        }
+        return { status: m.status, out: out.join(' · '), dmg: Math.round(m.logic.damageTaken), kits: m.logic.kitsUsed, act: m.logic.current && m.logic.current.id };
+      }, [kind, seed]);
+      const won = []; for (const seed of [1, 2]) won.push(await mission('skilled', seed));
+      record('a competent player wins without godmode (at least 1 of 2 seeds)', won.some((r) => r.status === 'complete'), won.map((r) => `${r.status}, damage ${r.dmg}, kits ${r.kits}: ${r.out}`).join('  |  '));
+      const lost = await mission('passive', 1);
+      record('a player who only stands and shoots loses', lost.status === 'failed', `${lost.status} in ${lost.act}: ${lost.out}`);
+    }
+    if (VERBOSE) console.log((await ev(() => window.__bots.trace)).join('\n'));
     // ---------------------------------------------------------------- real-time mode (no test API)
     // The actual player flow: RAF loop, menu clicks, keyboard, real mouse. Headless Chromium grants
     // Pointer Lock on the LAUNCH click; the check then REFUSES it (requestPointerLock stubbed to

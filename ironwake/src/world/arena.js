@@ -21,6 +21,7 @@
 //   in the scene extras (gltf scene.userData.iw = {col, mark, fx, foot}) so gltfpack can instance
 //   the kit (EXT_mesh_gpu_instancing, ~200 KB smaller); both forms are read here. `foot` lists the
 //   oriented footprints of the out-of-bounds structures for the runtime terrain.
+//   FX_melt_* (extras x2,y2,z2,w,p) line lights of the melt glow; FX_pour_* (y0,r) falling streams.
 //   Materials are named M_<base> and re-created at runtime (src/world/materials.js); the
 //   per-vertex COLOR_0 carries tint + a per-variant parameter. The GLB is baked into a few
 //   merged meshes per (material, 128 m cell) by merge.js.
@@ -34,16 +35,24 @@
 //   ash            ambient ash/ember flakes { mesh, uniforms } (hide: game.arena.ash.mesh.visible = false)
 //   terrain        r4 outer landmass + hinterland scatter (src/world/terrain.js; built at load, no asset bytes)
 //   (dressing)     r4 deck ground dressing: decals, walk-through debris, ash drifts (src/world/dressing.js)
+//   setPower(sector 0-2 | -1, on, snap?)   floodlights + windows + conveyor lamps of a sector (0 west, 1 east,
+//                  2 north = the relays); losing it flickers for 1.5 s, then red emergency beacons take over.
+//                  Snaps by itself when the caller has just snapped the slag (setSlag(v, 0) in the same step)
+//   setSlag(level 0..1, seconds)   molten metal: glow, flow, light on nearby structures; pours above 0.55
+//   sectorOf(x, z) 0..2 (3 = the port behind) · power(sector) · slag
+//   meltAt(x, z)   0..1: is this ground point on open molten metal right now? (gameplay / FX lanes)
 //   water          the sea (src/world/water.js): Gerstner swell, Fresnel sky reflection, shore foam
 //                  from FX_shore_* empties (extras hx, hz, yaw, r, k = oriented box half extents)
 import * as THREE from 'three';
 import { createArenaMaterials } from './materials.js';
 import { bucketize } from './merge.js';
-import { createAsh, createLightPools, createPlumes } from './fxworld.js';
+import { createAsh, createGlares, createLightPools, createPlumes } from './fxworld.js';
 import { buildPlaceholder } from './placeholder.js';
 import { createWater } from './water.js';
 import { createTerrain } from './terrain.js';
 import { createDressing } from './dressing.js';
+import { createWorldState, sectorOf } from './worldstate.js';
+import { createPours } from './slagworks.js';
 
 const HALF = 250;           // arena half size (500 m square)
 
@@ -57,7 +66,10 @@ const NO_SHADOW = new Set(['ground', 'sea', 'decal', 'far', 'glow', 'slag']);
 const NO_RECEIVE = new Set(['glow', 'far']);
 
 export default function arenaSystem(game) {
-  let mats = null, plumes = null, pools = null, ash = null, water = null, terrain = null, dressing = null;
+  let mats = null, plumes = null, pools = null, glares = null, pours = null, ash = null, water = null, terrain = null, dressing = null;
+  const W = createWorldState();
+  let snapAt = -1;
+  const melts = [];                 // {a, b, range, power, half} from the FX_melt markers
   const api = {
     name: 'arena',
     order: 30,
@@ -74,7 +86,7 @@ export default function arenaSystem(game) {
       if (gltf && gltf.scene) {
         api.source = 'asset';
         const textures = await loadTextures(g);
-        mats = createArenaMaterials(textures);
+        mats = createArenaMaterials(textures, W);
         processGLB(g, gltf.scene, textures);
       } else {
         api.spawns = defaultSpawns();
@@ -83,10 +95,31 @@ export default function arenaSystem(game) {
       g.physics.setBounds(api.bounds);
       g.arena = api;
     },
+    setPower(sector, on, snap = false) { W.setPower(sector, on, snap || snapAt === game.time); },
+    setSlag(level, seconds = 0) { W.setSlag(level, seconds); snapAt = seconds > 0 ? -1 : game.time; },
+    sectorOf,
+    power: (k) => W.powered(k),
+    get slag() { return W.slag; },
+    meltAt(x, z) {
+      if (W.slag < 0.5) return 0;
+      for (let i = 0; i < melts.length; i++) {
+        const m = melts[i];
+        if (!m.half) continue;
+        const dx = m.b.x - m.a.x, dz = m.b.z - m.a.z;
+        const t = Math.min(1, Math.max(0, ((x - m.a.x) * dx + (z - m.a.z) * dz) / (dx * dx + dz * dz)));
+        const ex = m.a.x + dx * t - x, ez = m.a.z + dz * t - z;
+        if (ex * ex + ez * ez < m.half * m.half) return W.slag;
+      }
+      return 0;
+    },
+    reset() { W.reset(); snapAt = -1; },
+    update(dt) { W.update(dt); },
     frame() {
+      if (pours) { pours.uniforms.uTime.value = game.time; pours.sync(); }
       if (mats) mats.uniforms.uTime.value = game.time;
       if (plumes) plumes.uniforms.uTime.value = game.time;
       if (pools) pools.uniforms.uTime.value = game.time;
+      if (glares) glares.uniforms.uTime.value = game.time;
       if (ash) ash.uniforms.uTime.value = game.time;
       if (water) water.uniforms.uTime.value = game.time;
     },
@@ -95,6 +128,8 @@ export default function arenaSystem(game) {
       if (mats) mats.dispose();
       if (plumes) plumes.dispose();
       if (pools) pools.dispose();
+      if (glares) glares.dispose();
+      if (pours) pours.dispose();
       if (ash) ash.dispose();
       if (water) water.dispose();
       if (terrain) terrain.dispose();
@@ -141,7 +176,7 @@ export default function arenaSystem(game) {
     const found = { mt: [], drone: [], relay: [], boss: [] };
     const q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
     const hidden = [];
-    const smoke = [], lights = [], shores = [];
+    const smoke = [], lights = [], shores = [], pourList = [], glareList = [];
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       const name = o.name || '';
@@ -185,7 +220,14 @@ export default function arenaSystem(game) {
         if (name.startsWith('FX_smoke')) smoke.push({ pos, r: u.r || 3, h: u.h || 120, kind: u.kind || 0 });
         else if (name.startsWith('FX_light')) lights.push({ pos, r: u.r || 12, color: u.c || [1, 0.6, 0.25], i: u.i ?? 0.3 });
         else if (name.startsWith('FX_shore')) shores.push({ x: pos.x, z: pos.z, hx: u.hx || 5, hz: u.hz || 5, yaw: u.yaw || 0, r: u.r || 0, k: u.k || 1 });
+        else if (name.startsWith('FX_glare')) glareList.push({ pos, kind: 1 });
+        else if (name.startsWith('FX_pour')) pourList.push({ x: pos.x, y1: pos.y, z: pos.z, y0: u.y0 || 0, r: u.r || 1 });
+        else if (name.startsWith('FX_melt')) {
+          const w = u.w || 5, b = new THREE.Vector3(u.x2, u.y2, u.z2);
+          melts.push({ a: pos, b, range: 2.5 + w * 0.9, power: u.p || 1, half: pos.y < 1 && b.y < 1 ? w / 2 : 0 });
+        }
       }
+      W.setMelt(melts);
       for (const m of meta.mark || []) {
         const name = m[0];
         q.set(m[4], m[5], m[6], m[7]);
@@ -224,12 +266,23 @@ export default function arenaSystem(game) {
       tris += b.tris;
     }
     if (smoke.length) {
-      plumes = createPlumes(smoke, textures.noise, g.env && g.env.sunDir);
+      plumes = createPlumes(smoke, textures.noise, g.env && g.env.sunDir, W);
       api.root.add(plumes.mesh);
     }
     if (lights.length) {
-      pools = createLightPools(lights);
+      pools = createLightPools(lights, W);
       api.root.add(pools.mesh);
+      // haze halos: a mast is marked by its ground pools (sodium r 17 under the head, emergency red r 15)
+      for (const l of lights) {
+        if (l.color[1] < 0.025) glareList.push({ pos: new THREE.Vector3(l.pos.x, l.pos.y + 10.9, l.pos.z), kind: 1 });
+        else if (l.r === 17) glareList.push({ pos: new THREE.Vector3(l.pos.x, l.pos.y + 31, l.pos.z), kind: 0 });
+      }
+      glares = createGlares(glareList, W);
+      api.root.add(glares.mesh);
+    }
+    if (pourList.length) {
+      pours = createPours(pourList, W, textures.noise);
+      api.root.add(pours.mesh);
     }
     // r4: the outer landmass (lower yard, hinterland, far shore, peninsula) is generated here from
     // the footprint table of the r4 GLB (older GLBs still carry their own flat outer tiles)

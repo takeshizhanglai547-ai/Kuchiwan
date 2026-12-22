@@ -41,7 +41,8 @@ export const MIXER = {
   delay: { from: 70, c: 343, max: 0.6 },              // speed-of-sound delay (s) for 'delay' sounds
   duckWorldShare: 0.72,       // sfx bus / beds duck by this fraction of the music duck depth
   alertDuck: [0.62, 0.35, 0.6],  // music duck under alarms / missile alerts / low AP
-  voiceDuck: 0.62,            // music level while the comm voice talks
+  voiceDuck: 0.5,             // music level while the comm voice talks
+  voiceWorld: 0.8,            // sfx bus / booster beds / ambience under the comm voice (impacts stay)
   emitters: 4,                // spatial machinery loops for the nearest enemies
   emitRange: 160,             // m
   rockets: 3,                 // spatial rocket-motor loops for the nearest missiles in flight
@@ -190,7 +191,7 @@ export class AudioEngine {
     p.setTargetAtTime(v, at, attack / 3);
     const back = at + attack + hold;
     // while the comm voice talks the music recovers only to the voice-duck level
-    if (music && back < this.voiceEnd) { p.setTargetAtTime(Math.max(v, MIXER.voiceDuck), back, release / 3); p.setTargetAtTime(1, this.voiceEnd, 0.13); }
+    if (back < this.voiceEnd) { p.setTargetAtTime(Math.max(v, music ? MIXER.voiceDuck : MIXER.voiceWorld), back, release / 3); p.setTargetAtTime(1, this.voiceEnd, 0.13); }
     else p.setTargetAtTime(1, back, release / 3);
   }
 
@@ -389,8 +390,9 @@ export class AudioEngine {
       this.commKind = 'synth';
       this.voiceEnd = speak(this.ctx, this.bus.voice, at, Math.min(8, Math.max(0.8, seconds)), makeRng((this.rng() * 1e9) >>> 0));
     }
-    const p = this.duckMusic.gain;
+    const p = this.duckMusic.gain, w = this.duckWorld.gain;
     p.setTargetAtTime(MIXER.voiceDuck, at, 0.08); p.setTargetAtTime(1, this.voiceEnd, 0.4);
+    w.setTargetAtTime(MIXER.voiceWorld, at, 0.08); w.setTargetAtTime(1, this.voiceEnd, 0.3);
     return true;
   }
   /** Cut the running VO transmission (squelch close). Returns when the channel is free. */
@@ -400,7 +402,7 @@ export class AudioEngine {
     this.comm = null;
     this.commKind = 'squelch';
     const p = this.duckMusic.gain;
-    p.setTargetAtTime(1, this.voiceEnd, 0.4);
+    p.setTargetAtTime(1, this.voiceEnd, 0.4); this.duckWorld.gain.setTargetAtTime(1, this.voiceEnd, 0.3);
     return this.voiceEnd;
   }
   /** Comm channel level while paused (the pause LP does not reach the voice bus). */

@@ -168,6 +168,7 @@ export const CAMERA = {
   // eye (from their nearest point outward), so a mast skimming the lens never fills the frame.
   nearRadius: 7,            // m
   nearInflate: 0.9,         // m the collider box is grown sideways to cover the visual mesh (ladder cages)
+  wallInflate: 3,           // m ... for a whole wall the camera had to pass into (lamps, canopies)
   nearInflateY: 2,          // m ... and vertically (base plates, lamp heads)
 
   // Collision: rays from the orbit point (centre + 4 near-plane corners). A blocker that a small
@@ -177,7 +178,14 @@ export const CAMERA = {
   liftUpLambda: 12, liftDownLambda: 2.5,
   collisionPadding: 0.9,
   probeRadius: 1.1,
-  minDistance: 4,
+  minDistance: 17,          // m: never closer (rig from the knees up in frame); a wall in the way is cut away
+  tightFrom: 28, tightFov: 5,   // deg of extra FOV as a wall pulls the camera in from 28 m to minDistance
+
+  // Framing helpers (wave B): tall lock target near the rig; steep aim (act-4 vertical fights)
+  tallHeight: 12, tallNear: 45, tallFar: 95, tallPull: 7, tallFov: 4, tallShoulder: 5.5,
+  steepFrom: 0.42, steepFov: 5, steepShoulder: 4,
+  // Weapon weight (cam.recoil): spring of the view tip (rad/s; peak at 1/omega)
+  recoilOmega: 18,
   pushInLambda: 30,         // pull-in is near-instant, ease back out slowly
   pushOutLambda: 5,
 

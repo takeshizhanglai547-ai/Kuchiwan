@@ -16,7 +16,7 @@ export const TRAIL_STYLES = {
   // hanging as a ruler-straight tube
   // (combat r4: the ribbon stayed cream at constant density) colour reaches #6D6A66 by colT s,
   // width ~3x by ~2 s, alpha gone by ~3.6 s; wind m/s carries old smoke downwind (ash drift)
-  missile: { w0: 1.0, grow: 3.4, life: 3.6, alpha: 0.5, c0: [0.578, 0.552, 0.515], c1: [0.153, 0.144, 0.133], colT: 2.0, hot: 0.12, minStep: 1.2, drift: 1.1, wind: 2.0 }, // #C8C4BE -> #6D6A66
+  missile: { w0: 1.0, grow: 3.4, life: 3.6, alpha: 0.5, c0: [0.36, 0.355, 0.35], c1: [0.12, 0.118, 0.116], colT: 1.6, hot: 0.12, minStep: 1.2, drift: 1.1, wind: 2.0 }, // (wave B) neutral grey -> soot; the head is lit by its own motor, not cream paint
   shell: { w0: 0.4, grow: 1.4, life: 1.1, alpha: 0.35, c0: [0.45, 0.43, 0.4], c1: [0.2, 0.19, 0.18], hot: 0.06, minStep: 2, drift: 0.5 },
   ab: { w0: 0.9, grow: 3.2, life: 0.9, alpha: 0.12, c0: [0.62, 0.58, 0.53], c1: [0.4, 0.38, 0.36], hot: 0.0, minStep: 2.5 },
 };
@@ -42,7 +42,7 @@ void main() {
 
 function frag(soft) {
   return /* glsl */`
-uniform sampler2D tNoise; uniform vec3 uLight; uniform float uTime;
+uniform sampler2D tNoise; uniform vec3 uLight; uniform vec3 uFlash; uniform float uTime;
 varying vec4 vCol; varying vec2 vUv; varying float vHeat; varying float vViewZ; varying float vSeed;
 ${soft || ''}
 #include <fog_pars_fragment>
@@ -59,8 +59,13 @@ void main() {
   float a = vCol.a * dens;
   // cheap volume shading: brighter core, darker rims (curved strip)
   vec3 rgb = vCol.rgb * uLight * (0.55 + 0.6 * (1.0 - across * across)) * (0.75 + 0.45 * n2);
-  rgb += vec3(1.0, 0.42, 0.08) * vHeat * 6.0 * (1.0 - across);
-  a = max(a, vHeat * (1.0 - across) * 0.9);
+  // fresh exhaust: glows from the inside (deep orange, hottest on the axis), torn by the same noise
+  rgb += mix(vec3(1.0, 0.144, 0.01), vec3(1.0, 0.434, 0.068), vHeat) * vHeat * vHeat * 7.0 * (1.0 - across) * (0.4 + 0.9 * (n + 0.5));
+  a = max(a, vHeat * vHeat * (1.0 - across) * 0.7);
+  #ifdef IW_ATMOS
+    rgb += vCol.rgb * IW_FLASH * 1.5;
+  #endif
+  rgb += vCol.rgb * uFlash * 0.4;
   #ifdef IW_SOFT
     a *= iwSoftFade(vViewZ, 1.2);
   #endif
@@ -92,6 +97,7 @@ export class Trails {
     this.style = new Array(MAXT).fill(null);
     this.seed = new Float32Array(MAXT);
     this.nextSeed = 0;
+    this.flash = new THREE.Color(0, 0, 0);   // light of the running flash lights at mid range (particles.js)
     const NV = MAXT * CAP * 2;
     const g = new THREE.BufferGeometry();
     this.aPos = new THREE.BufferAttribute(new Float32Array(NV * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -106,7 +112,7 @@ export class Trails {
     this.mat = new THREE.ShaderMaterial({
       name: 'iw_fx_trails',
       vertexShader: VERT, fragmentShader: frag(''),
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tNoise: { value: tex.misc }, uLight: { value: new THREE.Color(1, 1, 1) }, uTime: { value: 0 } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tNoise: { value: tex.misc }, uLight: { value: new THREE.Color(1, 1, 1) }, uFlash: { value: new THREE.Color(0, 0, 0) }, uTime: { value: 0 } }]),
       transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
@@ -177,7 +183,7 @@ export class Trails {
 
   clear() {
     this.used.fill(0); this.live.fill(0); this.count.fill(0); this.start.fill(0);
-    this.geo.setDrawRange(0, 0); this.mesh.visible = false;
+    this.geo.setDrawRange(0, 0); this.mesh.visible = false; this.time = 0; this.nextSeed = 0;
   }
 
   update(dt) {
@@ -212,7 +218,7 @@ export class Trails {
         // alpha: thin at the very head (fresh exhaust), full after a few metres, fading with age
         const fromHead = headD - this.pd[q];
         const alpha = st.alpha * Math.pow(1 - f, 1.6) * Math.min(1, 0.25 + fromHead / 6);
-        const heat = st.hot > 0 && this.live[t] ? Math.max(0, 1 - (this.time - this.pt[q] + (headT === this.pt[q] ? 0 : 0)) / st.hot) * Math.max(0, 1 - fromHead / 8) : 0;
+        const heat = st.hot > 0 && this.live[t] ? Math.max(0, 1 - (this.time - this.pt[q] + (headT === this.pt[q] ? 0 : 0)) / st.hot) * Math.max(0, 1 - fromHead / 14) : 0;
         const fc = st.colT ? Math.min(1, age / st.colT) : f;
         const cr = st.c0[0] + (st.c1[0] - st.c0[0]) * fc, cg = st.c0[1] + (st.c1[1] - st.c0[1]) * fc, cb = st.c0[2] + (st.c1[2] - st.c0[2]) * fc;
         const u = this.pd[q] * 0.5 + this.seed[t] * 37;
@@ -251,6 +257,7 @@ export class Trails {
       _col.copy(env.sun.color).multiplyScalar(env.sun.intensity * 0.5 / Math.PI);
       L.add(_col);
     } else L.setRGB(1, 0.95, 0.9);
+    this.mat.uniforms.uFlash.value.copy(this.flash);
   }
 
   dispose() { this.geo.dispose(); this.mat.dispose(); this.game.scene.remove(this.mesh); }

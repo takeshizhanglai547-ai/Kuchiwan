@@ -27,6 +27,14 @@
 //                 glare disc. White-hot core cone -> #FFB04A -> #FF6A1A -> #7A2A10, scrolling
 //                 turbulence, ragged tip, faint shock diamonds at high thrust.
 //
+//                 (wave B) an assault boost seen from behind draws the SAME jet as a short stack of
+//                 variant-2 GAS SLICES along the exhaust axis (fx.jet `slices`): each slice is a torn,
+//                 turbulent disc, cooler and wider down the plume, so parallax gives a volume.
+//
+// Local light (wave B): smoke, dust, soot and chunks are lit by the two pooled flash lights AND by up
+// to four shader-only EMBER GLOWS (fx.glow: burning wrecks, ember columns). Evaluated per vertex
+// (irradiance + mean direction), so big overlapping billows pay nothing per fragment.
+//
 // Sprite-edge guarantees (combat r1 tells: visible quad borders, round discs):
 //   * every shape is multiplied by a border WINDOW that is exactly 0 at the quad edge
 //   * puffs erode their silhouette with TWO noises (atlas detail + a per-particle offset into the
@@ -43,6 +51,9 @@ export const PARTICLE_VERT = /* glsl */`
 attribute vec3 iPos; attribute vec3 iAxis; attribute vec4 iColor; attribute vec4 iSize; attribute vec4 iExtra;
 varying vec4 vColor; varying vec2 vUv; varying vec4 vExtra; varying vec2 vRot;
 varying float vShape; varying float vViewZ; varying float vSoft; varying float vHalf; varying float vSheet;
+varying vec3 vFlE; varying vec3 vFlD;
+uniform vec4 uFlP[6];   // local lights: view-space position, decay exponent
+uniform vec4 uFlC[6];   // colour x intensity, range (0 = off)
 uniform float uPixel;   // view-space metres per pixel at 1 m (min on-screen size of small sparks)
 const float JET_MIN_PX = 28.0;   // exhaust jets are never shorter than this on screen
 const float SPARK_LMAX = 2.2;    // m of path a slow spark trail keeps (curves under gravity)
@@ -78,8 +89,9 @@ void main() {
       mvPosition.xyz *= 1.0 - min(0.6, hl * 0.3) / max(hl, 1e-3);
       float R = max(size * 1.5, 3.0 * px);
       mvPosition.xy += corner * 2.0 * R;
-      vColor.a *= smoothstep(0.4, 0.9, -cosV);
-      vRot = vec2(-1.0, -cosV);
+      bool slice = mod(floor(iExtra.w + 0.25), 16.0) > 1.5;
+      vColor.a *= slice ? smoothstep(0.15, 0.6, abs(cosV)) : smoothstep(0.4, 0.9, -cosV);
+      vRot = vec2(slice ? -2.0 : -1.0, -cosV);
       size = R * 2.0;
     } else {
       vec2 d = T.xy * (hz / tz) - H.xy;
@@ -169,6 +181,18 @@ void main() {
   }
   vHalf = size * 0.5;
   vViewZ = -mvPosition.z;
+  vFlE = vec3(0.0); vFlD = vec3(0.0, 0.0, 1e-3);
+  if ((iSize.w > 1.5 && iSize.w < 2.5) || (iSize.w > 4.5 && iSize.w < 5.5) || (iSize.w > 7.5 && iSize.w < 8.5)) {
+    for (int k = 0; k < 6; k++) {
+      if (uFlC[k].w <= 0.0) continue;
+      vec3 L = uFlP[k].xyz - mvPosition.xyz;
+      float d = length(L), wn = clamp(1.0 - pow(d / uFlC[k].w, 4.0), 0.0, 1.0);
+      vec3 e = uFlC[k].rgb * pow(max(d, 2.5), -uFlP[k].w) * wn * wn;
+      vFlE += e; vFlD += L * (dot(e, vec3(0.3, 0.6, 0.1)) / max(d, 0.5));
+    }
+    // soft shoulder: a puff right on the light keeps its shading instead of clipping to white
+    vFlE /= 1.0 + dot(vFlE, vec3(0.3, 0.6, 0.1)) * 0.06;
+  }
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
@@ -180,6 +204,7 @@ uniform vec3 uSunView; uniform vec3 uSunCol; uniform vec3 uAmbTop; uniform vec3 
 uniform float uFireGain; uniform float uTime;
 varying vec4 vColor; varying vec2 vUv; varying vec4 vExtra; varying vec2 vRot;
 varying float vShape; varying float vViewZ; varying float vSoft; varying float vHalf; varying float vSheet;
+varying vec3 vFlE; varying vec3 vFlD;
 ${softGLSL || ''}
 #include <fog_pars_fragment>
 
@@ -217,6 +242,18 @@ vec2 cell(float v, float cols, float rows, vec2 uv) {
 // per-particle tileable fBm (fx_misc alpha), contrast-stretched to ~0..1 (mean 0.5);
 // sOff = this particle's random offset into the tile
 float pnoise(vec2 uv, vec2 sOff, float freq) { return clamp(0.5 + (texture2D(tMisc, uv * freq + sOff).a * 2.0 - 1.5) * 2.0, 0.0, 1.0); }
+
+// radiance of a unit-albedo puff under the local lights; n = view-space normal, thin = 0 dense .. 1
+// thin (thin smoke lets the fire behind / inside it through)
+vec3 flashLit(vec3 n, float thin) {
+  float k = clamp(dot(n, normalize(vFlD)) * 0.6 + 0.4, 0.0, 1.0);
+  return vFlE * 0.318 * (k * k + 0.12 + 0.3 * thin);
+}
+#ifdef IW_ATMOS
+  #define IW_FX_LVL IW_SCENE_LIGHT   // unlit albedo sprites follow the mood (night / furnace: dark)
+#else
+  #define IW_FX_LVL vec3(1.0)
+#endif
 
 void main() {
   int shape = int(vShape + 0.5);
@@ -290,8 +327,8 @@ void main() {
     // thick cores self-shadow a little (volume read instead of a flat card)
     float occl = 0.78 + 0.22 * (1.0 - d);
     vec3 litC = rgb * (amb * occl + uSunCol * (wrap * wrap + scatter));
-    vec3 unlitC = rgb * (0.5 + 0.7 * wrap);
-    rgb = mix(unlitC, litC, lit);
+    vec3 unlitC = rgb * (0.5 + 0.7 * wrap) * IW_FX_LVL;
+    rgb = mix(unlitC, litC, lit) + rgb * flashLit(normalize(n), 1.0 - d);
     // fire: temperature from the density core, broken up by detail noise
     if (heat > 0.001) {
       float temp = clamp(heat * (0.15 + 1.0 * d * d) * (0.45 + 1.1 * nz) - (1.0 - nz) * 0.2 * (1.0 - heat), 0.0, 1.0);
@@ -316,7 +353,7 @@ void main() {
     float sv = texture2D(tMisc, cell(variant, 4.0, 4.0, vUv) * vec2(1.0, 1.0)).b;
     float inside = smoothstep(0.02, 0.07, sv);
     float shade = clamp((sv - 0.08) / 0.92, 0.0, 1.0);
-    rgb *= 0.3 + 0.9 * shade;
+    rgb *= (0.3 + 0.9 * shade) * (IW_FX_LVL + vFlE * 0.25);
     rgb += fireRamp(heat) * heat;
     a *= inside;
   } else if (shape == 8) {                // volumetric fireball / smoke flipbook (64 frames, blended)
@@ -337,7 +374,8 @@ void main() {
     float sunUp = clamp(uSunView.y * 0.6 + 0.55, 0.25, 1.0);
     vec3 amb = mix(uAmbBot, uAmbTop, 0.35 + 0.5 * lt);
     vec3 litC = rgb * (amb * (0.4 + 0.6 * lt) + uSunCol * lt * lt * sunUp * 1.4);
-    rgb = mix(rgb * (0.35 + 0.8 * lt), litC, lit);
+    vec3 fn = normalize(vec3(p.x, p.y + (lt - 0.5) * 0.5, sqrt(max(0.15, 1.0 - r2))));
+    rgb = mix(rgb * (0.35 + 0.8 * lt) * IW_FX_LVL, litC, lit) + rgb * flashLit(fn, 1.0 - s.r) * (0.35 + 0.9 * lt);
     // temperature: contrast-stretched and interleaved with soot lanes (no uniform peach ball)
     float temp = clamp(pow(s.g, 1.5) * heat, 0.0, 1.0);
     float sootLane = smoothstep(0.2, 0.74, nz + (temp - 0.5) * 0.6);
@@ -348,6 +386,17 @@ void main() {
     // (moderate HDR: saturated orange under AgX; only small knots reach white)
     rgb += fireRampHdr(temp) * uFireGain * 1.5 * smoothstep(0.04, 0.4, temp) * (0.55 + 0.45 * lt);
     hotFloor = 0.3 * smoothstep(0.3, 0.7, temp);
+  } else if (shape == 9 && vRot.x < -1.5) {   // gas SLICE of an end-on plume (heat = temperature, erode = 0 exit .. 1 tail)
+    float tm = mod(uTime, 100.0);
+    vec2 q = p + 0.35 * (vec2(texture2D(tMisc, p * 0.21 + sOff + tm * 0.9).a, texture2D(tMisc, p * 0.19 - sOff.yx - tm * 0.7).a) * 2.0 - 1.5);
+    float n = pnoise(q, sOff + vec2(tm * 1.7, -tm * 1.1), 0.33), n2 = pnoise(q, sOff - tm * 2.3, 0.9);
+    float rr = length(q), nz = 0.6 * n + 0.4 * n2;
+    // torn rim: the radius is noise-driven, tongues instead of a disc; the tail frays into shreds
+    float body = 1.0 - smoothstep(0.1, 0.35 + 0.65 * nz, rr);
+    float shred = smoothstep(0.25 * erode, 0.35 + 0.65 * erode, nz + (1.0 - rr) * 0.25);
+    float tmp = clamp(heat * body * (0.55 + 0.7 * nz), 0.0, 1.0);
+    rgb = fireRampHdr(tmp) * 1.4 * vColor.rgb;
+    a *= body * shred * (1.0 - smoothstep(0.75, 1.0, sqrt(r2)));
   } else if (shape == 9 && vRot.x < -0.5) {   // jet exit DISC (looking into the nozzle, combat r4)
     float tm = mod(uTime, 100.0), lvl = heat;
     // stepped 30 Hz flicker (two noise taps per step), per nozzle

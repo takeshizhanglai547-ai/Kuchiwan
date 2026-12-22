@@ -42,9 +42,9 @@ V = Vector
 # ============================================================================ skeleton (L side = +X)
 PELVIS = V((0.0, 0.05, 5.30))
 TORSO = V((0.0, 0.20, 6.18))
-HIP = V((1.10, 0.05, 5.05))
-KNEE = V((1.15, -0.62, 3.36))
-ANKLE = V((1.21, 0.10, 0.95))
+HIP = V((1.20, 0.05, 5.05))   # r5: wider, heavier legs (HIP / KNEE / ANKLE x +0.10 / +0.13 / +0.15)
+KNEE = V((1.28, -0.62, 3.36))
+ANKLE = V((1.36, 0.10, 0.95))
 SHOULDER = V((2.42, 0.15, 8.12))
 ELBOW = V((2.60, -0.30, 6.55))
 WRIST = V((2.60, -2.14, 6.02))
@@ -79,6 +79,25 @@ def seg_frame(U, L):
 def forearm_frame():
     """Forearm frame at the elbow: local -Y runs along the forearm to the wrist."""
     return Matrix.Translation(ELBOW) @ Matrix.Rotation(math.radians(FA_PITCH), 4, 'X')
+
+
+# r5: the leg segments are authored slim and scaled sideways about their bone axis (pivots unchanged): the
+# critic read the r4 legs as two thin brick columns under a very wide torso
+THIGH_S = Matrix.Diagonal((1.2, 1.18, 1.0, 1.0))
+SHIN_S = Matrix.Diagonal((1.17, 1.16, 1.0, 1.0))
+FOOT_S = (1.12, 1.1)
+
+
+def _sx(p, s):
+    return V(p) if s > 0 else V((-p[0], p[1], p[2]))
+
+
+def thigh_frame(s=1):
+    return seg_frame(_sx(HIP, s), _sx(KNEE, s)) @ THIGH_S
+
+
+def shin_frame(s=1):
+    return seg_frame(_sx(KNEE, s), _sx(ANKLE, s)) @ SHIN_S
 
 
 def rivets(p0, p1, pitch, normal, r=0.016, mat='paint_dark'):
@@ -218,11 +237,11 @@ def build_pelvis():
     # hip sockets + upper hip plates (skirt) + tassets
     for s in (1, -1):
         g.merge(K.drum((s * 0.66, HIP.y, HIP.z), (1, 0, 0), 0.36, 0.22, profile='ring', hub=False))
-        g.merge(K.plate_world([(s * 0.72, -0.62, 5.72), (s * 1.66, -0.52, 5.58), (s * 1.66, 0.48, 5.58),
+        g.merge(K.plate_world([(s * 0.72, -0.62, 5.72), (s * 1.96, -0.52, 5.58), (s * 1.96, 0.48, 5.58),
                                (s * 0.72, 0.56, 5.72)], 0.08, mat='paint_primary', normal_hint=(0, 0, 1),
                               chamfer=0.1, bolts=1, bolt_r=0.018, bolt_spacing=0.3))
         g.merge(P.box((0.12, 0.74, 0.24), bevel=0.012, segs=1, mat='steel_dark').move(s * 0.78, 0.0, 5.6))
-        g.merge(K.strip((s * 1.62, -0.5, 5.66), (s * 1.62, 0.46, 5.66), 0.06, 0.02, (s, 0, 0.4), mat='paint_accent'))
+        g.merge(K.strip((s * 1.92, -0.5, 5.66), (s * 1.92, 0.46, 5.66), 0.06, 0.02, (s, 0, 0.4), mat='paint_accent'))
         g.merge(marker((s * 1.3, -0.62, 5.6), (0, -1, -0.3), 'amber', 0.045))
     # crotch armour (angled, bolted, hazard strip) + rear plate
     g.merge(K.plate_world([(-0.48, -0.82, 5.74), (0.48, -0.82, 5.74), (0.36, -1.02, 4.78), (-0.36, -1.02, 4.78)], 0.09,
@@ -230,8 +249,9 @@ def build_pelvis():
                           bolts=1, bolt_r=0.018, bolt_spacing=0.3))
     g.merge(P.cylinder(0.075, 0.9, 24, bevel=0.01, mat='steel_dark').rotate((0, 90, 0)).move(0, -0.82, 5.76))
     g.merge(K.plate_world([(-0.46, 0.72, 5.68), (0.46, 0.72, 5.68), (0.36, 0.88, 4.86), (-0.36, 0.88, 4.86)], 0.07,
-                          mat='paint_secondary', normal_hint=(0, 1, 0), chamfer=0.08, bolts=1, bolt_r=0.016,
+                          mat='paint_primary', normal_hint=(0, 1, 0), chamfer=0.08, bolts=1, bolt_r=0.016,
                           bolt_spacing=0.26))
+    g.merge(K.strip((-0.3, 0.85, 5.3), (0.3, 0.85, 5.3), 0.12, 0.014, (0, 1, 0.2)))    # r5 orange ident band
     return g
 
 
@@ -503,6 +523,12 @@ def paul_plate(i, j, x0, x1, thick, mat, inset=0.06, **kw):
     return K.plate_world(pts, thick, mat=mat, normal_hint=n if n.x * 0 + n.z >= -1 else n, **kw)
 
 
+def panelize_paul(pa):
+    """r5: inset panels on the pauldron faces no plate covers (inner flank, rear lip, underside edge)."""
+    return K.panelize(pa, 21, min_area=0.12, max_side=0.5, bolt_r=0.0,
+                      skip=lambda c, n: n.x > 0.75 or n.z > 0.5 or n.y < -0.5 or n.y > 0.5)
+
+
 def build_arm(side):
     """Pauldron + open upper-arm frame (authored for L = +X, mirrored for R)."""
     g = Geo()
@@ -547,7 +573,13 @@ def build_arm(side):
     # r3: bone plate on the pauldron's rear face (the back view keeps a value break in shade)
     armour.append(paul_plate(5, 6, 2.42, 3.3, 0.05, 'paint_secondary', chamfer=0.05, bolts=1, bolt_r=0.016,
                              bolt_spacing=0.26))
+    armour.append(panelize_paul(pa))
     g.merge(pa, *armour)
+    # r5: signal-orange double stripe over the rig-left pauldron crown (asymmetric unit marking)
+    if side == 'L':
+        for x0, w in ((2.98, 0.13), (3.16, 0.05)):
+            g.merge(K.strip(paul_pt(2, x0, 0.075), paul_pt(3, x0, 0.075), w, 0.012, (0.15, -0.5, 0.8)))
+            g.merge(K.strip(paul_pt(3, x0, 0.075), paul_pt(4, x0, 0.075), w, 0.012, (0.25, 0.1, 1)))
     # r4: a lifting eye with shackle on the pauldron top
     p3, p4 = paul_pt(3, 2.78), paul_pt(4, 2.78)
     for t in (0.4,):
@@ -885,8 +917,9 @@ def build_backpack():
     # r2: bone cap plates on the upper back edges (value separation in the chase view)
     for s in (1, -1):
         armour.append(K.plate_world([(s * 0.52, 2.33, 8.44), (s * 1.18, 2.31, 8.44), (s * 1.02, 2.09, 8.8),
-                                     (s * 0.52, 2.1, 8.8)], 0.05, mat='paint_secondary', normal_hint=(0, 0.8, 0.6),
+                                     (s * 0.52, 2.1, 8.8)], 0.05, mat='paint_secondary' if s > 0 else 'paint_primary', normal_hint=(0, 0.8, 0.6),
                                     chamfer=0.05, bolts=1, bolt_r=0.016, bolt_spacing=0.24))
+    armour.append(K.panelize(b, 31, min_area=0.12, max_side=0.5, skip=lambda c, n: n.y > 0.7 or n.z > 0.7 or abs(n.x) > 0.9))
     g.merge(b, *armour)
     hs = louvres_lite(1.12, 1.0, count=8, depth=0.08, angle=30, thickness=0.02, mat='steel_dark', side_mat='paint_dark')
     g.merge(hs.rotate((-90, 0, 0)).rotate((0, 0, 0)).move(0.26, 2.44, 7.72))
@@ -964,6 +997,7 @@ def build_thigh_local():
     g.merge(K.plate_world([(0.72, -0.5, -1.36), (0.72, 0.3, -1.36), (0.74, 0.36, -0.6), (0.74, -0.44, -0.46)], 0.06,
                           mat='paint_primary', normal_hint=(1, 0, 0), chamfer=0.07, bolts=1, bolt_r=0.016,
                           bolt_spacing=0.26))
+    g.merge(K.strip((0.806, -0.3, -0.62), (0.786, -0.24, -1.24), 0.09, 0.012, (1, 0, 0)))    # r5 signal-orange stripe
     for z in (-0.72, -1.18):
         g.merge(P.box((0.14, 0.18, 0.14), bevel=0.01, segs=1, mat='steel_dark').move(0.66, -0.06, z))
     # hip yoke cheeks + rams: outer (eyes) and two in the open rear bay
@@ -984,7 +1018,7 @@ def build_thigh_local():
     # r3: bone hamstring guard over the upper rear bay on two standoffs (value break-up from behind;
     # the lower rams and hoses stay exposed under it)
     g.merge(K.plate_world([(-0.44, 0.68, -0.34), (0.44, 0.68, -0.34), (0.4, 0.64, -0.86), (-0.4, 0.64, -0.86)], 0.05,
-                          mat='paint_secondary', normal_hint=(0, 1, 0), chamfer=0.07, bolts=1, bolt_r=0.016,
+                          mat='paint_primary', normal_hint=(0, 1, 0), chamfer=0.07, bolts=1, bolt_r=0.016,
                           bolt_spacing=0.24))
     for sx in (-0.3, 0.3):
         g.merge(P.box((0.1, 0.24, 0.12), bevel=0.008, segs=1, mat='steel_dark').move(sx, 0.55, -0.6))
@@ -1021,11 +1055,18 @@ def build_shin_local():
     h = keel_shell(SHIN_SECS)
     K.grooves(h, [(0, -1, 0), (1, -1, 0), (-1, -1, 0), (1, 0, 0), (-1, 0, 0)], (0, 0, -1.34), (0, 0, 1),
               gap=0.02, depth=0.018)
+    g.merge(K.panelize(h, 41, min_area=0.05, max_side=0.4, bolt_r=0.0, skip=lambda c, n: n.y < -0.5))
     g.merge(h)
     for s in (1, -1):
         g.merge(K.prow_plate(SHIN_SECS, -1.26, -0.6, 0.0, 0.94, s, 0.07, 'paint_primary', chamfer=0.05, bolts=1,
                              bolt_r=0.017, bolt_spacing=0.26))
         g.merge(K.prow_plate(SHIN_SECS, -1.86, -1.44, 0.0, 0.9, s, 0.05, 'paint_secondary', chamfer=0.04))
+    # r5: flared ankle spat: the lower greave widens over the instep (armour skirt), so the shin is a
+    # wedge that swells at both ends instead of a straight box column
+    spat = keel_shell([(-2.24, 0.52, -0.74, -0.2, 0.12, 0.14), (-2.02, 0.47, -0.6, -0.18, 0.1, 0.12),
+                       (-1.74, 0.45, -0.5, -0.14, 0.1, 0.1)], mat='paint_dark')
+    g.merge(spat)
+    g.merge(rivets((-0.3, -0.72, -2.1), (0.3, -0.72, -2.1), 0.15, (0, -0.9, 0.4)))
     # reverse-angle knee plate (bone, juts ~0.35 m forward and up) on a dark backing plate
     kp = P.prism([(-0.40, -0.5), (-0.66, -0.54), (-0.82, -0.14), (-1.02, 0.32), (-0.86, 0.40), (-0.64, 0.16),
                   (-0.48, -0.12)], 0.9, bevel=0.016, segs=1, mat='paint_secondary', axis='X')
@@ -1061,8 +1102,10 @@ def build_shin_local():
                     (-0.5, -0.4, 0.4, 0.12, 0.56, 0.12)], 'Z', bevel=0.014, mat='paint_primary')
     g.merge(calf)
     g.merge(K.plate_world([(-0.34, 0.615, -0.9), (0.34, 0.615, -0.9), (0.32, 0.585, -0.54), (-0.32, 0.585, -0.54)], 0.05,
-                          mat='paint_secondary', normal_hint=(0, 1, 0), chamfer=0.05, bolts=1, bolt_r=0.016,
+                          mat='paint_dark', normal_hint=(0, 1, 0), chamfer=0.05, bolts=1, bolt_r=0.016,
                           bolt_spacing=0.22))
+    # r5: signal-orange ident band across the calf plate (reads from the chase camera)
+    g.merge(K.strip((-0.29, 0.652, -0.62), (0.29, 0.652, -0.62), 0.1, 0.014, (0, 1, 0.09)))
     lv = louvres_lite(0.5, 0.4, count=4, depth=0.05, angle=24, thickness=0.018, mat='steel_dark', side_mat='paint_dark')
     g.merge(lv.rotate((-90, 0, 0)).move(0.0, 0.6, -1.18))
     g.merge(P.banded_cylinder([(0.04, 0.1, 'steel_dark'), (0.5, 0.12), (0.04, 0.1, 'steel_dark')], segs=24, step=0.0,
@@ -1081,7 +1124,13 @@ def build_shin_local():
     return g
 
 
-TOE = V((ANKLE.x, ANKLE.y - 0.84, 0.2))   # toe hinge (ball of the foot): optional toe_L / toe_R pivots (r3)
+def scale_about(g, c):
+    """Widen / lengthen a foot part (FOOT_S) about the vertical axis through c."""
+    return g.transform(Matrix.Translation((c[0], c[1], 0)) @ Matrix.Diagonal((FOOT_S[0], FOOT_S[1], 1, 1)) @
+                       Matrix.Translation((-c[0], -c[1], 0)))
+
+
+TOE = V((ANKLE.x, ANKLE.y - 0.84 * FOOT_S[1], 0.2))   # toe hinge (ball of the foot): optional toe_L / toe_R pivots (r3)
 
 
 def build_foot():
@@ -1124,7 +1173,7 @@ def build_foot():
         g.merge(P.box((0.2, 0.2, 0.2), bevel=0.012, segs=1, chamfer=0.03, chamfer_axes='X', mat='steel_dark')
                 .move(ax + dx, ay - 0.8, 0.22))
         g.merge(P.cylinder(0.085, 0.2, 24, bevel=0.008, bsegs=1, mat='steel_dark').rotate((0, 90, 0))
-                .move(ax + dx, TOE.y, TOE.z))
+                .move(ax + dx, ay - 0.84, TOE.z))
     # ribbed sole: steel plate + rubber tread bars (shows when the feet lift)
     sole = K.shell([(ay - 0.8, ax - 0.48, ax + 0.48, 0.04, 0.12, 0.03), (ay + 1.0, ax - 0.5, ax + 0.5, 0.04, 0.12, 0.03)],
                    'Y', bevel=0.008, mat='steel_dark')
@@ -1134,7 +1183,15 @@ def build_foot():
         g.merge(P.box(((0.9 + 0.012 * i), 0.14, 0.04), bevel=0.0, segs=1, mat='rubber').move(ax, y, 0.02))
     g.merge(marker((ax + 0.3, ay + 1.01, 0.3), (0, 1, 0.1), 'amber', 0.045))
     g.merge(K.shackle(0.06, bar=0.016, segs=(12, 6)).move(ax - 0.28, ay + 0.6, 0.52))
-    return g
+    # r5: stabiliser outriggers: a raked fin either side of the heel (the foot reads as a splayed ground anchor,
+    # not a box) with its own clevis pin
+    for sg in (1, -1):
+        fn = P.prism([(ay + 0.1, 0.42), (ay + 0.62, 0.36), (ay + 0.98, 0.1), (ay + 0.94, 0.02), (ay + 0.16, 0.02)], 0.12,
+                     bevel=0.012, segs=1, mat='paint_primary' if sg > 0 else 'paint_dark', axis='X')
+        g.merge(fn.rotate((0, 0, sg * 0.0)).move(ax + sg * 0.68, 0, 0))
+        g.merge(P.cylinder(0.06, 0.2, 16, bevel=0.0, bsegs=1, mat='steel').rotate((0, 90, 0))
+                .move(ax + sg * 0.62, ay + 0.34, 0.24))
+    return scale_about(g, (ax, ay))
 
 
 def build_toe():
@@ -1155,7 +1212,7 @@ def build_toe():
     g.merge(K.strip((tx, ty - 0.04, 0.43), (tx, ty - 0.52, 0.33), 0.08, 0.03, (0, -0.2, 1), mat='steel_dark'))
     for i in range(2):
         g.merge(P.box((0.78 - 0.08 * i, 0.12, 0.04), bevel=0.0, segs=1, mat='rubber').move(tx, ty - 0.18 - i * 0.26, 0.02))
-    return g
+    return scale_about(g, (tx, ty))
 
 
 # ============================================================================ assembly
@@ -1190,6 +1247,7 @@ def build(a):
     a.muzzle('muzzle_RB', cannon_pt((0, -3.95, 0.3)), fire=tuple(crot @ V((0, -1, 0))), parent='shoulder_R')
 
     tris = {}
+    a.mirror_pairs = [(f'{n}_L_geo', f'{n}_R_geo') for n in ('thigh', 'shin', 'foot', 'toe')]
 
     def put(name, g, parent, sharp=28.0):
         g.cull_inside()
@@ -1218,8 +1276,8 @@ def build(a):
         put('shoulder_L_geo', build_missile(), 'shoulder_L')
         put('shoulder_R_geo', build_cannon(), 'shoulder_R')
         th, sh, ft, tt = build_thigh_local(), build_shin_local(), build_foot(), build_toe()
-        th.transform(seg_frame(HIP, KNEE))
-        sh.transform(seg_frame(KNEE, ANKLE))
+        th.transform(thigh_frame())
+        sh.transform(shin_frame())
         for S in ('L', 'R'):
             gth, gsh, gft, gtt = th.copy(), sh.copy(), ft.copy(), tt.copy()
             if S == 'R':
@@ -1235,6 +1293,7 @@ def build(a):
             f = build_forearm_local(S == 'L')
             f.transform(fa)
             hnd = build_hand_local()
+            hnd.transform(Matrix.Translation((0, -L_FARM, 0)) @ Matrix.Scale(1.14, 4) @ Matrix.Translation((0, L_FARM, 0)))
             hnd.transform(fa)
             if S == 'R':
                 f.mirror('X')
@@ -1258,8 +1317,8 @@ def build(a):
                           segs=24, ribs=0, bolts=0, collar=False)
             K.nozzle_part(a, f'nozzle_front_{S}', (s * 1.26, -1.28, 7.34), (0, -1, -0.45), 'torso', 0.08, 0.14, 0.22,
                           segs=24, ribs=0, bolts=0, collar=False)
-            calf = seg_frame(m_leg(KNEE, s), m_leg(ANKLE, s)) @ CALF_NOZZLE[0]
-            ex = seg_frame(m_leg(KNEE, s), m_leg(ANKLE, s)).to_3x3() @ CALF_NOZZLE[1]
+            calf = shin_frame(s) @ CALF_NOZZLE[0]
+            ex = shin_frame(s).to_3x3() @ CALF_NOZZLE[1]
             K.nozzle_part(a, f'nozzle_leg_{S}', tuple(calf), tuple(ex), f'shin_{S}', 0.12, 0.19, 0.26, segs=32,
                           ribs=0, bolts=0)
     return tris
@@ -1315,7 +1374,7 @@ def soot_decals(a):
         a.decal(K.soot(256, 31 + i), (s * (SIDEBOOST.x + 0.3), 1.78, 6.98), (s, 0, 0), size=(0.9, 0.9), depth=0.4,
                 opacity=0.85)
         a.decal(K.soot(256, 71 + i), (s * 3.4, 1.0, 8.3), (s * 0.7, 1, 0), size=(0.7, 0.7), depth=0.3, opacity=0.8)
-        calf = seg_frame(m_leg(KNEE, s), m_leg(ANKLE, s)) @ V((0.0, 0.5, -1.62))
+        calf = shin_frame(s) @ V((0.0, 0.5, -1.62))
         a.decal(K.soot(256, 41 + i, elong=1.5), tuple(calf), (0, 1, -0.3), size=(0.8, 1.0), depth=0.4, opacity=0.85)
         a.decal(K.soot(256, 51 + i), (s * 1.26, -1.12, 7.36), (0, -1, -0.3), size=(0.6, 0.6), depth=0.3, opacity=0.7)
     rm = rifle_matrix()
@@ -1350,18 +1409,18 @@ def rust_decals(a):
         drip((s * 0.9, 2.3, 8.4), (0, 1, 0.2), 0.3)
         drip((s * (PX[3] + 0.08), -0.5, 7.7), (s, 0, 0), 0.34)        # pauldron outer face
         drip((s * (PX[3] + 0.08), 0.42, 7.72), (s, 0, 0), 0.26)
-        for M, pt in ((seg_frame(m_leg(KNEE, s), m_leg(ANKLE, s)), (0.0, -0.66, -0.56)),
-                      (seg_frame(m_leg(KNEE, s), m_leg(ANKLE, s)), (0.3, -0.62, -1.3))):
+        for M, pt in ((shin_frame(s), (0.0, -0.66, -0.56)),
+                      (shin_frame(s), (0.3, -0.62, -1.3))):
             q = M @ V((pt[0] * s, pt[1], pt[2]))
             drip(q, (0, -1, 0), 0.32)                                 # under the knee plate / greave seam
         # r3: more run-off: under the pauldron front rivets, the thigh plates, the forearm and the hip skirt
         for x0 in (2.7, 3.05):
             drip((s * x0, -0.95, 8.2), (0, -1, 0), 0.4)
-        thf = seg_frame(m_leg(HIP, s), m_leg(KNEE, s))
+        thf = thigh_frame(s)
         for pt in ((0.25, -0.7, -0.5), (-0.25, -0.7, -0.6)):
             drip(thf @ V((pt[0] * s, pt[1], pt[2])), (0, -1, 0), 0.34)
         drip((s * 1.3, -0.6, 5.55), (0, -1, 0), 0.28)
-        drip((s * 1.66, 0.0, 5.5), (s, 0, 0), 0.3)
+        drip((s * 1.96, 0.0, 5.5), (s, 0, 0), 0.3)
 
 
 def cards(a):
@@ -1406,8 +1465,8 @@ def cards(a):
         card(a, D.serial_plate((f'ARM-{S}  RIG-07', 'HYD 35MPa  LOT 0417'), w=640, seed=26 + s), (s * 3.08, -0.68, 7.9),
              (0, -1, 0), size=(0.44, None), parent='arm_' + S)
     # legs: side letters, serial plates, knee numbers, CAUTION pinch warnings, hazard bands
-    th_f = seg_frame(HIP, KNEE)
-    sh_f = seg_frame(KNEE, ANKLE)
+    th_f = thigh_frame()
+    sh_f = shin_frame()
     rot_t, rot_s = th_f.to_3x3(), sh_f.to_3x3()
     for s, S in ((1, 'L'), (-1, 'R')):
         def T(M, p):
@@ -1491,6 +1550,10 @@ def add_decals(a):
     cards(a)
     # r4: warm the slate a touch in the composite so the cool sky fill lands it near-neutral in-engine
     # (critic r3: shaded faces read toy steel-blue, sat 0.23)
+    # r5: chips are narrower, sparser and darker (worn steel, not a pale outline round every plate); a stronger
+    # large-scale paint mottle and a taller yard-dirt gradient carry the weight
+    a.post = dict(chip_grow=1.3, chip_lo=0.74, chip_hi=0.84, bare=((0.15, 0.155, 0.16), (0.23, 0.235, 0.24)),
+                  mottle_lo=0.7, low_z=2.8, low_mul=0.6, bone_grime=0.3, bone_cav=0.5, soot_r=0.5, soot_amt=0.6)
     a.post_tint = {'paint_primary': (1.07, 1.0, 0.9), 'paint_dark': (1.05, 1.0, 0.93)}
     # r3 soot sources for rigpipe.post_weather (besides every nozzle exit): gun muzzles
     rm = rifle_matrix()
@@ -1505,12 +1568,13 @@ def add_decals(a):
 COLORS = {
     # r4 (critic r3: shaded faces went toy steel-blue, sunlit faces washed to pale grey): slate re-authored
     # darker + near-neutral (sat ~0.08) and less metallic (the blue sky no longer tints it)
-    'paint_primary': {'color': '#3E4346', 'rough': 0.56, 'metal': 0.12},
-    'paint_secondary': {'color': '#C2BBAD', 'rough': 0.58, 'metal': 0.05, 'grime': 1.0, 'dust': 0.7},
-    'paint_dark': {'color': '#2A2D30', 'rough': 0.54, 'metal': 0.15},
+    'paint_primary': {'color': '#4A5054', 'rough': 0.56, 'metal': 0.12},
+    'paint_secondary': {'color': '#8C8577', 'rough': 0.58, 'metal': 0.05, 'grime': 1.0, 'dust': 0.7},
+    'paint_dark': {'color': '#303438', 'rough': 0.54, 'metal': 0.15},
     'paint_accent': {'color': '#E8641E', 'rough': 0.48},
     'steel_dark': {'color': '#454A4E'},
-    'chrome': {'color': '#D9DBDD', 'rough': 0.2},
+    'chrome': {'color': '#777B7F', 'rough': 0.3},
+    'steel': {'color': '#6C7074', 'rough': 0.42},
     'marker_amber': dict(color='#1A1208', metal=0.0, rough=0.25, wear=0.0, grime=0.0, rust=0.0, dust=0.0, var=0.0,
                          emit='#FFB347', emit_strength=1.1, decals=False),   # r4: 30%
     'marker_cyan': dict(color='#081418', metal=0.0, rough=0.25, wear=0.0, grime=0.0, rust=0.0, dust=0.0, var=0.0,
@@ -1579,7 +1643,7 @@ POSES = {'crouch': POSE_VIEW, 'walk': POSE_VIEW, 'boost': POSE_VIEW, 'aim_up': P
 WEATHER = iw.Weathering(edge_wear=1.5, grime=1.05, streaks=1.5, rust=0.55, dust=0.35, chip_threshold=0.6,
                         flat_chips=0.06, macro=0.12, ground_dirt=0.0, ao_in_albedo=0.0, rough_breakup=0.32,
                         edge_lo=0.1, edge_hi=0.4, edge_polish=0.05, thin_suppress=0.5,
-                        bare_dark=(0.22, 0.23, 0.24), bare_light=(0.31, 0.32, 0.33))
+                        bare_dark=(0.16, 0.165, 0.17), bare_light=(0.24, 0.245, 0.25))
 BAKE_KW = {'edge': 0.035}
 # r3: ORM A 1536 (r2: 1024), basecolor B 1536 (r2: 2048); WebP qualities keep the GLB under r2's 2.42 MB
 TEX_SIZES = {'A': {'basecolor': 2048, 'orm': 1536, 'normal': 2048, 'emissive': 1024},

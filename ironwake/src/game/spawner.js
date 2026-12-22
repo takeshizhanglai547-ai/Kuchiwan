@@ -9,10 +9,11 @@ import { Loadout, WEAPONS } from '../weapons/weapons.js';
 import { RELAY_AI } from '../enemies/turret.js';
 import { MT_AI } from '../enemies/mt.js';
 import { pointFree } from '../enemies/ai.js';
+import { setArmour } from './difficulty.js';
 
 const GRAVITY = 30;                  // MT.update integrates this
 const DROP = { height: 74, fall: 36, brakeAt: 19, brake: 13, flareLead: 1.1 };
-const LEAD = { ap: 2.6, name: 'PK-2L SQUAD LEADER' };
+const LEAD = { ap: 5, name: 'PK-2L SQUAD LEADER' };
 const SNIPER = { ap: 0.8, name: 'PK-2S MARKSMAN' };
 
 // One heavy round behind a 1.15 s laser: a sidestep or quick boost at the glint always slips it.
@@ -46,6 +47,7 @@ const _p = new THREE.Vector3(), _q = new THREE.Vector3();
 const _down = new THREE.Vector3(0, -1, 0);
 const _sp = { pos: new THREE.Vector3(), yaw: 0 };
 const _sfx = { pos: null, pitch: 1, volume: 1 };
+const _hits = [], _spot = { x: 0, y: undefined, z: 0 };
 
 /** `plan()` of a unit that guards a post: it repositions inside its radius and never leaves it. */
 function holdPlan() {
@@ -63,17 +65,25 @@ function holdPlan() {
 }
 
 const MAXQ = 24;
+/** Rescue of units that left the playable pier: margin outside the bounds (m), depth below ground, check period. */
+const LOST = { edge: 1.5, below: 3, every: 0.5, inside: 1.6 };
 
 export class Spawner {
-  constructor(game) {
+  constructor(game, hooks = {}) {
     this.game = game;
+    this.hooks = hooks;   // { signal(name), spotterDown() } from the mission
+    this.apMul = 1;       // difficulty
     this.queue = [];      // units waiting for their delay
     this.flights = [];    // units on a scripted entrance
     this.holds = [];      // units tied to a post
+    this.rallies = [];    // units that call for help once they are hurt
+    this.spotter = null;  // the walker that directs mortar fire
+    this.lostT = 0; this.rescues = 0;
     for (let i = 0; i < MAXQ; i++) {
-      this.queue.push({ on: false, unit: null, group: -1, t: 0, flareT: 0 });
+      this.queue.push({ on: false, unit: null, group: -1, act: null, t: 0, flareT: 0 });
       this.flights.push({ e: null, drop: false, vx: 0, vz: 0, t: 0, fxT: 0 });
       this.holds.push({ e: null, r: 0 });
+      this.rallies.push({ e: null, at: 0, signal: '' });
     }
     this.downT = -1;
     this.act = null;
@@ -85,7 +95,16 @@ export class Spawner {
     for (const q of this.queue) { q.on = false; q.unit = null; }
     for (const f of this.flights) f.e = null;
     for (const h of this.holds) h.e = null;
+    for (const r of this.rallies) r.e = null;
+    this.spotter = null; this.lostT = 0; this.rescues = 0;
     this.downT = -1; this.act = null;
+  }
+
+  /** A new act begins: whatever the last one still had on the way stays home. */
+  beginAct(actId) {
+    this.act = actId; this.spotter = null;
+    for (const q of this.queue) { q.on = false; q.unit = null; }
+    for (const r of this.rallies) r.e = null;
   }
 
   /** Queue every unit of a site. `group` tags the units for the director's kill bookkeeping. */
@@ -95,7 +114,7 @@ export class Spawner {
       const q = this.queue.find((s) => !s.on);
       if (!q) { console.warn('[spawner] queue full'); return; }
       // a drop is announced by a flare on the landing zone first
-      q.on = true; q.unit = u; q.group = group; q.flareT = 0;
+      q.on = true; q.unit = u; q.group = group; q.act = actId; q.flareT = 0;
       q.t = (u.delay || 0) + (u.entry === 'drop' ? DROP.flareLead : 0);
       if (q.t <= 0) { q.on = false; this._spawn(u, group); }
     }
@@ -108,6 +127,22 @@ export class Spawner {
   _yawTo(x, z) { const p = this.game.player; return p ? Math.atan2(p.pos.x - x, p.pos.z - z) : 0; }
 
   _spawn(u, group) {
+    const e = this._make(u, group);
+    if (!e) return null;
+    e.encGroup = group; e.encAct = this.act;
+    const k = this.apMul * (u.ap || 1) * (u.lead ? LEAD.ap : 1) * (u.sniper ? SNIPER.ap : 1);
+    setArmour(e, k * (e.missionType === 'heavy' ? 8 : 1));
+    if (u.role && e.role) { e.role = u.role; e.side = u.side || e.side; }
+    if (u.digIn) e.coverBias = u.digIn;
+    if (u.spotter) this.spotter = e;
+    if (u.rally) { const r = this.rallies.find((s) => !s.e); if (r) { r.e = e; r.at = u.rally.at; r.signal = u.rally.signal; } }
+    if (u.link !== undefined) {
+      const L = this.game.enemies.list;
+      for (let i = 0; i < L.length; i++) if (L[i].type === 'turret' && L[i].alive && L[i].relayIndex === u.link) L[i].linkTo(e);
+    }
+    return e;
+  }
+  _make(u) {
     const g = this.game, E = g.enemies, sp = g.arena.spawns;
     if (!E) return null;
     let e = null;
@@ -117,7 +152,6 @@ export class Spawner {
       e.relayIndex = u.relay;
       e.calls = RELAY_AI.reinforce.calls - (u.calls || 0);
       if (u.callIn !== undefined) e.callT = u.callIn;
-      if (u.ap) { e.apMax = Math.round(e.apMax * u.ap); e.ap = e.apMax; }
     } else if (u.type === 'boss') {
       e = E.spawn('boss', pickBossSpawn(g, Array.isArray(sp.boss) ? sp.boss : [sp.boss]));
     } else if (u.type === 'heavy') {
@@ -138,7 +172,6 @@ export class Spawner {
     } else {
       e = this._walker(u);
     }
-    if (e) { e.encGroup = group; e.encAct = this.act; }
     return e;
   }
 
@@ -151,10 +184,9 @@ export class Spawner {
     if (drop) _sp.pos.y += DROP.height;
     _sp.yaw = vault ? Math.atan2(u.x - u.from[0], u.z - u.from[2]) : this._yawTo(lx, lz);
     const e = E.spawn(u.type, _sp);
-    if (u.ap) { e.apMax = Math.round(e.apMax * u.ap); e.ap = e.apMax; }
-    if (u.lead) { e.apMax = Math.round(e.apMax * LEAD.ap); e.ap = e.apMax; e.name = LEAD.name; }
+    if (u.lead) e.name = LEAD.name;
     if (u.sniper) {
-      e.apMax = Math.round(e.apMax * SNIPER.ap); e.ap = e.apMax; e.name = SNIPER.name;
+      e.name = SNIPER.name;
       e.loadout = new Loadout(g, e, { R: 'pk2_marksman' });
       e.loadout.slots.R.cooldownT = 1.5;
       e.fcCfg = SNIPER_FC;
@@ -187,17 +219,43 @@ export class Spawner {
     this._free(u, _sp.pos, 8);
     _sp.yaw = this._yawTo(_sp.pos.x, _sp.pos.z);
     try {
-      const e = E.spawn('heavy', _sp);
-      if (u.ap) { e.apMax = Math.round(e.apMax * u.ap); e.ap = e.apMax; e._apSeen = e.ap; }   // _apSeen: its zone-damage bookkeeping
-      return e;
+      return E.spawn('heavy', _sp);
     } catch (err) {
       if (!this._warned) { this._warned = true; console.warn(`[spawner] no 'heavy' enemy (${err.message}); fielding a substitute`); }
       const e = E.spawn('mt', _sp);
-      e.apMax *= 8; e.ap = e.apMax; e.name = 'HV-9 BULWARK'; e.missionType = 'heavy';
+      e.name = 'HV-9 BULWARK'; e.missionType = 'heavy';
       e.alert(0.5);
       return e;
     }
   }
+
+  /**
+   * Soft-lock guard: an objective that ends up outside the pier, under the slab or inside a solid
+   * for good can never be destroyed. Bring a lost walker or drone back to free ground near its post.
+   */
+  _rescue() {
+    const ph = this.game.physics, B = ph.bounds, L = this.game.enemies ? this.game.enemies.list : [];
+    for (let i = 0; i < L.length; i++) {
+      const e = L[i];
+      if (!e.alive || (e.type !== 'mt' && e.type !== 'drone') || e.encAct === undefined || this._flying(e)) continue;
+      const x = e.pos.x, y = e.pos.y, z = e.pos.z, k = LOST.inside * 0.5;
+      let lost = !(x > B.minX - LOST.edge && x < B.maxX + LOST.edge && z > B.minZ - LOST.edge && z < B.maxZ + LOST.edge && y > -LOST.below && y < B.maxY + 40);
+      if (!lost && e.type === 'mt') {                       // buried: its middle sits inside a collider twice in a row
+        const inside = ph.queryBox(x - k, y + 2, z - k, x + k, y + 3, z + k, _hits) > 0;
+        e._buried = inside ? (e._buried || 0) + 1 : 0;
+        lost = e._buried >= 4;
+      }
+      if (!lost) continue;
+      this.rescues++; e._buried = 0;
+      const home = e.home && Number.isFinite(e.home.x) ? e.home : _p.set(0, 0, 0);
+      _spot.x = Math.max(B.minX + 25, Math.min(B.maxX - 25, home.x)); _spot.z = Math.max(B.minZ + 25, Math.min(B.maxZ - 25, home.z)); _spot.y = e.holdR < 10 ? home.y : undefined;
+      this._free(_spot, _q, 3.4);
+      if (e.type === 'drone') _q.y += 30;
+      e.pos.copy(_q); if (e.prevPos) e.prevPos.copy(_q); e.vel.set(0, 0, 0);
+      if (e.home) e.home.copy(_q);
+    }
+  }
+  _flying(e) { for (let i = 0; i < MAXQ; i++) if (this.flights[i].e === e) return true; return false; }
 
   /** The table is validated against today's arena; if a prop moved onto a spot, step aside. */
   _free(u, out, r) {
@@ -270,6 +328,18 @@ export class Spawner {
         e.vel.x *= 0.5; e.vel.z *= 0.5; e.stepDir = -e.stepDir; e.stepT = 0.8;
       }
     }
+    for (let i = 0; i < MAXQ; i++) {
+      const r = this.rallies[i], e = r.e;
+      if (!e) continue;
+      if (!e.alive || !e.spawned) { r.e = null; continue; }
+      if (e.ap > e.apMax * r.at) continue;
+      r.e = null;
+      if (e.role) { e.role = 'rush'; e.evadeK = 0.5; if (e.plan) e.plan(); }
+      if (this.hooks.signal) this.hooks.signal(r.signal);
+    }
+    if (this.spotter && !this.spotter.alive) { this.spotter = null; if (this.hooks.spotterDown) this.hooks.spotterDown(); }
+    this.lostT -= dt;
+    if (this.lostT <= 0) { this.lostT = LOST.every; this._rescue(); }
     if (this.downT >= 0) {
       this.downT -= dt;
       if (this.downT < 0) {

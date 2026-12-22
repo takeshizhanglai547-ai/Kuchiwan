@@ -42,6 +42,8 @@
 //   rig.landImpact(strength01)
 //   rig.setThrust(localDir, amount01)   drive nozzle flames (localDir = direction of travel)
 //   rig.getMuzzle(slot, outPos, outDir) world-space muzzle position/direction
+//   rig.setHeat(0..1)               heat vents (meshes named heat_*, rival rig): 0 = ember, 1 = overheated
+//   pelvis extras iw_crouch (m) / iw_prowl (rad): optional standing knee bend / forward torso pitch
 //   rig.onPose = (dt, pose) => {}   optional extra pose layer of the rig's owner (boss pilot poses),
 //                                called at the end of update() before the matrix update
 //   rig.nozzles                  [{node, group, exhaustLocal:Vector3, flame:Group, radius, level}]
@@ -104,6 +106,7 @@ const FLAME = {
 };
 // Visual posture layer on top of rigmotion.js (mech lane): low-ready arms that snap up to the aim
 // line when their weapon fires, slow idle torso drift, spring lag on the back weapons.
+const HEAT = { idle: 0.5, work: 0.7, over: 7, throbHz: 1.1, cold: new THREE.Color('#FF2408'), hot: new THREE.Color('#FF6A1C') };
 const POSTURE = {
   readyHold: 1.4, raiseRate: 24, lowerRate: 2.4,   // s the arm stays raised after a shot; damp rates
   idleYaw: 0.026, idleYawHz: 0.2,                  // torso yaw drift (rad, Hz) while standing
@@ -135,7 +138,7 @@ const BOOST_LAYER = {
   // (mech lane r4: critic r3 saw an upright rig from the chase camera) the trailing heel rides ~0.6 m up with the
   // foot pitched toes-down so the sole + heel block catch light from behind, the torso banks into the strafe,
   // idle arms swing ~15 deg back
-  pelvisPitch: 0.1, torsoPitch: 0.04, headComp: 0.85, backComp: 0.9, armLag: 0.26,
+  pelvisPitch: 0.14, torsoPitch: 0.07, headComp: 0.85, backComp: 0.9, armLag: 0.26,
   lead: { thigh: -0.21, shin: 0.35, foot: -0.06, roll: 0.0 },
   trail: { thigh: 0.36, shin: 0.92, foot: 0.42, roll: 0.07, toe: 0.4 },
   bank: 0.13,           // rad torso roll into the lateral component of the travel
@@ -163,7 +166,7 @@ const IDLE_LAYER = { stagger: [-0.05, 0.03], toeOut: 0.09, armR: 0.2, forearmR: 
 // r3: the extra wrap / lift is GATED by the sun term (shadeHi..shadeLo of N.L), so the shade side keeps a plate
 // read (critic r2: back view crushed to black) while sunlit faces do not gain. specCap: painted (non-metal)
 // texels get at most 60% of the Fresnel / F0 gain (critic r2: sunlit paint bleached to chalky grey).
-const RIG_SHADE = { rim: 0.42, rimShade: 0.7, rimPow: 2.6, rimColor: [0.56, 0.56, 0.56], lift: 0.035, liftShade: 1.25,
+const RIG_SHADE = { rim: 0.26, rimShade: 0.6, rimPow: 2.6, rimColor: [0.56, 0.56, 0.56], lift: 0.03, liftShade: 0.9,
   shadeHi: 0.15, shadeLo: -0.25, specCap: 0.6, paintRoughMin: 0.45 };
 // MICRO SURFACE DETAIL (mech lane r2): the 2048 atlases hold ~100 px/m, so hero close-ups read as
 // uniform satin. A procedural object-space layer (no texture, no extra draw call) adds two
@@ -171,7 +174,7 @@ const RIG_SHADE = { rim: 0.42, rimShade: 0.7, rimPow: 2.6, rimColor: [0.56, 0.56
 // scuff break-up, driving roughness, a small albedo variation and a derivative bump. Each octave
 // fades out once a pixel covers a sizeable part of its feature (fwidth of the object position),
 // so distant rigs never shimmer.
-const RIG_DETAIL = { f1: 6.0, f2: 23.0, rough1: 0.3, rough2: 0.14, albedo1: 0.12, bump1: 0.007, bump2: 0.0014 };
+const RIG_DETAIL = { f1: 6.0, f2: 23.0, rough1: 0.3, rough2: 0.18, albedo1: 0.16, bump1: 0.007, bump2: 0.0014 };
 const DETAIL_PARS = `varying vec3 vIwOP;
 float iwHash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
 float iwNoise( vec3 x ) {
@@ -265,7 +268,7 @@ function contactTexture() {
 // read under the dusk backlight (art direction for the hero objects). three.js only honours
 // material.envMapIntensity when the material has its OWN envMap, so the rig binds the scene's
 // PMREM (game.env.envMap) to its materials once it exists (see _bindEnv).
-const MECH_ENV_INTENSITY = 1.35;
+const MECH_ENV_INTENSITY = 1.1;
 let FLAME_GEO = null, FLAME_MAT = null;
 function flameResources() {
   if (!FLAME_GEO) {
@@ -449,6 +452,15 @@ export class MechRig {
       if (!this.eyeMats.includes(m)) this.eyeMats.push(m);
     });
 
+    // r5 heat vents: meshes named heat_* (rival rig) share one flat-colour emissive material driven by setHeat()
+    this.heatMat = null; this.heat = 0; this.heatT = 0;
+    this.root.traverse((o) => {
+      if (!o.isMesh || !(/^heat_/.test(o.name) || (o.parent && /^heat_/.test(o.parent.name)))) return;
+      const m = own(o, 'heat');
+      m.emissiveMap = null; m.color.setScalar(0.02);
+      this.heatMat = m;
+    });
+
     // Nozzles + flames
     this.root.updateMatrixWorld(true);
     _m.copy(this.root.matrixWorld).invert();
@@ -556,6 +568,8 @@ export class MechRig {
   /** Assault-boost launch jolt (body + flare). */
   launchKick() { this.flare(1); this.motion.launchKick(); }
   setStagger(v) { this.stagger = v; }
+  /** Heat-vent glow target 0..1 (0 = dull ember idle, 1 = overheated limiter-release glow). Rigs without vents ignore it. */
+  setHeat(v) { this.heatT = v; }
   /** Direction of travel (local, any length) + amount 0..1 -> nozzle flames. */
   setThrust(localDir, amount) {
     this.thrustDir.copy(localDir);
@@ -591,6 +605,16 @@ export class MechRig {
     // --- eye flicker when staggered
     const eyeI = this.eyeBase * (mode === 'stagger' ? (Math.sin(this.time * 40) > 0 ? 0.3 : 1) : mode === 'dead' ? 0.02 : 1);
     for (const m of this.eyeMats) m.emissiveIntensity = eyeI * (m.userData.iwEyeK || 1);
+
+    // --- heat vents (r5): ember at rest, brighter with thrust, white-orange + slow throb when overheated
+    if (this.heatMat) {
+      this.heat = damp(this.heat, mode === 'dead' ? 0 : this.heatT, this.heatT > this.heat ? 1.6 : 3, dt);
+      const h = this.heat, work = Math.min(1, this.thrustAmount) * (1 - h) * HEAT.work;
+      _tint.copy(HEAT.cold).lerp(HEAT.hot, h);
+      this.heatMat.emissive.copy(_tint);
+      this.heatMat.emissiveIntensity = mode === 'dead' ? 0.02
+        : HEAT.idle + work + h * HEAT.over * (0.85 + 0.15 * Math.sin(this.time * Math.PI * 2 * HEAT.throbHz));
+    }
 
     // --- nozzle flames from the thrust vector
     this.qbFlash = Math.max(0, (this.qbFlash || 0) - dt * FLAME.qbDecay);

@@ -15,6 +15,7 @@ import { MoveFx } from './movefx.js';
 import { Loadout, PLAYER_LOADOUT } from '../weapons/weapons.js';
 import { leadPoint } from '../weapons/lockon.js';
 import { makeHit } from '../core/physics.js';
+import { resetRigState } from './rigreset.js';
 
 export const PLAYER_STATS = {
   name: 'RIG-07 IRONWAKE',          // callsign WAKE-01 (docs/AC6_BENCHMARK.md §5)
@@ -63,7 +64,13 @@ export class PlayerMech extends Actor {
     this.repairCooldown = 0;
     this.invulnerable = this.godmode;
     this.root.visible = true;
-    if (this.rig) this.rig.motion.reset();
+    // animation clocks / smoothed aim / recoil of the persistent rig feed the muzzle positions:
+    // anything left over makes identical replays drift (rigreset.js)
+    this.fxT = 0;
+    const p = this.pose;
+    p.velLocal.set(0, 0, 0); p.accelLocal.set(0, 0, 0);
+    p.grounded = true; p.airTime = 0; p.mode = 'idle'; p.skid = 0; p.abCharge = 0; p.aimPitch = 0; p.aimYaw = 0;
+    resetRigState(this.rig);
     this.moveFx.reset();
     this.moveFx.register();
   }
@@ -88,6 +95,7 @@ export class PlayerMech extends Actor {
   onWeaponFired(key, def) {
     if (this.rig) this.rig.kickRecoil(key, def.recoil || 0.2);
     if (def.shake) this.game.cam.shake(def.shake);
+    if (def.camRecoil && this.game.cam.recoil) this.game.cam.recoil(def.camRecoil[0], def.camRecoil[1]);
   }
 
   // ---- damage hooks ------------------------------------------------------------

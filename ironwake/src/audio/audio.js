@@ -89,9 +89,12 @@ export const AUDIO_GAME = {
   tails: { rifle: 0.34, rotary: 0.3 },         // s without a round before the burst's canyon tail answers
   mortar: { flight: 1.95, whistle: 1.62 },     // s: BULWARK shell flight (heavy.js HEAVY_AI.mortar), length of the whistle
   siren: { hold: 20, level: 1 },               // s of port siren when the grid dies (heavy act)
-  decodeParallel: 12,
+  decodeParallel: 4,          // the browser decodes in one queue: a longer one would hold up the score's pieces
+  musicFirst: 800,            // ms the effects wait at most for the first piece of the title cue
   steelAbove: 0.6,            // m: rig feet above the ground slab -> steel-deck footfalls
 };
+const ACT_HIT = { mt_squad: 'act_title', relays: 'act_title_g' }; // the act card's hit, tuned to the key of the cue it opens (D, G)
+const HEAVY_HIT = 0.5;             // s: the horns enter in heavy_intro (recipes.py)
 const RAY_OPTS = { ground: true }; // terrain occludes too
 
 export default function audioSystem(game) {
@@ -499,7 +502,7 @@ export default function audioSystem(game) {
         if (!running()) return;
         const now = ctx.currentTime;
         // its hit lands on STAGE_PRE = the score's downbeat; the BULWARK and the ace bring their own stinger
-        if (e.id !== 'heavy' && e.id !== 'boss') { flat('act_title', 1, 1, now); E.music.jump(0, now + STAGE_PRE + 0.004); }
+        if (e.id !== 'heavy' && e.id !== 'boss') { flat(ACT_HIT[e.id] || 'act_title', 1, 1, now); E.music.jump(0, now + STAGE_PRE + 0.004); }
         if (e.id === 'heavy') st.sirenEnd = now + AUDIO_GAME.siren.hold;
       });
       g.events.on('mission:relay-down', (e) => {
@@ -524,13 +527,17 @@ export default function audioSystem(game) {
         if (!running() || !e.pos) return;
         spot(e.pos, 1, 1); E.play(e.kind === 'mortar' ? 'explosion_large' : 'slag_erupt', po);
       });
-      g.events.on('heavy:intro', (e) => { if (e.enemy) st.heavy = e.enemy; });
+      g.events.on('heavy:intro', (e) => {
+        if (e.enemy) st.heavy = e.enemy;
+        // the BULWARK's horns (HEAVY_HIT s into heavy_intro, tuned to C - Db - G) are the downbeat of act 3
+        if (running()) { st.stage = 'heavy'; E.music.jump(0, ctx.currentTime + HEAVY_HIT + 0.004, 'act3'); }
+      });
       g.events.on('heavy:shield-break', (e) => { if (running() && e.enemy) { spot(e.enemy.pos, 1, 1); E.play('shield_break', po); } });
       g.events.on('heavy:phase', (e) => { if (running() && e.enemy) { spot(e.enemy.pos, 0.8, 1.1); E.play('steel_collapse', po); } });
       g.events.on('boss:intro', (e) => {
         if (e && e.boss) st.boss = e.boss;
         // the boss stinger's hit (0.85 s) is the downbeat of section C (half-time drop, then the build)
-        if (running()) { const now = ctx.currentTime; E.play('boss_stinger', null, now); E.music.jump(2, now + 0.85 + 0.004); }
+        if (running()) { const now = ctx.currentTime; E.play('boss_stinger', null, now); E.music.jump(2, now + 0.85 + 0.004, 'act4'); }
       });
       g.events.on('weapon:reloaded', (e) => { if (running() && e.owner === game.player && game.player) { po.pos = game.player.pos; po.volume = po.pitch = undefined; po.occl = 0; E.play('reload', po); } });
       g.events.on('actor:killed', (e) => {
@@ -567,7 +574,7 @@ export default function audioSystem(game) {
           const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
           // rendered samples first; the synth bank is only rendered for ids whose samples did not decode
           const yieldUi = () => new Promise((res) => setTimeout(res, 0));
-          decodeAll().then((failed) => {
+          Promise.race([E.music.decided, new Promise((res) => setTimeout(res, AUDIO_GAME.musicFirst))]).then(decodeAll).then((failed) => {
             if (E && OAC) return E.renderAll(OAC, yieldUi, 3, (id) => !!SFX_TABLE[id] && !failed.has(id));
           }).catch((err) => console.warn('[audio] offline render failed; live synthesis only:', err && err.message));
           const man = game.assets && game.assets.manifest;
@@ -590,8 +597,6 @@ export default function audioSystem(game) {
       if (!running()) return;
       // the outcome hit lands after the kill's own detonation
       if (id === 'mission_complete') { flat(id, 1, 1, ctx.currentTime + 1.1); return; }
-      // the BULWARK's mortar tubes ask for a pitched-down cannon (heavy.js): use the mortar recording
-      if (id === 'cannon' && opts && opts.pitch < 0.8 && st.heavy && SFX_TABLE.mortar_launch) { opts.pitch = 1; id = 'mortar_launch'; }
       playAt(id, opts);
     },
     loop(id, opts) { return (running() && E.loop(id, opts)) || { set() {}, stop() {} }; },

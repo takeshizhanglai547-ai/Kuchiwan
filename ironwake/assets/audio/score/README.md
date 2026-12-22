@@ -9,13 +9,15 @@ Original music, written as code. One command renders everything:
     python assets/audio/score/analyze.py act3     # LUFS, true peak, balance, seam, chroma + PNG in work/
 
 Needs: numpy, scipy, numba, soundfile, matplotlib; libfluidsynth 3, opusenc, ffmpeg; the soundfonts
-FluidR3_GM.sf2 (Frank Wen, MIT) and MuseScore_General.sf3 (S. Christian Collins, MIT) in /usr/share/sounds.
+FluidR3_GM.sf2 and MuseScore_General.sf3 in /usr/share/sounds; npm (once: `players.py` fetches the recorded
+orchestra, VSCO 2 CE, CC0, into ~/.cache/ironwake-vsco or $IRONWAKE_VSCO). Licences: `../CREDITS.md`.
 
 | File | Role |
 |---|---|
-| `motif.py` | WAKE motif (D A Bb G), the 8-bar theme, its harmony and counter-melody |
+| `motif.py` | WAKE motif (D A Bb G), the 8-bar theme, its harmony and counter-melody; the LIFT, the 8-bar chorus tune, and its horn answer |
 | `theory.py` | notation, harmony, voice leading, ostinati, the dissonance check |
-| `sampler.py`, `dsp.py` | layered soundfont sections; synth voices, distorted string, foundry percussion, hall, dynamics |
+| `players.py` | recorded horns, brass, strings, harp, piano, timpani on top of every section and exposed line |
+| `sampler.py`, `dsp.py` | the soundfont body behind them; synth voices, distorted string, foundry percussion, hall, dynamics |
 | `engine.py`, `kit.py` | lines -> buses -> stems -> master -> Opus + MIDI; percussion and transition writing |
 | `cue_*.py` | one composition each |
 | `cues.json` | cue sheet read by the game: tempo, bars, loop start / length in samples, key, LUFS, sections |

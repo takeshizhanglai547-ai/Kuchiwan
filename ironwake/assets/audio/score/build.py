@@ -12,9 +12,9 @@ from dsp import SR
 import soundfile as sf
 from engine import HERE, PRE, WORK, encode, opus_decode
 
-# kbit/s per stem; together the score stays under the 6.0 MB budget
-KBPS = dict(title=dict(add=47), briefing=dict(add=34), act1=dict(base=28, add=43), act2=dict(base=28, add=42), act3=dict(base=28, add=42),
-            act4=dict(base=27, add=44), boss2=dict(add=58), victory=dict(add=56), defeat=dict(add=48), results=dict(add=38))
+# kbit/s per stem: about 105 kbit/s for the full mix, split so that the calm bed stays clean on its own (budget: 13 MB)
+KBPS = dict(title=dict(add=104), briefing=dict(add=96), act1=dict(base=44, add=62), act2=dict(base=46, add=60), act3=dict(base=44, add=62),
+            act4=dict(base=42, add=64), boss2=dict(add=108), victory=dict(add=104), defeat=dict(add=96), results=dict(add=88))
 ALL = ['title', 'briefing', 'act1', 'act2', 'act3', 'act4', 'boss2', 'victory', 'defeat', 'results']
 
 

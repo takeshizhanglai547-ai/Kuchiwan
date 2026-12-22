@@ -32,8 +32,8 @@ NAME = 'mech_boss'
 PELVIS = (0.0, 0.30, 5.45)
 TORSO = (0.0, 0.25, 6.30)
 OLD_HEAD = (0.0, -1.18, 8.50)
-HEAD = (0.0, -1.62, 8.36)
-HEAD_S = 1.35                      # head authored around OLD_HEAD, scaled + moved to HEAD
+HEAD = (0.0, -1.92, 8.10)          # r5: lower and further out (stalking hound)
+HEAD_S = 1.42                      # head authored around OLD_HEAD, scaled + moved to HEAD
 EYE = (0.0, HEAD[1] + (-2.26 - OLD_HEAD[1]) * HEAD_S, HEAD[2] + (8.60 - OLD_HEAD[2]) * HEAD_S)
 DY = -0.24                         # arms hang further forward (hunched shoulders)
 HIP = (1.00, 0.30, 5.30)
@@ -82,6 +82,39 @@ def mx(p):
     return (-p[0], p[1], p[2])
 
 
+# r5 ASYMMETRY: the L shoulder carries an oversized raked slab (shield side), the R one is a cut-down plate, so
+# the outline is never a mirror image (the r4 rival read as a generic walker with two equal domes)
+PAUL_S = {'L': (1.30, 1.28, 1.42), 'R': (0.92, 0.86, 0.86)}
+
+
+def paul_m(side):
+    c = Vector((SHOULDER[0] - 0.1, SHOULDER[1] + 0.25, SHOULDER[2] + 0.1))
+    rake = math.radians(-9.0 if side == 'L' else 4.0)
+    return Matrix.Translation(c) @ Matrix.Rotation(rake, 4, 'X') @ \
+        Matrix.Diagonal((*PAUL_S[side], 1.0)) @ Matrix.Translation(-c)
+
+
+def arm_pt(side, p):
+    """Authored (+X or mirrored) pauldron point -> its place on the scaled slab."""
+    p = Vector(p)
+    return paul_m('L') @ p if side == 'L' else mx(paul_m('R') @ Vector(mx(p)))
+
+
+HEAT = {}     # pivot -> Geo of the heat-glow slot cores (own meshes 'heat_<pivot>_geo', driven by rig.js)
+
+
+def heat_slot(g, parent, loc, normal, up, w, h, depth=0.05, frame=0.035):
+    """A framed heat vent: steel surround + hood on `g`, glowing core in HEAT[parent]."""
+    n = Vector(normal).normalized()
+    for (sx, sy, wx, wy) in ((0, 1, w + 2 * frame, frame), (0, -1, w + 2 * frame, frame), (1, 0, frame, h), (-1, 0, frame, h)):
+        b = P.box((wx, wy, depth * 1.6), bevel=0.0, segs=1, mat='steel_dark')
+        b.move(sx * (w + frame) * 0.5, sy * (h + frame) * 0.5, depth * 0.3)
+        g.merge(b.align(n, up=up, loc=loc))
+    core = P.box((w, h, 0.012), bevel=0.0, segs=1, mat='lens').move(0, 0, 0.012)
+    K.mark_hidden(core, (0, 0, -1))
+    HEAT.setdefault(parent, Geo()).merge(core.align(n, up=up, loc=loc))
+
+
 def marker(loc, normal, color='red', r=0.05):
     """Marker light: emissive lens in a bezel (silhouette lift in backlight)."""
     g = Geo()
@@ -127,162 +160,9 @@ def seams(g, d, center, normals, ts, gap=0.022, depth=0.018):
         K.grooves(g, normals, Vector(center) + Vector(d) * t, d, gap=gap, depth=depth)
 
 
-# ============================================================================ r4 (enemy modeler): secondary frequency
-PANEL_MATS = ('paint_primary', 'paint_dark', 'paint_secondary')
-PANEL_STATS = {'faces': 0, 'panels': 0, 'bolts': 0}
-
-
-def _pip(pt, poly):
-    """2D point-in-polygon (even-odd)."""
-    x, y = pt
-    inside = False
-    n = len(poly)
-    for i in range(n):
-        x0, y0 = poly[i]
-        x1, y1 = poly[(i + 1) % n]
-        if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0 + 1e-12) + x0:
-            inside = not inside
-    return inside
-
-
-def panelize(g, seed, min_area=0.1, frac=0.66, max_side=0.62, min_side=0.16, skip=None, mats=PANEL_MATS,
-             weights=(0.4, 0.38, 0.22), bolt_r=0.014, down_ok=False):
-    """r4 (critic r3: 'large flat oxide planes'): breaks every big planar paint face of a shell into
-    inset panels - a seam-loop panel, a raised 2 cm plate with corner bolts or a 2.5 cm recessed
-    panel - 0.16-0.62 m wide, centred in the face and kept inside its outline (so they never run off
-    an edge). skip(centre, normal) -> True leaves a face alone (the faces under layered plates /
-    vents). Returns the bolt geometry (merge it with the part)."""
-    import random
-    rng = random.Random(seed)
-    g.bm.normal_update()
-    mids = [g.mats.index(m) for m in mats if m in g.mats]
-    cands = []
-    for f in g.bm.faces:
-        if f.material_index not in mids or len(f.verts) < 3:
-            continue
-        if not down_ok and f.normal.z < -0.55:
-            continue
-        a_ = f.calc_area()
-        if a_ < min_area:
-            continue
-        c = f.calc_center_median()
-        if skip is not None and skip(c, f.normal):
-            continue
-        if _keeps_card(g, f, c):
-            continue
-        cands.append((round(-a_, 5), round(c.x, 4), round(c.y, 4), round(c.z, 4), f))
-    cands.sort(key=lambda t: t[:4])
-    bolts = Geo()
-    for _, cx, cy, cz, f in cands:
-        if not f.is_valid:
-            continue
-        PANEL_STATS['faces'] += 1
-        o, u, v, n, pts = g.face_frame(f)
-        us = [p[0] for p in pts]
-        vs = [p[1] for p in pts]
-        ccu = sum(us) / len(us)
-        ccv = sum(vs) / len(vs)
-        w = min(max_side, (max(us) - min(us)) * frac)
-        h = min(max_side, (max(vs) - min(vs)) * frac)
-        ok = False
-        for _k in range(5):
-            corners = [(ccu + sx * w * 0.5, ccv + sy * h * 0.5) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-            if all(_pip(q, pts) for q in corners):
-                ok = True
-                break
-            w *= 0.82
-            h *= 0.82
-        if not ok or w < min_side or h < min_side:
-            continue
-        # long faces get two panels side by side (keeps every panel in the 0.2-0.6 m band)
-        L = max(max(us) - min(us), max(vs) - min(vs))
-        splits = [(0.0, 0.0)]
-        alongu = (max(us) - min(us)) >= (max(vs) - min(vs))
-        big = (w >= max_side * 0.95) if alongu else (h >= max_side * 0.95)
-        if L > 1.15 and big:
-            off = min(L * 0.24, max_side * 0.62)
-            splits = [(-off, 0.0), (off, 0.0)] if alongu else [(0.0, -off), (0.0, off)]
-            if alongu:
-                w = min(w, off * 1.6)
-            else:
-                h = min(h, off * 1.6)
-        for k, (du, dv) in enumerate(splits):
-            ctr = o + u * (ccu + du) + v * (ccv + dv)
-            # the first panel splits the face: find the sub-face under the next centre
-            face = f if (k == 0 and f.is_valid) else K.face_at(g, ctr, n, angle=8.0)
-            if face is None or not face.is_valid:
-                continue
-            r_ = rng.random()
-            mode = 0 if r_ < weights[0] else (1 if r_ < weights[0] + weights[1] else 2)
-            gp = 0.012
-            fm = g.mats[face.material_index]
-            # value steps that read at 20-60 m: recessed panels floor in dark oxide, every fourth raised
-            # plate on an oxide facet is a cream service plate (the player's bone-on-slate logic)
-            cap = 'paint_secondary' if (fm == 'paint_primary' and rng.random() < 0.25) else None
-            if mode == 0:     # low seam plate (8 mm): reads as a panel outline in the bevel-baked normal
-                res, sl = g.hatch(face, ctr, (w, h), gap=gp, raised=0.008, u_axis=u), 0.008
-            elif mode == 1:
-                res, sl = g.hatch(face, ctr, (w, h), gap=gp, raised=0.02, u_axis=u, mat=cap), 0.02
-            else:
-                res, sl = g.hatch(face, ctr, (w, h), gap=gp, recess=0.025, u_axis=u,
-                                  mat='paint_dark' if fm != 'paint_dark' else 'steel_dark'), 0.025
-            if res is None:
-                continue
-            _slope_walls(res, ctr, u, v, w - 2 * gp, h - 2 * gp, sl)
-            PANEL_STATS['panels'] += 1
-            if mode == 1 and bolt_r > 0:
-                lift = n * 0.02
-                for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-                    p = ctr + u * su * (w * 0.5 - 0.06) + v * sv * (h * 0.5 - 0.06) + lift
-                    bolts.merge(_bolt_at(p, n, bolt_r, cap or fm))
-                    PANEL_STATS['bolts'] += 1
-    return bolts
-
-
-# decal-card keep-out points (L-side build coordinates; mirrored parts are built on +X): a face that a
-# card lies on gets no panel step under it (a flat card over a 2 cm step would float or clip)
-CARD_KEEP = []
-
-
-def keep(*pts):
-    for p in pts:
-        CARD_KEEP.append(Vector(p))
-        CARD_KEEP.append(Vector((-p[0], p[1], p[2])))
-
-
-def _keeps_card(g, f, c):
-    n = f.normal
-    for p in CARD_KEEP:
-        if abs((p - c).dot(n)) > 0.14 or (p - c).length > 1.6:
-            continue
-        o, u, v, n_, pts = g.face_frame(f)
-        q = p - o
-        if _pip((q.dot(u), q.dot(v)), pts):
-            return True
-    return False
-
-
-
-def _slope_walls(faces, ctr, u, v, w, h, s):
-    """r4: pull the boundary verts of a raised cap / recess floor `s` toward the centre so the panel walls
-    slope 45 deg: they stay in the same UV island as the face (90 deg walls became hundreds of thin
-    islands and halved the atlas coverage)."""
-    vs = {vv for f in faces if f.is_valid for vv in f.verts}
-    for vv in vs:
-        d = vv.co - ctr
-        du, dv = d.dot(u), d.dot(v)
-        if abs(du) > w * 0.5 - 2e-3:
-            vv.co -= u * (s if du > 0 else -s)
-        if abs(dv) > h * 0.5 - 2e-3:
-            vv.co -= v * (s if dv > 0 else -s)
-
-def _bolt_at(p, n, r, mat='steel'):
-    """One hex bolt standing on a surface point p with normal n (identical copies UV-stack). Panel bolts
-    are painted over with their plate (bare steel heads were sub-pixel specular sparkle at 20 m)."""
-    b = P.bolt(r, 'hex', mat)
-    n = Vector(n).normalized()
-    b.align(n, up=(0, 0, 1) if abs(n.z) < 0.9 else (0, 1, 0), loc=p)
-    return b
+# r5: panelize / decal keep-outs live in mechkit now (both rigs use them)
+panelize, keep = K.panelize, K.keep
+PANEL_STATS, CARD_KEEP = K.PANEL_STATS, K.CARD_KEEP
 
 
 def rust_drip(seed=1, w=64, h=288, drips=3):
@@ -365,6 +245,7 @@ def build_torso():
     g = Geo()
     ch = K.loft_pts([(K.prow(hw, yf, yb, pr, c), z) for (z, hw, yf, yb, pr, c) in CHEST], axis='Z', bevel=0.028,
                     mat='paint_primary')
+    arm_heat = Geo()
     K.grooves(ch, [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (1, 1, 0), (-1, 1, 0)], (0, 0, 7.45), (0, 0, 1))
     # r4 (critic r3: the torso read as one smooth dome): two fore-aft seam gaps split the upper shell into three
     # armour segments (centre spine + two shoulder segments) and a second horizontal seam rings the flanks/back
@@ -417,6 +298,18 @@ def build_torso():
         gr.align(ng + Vector((0, 0, 0.25)), up=(0, 0, 1), loc=cg + ng * 0.02)
         arm.append(gr)
         g.merge(K.shackle(0.08, bar=0.02).move(s * 0.8, 0.0, 8.8))
+    # r5 furnace heart: a V of glowing slots either side of the keel crease + three gill slots per flank
+    for s in (1, -1):
+        for z, t, w_ in ((7.3, 0.3, 0.44),):
+            c, n = K.prow_facet(CHEST, z - 0.18, t, s, lift=0.03)
+            tang = (K.prow_facet(CHEST, z - 0.18, t + 0.1, s)[0] - c).normalized()
+            heat_slot(arm_heat, 'torso', c + n * 0.012, n, n.cross(tang) if n.cross(tang).z > 0 else -n.cross(tang), w_, 0.06,
+                      depth=0.035, frame=0.025)
+        hw_, yf_, yb_, pr_, c_ = K.sec_interp(CHEST, 7.3)
+        for k in range(3):
+            heat_slot(arm_heat, 'torso', (s * (hw_ + 0.03), (yf_ + yb_) * 0.5 - 0.32 + k * 0.17, 7.3), (s, 0, 0),
+                      (0, 0.35, 1), 0.06, 0.2, depth=0.03, frame=0.02)
+    arm.append(arm_heat)
     arm.append(K.strip(crease(7.82), crease(8.42), 0.1, 0.04, (0, -1, 0.3), mat='steel_dark'))
     for s_ in (1, -1):
         # rivet rows along the keel plates' upper and lower edges, red marker lights under the keel
@@ -539,6 +432,18 @@ def build_head():
                           mat='paint_secondary', normal_hint=(0, -0.3, 1), chamfer=0.04, bolts=1, bolt_r=0.012,
                           bolt_spacing=0.16))
     g.merge(K.strip((-0.36, -1.84, 8.7), (0.36, -1.84, 8.7), 0.05, 0.03, (0, -0.4, 1), mat='steel_dark'))
+    # r5 hound silhouette: swept blade ears (unequal), a split mandible with hooked tusk plates, cheek mane plates
+    for s, L_, H_ in ((1, 1.25, 0.62), (-1, 0.8, 0.36)):
+        ear = P.prism([(-1.0, 8.78), (-0.72, 8.72), (-1.0 + L_, 8.92 + H_), (-1.12 + L_, 8.95 + H_)], 0.07, bevel=0.01,
+                      segs=1, mat='paint_primary', axis='X')
+        g.merge(ear.rotate((0, 0, 0)).move(s * 0.42, 0, 0))
+        g.merge(K.strip((s * 0.42, -1.0 + L_ * 0.55, 8.87 + H_ * 0.52), (s * 0.42, -1.1 + L_, 8.945 + H_), 0.09, 0.02,
+                        (0, -0.4, 1), mat='paint_accent'))
+        tusk = P.prism([(-1.35, 8.34), (-1.3, 8.1), (-2.05, 7.98), (-2.62, 8.2), (-2.5, 8.24), (-2.05, 8.14)], 0.1,
+                       bevel=0.01, segs=1, mat='steel_dark', axis='X')
+        g.merge(tusk.move(s * 0.33, 0, 0))
+        g.merge(K.plate_world([(s * 0.5, -0.95, 8.2), (s * 0.5, -0.3, 8.02), (s * 0.56, 0.02, 8.5), (s * 0.52, -0.62, 8.86)],
+                              0.05, mat='paint_primary', normal_hint=(s, 0, 0), chamfer=0.05))
     # neck joint drum (pitch pivot)
     g.merge(K.drum(OLD_HEAD, (1, 0, 0), 0.26, 0.6, mat='paint_dark', hub=True, bolts=4))
     return _to_head(g)
@@ -562,7 +467,7 @@ PAUL = [(1.70, 8.36), (1.82, 8.64), (2.26, 8.80), (2.58, 8.52), (2.50, 8.02), (2
 
 def build_arm(side):
     g = Geo()
-    g.merge(K.drum(SHOULDER, (1, 0, 0), 0.4, 0.46, mat='paint_dark'))
+    base = K.drum(SHOULDER, (1, 0, 0), 0.4, 0.46, mat='paint_dark')
     about = (2.2, 8.3)
     big = K.scale2(PAUL, 1.18, about)
     secs = [(K.scale2(PAUL, 0.62, about), -1.12 + DY), (big, -0.55 + DY), (K.scale2(big, 0.92, about), 0.6 + DY),
@@ -607,6 +512,19 @@ def build_arm(side):
         # Grauwerk ID stripe (#D8A31A) across the slab
         g.merge(K.strip((2.0, 1.36 + DY, 8.79), (2.6, 1.36 + DY, 8.6), 0.16, 0.012, (0.3, 0, 1), mat='paint_accent'))
         g.merge(K.strip((2.0, 1.12 + DY, 8.79), (2.6, 1.12 + DY, 8.6), 0.05, 0.012, (0.3, 0, 1), mat='paint_accent'))
+    if side == 'L':
+        # r5: three raked gill vents in the slab's rear half (heat-glow cores) + a hooked horn on the crown
+        for k in range(3):
+            heat_slot(g, 'arm_L_raw', (2.635 - 0.012 * k, 0.86 + DY + k * 0.2, 8.3 + 0.02 * k), (1, 0.05, 0.12),
+                      (0, 0.45, 1), 0.07, 0.34)
+        horn = P.prism([(-0.5 + DY, 8.7), (0.5 + DY, 8.72), (1.9 + DY, 9.5), (0.6 + DY, 9.1)], 0.1, bevel=0.012, segs=1,
+                       mat='paint_primary', axis='X')
+        g.merge(horn.move(2.24, 0, 0))
+        g.merge(K.strip((2.24, 0.7 + DY, 9.16), (2.24, 1.8 + DY, 9.46), 0.12, 0.03, (0, -0.4, 1), mat='paint_accent'))
+    g.transform(paul_m(side))
+    if 'arm_L_raw' in HEAT and side == 'L':
+        HEAT['arm_L'] = HEAT.pop('arm_L_raw').transform(paul_m('L'))
+    g.merge(base)
     u = Geo()
     ua = K.shell([(7.56, 1.76, 2.26, -0.5 + DY, 0.2 + DY, 0.1), (6.9, 1.8, 2.34, -0.52 + DY, 0.24 + DY, 0.12),
                   (6.5, 1.84, 2.3, -0.42 + DY, 0.2 + DY, 0.1)], 'Z', mat='paint_primary')
@@ -655,11 +573,18 @@ def build_hand_R():
     g.merge(K.plate_world([(gx + 0.255, gy + 0.2, zt - 0.46), (gx + 0.255, gy + 0.2, zt), (gx + 0.255, gy - 0.22, zt - 0.04),
                            (gx + 0.255, gy - 0.2, zt - 0.44)], 0.045, mat='paint_primary', normal_hint=(1, 0, 0),
                           chamfer=0.04))
+    # r5: articulated claw fingers wrapped round the grip: knuckle barrel -> proximal -> joint pin -> middle ->
+    # hooked fingertip, armour cap on every knuckle (was four stacked boxes)
     for i in range(4):
-        z = zt - 0.08 - i * 0.11
-        g.merge(P.box((0.08, 0.2, 0.09), bevel=0.01, segs=1, mat='steel_dark').move(gx + 0.12, gy - 0.16, z))
-        g.merge(P.box((0.22, 0.08, 0.09), bevel=0.01, segs=1, mat='paint_primary').move(gx + 0.01, gy - 0.27, z))
-        g.merge(P.box((0.07, 0.15, 0.085), bevel=0.01, segs=1, mat='steel_dark').move(gx - 0.11, gy - 0.18, z))
+        z = zt - 0.07 - i * 0.118
+        pts = [(gx + 0.17, gy - 0.12), (gx + 0.13, gy - 0.31), (gx - 0.06, gy - 0.36), (gx - 0.16, gy - 0.2)]
+        g.merge(P.cylinder(0.055, 0.1, 14, bevel=0.0, bsegs=1, mat='steel').move(pts[0][0], pts[0][1], z))
+        for k, (w0, w1) in enumerate(((0.05, 0.045), (0.045, 0.038), (0.038, 0.022))):
+            p0, p1 = (*pts[k], z), (*pts[k + 1], z)
+            g.merge(K.limb(p0, p1, [(0, -w0, w0, -w0, w0, 0.014), (1, -w1, w1, -w1, w1, 0.012)],
+                           mat='paint_primary' if k == 1 else 'steel_dark', bevel=0.0, side=(0, 0, 1)))
+            if k < 2:
+                g.merge(P.cylinder(0.046, 0.108, 12, bevel=0.0, bsegs=1, mat='steel').move(p1[0], p1[1], z))
     return g.mirror('X').move(0, DY, 0).move(*ARM_D)
 
 
@@ -793,7 +718,7 @@ def build_back():
                                                                loc=(s * 0.4, 0.62, 7.85)))
     # radiator hackles: four short raked heat-sink blocks along the spine (dark oxide with
     # steel fin stacks and a glowing core slot): a jagged dorsal read without a pale slab
-    hs = [0.62, 0.86, 0.8, 0.56]
+    hs = [0.78, 1.16, 1.02, 0.7]
     for i, h in enumerate(hs):
         y = 0.0 + i * 0.3
         z = 8.46 - i * 0.46
@@ -803,12 +728,25 @@ def build_back():
         g.merge(fin)
         g.merge(K.strip((0.0, y + 0.1 + h * 0.56, z + h + 0.004), (0.0, y + 0.3 + h * 0.62, z + h + 0.004), 0.2, 0.02,
                         (0, 0, 1), mat='paint_accent' if i % 2 else 'paint_secondary'))
-        g.merge(P.box((0.04, 0.1, h * 0.5), bevel=0.004, segs=1, mat='glow').rotate((-30, 0, 0))
-                .move(0.0, y + 0.34 + h * 0.2, z + h * 0.42))
+        HEAT.setdefault('booster_back', Geo()).merge(P.box((0.05, 0.12, h * 0.62), bevel=0.0, segs=1, mat='lens')
+                                                     .rotate((-30, 0, 0)).move(0.0, y + 0.36 + h * 0.2, z + h * 0.42))
         for s_ in (-1, 1):
             for k in range(3):
                 g.merge(P.box((0.02, 0.24, h * 0.62), bevel=0.0, segs=1, mat='steel_dark').rotate((-30, 0, 0))
                         .move(s_ * (0.11 + k * 0.035), y + 0.3 + h * 0.2, z + h * 0.4))
+    # r5: asymmetric exhaust tusks: three raked stacks on the R side of the spine (tall -> short), one stub on the L,
+    # each with a glowing throat slot: the back line reads as raised hackles from every angle
+    for x, y0, z0, ln in ((-0.62, 0.36, 8.5, 1.55), (-0.86, 0.5, 8.2, 1.2), (-1.08, 0.62, 7.9, 0.85), (0.62, 0.5, 8.1, 0.6)):
+        q0 = Vector((x, y0, z0))
+        dv = Vector((-0.12 if x < 0 else 0.12, 0.72, 0.78)).normalized()
+        q1 = q0 + dv * ln
+        g.merge(K.limb(q0, q1, [(0, -0.13, 0.13, -0.15, 0.15, 0.05), (0.6, -0.12, 0.12, -0.14, 0.14, 0.05),
+                                (1, -0.08, 0.08, -0.1, 0.1, 0.03)], mat='paint_dark'))
+        up_ = Vector((0, -dv.z, dv.y)).normalized()
+        g.merge(K.strip(q0.lerp(q1, 0.62) + up_ * 0.15, q0.lerp(q1, 0.95) + up_ * 0.12, 0.14, 0.02, up_, mat='steel'))
+        for s_ in (1, -1):
+            heat_slot(g, 'booster_back', q0.lerp(q1, 0.55) + Vector((s_ * 0.135, 0, 0)), (s_, 0, 0), dv, 0.06, ln * 0.34,
+                      depth=0.03, frame=0.02)
     # twin booster pods angled down-back
     for s in (1, -1):
         p0, p1 = Vector((s * 0.82, 0.5, 7.9)), Vector((s * 0.92, 1.72, 6.42))
@@ -938,7 +876,7 @@ def build_shin():
         nrm = -nrm
     q = [Vector(KNEE) + d * t + nrm * 0.5 for t in (0.35, 1.45)]
     g.merge(pad([q[0] + Vector((-0.34, 0, 0)), q[0] + Vector((0.34, 0, 0)), q[1] + Vector((0.28, 0, 0)),
-                 q[1] + Vector((-0.28, 0, 0))], 0.06, normal_hint=nrm, chamfer=0.06))
+                 q[1] + Vector((-0.28, 0, 0))], 0.06, normal_hint=nrm, chamfer=0.06, mat='paint_dark'))
     # hock joint (fixed) + rear spur
     g.merge(K.drum(HOCK, (1, 0, 0), 0.3, 0.62, mat='paint_dark', accent='paint_accent'))
     sp = P.prism(P.fillet([(hy - 0.1, hz + 0.3), (hy + 0.62, hz - 0.12), (hy + 0.2, hz - 0.2)], 0.03, 1), 0.2,
@@ -1001,10 +939,10 @@ def build_foot():
 def build(a):
     K.BOLT_SPACING = 1.4      # r4: denser bolt rows on the boss plates (r3 1.6; global default is now 2.0)
     r4_keep()
-    a.pivot('pelvis', PELVIS)
+    a.pivot('pelvis', PELVIS, iw_crouch=0.45, iw_prowl=0.12)   # r5: stalking stance (rigmotion.js)
     a.pivot('torso', TORSO, parent='pelvis')
     a.pivot('head', HEAD, parent='torso')
-    a.pivot('eye', EYE, parent='head', iw_eye_color='#FF2A2A', iw_eye_strength=9.0)
+    a.pivot('eye', EYE, parent='head', iw_eye_color='#FF2A2A', iw_eye_strength=11.0)
     for S, m in (('L', lambda p: p), ('R', mx)):
         a.pivot('thigh_' + S, m(HIP), parent='pelvis')
         a.pivot('shin_' + S, m(KNEE), parent='thigh_' + S)
@@ -1023,6 +961,7 @@ def build(a):
     a.muzzle('muzzle_RB', (MOUNT_R[0] - 0.1, MOUNT_R[1] + 0.2, MOUNT_R[2] + 1.0), fire=(0, -1, 0.1), parent='shoulder_R')
     a.muzzle('muzzle_LB', MUZ_LB, fire=(0, -1, 0.33), parent='shoulder_L')
     tris = {}
+    a.mirror_pairs = [(f'{n}_L_geo', f'{n}_R_geo') for n in ('thigh', 'shin', 'foot')]
 
     def put(name, g, parent, sharp=24.0):
         g.cull_inside()
@@ -1044,6 +983,10 @@ def build(a):
         put('forearm_R_geo', build_forearm_R(), 'forearm_R')
         put('hand_R_geo', build_hand_R(), 'hand_R')
         th, sh, ft = build_thigh(), build_shin(), build_foot()
+        # r5: heavier haunches and feet (scaled sideways about the bone lines; pivots unchanged)
+        for gg, c, kx, ky in ((th, (1.12, -0.2), 1.24, 1.22), (sh, (1.12, 0.0), 1.16, 1.1), (ft, (ANKLE[0], ANKLE[1]), 1.24, 1.16)):
+            gg.transform(Matrix.Translation((c[0], c[1], 0)) @ Matrix.Diagonal((kx, ky, 1, 1)) @
+                         Matrix.Translation((-c[0], -c[1], 0)))
         for S in ('L', 'R'):
             gth, gsh, gft = th.copy(), sh.copy(), ft.copy()
             if S == 'R':
@@ -1054,6 +997,9 @@ def build(a):
             put(f'shin_{S}_geo', gsh, f'shin_{S}')
             put(f'foot_{S}_geo', gft, f'foot_{S}')
             put(f'arm_{S}_geo', build_arm(S), f'arm_{S}')
+        for par, hg in sorted(HEAT.items()):
+            put(f'heat_{par}_geo', hg, par, sharp=60.0)
+        HEAT.clear()
         th.free()
         sh.free()
         ft.free()
@@ -1069,7 +1015,7 @@ def build(a):
                           segs=24, ribs=0, bolts=0)
             K.nozzle_part(a, f'nozzle_leg_{S}', (s * 1.1, HOCK[1] + 0.12, HOCK[2] - 0.8), (0, 0.35, -1), f'shin_{S}',
                           0.09, 0.15, 0.22, segs=24, ribs=0, bolts=0)
-            K.nozzle_part(a, f'nozzle_sh_{S}', (s * 2.42, 1.4 + DY, 8.62), (s * 0.4, 1, 0.2), f'arm_{S}', 0.08, 0.13,
+            K.nozzle_part(a, f'nozzle_sh_{S}', tuple(arm_pt(S, (s * 2.42, 1.4 + DY, 8.62))), (s * 0.4, 1, 0.2), f'arm_{S}', 0.08, 0.13,
                           0.18, segs=24, ribs=0, bolts=0)
     iw.log('r4 panelize:', PANEL_STATS, 'card keep-outs', len(CARD_KEEP))
     return tris
@@ -1161,8 +1107,28 @@ def r4_keep():
             keep(tuple(p + x * w * k))
 
 
+_LEG = {'thigh': ((1.12, -0.2), 1.24, 1.22), 'shin': ((1.12, 0.0), 1.16, 1.1)}
+
+
+def card_xf(parent, loc):
+    """r5: authored card point -> its place on the scaled pauldron / leg part."""
+    loc = Vector(loc)
+    if parent.startswith('arm_'):
+        return arm_pt(parent[-1], loc)
+    k = parent.split('_')[0]
+    if k in _LEG:
+        (cx, cy), kx, ky = _LEG[k]
+        sg = 1 if loc.x > 0 else -1
+        return Vector((sg * (cx + (abs(loc.x) - cx) * kx), cy + (loc.y - cy) * ky, loc.z))
+    return loc
+
+
+def r5_card(a, img, loc, n, parent='torso', **kw):
+    R.card(a, img, card_xf(parent, loc), n, parent=parent, **kw)
+
+
 def r4_decals(a):
-    card = R.card
+    card = r5_card
     for (fn_, loc, n, up, w, parent, dens, both) in r4_card_specs():
         img = fn_()
         if parent.endswith('_'):
@@ -1185,7 +1151,7 @@ def r4_decals(a):
             p, n = K.prow_facet(CHEST, 7.16, t, s, lift=0.05)
             drip(p, n, ln)
         for y, ln in ((-0.45, 0.42), (0.05, 0.5)):                    # pauldron outer plate lower bolts
-            drip((s * 2.67, y, 7.93), (s, 0, 0), ln)
+            drip(arm_pt('L' if s > 0 else 'R', (s * 2.67, y, 7.93)), (s, 0, 0), ln)
         drip((s * 1.47, 0.32, 4.98), (s, 0, 0), 0.5)                  # thigh oxide pad -> cream pad
         drip((s * 1.47, -0.2, 4.1), (s, 0, 0), 0.4)
         q = Vector(KNEE) + d_sh * 1.45 + ng * 0.56                    # under the greave
@@ -1197,14 +1163,14 @@ def r4_decals(a):
         p0, p1, dp, nb = _pod(s)
         drip(p0.lerp(p1, 0.82) + nb * 0.38, nb, 0.4)                  # below the pod back plate
         # r4b: more run-off under the pauldron front bolts, the hip fender and the shin greave bolts
-        drip((s * 2.3, -1.12 + DY - 0.02, 8.2), (0, -1, 0), 0.5)
+        drip(arm_pt('L' if s > 0 else 'R', (s * 2.3, -1.12 + DY - 0.02, 8.2)), (0, -1, 0), 0.5)
         drip((s * 1.52, 0.6, 5.35), (s, 0, 0), 0.38)
         q = Vector(KNEE) + d_sh * 0.7 + ng * 0.6
         drip(mx(q) if s < 0 else q, mx(ng) if s < 0 else ng, 0.32)
         # soot: chest verniers, pauldron verniers, pod louvres
         a.decal(K.soot(256, 140 + s), (s * 1.0, -1.08, 6.72), (0, -1, -0.3), size=(0.55, 0.55), depth=0.35,
                 opacity=0.85)
-        a.decal(K.soot(256, 142 + s), (s * 2.4, 1.32 + DY, 8.6), (0, 1, 0.2), size=(0.5, 0.5), depth=0.3, opacity=0.8)
+        a.decal(K.soot(256, 142 + s), arm_pt('L' if s > 0 else 'R', (s * 2.4, 1.32 + DY, 8.6)), (0, 1, 0.2), size=(0.5, 0.5), depth=0.3, opacity=0.8)
         a.decal(K.soot(256, 144 + s, elong=1.4), p0.lerp(p1, 0.56) + nb * 0.42, nb, up=-dp, size=(0.4, 0.6),
                 depth=0.25, opacity=0.7)
     iw.log(f'r4 decals: {len(r4_card_specs())} card specs, {nrust} rust drips')
@@ -1222,7 +1188,7 @@ def add_decals(a):
                 depth=0.35, opacity=0.8)
     a.decal(K.soot(256, 66), fwd((2.12, -3.3 + DY, 6.1)), (0, 0, 1), up=(0, -1, 0), size=(0.7, 0.9), depth=0.4,
             opacity=0.8)
-    card = R.card
+    card = r5_card
     card(a, K.grauwerk_mark(640), (-2.665, -0.3, 8.2), (-1, 0, 0), size=(0.56, None), parent='arm_R', density=460)
     card(a, D.text_decal('X1', px=300, color=K_, worn=0.3, seed=71), (2.665, -0.3, 8.2), (1, 0, 0), size=(0.42, None),
          parent='arm_L')
@@ -1256,9 +1222,9 @@ def add_decals(a):
     # r4b (critic r3 S: 'large flat oxide planes', 'near-white bone shin cards'): stronger 0.3-1 m dirty /
     # sun-faded mottling, darker crevice + cavity grime, a taller yard-dirt gradient, and the cream pulled to
     # a dirty #BDB39A in-engine (x0.66 linear) instead of a sun-blown card; oxide slightly darker / less pink
-    a.post.update(mottle_lo=0.66, ao_grime=1.0, cav_grime=0.5, bone_grime=0.38, bone_cav=0.6, low_z=4.2,
+    a.post.update(bare=((0.15, 0.155, 0.16), (0.23, 0.235, 0.24)), mottle_lo=0.66, ao_grime=1.0, cav_grime=0.5, bone_grime=0.38, bone_cav=0.6, low_z=4.2,
                   low_mul=0.5)
-    a.post_tint = {'paint_secondary': (0.66, 0.65, 0.62), 'paint_primary': (0.88, 0.85, 0.85)}
+    a.post_tint = {'paint_secondary': (0.85, 0.83, 0.8), 'paint_primary': (0.88, 0.85, 0.85)}
     for s_, S in ((1, 'L'), (-1, 'R')):
         card(a, D.serial_plate(('GC-X1 CINDERHOUND', 'GRAUWERK PIER DIV.  LOT 12'), w=720, seed=77 + s_),
              (s_ * 1.51, -0.3, 4.62), (s_, 0, 0), size=(0.4, None), parent='thigh_' + S)
@@ -1276,10 +1242,10 @@ VIEWS = {
 }
 CLAY = dict(VIEWS, side=dict(azimuth=-90, elevation=4, lens=50, distance=26, target=(0, -0.8, 4.9)))
 # Grauwerk scheme (benchmark s5), oxide desaturated ~30% (it read as a red toy under the warm grade)
-COLORS = {'paint_primary': {'color': '#5A3B33', 'rough': 0.54, 'metal': 0.25},
-          'paint_secondary': {'color': '#BDB39A', 'rough': 0.58, 'metal': 0.08, 'grime': 1.2, 'wear': 0.35},
+COLORS = {'paint_primary': {'color': '#4A2E28', 'rough': 0.54, 'metal': 0.25},
+          'paint_secondary': {'color': '#9C937E', 'rough': 0.58, 'metal': 0.08, 'grime': 1.2, 'wear': 0.35},
           'paint_accent': {'color': '#D8A31A'}, 'paint_dark': {'color': '#33302E', 'rough': 0.52, 'metal': 0.3},
-          'steel_dark': {'color': '#45423F'}, 'chrome': {'color': '#D9DBDD', 'rough': 0.25},
+          'steel_dark': {'color': '#45423F'}, 'chrome': {'color': '#777B7F', 'rough': 0.32}, 'steel': {'color': '#6C6A66', 'rough': 0.42},
           'marker_red': dict(color='#180806', metal=0.0, rough=0.25, wear=0.0, grime=0.0, rust=0.0, dust=0.0, var=0.0,
                              emit='#FF3B2F', emit_strength=3.5, decals=False),
           'marker_amber': dict(color='#1A1208', metal=0.0, rough=0.25, wear=0.0, grime=0.0, rust=0.0, dust=0.0,
@@ -1299,7 +1265,7 @@ OBJ_WEIGHT = {'head_geo': 1.8, 'torso_geo': 1.45, 'weapon_R_geo': 1.1, 'booster_
 WEATHER = iw.Weathering(edge_wear=1.4, grime=1.35, streaks=1.6, rust=0.8, dust=0.15, chip_threshold=0.62,
                         flat_chips=0.08, macro=0.12, ground_dirt=0.0, ao_in_albedo=0.0, rough_breakup=0.32,
                         edge_lo=0.1, edge_hi=0.4, edge_polish=0.05, thin_suppress=0.5,
-                        bare_dark=(0.22, 0.23, 0.24), bare_light=(0.31, 0.32, 0.33))
+                        bare_dark=(0.16, 0.165, 0.17), bare_light=(0.24, 0.245, 0.25))
 SET_B = ('pelvis', 'thigh', 'shin', 'foot', 'booster', 'nozzle')
 BAKE_KW = {'edge': 0.035}
 # r3: ORM A 1536 (r2: 1024), basecolor B 1536 (r2: 2048); WebP qualities keep the GLB at r2's ~2.07 MB

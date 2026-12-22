@@ -15,6 +15,7 @@ import * as THREE from 'three';
 
 const ARC = [2.6, 4.2, 7.5];
 const AB_WAKE = false;
+const BOOST_LIGHT = [1, 0.5, 0.2], _bl = new THREE.Vector3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _p = new THREE.Vector3(), _d = new THREE.Vector3();
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qI = new THREE.Quaternion(), _NZ = new THREE.Vector3(0, 0, -1);
 /** Exhaust-jet tuning (m; main = bells with exit radius >= mainRadius). */
@@ -158,9 +159,14 @@ export class Status {
         fx.spawn('stagger_burst', _p, null, Math.max(0.8, (a.radius || 3) / 3.2));
         // discharge: a crown of bolts leaping off the hull
         const rb = Math.max(2.5, (a.radius || 2.5) * 1.6);
-        for (let k = 0; k < 7; k++) {
-          r.onSphere(_b); _b.y = Math.abs(_b.y) * 0.8; _b.multiplyScalar(rb * r.range(0.8, 1.4)).add(_p);
-          this._bolt(_p, _b, r.int(5, 8), 0.7, r.range(0.06, 0.12), r.range(0.12, 0.22));
+        for (let k = 0; k < 8; k++) {
+          // unequal reach and gauge: two or three leaders earth themselves on the slab
+          r.onSphere(_b);
+          const lead = k < 3;
+          _b.y = lead ? -Math.abs(_b.y) : Math.abs(_b.y) * 0.8;
+          _b.multiplyScalar(rb * (lead ? r.range(1.5, 2.3) : r.range(0.5, 1.3))).add(_p);
+          if (lead) _b.y = Math.max(g.physics.groundHeight(_b.x, _b.z) + 0.1, _b.y - 3);
+          this._bolt(_p, _b, r.int(6, 10), lead ? 1.3 : 0.7, r.range(0.06, 0.16), lead ? r.range(0.22, 0.34) : r.range(0.1, 0.2));
         }
       }
       s.arcT -= dt;
@@ -214,6 +220,7 @@ export class Status {
     const t = this.time;
     this.hazeT -= dt;
     const hazeTick = this.hazeT <= 0;
+    let bn = 0, bL = 0; _bl.set(0, 0, 0);
     if (hazeTick) this.hazeT += 1 / JET.hazeRate;
     for (const a of g.actors) {
       const rig = a.rig;
@@ -258,7 +265,8 @@ export class Status {
           hw = Math.max(0.1, r * 1.1); gain = JET.verGain;
         }
         fx.jet(_p, _d.x, _d.y, _d.z, len * flick, hw, Math.min(1.3, L * (1 + 0.4 * qf) + (ab ? 0.25 : 0)), gain, k * 0.137 + (a === g.player ? 0 : 0.5),
-          Math.max(0.12, r * JET.disc * (0.75 + 0.25 * Math.min(1, L)) * (ab ? 1.15 : 1)));
+          Math.max(0.12, r * JET.disc * (0.75 + 0.25 * Math.min(1, L)) * (ab ? 0.78 : 1)), main && a === g.player ? (ab ? 6 : 3) : 0);
+        if (main && a === g.player) { _bl.add(_c.copy(_p).addScaledVector(_d, Math.min(3, len * 0.4))); bn++; bL = Math.max(bL, L); }
         // heat haze: main bells only, ~15 sprites/s each, riding with the rig a third of the way down
         // the jet and drifting slowly out along it (refraction of the background through the plume)
         if (main && L > 0.35 && hazeTick) {
@@ -269,6 +277,12 @@ export class Status {
             (v ? v.x * 0.97 : 0) + _d.x * 9, (v ? v.y * 0.97 : 0) + _d.y * 9, (v ? v.z * 0.97 : 0) + _d.z * 9);
         }
       }
+    }
+    // the player's plumes light the slab, the smoke and the rig's own back (particles.js boostLight)
+    if (bn) {
+      const ab = g.player.motor.mode === 'ab' && !g.player.motor.abCharging;
+      _bl.multiplyScalar(1 / bn); _bl.y -= 1.5;
+      fx.boostLight(_bl, BOOST_LIGHT, (ab ? 62 : 30) * Math.min(1, bL * 1.2), ab ? 46 : 32);
     }
     // --- assault boost wake: heated-air ribbons from the back boosters (off: seen end-on
     //     from the chase camera it only veils the rig; the plume + streaks carry the read)

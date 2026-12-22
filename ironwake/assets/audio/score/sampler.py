@@ -42,6 +42,13 @@ def _open():
 _cal = {}
 
 
+def _flush():
+    """Silence the synth and run its release tails out (they used to click 0.6 s before the loop end)."""
+    b = np.zeros((2, SR // 4), F)
+    L.fluid_synth_system_reset(_syn)
+    L.fluid_synth_write_float(_syn, b.shape[1], b[0].ctypes.data, 0, 1, b[1].ctypes.data, 0, 1)
+
+
 def _calib(sf, bank, prog, pitch):
     """CC7 that brings a preset to a common loudness (presets differ by up to 20 dB)."""
     k = (sf, bank, prog, pitch)
@@ -52,7 +59,7 @@ def _calib(sf, bank, prog, pitch):
         L.fluid_synth_noteon(_syn, 0, pitch, 100)
         n = SR; b = np.zeros((2, n), F)
         L.fluid_synth_write_float(_syn, n, b[0].ctypes.data, 0, 1, b[1].ctypes.data, 0, 1)
-        L.fluid_synth_all_sounds_off(_syn, 0)
+        L.fluid_synth_all_sounds_off(_syn, 0); _flush()
         x = np.sqrt((kweight(b, False) ** 2).sum(0)); rms = np.sqrt(np.mean(np.sort(x)[-n // 3:] ** 2)) + 1e-9
         _cal[k] = float(np.clip((0.02 / rms) ** 0.5, 0.05, 1.0))
     return _cal[k]
@@ -71,7 +78,7 @@ def render(notes, layers, spb, N, loop=True, cc=None, seed=1, human=0.007, vhuma
     dur_s = N / SR
     mid = int(np.median([n[2] for n in notes]))
     cal = [_calib(l['sf'], l['bank'], l['prog'], int(np.clip(mid + l.get('tr', 0), 24, 96))) for l in layers]
-    L.fluid_synth_system_reset(_syn)
+    _flush()
     ch = 0
     base = [(rg.normal(0, human), rg.normal(0, vhuman)) for _ in notes]
     for ly, cg in zip(layers, cal):

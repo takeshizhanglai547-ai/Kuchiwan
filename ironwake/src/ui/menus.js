@@ -1,5 +1,5 @@
-// src/ui/menus.js — title, controls, briefing, pause and results screens (owner: mission/HUD
-// designer). Styles: css/ui.css (.menu, .menu-title, .menu-controls, .menu-briefing,
+// src/ui/menus.js — title, controls, briefing, pause and results screens (owner: UI lane).
+// Styles: css/ui.css (.menu, .menu-title, .menu-controls, .menu-briefing,
 // .menu-pause, .menu-results).
 //
 // Flow:  title --(START)--> briefing --(LAUNCH)--> playing <--(Esc)--> paused
@@ -9,20 +9,24 @@
 // localStorage (try/catch; ignored in test mode so captures stay deterministic) and applied to
 // CAMERA (player/tuning.js), game.audio.setVolume / setMusicVolume and game.setQuality (post chain,
 // shadows, ash, pixel ratio; a saved level is applied at boot before the pipeline warms up).
-//        playing --(mission:end)--> results --(RETRY)--> playing | --(TITLE)--> title
+//        playing --(mission:end)--> results --(RESTART MISSION | RETRY FROM CHECKPOINT)--> playing
+//                                   results --(TITLE)--> title
+// RETRY FROM CHECKPOINT (results after a loss, pause) is offered while mission.checkpoint.stage > 0.
 // Input: mouse hover/click, arrow keys or W/S to move the selection, Enter to confirm,
 //        Esc to go back / resume. Gamepad (core/input.js, menus up): d-pad / left stick emit the
 //        look_* actions, A = confirm, B = back / resume (as Esc), START = pause / resume.
-// The title and briefing frame the live stage with a hero camera (game.cam.setOverride).
+// The title and briefing frame the live stage with a hero camera (game.cam.setOverride); in live play
+// it drifts slowly (DRIFT). Wide, 4:3 and portrait windows get their own framing.
 // The briefing shows a top-down tactical map of the arena rendered in-engine (tacmap.js).
 // Results reveal row by row on the sim clock (deterministic; instant in test mode unless
 // game.menus.revealInstant is set false, see the results_reveal shot).
 // API (game.menus): show(name) / hideAll() / current / showResults(result) / heroCamera(name)
 import * as THREE from 'three';
-import { STAGES } from '../game/missionLogic.js';
+import { STAGES, PAR_TIME, TIME_LIMIT, PAYOUT } from '../game/missionLogic.js';
+import { ENCOUNTERS } from '../game/encounters.js';
 import { renderTacMap, createTacMapJob, tacMapCanvas, mapProject, mapNorthAngle } from './tacmap.js';
 import { fmtClock, voiceLevels } from './hud.js';
-import { stencilSVG } from './glyphs.js';
+import { stencilSVG, W_ICON } from './glyphs.js';
 import { briefMapLayout, jpWrap } from './layout.js';
 import { CAMERA } from '../player/tuning.js';
 
@@ -49,6 +53,7 @@ const CONTROLS = [
   ['ESC', 'START', 'ポーズ', 'Pause'],
 ];
 
+// RECORDED: assets/audio radio_brief speaks these English words (build_vo.py): change both together.
 const INTEL_EN = jpWrap('LEDGER here. Grauwerk Consolidated Security still holds Pier 7 of the Halvard Deep Foundry. ' +
   'A PK-2 Picket walker squad patrols the ore yard with Gnat drones in support. Three relay generators on the far quay ' +
   'feed the port\'s defense grid. Break the squad, cut the relays, and deal with whatever answers the alarm. ' +
@@ -57,12 +62,17 @@ const INTEL_JP = jpWrap('こちらレジャー。ハルヴァルド深層鋳造�
   '鉱石ヤードにはPK-2ピケット部隊と無人機ナット。奥の岸壁にある中継ジェネレーター三基が港の防衛網を支えている。' +
   '警備部隊を撃破し、中継を断ち、警報に応じて現れるものを片付けろ。敵リグの待機情報もある。以上だ、ウェイク01。');
 
-const THREATS = [
-  ['mt', 'PK-2 "PICKET"', 'ピケット 警備歩行機', '×5', 2],
-  ['drone', '"GNAT" DRONE', 'ナット 無人機', '×4', 1],
-  ['relay', 'RELAY GENERATOR', '中継ジェネレーター', '×3', 1],
-  ['boss', 'RIVAL RIG (EST.)', '敵リグ（推定）', '×1', 4],
-];
+/** Briefing plan, one row per act (by def.id): conditions, opposition, threat level 1-4. */
+const PLAN = {
+  mt_squad: { cond: ['DUSK', '夕凪'], foe: ['PK-2 PICKET ×5', 'ピケット'], lvl: 1 },
+  relays: { cond: ['ASH STORM', '灰嵐'], foe: ['RELAY ×3, GNAT DRONES', '中継、無人機ナット'], lvl: 2 },
+  heavy: { cond: ['GRID DOWN', '停電'], foe: ['SIEGE WALKER HV-9', '攻城機（推定）'], lvl: 3 },
+  boss: { cond: ['FURNACE TAP', '出銑'], foe: ['RIVAL RIG GC-X1', '敵リグ（推定）'], lvl: 4 },
+};
+/** Results: kill breakdown in act order (missionLogic kills keys). */
+const KILL_ROWS = [['mt', 'PICKET'], ['drone', 'GNAT'], ['turret', 'RELAY'], ['heavy', 'BULWARK'], ['boss', 'RIG']];
+const clockShort = (t) => fmtClock(t).slice(0, 5);
+const EMBERS = 16; // title: drifting embers (CSS; frozen in captures)
 
 // ---- options (persisted per browser; see header)
 const OPT_KEY = 'ironwake.options.v1';
@@ -85,7 +95,7 @@ const OPTIONS = [
   { k: 'subs', en: 'SUBTITLES', jp: '字幕', list: ['off', 's', 'm', 'l'], names: ['OFF', 'S', 'M', 'L'],
     help: ['Radio subtitles (English + Japanese) and their size. The preview shows the selected size.', '通信字幕（英語・日本語）の表示とサイズ。プレビューに反映されます。'] },
   { k: 'shake', en: 'CAMERA SHAKE', jp: 'カメラの揺れ', min: 0, max: 100, step: 10, fmt: pct,
-    help: ['Strength of the camera shake from impacts, boosts and landings.', '被弾・ブースト・着地によるカメラの揺れの強さ。'] },
+    help: ['Strength of the camera shake and of the HUD movement (hits, boosts, storm interference).', '被弾・ブースト・着地によるカメラとHUDの揺れ、嵐の干渉演出の強さ。'] },
   { k: 'hud', en: 'HUD OPACITY', jp: 'HUD透明度', min: 50, max: 100, step: 10, fmt: pct,
     help: ['Opacity of the combat HUD. The preview shows the selected opacity.', '戦闘HUDの不透明度。プレビューに反映されます。'] },
   { k: 'quality', en: 'GRAPHICS QUALITY', jp: '画質', list: ['low', 'medium', 'high'], names: ['LOW', 'MEDIUM', 'HIGH'],
@@ -114,9 +124,10 @@ function saveOptions(game, o) {
   try { window.localStorage.setItem(OPT_KEY, JSON.stringify(o)); } catch (e) { /* storage blocked */ }
 }
 
+const ROW_MENUS = new Set(['briefing', 'results']); // buttons side by side: left / right work too
 const VIZ_BARS = 40; // briefing voice visualiser bars
 
-const REVEAL = { head: 0.15, row0: 0.55, rowGap: 0.26, total: 2.25, rank: 2.75, actions: 3.3, count: 0.45 };
+const REVEAL = { head: 0.15, row0: 0.55, rowGap: 0.22, total: 2.25, rank: 2.75, actions: 3.3, count: 0.45 };
 const _o = { x: 0, y: 0 };
 const ease = (k) => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
 
@@ -140,13 +151,15 @@ export default function menusSystem(game) {
   const vizLv = new Float32Array(VIZ_BARS);    // briefing comm visualiser levels
   const vizQ = new Int16Array(VIZ_BARS).fill(-1);
   let vizBars = null;
+  const retryBtn = { pause: null, results: null };
+  let driftT = 0;
 
   function btn(scr, parent, en, jp, onClick, primary = false, idx = '') {
     const b = document.createElement('button');
     b.className = 'menu-btn' + (primary ? ' primary' : '');
     b.type = 'button';
     b.tabIndex = -1;
-    b.innerHTML = `<span class="idx">${idx}</span><span class="en">${en}</span><span class="jp">${jp}</span><i class="caret"></i>`;
+    b.innerHTML = `<span class="idx">${idx}</span><span class="en">${en}</span><span class="jp">${jp}</span><span class="note"></span><i class="caret"></i>`;
     b.addEventListener('click', (e) => { e.stopPropagation(); game.audio.unlock(); applyOptions(false); game.audio.play('ui_confirm'); onClick(); });
     b.addEventListener('mouseenter', () => select(scr, lists[scr].indexOf(b), true));
     parent.appendChild(b);
@@ -154,15 +167,38 @@ export default function menusSystem(game) {
     return b;
   }
 
-  function select(scr, i, sound) {
+  /** Select button i; `dir` (+-1, keyboard / pad) skips entries that are not offered right now. */
+  function select(scr, i, sound, dir = 1) {
     const L = lists[scr];
     if (!L || !L.length) return;
-    i = (i + L.length) % L.length;
+    const n = L.length;
+    i = (i + n) % n;
+    for (let k = 0; k < n && L[i].hidden; k++) i = (i + dir + n) % n;
     if (sel[scr] === i) return;
     sel[scr] = i;
     L.forEach((b, k) => b.classList.toggle('sel', k === i));
     if (sound) game.audio.play('ui_select');
     if (scr === 'options') refreshOptions();
+  }
+
+  /** Checkpoint retry: engine.retryCheckpoint() starts the session at the stored act. */
+  const canRetry = () => !!(game.mission && game.mission.checkpoint && game.mission.checkpoint.stage > 0 && game.retryCheckpoint);
+  function retryCheckpoint() {
+    sortieT = 0;
+    game.retryCheckpoint();
+    if (!game.params.test) game.input.requestPointerLock();
+  }
+  /** Show / hide a RETRY FROM CHECKPOINT button and name its act. */
+  function offerRetry(b, on) {
+    b.hidden = !on;
+    if (!on) return;
+    const d = STAGES[game.mission.checkpoint.stage];
+    b.querySelector('.note').innerHTML = `ACT ${game.mission.checkpoint.stage + 1} ${d.act}<em>${d.actJp}</em>`;
+  }
+  const actStrip = (cls = '') => `<div class="act-strip ${cls}">${STAGES.map((d, i) => `<div><i></i><b>ACT ${i + 1}</b><span>${d.act}</span><em>${d.actJp}</em></div>`).join('')}</div>`;
+  /** done = finished acts, on = act in progress (-1 none), bad = the act was lost. */
+  function setStrip(root_, done, on, bad = false) {
+    [...root_.querySelectorAll('.act-strip > div')].forEach((e, i) => { e.className = i < done ? 'done' : i === on ? (bad ? 'lost' : 'on') : ''; });
   }
 
   function screen(name, html) {
@@ -201,30 +237,35 @@ export default function menusSystem(game) {
     root.appendChild(fadeEl);
 
     // ---- title
-    // full-bleed key art: dark edge gradients (no letterbox bars) carry the status line, footer and
-    // key hints on 35% plates; every text element >= 5% (title-safe) from the frame edges
+    // full-bleed key art: the live hero shot, the stencil wordmark cut by its molten wake line (it runs
+    // on behind the rig's shoulder), embers, and a warm breath of furnace light from below
+    let em = '';
+    for (let i = 0; i < EMBERS; i++) { // golden-ratio spread: even, no visible rows, no RNG
+      const x = (i * 61.8 + 7) % 100, d = 9 + (i * 3.7) % 8, z = 0.14 + ((i * 5) % 7) * 0.045;
+      em += `<i style="left:${x.toFixed(1)}%;width:${z.toFixed(2)}rem;height:${z.toFixed(2)}rem;animation-duration:${d.toFixed(1)}s;animation-delay:-${((i * 7.3) % d).toFixed(1)}s"></i>`;
+    }
     const t = screen('title', `
+      <div class="title-glow"></div><div class="title-embers">${em}</div>
       <div class="menu-grain"></div>
-      <div class="lbox top"><div class="title-status"><span class="dot"></span>LEDGER UPLINK<em>回線確立</em><span class="sep"></span>CONTRACT 07</div></div>
-      <div class="lbox bottom"><div class="title-foot">WAKE-01 <span>// INDEPENDENT CONTRACTOR</span><em>独立傭兵</em></div>
-        ${hints([['↑↓', 'SELECT', '選択'], ['ENTER', 'CONFIRM', '決定'], ['MOUSE', 'CLICK', 'クリック']])}</div>
+      <div class="title-status"><span class="dot"></span><b>LEDGER UPLINK</b><em>回線確立</em><span class="sep"></span>CONTRACT 07</div>
       <div class="title-block">
-        <div class="kicker"><i></i>HALVARD DEEP FOUNDRY <span>/</span> PIER 7<em>ハルヴァルド深層鋳造港 第7埠頭</em></div>
-        <div class="logo">${stencilSVG('IRONWAKE', { cls: 'logo-svg', title: 'IRONWAKE' })}</div>
-        <div class="logo-sub"><span class="jp">アイアンウェイク</span><span class="rig">RIG-07 <em>ASSAULT RIG 強襲リグ</em></span></div>
-        <div class="tagline">ONE RIG. ONE PIER. NO EXTRACTION UNTIL THE WORK IS DONE.</div>
+        <div class="kicker">HALVARD DEEP FOUNDRY, PIER 7<em>ハルヴァルド深層鋳造港 第7埠頭</em></div>
+        <div class="logo">${stencilSVG('IRONWAKE', { cls: 'logo-svg', title: 'IRONWAKE', seam: 63, wake: 420, id: 'lg' })}</div>
+        <div class="logo-sub"><span class="jp">アイアンウェイク</span><span class="tagline">ONE RIG. ONE PIER. NO EXTRACTION UNTIL THE WORK IS DONE.</span></div>
       </div>
-      <div class="menu-actions"></div>`);
+      <div class="menu-actions"></div>
+      <div class="title-foot"><div>WAKE-01<span>INDEPENDENT CONTRACTOR</span><em>独立傭兵</em></div>
+        ${hints([['↑↓', 'SELECT', '選択'], ['ENTER', 'CONFIRM', '決定']])}</div>`);
     const ta = t.querySelector('.menu-actions');
-    btn('title', ta, 'START MISSION', '出撃準備', () => api.show('briefing'), true, '01');
-    btn('title', ta, 'OPTIONS', '設定', () => api.openOptions('title'), false, '02');
-    btn('title', ta, 'CONTROLS', '操作説明', () => api.show('controls'), false, '03');
+    btn('title', ta, 'START MISSION', '出撃準備', () => api.show('briefing'), true);
+    btn('title', ta, 'OPTIONS', '設定', () => api.openOptions('title'), false);
+    btn('title', ta, 'CONTROLS', '操作説明', () => api.show('controls'), false);
 
     // ---- options (title and pause)
     const o = screen('options', `
       <div class="menu-grain"></div>
-      <div class="scr-head"><span class="bar"></span>OPTIONS<em>設定</em><span class="scr-code">SYS-03 · SAVED LOCALLY</span></div>
-      <div class="opt-block"><div class="sub-head">SETTINGS<em>各種設定</em></div><div class="opt-list"></div><div class="menu-actions opt-actions"></div></div>
+      <div class="scr-head"><span class="bar"></span>OPTIONS<em>設定</em><span class="scr-code">SAVED ON THIS PC<em>自動保存</em></span></div>
+      <div class="opt-block"><div class="opt-list"></div><div class="menu-actions opt-actions"></div></div>
       <div class="opt-help"><div class="sub-head">DETAIL<em>詳細</em></div><div class="oh-title"></div><div class="oh-en"></div><div class="oh-jp"></div>
         <div class="sub-head pv-head">PREVIEW<em>プレビュー</em></div>
         <div class="opt-preview">
@@ -240,7 +281,7 @@ export default function menusSystem(game) {
       ${hints([['← →', 'ADJUST', '変更'], ['↑↓', 'SELECT', '選択'], ['ESC', 'BACK', '戻る']])}`);
     const ol = o.querySelector('.opt-list');
     OPTIONS.forEach((d, i) => {
-      const b = btn('options', ol, d.en, d.jp, () => api.adjustOption(i, d.bool || d.list ? 1 : 0, true), false, String(i + 1).padStart(2, '0'));
+      const b = btn('options', ol, d.en, d.jp, () => api.adjustOption(i, d.bool || d.list ? 1 : 0, true), false);
       b.classList.add('opt');
       const v = document.createElement('span');
       v.className = 'opt-val' + (d.list ? ' list' : d.bool ? ' bool' : ' range');
@@ -257,35 +298,42 @@ export default function menusSystem(game) {
       });
     });
     const oa = o.querySelector('.opt-actions');
-    btn('options', oa, 'RESET DEFAULTS', '初期設定に戻す', () => api.resetOptions(), false, String(OPTIONS.length + 1).padStart(2, '0'));
-    btn('options', oa, 'BACK', '戻る', () => api.closeOptions(), true, String(OPTIONS.length + 2).padStart(2, '0'));
+    btn('options', oa, 'RESET DEFAULTS', '初期設定に戻す', () => api.resetOptions());
+    btn('options', oa, 'BACK', '戻る', () => api.closeOptions(), true);
 
     // ---- controls
     const c = screen('controls', `
       <div class="menu-grain"></div>
-      <div class="scr-head"><span class="bar"></span>CONTROLS<em>操作説明</em><span class="scr-code">SYS-02</span></div>
+      <div class="scr-head"><span class="bar"></span>CONTROLS<em>操作説明</em></div>
       <div class="controls-block">${controlsTable()}
         <div class="controls-note">Gamepad: standard mapping (Xbox layout shown).<em>ゲームパッド対応（標準配置）。</em></div></div>
       <div class="tips"><div class="sub-head">FIELD NOTES<em>基本</em></div><ul>
         <li><b>AP</b><span>Armor. At zero the rig is lost.</span><em>機体の耐久値。0で撃破される。</em></li>
         <li><b>EN</b><span>Boost energy. Quick boosts drain it; at zero it locks until it recovers.</span><em>ブースト用エネルギー。枯渇すると回復まで使用不可。</em></li>
         <li><b>STAGGER</b><span>Fill an enemy's gauge to stagger it, then hit hard with the blade or cannon.</span><em>姿勢ゲージを溜めて体勢を崩し、ブレードやキャノンで大打撃を。</em></li>
-        <li><b>LOCK</b><span>Hold targets in the reticle frame: their corner ticks turn amber as missiles lock (up to 4).</span><em>照準枠に捉え続けると角の表示が琥珀色に変わり、ミサイルがロック（最大4）。</em></li>
-        <li><b>OPTIONS</b><span>Look sensitivity, invert Y, volume and graphics quality: title or pause menu.</span><em>視点感度・上下反転・音量・画質はタイトルまたはポーズ画面の「設定」から。</em></li>
+        <li><b>LOCK</b><span>Keep targets inside the frame: their corner ticks turn amber as missiles lock (up to 4).</span><em>照準枠に捉え続けると角の表示が琥珀色に変わり、ミサイルがロック（最大4）。</em></li>
+        <li><b>GROUND</b><span>If the floor glows or a ring fills, leave it. The amber arc points at the danger.</span><em>床が光る、または円が満ち始めたら離れろ。琥珀色の弧が危険の方向を示す。</em></li>
       </ul></div>
       <div class="menu-actions"></div>
       ${hints([['ESC', 'BACK', '戻る'], ['ENTER', 'CONFIRM', '決定']])}`);
     btn('controls', c.querySelector('.menu-actions'), 'BACK', '戻る', () => api.show('title'), true, '');
 
     // ---- briefing
-    const stagesHtml = STAGES.map((s, i) => `<li><b class="ph">PHASE ${i + 1}</b><span class="en">${esc(s.title)}</span><span class="jp">${esc(s.jp)}</span></li>`).join('');
-    const threatHtml = THREATS.map(([k, en, jp, n, lvl]) => `<li><i class="ico ${k}"></i><span class="en">${en}</span><span class="jp">${jp}</span><span class="n">${n}</span><span class="lvl">${'<b></b>'.repeat(lvl)}${'<b class="off"></b>'.repeat(4 - lvl)}</span></li>`).join('');
+    const plan = STAGES.map((d, i) => {
+      const P = PLAN[d.id] || { cond: ['', ''], foe: ['', ''], lvl: 1 };
+      return `<li class="a-${d.id}"><span class="no">${i + 1}</span><div class="nm"><b>${d.act}</b><em>${d.actJp}</em></div>` +
+        `<div class="ob"><span>${esc(d.objective)}</span><span class="plan-jp">${jpWrap(d.objectiveJp)}</span></div>` +
+        `<div class="cd"><span>${P.cond[0]}</span><em>${P.cond[1]}</em></div>` +
+        `<div class="fo"><span>${P.foe[0]}</span><em>${P.foe[1]}</em></div><span class="lvl">${'<b></b>'.repeat(P.lvl)}${'<b class="off"></b>'.repeat(4 - P.lvl)}</span></li>`;
+    }).join('');
+    const kit = [['LB', 'L-BACK', 'ML-6 HAILSTORM'], ['L', 'L-ARM', 'PB-7 EMBERLINE'], ['R', 'R-ARM', 'RF-24 BRASSWORK'], ['RB', 'R-BACK', 'HC-90 SLEDGE']]
+      .map(([k, sl, n]) => `<div><svg viewBox="0 0 64 24"><path fill-rule="evenodd" d="${W_ICON[k]}"></path></svg><span><b>${sl}</b>${n}</span></div>`).join('');
     const b = screen('briefing', `
       <div class="menu-grain"></div>
-      <div class="scr-head"><span class="bar"></span>MISSION BRIEFING<em>作戦概要</em><span class="scr-code">CONTRACT 07 · CLASS B</span></div>
+      <div class="scr-head"><span class="bar"></span>MISSION BRIEFING<em>作戦概要</em><span class="scr-code">CONTRACT 07</span></div>
       <div class="brief-grid">
         <div class="brief-map">
-          <div class="map-head"><span>TACTICAL MAP</span><em>戦域図</em><span class="map-code">PIER 7 · 500 × 500 m</span></div>
+          <div class="map-head"><span>TACTICAL MAP</span><em>戦域図</em><span class="map-code">PIER 7, 500 × 500 m</span></div>
           <div class="map-wrap" style="width:${ML.M}rem;height:${ML.M}rem;margin:${ML.G}rem 0 0 ${ML.G}rem">
             <div class="map-view"><div class="map-img"></div><div class="map-wait">ACQUIRING SURVEY IMAGE<em>戦域図 取得中</em></div><div class="map-grid"></div><div class="map-sweep"></div><div class="map-marks"></div>
               <div class="map-north" style="${remBox(ML.north)}"><i></i><span>N</span></div>
@@ -295,30 +343,24 @@ export default function menusSystem(game) {
             <div class="map-coords">${'ABCDEFGHIJ'.split('').map((c, i) => `<b style="${remBox(ML.cols[i])}">${c}</b>`).join('')}${ML.rows.map((r, i) => `<i style="${remBox(r)}">${i + 1}</i>`).join('')}</div>
           </div>
           <div class="map-legend">
-            <span><i class="ico lz"></i>LZ<em>降下地点</em></span><span><i class="ico mt"></i>PICKET<em>警備機</em></span>
-            <span><i class="ico relay"></i>RELAY<em>中継</em></span><span><i class="ico boss"></i>RIG (EST.)<em>敵リグ推定</em></span>
+            <span><i class="ico lz"></i>LANDING<em>降下地点</em></span><span><i class="ico mt"></i>PICKET<em>警備機</em></span>
+            <span><i class="ico relay"></i>RELAY<em>中継</em></span><span><i class="ico boss"></i>PROJECTED<em>出現予測</em></span>
           </div>
         </div>
         <div class="brief-info">
-          <div class="op-name">OPERATION IRONWAKE</div>
-          <div class="op-area">HALVARD DEEP FOUNDRY — PIER 7<em>ハルヴァルド深層鋳造港・第7埠頭</em></div>
+          <div class="op-head"><div class="op-name">OPERATION IRONWAKE</div><div class="op-area">HALVARD DEEP FOUNDRY, PIER 7<em>ハルヴァルド深層鋳造港 第7埠頭</em></div></div>
           <div class="terms">
             <div><span>CLIENT<em>依頼主</em></span><b>UNDISCLOSED</b></div>
-            <div><span>REWARD<em>報酬</em></span><b class="num">480,000 CR</b></div>
-            <div><span>TIME LIMIT<em>制限時間</em></span><b class="num">15:00</b></div>
             <div><span>OPPOSITION<em>敵勢力</em></span><b>GRAUWERK CONSOLIDATED</b></div>
+            <div><span>REWARD<em>報酬</em></span><b class="num">${fmtInt(PAYOUT.reward)} CR</b></div>
+            <div><span>PAR / LIMIT<em>目標 / 制限</em></span><b class="num">${clockShort(PAR_TIME)} / ${clockShort(TIME_LIMIT)}</b></div>
           </div>
           <div class="comm">
-            <div class="comm-head"><span class="who">LEDGER<em>レジャー</em></span><span class="viz">${'<i></i>'.repeat(VIZ_BARS)}</span><span class="tag">HANDLER · ENCRYPTED</span></div>
+            <div class="comm-head"><span class="who">LEDGER<em>レジャー</em></span><span class="viz">${'<i></i>'.repeat(VIZ_BARS)}</span><span class="tag">HANDLER</span></div>
             <p class="intel-en"><span class="done"></span><span class="rest"></span></p><p class="intel-jp"><span class="done"></span><span class="rest"></span></p>
           </div>
-          <div class="brief-cols">
-            <div><div class="sub-head">OBJECTIVES<em>作戦目標</em></div><ol class="brief-stages">${stagesHtml}</ol></div>
-            <div><div class="sub-head">THREAT ASSESSMENT<em>脅威評価</em></div><ul class="threats">${threatHtml}</ul></div>
-          </div>
-          <div class="loadout"><div class="sub-head">RIG-07 IRONWAKE · FIXED LOADOUT<em>固定装備</em></div><div class="lo-grid">
-            <span><b>L-BACK</b>ML-6 HAILSTORM</span><span><b>L-ARM</b>PB-7 EMBERLINE</span>
-            <span class="r"><b>R-ARM</b>RF-24 BRASSWORK</span><span><b>R-BACK</b>HC-90 SLEDGE</span></div></div>
+          <div class="plan-block"><div class="sub-head">FOUR-ACT PLAN<em>作戦計画</em><span class="r">CHECKPOINT AT EVERY ACT<em>各段階で記録</em></span></div><ol class="plan">${plan}</ol></div>
+          <div class="loadout">${kit}</div>
         </div>
       </div>
       <div class="menu-actions"></div>
@@ -330,38 +372,42 @@ export default function menusSystem(game) {
     // ---- pause
     const p = screen('pause', `
       <div class="menu-grain"></div>
-      <div class="scr-head"><span class="bar"></span>PAUSED<em>一時停止</em><span class="scr-code">SIM HOLD</span></div>
+      <div class="scr-head"><span class="bar"></span>PAUSED<em>一時停止</em><span class="scr-code po-time"></span></div>
+      ${actStrip()}
       <div class="pause-grid">
         <div class="pause-left">
-          <div class="pause-obj"><div class="sub-head">CURRENT OBJECTIVE<em>現在の目標</em></div><div class="po-title"></div><div class="po-jp"></div><div class="po-time"></div></div>
+          <div class="pause-obj"><div class="sub-head">CURRENT OBJECTIVE<em>現在の目標</em></div><div class="po-title"></div><div class="po-jp"></div><div class="po-prog"></div></div>
           <div class="menu-actions"></div>
         </div>
         <div class="controls-block small">${controlsTable()}</div>
       </div>
       ${hints([['ESC', 'RESUME', '再開'], ['↑↓', 'SELECT', '選択'], ['ENTER', 'CONFIRM', '決定']])}`);
     const pa = p.querySelector('.menu-actions');
-    btn('pause', pa, 'RESUME', '再開', () => api.resume(), true, '01');
-    btn('pause', pa, 'RESTART', '再出撃', () => startMission(), false, '02');
-    btn('pause', pa, 'OPTIONS', '設定', () => api.openOptions('pause'), false, '03');
-    btn('pause', pa, 'RETURN TO TITLE', 'タイトルへ', () => api.toTitle(), false, '04');
+    btn('pause', pa, 'RESUME', '再開', () => api.resume(), true);
+    // (the note line names the act)
+    retryBtn.pause = btn('pause', pa, 'RETRY FROM CHECKPOINT', 'チェックポイントから再開', () => retryCheckpoint());
+    btn('pause', pa, 'RESTART MISSION', '最初から再出撃', () => startMission());
+    btn('pause', pa, 'OPTIONS', '設定', () => api.openOptions('pause'));
+    btn('pause', pa, 'RETURN TO TITLE', 'タイトルへ', () => api.toTitle());
 
     // ---- results
     const r = screen('results', `
       <div class="menu-grain"></div>
       <div class="res-top">
-        <div class="res-kicker"><span class="bar"></span>OPERATION IRONWAKE — AFTER-ACTION REPORT<em>作戦結果</em></div>
+        <div class="res-kicker"><span class="bar"></span>OPERATION IRONWAKE, AFTER-ACTION REPORT<em>作戦結果</em></div>
         <div class="res-head"></div><div class="res-head-jp"></div>
       </div>
+      ${actStrip()}
       <div class="res-body">
         <div class="res-table"></div>
         <div class="res-rank"><div class="rank-frame"><div class="rank-letter"></div><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></div>
           <div class="rank-label"></div><div class="rank-score"></div>
-          <div class="rank-scale"><span data-r="D">D</span><span data-r="C">C</span><span data-r="B">B</span><span data-r="A">A</span><span data-r="S">S</span></div></div>
+          <div class="rank-scale"><span data-r="D">D</span><span data-r="C">C</span><span data-r="B">B</span><span data-r="A">A</span><span data-r="S">S</span></div><div class="rank-note"></div></div>
       </div>
       <div class="menu-actions"></div>
-      ${hints([['ENTER', 'RETRY', '再出撃'], ['↑↓', 'SELECT', '選択']])}`);
+      ${hints([['← →', 'SELECT', '選択'], ['ENTER', 'CONFIRM', '決定']])}`);
     const tbl = r.querySelector('.res-table');
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       const row = document.createElement('div');
       row.className = 'rr';
       row.innerHTML = '<span class="rr-lbl"><b></b><em></em><span class="rr-sub"></span></span><span class="rr-val"></span><span class="rr-pts"><i class="m"><i></i></i><b></b></span>';
@@ -381,8 +427,9 @@ export default function menusSystem(game) {
     tbl.appendChild(pay);
     rev.pay = { el: pay, vals: [...pay.querySelectorAll('b')] };
     const ra = r.querySelector('.menu-actions');
-    btn('results', ra, 'RETRY', '再出撃', () => startMission(), true, '01');
-    btn('results', ra, 'RETURN TO TITLE', 'タイトルへ', () => api.toTitle(), false, '02');
+    retryBtn.results = btn('results', ra, 'RETRY FROM CHECKPOINT', 'チェックポイントから再開', () => retryCheckpoint(), true);
+    btn('results', ra, 'RESTART MISSION', '最初から再出撃', () => startMission());
+    btn('results', ra, 'RETURN TO TITLE', 'タイトルへ', () => api.toTitle(), false);
 
     // Japanese body text: phrase-level break points (layout.js jpWrap; css keep-all)
     for (const e of root.querySelectorAll('.tips li em, .controls-note em, .pv-jp')) e.textContent = jpWrap(e.textContent);
@@ -435,16 +482,43 @@ export default function menusSystem(game) {
       if (!mapProject(game, pos, _o)) return;
       html += `<div class="mm ${cls}" style="left:${(_o.x * 100).toFixed(2)}%;top:${(_o.y * 100).toFixed(2)}%"><i class="ico ${cls}"></i>${label ? `<span>${label}${jp ? `<em>${jp}</em>` : ''}</span>` : ''}</div>`;
     };
-    // Picket squad (internal type 'mt'): markers + one hull around them
-    if (sp.mt && sp.mt.length) {
-      let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
-      for (const m of sp.mt) { mapProject(game, m.pos, _o); x0 = Math.min(x0, _o.x); y0 = Math.min(y0, _o.y); x1 = Math.max(x1, _o.x); y1 = Math.max(y1, _o.y); }
-      html += `<div class="mm-zone ph1" style="left:${(x0 * 100 - 3).toFixed(2)}%;top:${(y0 * 100 - 3).toFixed(2)}%;width:${((x1 - x0) * 100 + 6).toFixed(2)}%;height:${((y1 - y0) * 100 + 6).toFixed(2)}%"><span>PHASE 1<em>警備部隊</em></span></div>`;
-      for (const m of sp.mt) mark(m.pos, 'mt', '', '');
+    // the four acts on the map: numbered plates + the route between them (positions from encounters.js)
+    const at = (x, z) => { mapProject(game, _c.set(x, 0, z), _o); return [_o.x * 100, _o.y * 100]; };
+    const siteOf = (id, type) => {
+      const out = [];
+      for (const G of ENCOUNTERS[id].groups) for (const u of G.sites[0]) if (u.type === type && u.x !== undefined) out.push([u.x, u.z]);
+      return out;
+    };
+    const plate = (n, x, y, d, side = 'r') => {
+      html += `<div class="mm-act a${n} ${side}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%"><b>${n}</b><span>${d.act}<em>${d.actJp}</em></span></div>`;
+    };
+    const route = [];
+    if (sp.player) { route.push(at(sp.player.pos.x, sp.player.pos.z)); mark(sp.player.pos, 'lz', '', ''); }
+    // act 1: the picket posts and the yard around them
+    const pk = siteOf('mt_squad', 'mt');
+    if (!pk.length && sp.mt) for (const m of sp.mt) pk.push([m.pos.x, m.pos.z]);
+    let zone = null;
+    for (const [x, z] of pk) { const q = at(x, z); zone = zone ? [Math.min(zone[0], q[0]), Math.min(zone[1], q[1]), Math.max(zone[2], q[0]), Math.max(zone[3], q[1])] : [q[0], q[1], q[0], q[1]]; }
+    if (zone) {
+      html += `<div class="mm-zone" style="left:${(zone[0] - 3).toFixed(2)}%;top:${(zone[1] - 3).toFixed(2)}%;width:${(zone[2] - zone[0] + 6).toFixed(2)}%;height:${(zone[3] - zone[1] + 6).toFixed(2)}%"></div>`;
+      for (const [x, z] of pk) mark(_c.set(x, 0, z), 'mt', '', '');
+      route.push([Math.max(zone[0], Math.min(zone[2], route.length ? route[0][0] : 50)), (route.length && route[0][1] > zone[3] ? zone[3] + 3 : zone[1] - 3)]);
     }
-    (sp.relay || []).forEach((rl, i) => mark(rl.pos, 'relay', `RELAY ${'ABC'[i] || i + 1}`, i === 0 ? 'PHASE 2' : ''));
-    (sp.boss || []).slice(0, 3).forEach((bs) => mark(bs.pos, 'boss', '', ''));
-    if (sp.player) mark(sp.player.pos, 'lz', 'LZ', '降下地点');
+    // act 2: the three relays (any order); act 3 / 4: where the big units are expected
+    const rl = (sp.relay || []).map((r) => ({ q: at(r.pos.x, r.pos.z), pos: r.pos })).sort((a, b) => a.q[1] - b.q[1]);
+    for (const r of rl) mark(r.pos, 'relay', '', '');
+    const hv = siteOf('heavy', 'heavy')[0], bs = sp.boss && sp.boss[0];
+    const hq = hv && at(hv[0], hv[1]), bq = bs && at(bs.pos.x, bs.pos.z);
+    if (hq) { mark(_c.set(hv[0], 0, hv[1]), 'heavy', '', ''); }
+    if (bq) { mark(bs.pos, 'boss', '', ''); }
+    html = `<svg class="map-route" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="u" d="M${route.map((q) => q.map((v) => v.toFixed(2)).join(' ')).join('L')}"></path><path d="M${route.map((q) => q.map((v) => v.toFixed(2)).join(' ')).join('L')}"></path></svg>` + html;
+    if (zone) plate(1, zone[0] - 3, zone[1] - 3, STAGES[0], 'up');
+    rl.forEach((r, k) => {
+      if (k === rl.length - 1) plate(2, r.q[0], r.q[1], STAGES[1], r.q[0] > 62 ? 'l' : 'r');
+      else html += `<div class="mm-act a2" style="left:${r.q[0].toFixed(2)}%;top:${r.q[1].toFixed(2)}%"><b>2</b></div>`;
+    });
+    if (hq) plate(3, hq[0], hq[1], STAGES[2], hq[0] > 62 ? 'l' : 'r');
+    if (bq) plate(4, bq[0], bq[1], STAGES[3], bq[0] > 62 ? 'l' : 'r');
     marks.innerHTML = html;
     const north = s.querySelector('.map-north');
     north.style.transform = `rotate(${mapNorthAngle().toFixed(1)}deg)`;
@@ -456,20 +530,24 @@ export default function menusSystem(game) {
     const ok = result && result.status === 'complete';
     const k = (result && result.kills) || {};
     const br = (result && result.breakdown) || { timeScore: 0, dmgScore: 0, kitScore: 0 };
-    const killsTotal = (k.mt || 0) + (k.drone || 0) + (k.turret || 0) + (k.boss || 0);
+    let killsTotal = 0;
+    for (const id in k) killsTotal += k[id];
+    const killSub = KILL_ROWS.map(([id, n]) => `${n} ${k[id] || 0}`).join('   ');
+    const cps = (result && result.checkpointsUsed) || 0;
     const time = result ? result.time : 0;
     const rows = [
-      { en: ok ? 'CLEAR TIME' : 'OPERATION TIME', jp: '作戦時間', value: time, fmt: (v) => fmtClock(v), sub: ok ? `PAR ${fmtClock(result.parTime || 300).slice(0, 5)}` : '', pts: ok ? [br.timeScore, 40] : null },
+      { en: ok ? 'CLEAR TIME' : 'OPERATION TIME', jp: '作戦時間', value: time, fmt: (v) => fmtClock(v), sub: ok ? `PAR ${clockShort(result.parTime || PAR_TIME)}` : '', pts: ok ? [br.timeScore, 40] : null },
       { en: 'DAMAGE TAKEN', jp: '被ダメージ', value: result ? result.damageTaken : 0, fmt: (v) => `${fmtInt(v)} AP`, sub: '', pts: ok ? [br.dmgScore, 40] : null },
       { en: 'REPAIR KITS USED', jp: '修復キット使用', value: result ? result.kitsUsed : 0, fmt: (v) => `${Math.round(v)} / 3`, sub: '', pts: ok ? [br.kitScore, 20] : null },
-      { en: 'ENEMIES DESTROYED', jp: '撃破数', value: killsTotal, fmt: (v) => String(Math.round(v)), sub: `PICKET ${k.mt || 0} · GNAT ${k.drone || 0} · RELAY ${k.turret || 0} · RIG ${k.boss || 0}`, pts: null },
+      { en: 'ENEMIES DESTROYED', jp: '撃破数', value: killsTotal, fmt: (v) => String(Math.round(v)), sub: killSub, pts: null },
     ];
     if (ok) rows.push({ en: 'AP REMAINING', jp: '残存AP', value: result.apRemaining || 0, fmt: (v) => fmtInt(v), sub: '', pts: null });
     else {
       rows.push({ en: 'CAUSE', jp: '失敗要因', value: 0, fmt: () => (result && result.reason === 'timeout' ? 'TIME LIMIT' : 'AP DEPLETED'), sub: result && result.reason === 'timeout' ? '時間切れ' : '機体大破', pts: null, text: true });
-      const st = result ? Math.min(STAGES.length, (result.stage || 0) + 1) : 1;
-      rows.push({ en: 'PROGRESS', jp: '進行度', value: 0, fmt: () => `PHASE ${st} / ${STAGES.length}`, sub: result && STAGES[st - 1] ? STAGES[st - 1].title : '', pts: null, text: true });
+      const st = result ? Math.min(STAGES.length, (result.stage || 0) + 1) : 1, d = STAGES[st - 1];
+      rows.push({ en: 'PROGRESS', jp: '進行度', value: 0, fmt: () => `ACT ${st} / ${STAGES.length}`, sub: d.count > 1 && result ? `${d.title}   ${result.progress || 0} / ${d.count}` : d.title, pts: null, text: true });
     }
+    if (cps > 0) rows.push({ en: 'CHECKPOINTS USED', jp: 'チェックポイント使用', value: cps, fmt: (v) => String(Math.round(v)), sub: ok ? 'BEST POSSIBLE RANK: A' : '', pts: null });
     return rows;
   }
 
@@ -479,9 +557,10 @@ export default function menusSystem(game) {
     rev.result = result;
     s.classList.toggle('win', !!ok);
     s.classList.toggle('lose', !ok);
-    s.querySelector('.res-head').textContent = ok ? 'MISSION COMPLETE' : 'MISSION FAILED';
-    s.querySelector('.res-head-jp').textContent = ok ? '作戦完了 — 第7埠頭 制圧' : (result && result.reason === 'timeout' ? '作戦失敗 — 時間切れ' : '作戦失敗 — 機体大破');
-    s.querySelector('.rank-letter').innerHTML = ok ? stencilSVG(result.rank, { cls: 'rank-svg', title: `RANK ${result.rank}` }) : 'VOID';
+    const word = ok ? 'MISSION COMPLETE' : 'MISSION FAILED';
+    s.querySelector('.res-head').innerHTML = `<span class="sr">${word}</span>${stencilSVG(word, { cls: 'res-svg', track: 11 })}`;
+    s.querySelector('.res-head-jp').textContent = ok ? '作戦完了、第7埠頭を制圧' : (result && result.reason === 'timeout' ? '作戦失敗、時間切れ' : '作戦失敗、機体大破');
+    s.querySelector('.rank-letter').innerHTML = ok ? stencilSVG(result.rank, { cls: 'rank-svg', title: `RANK ${result.rank}` }) : stencilSVG('VOID', { cls: 'void-svg', title: 'VOID' });
     s.querySelector('.rank-label').innerHTML = ok ? 'RANK<em>評価</em>' : 'NO RANK<em>評価なし</em>';
     s.querySelector('.rank-score').textContent = ok ? `SCORE ${result.score} / 100` : 'CONTRACT VOID';
     s.querySelector('.rank-frame').className = `rank-frame r-${ok ? result.rank : 'none'}`;
@@ -499,6 +578,10 @@ export default function menusSystem(game) {
     rev.total.el.style.display = ok ? '' : 'none';
     s.querySelectorAll('.rank-scale span').forEach((e) => e.classList.toggle('on', !!ok && e.dataset.r === result.rank));
     s.querySelector('.rank-scale').style.display = ok ? '' : 'none';
+    s.querySelector('.rank-note').innerHTML = ok && result.rankCapped ? 'RANK LIMITED TO A<em>チェックポイント使用のため</em>' : '';
+    setStrip(s, ok ? STAGES.length : result ? result.stage || 0 : 0, ok ? -1 : result ? result.stage || 0 : 0, !ok);
+    offerRetry(retryBtn.results, !ok && canRetry());
+    if (current === 'results') { sel.results = -1; select('results', 0, false); }
     rev.t = api.revealInstant ? 99 : 0; rev.on = true;
     applyReveal(rev.t);
   }
@@ -558,9 +641,8 @@ export default function menusSystem(game) {
 
   // ------------------------------------------------------------------------------ cameras
   const HERO = {
-    // Title key art: low 3/4 front, rig on the right third, long lens.
-    // (r4) full-bleed frame: the rig fills ~60% of the frame height, feet clear of the hints row
-    title: { yaw: 0.55, dist: 25, camUp: 2.2, lookUp: 5.4, shift: 6.6, fov: 36 },
+    // Title key art: low 3/4 front, long lens, rig on the right third.
+    title: { yaw: 0.52, dist: 25, camUp: 1.7, lookUp: 5.6, shift: 6.8, fov: 36 },
     // Results: front 3/4 from the rig's left, rig on the right third behind the rank box.
     results: { yaw: -0.62, dist: 27, camUp: 3.0, lookUp: 5.6, shift: 11.4, fov: 40 },
     // Briefing: behind the rig's shoulder, looking down the yard.
@@ -571,12 +653,21 @@ export default function menusSystem(game) {
     const h = HERO[name];
     const sp = game.player && game.player.spawned ? { pos: game.player.pos, yaw: game.player.yaw } : game.arena && game.arena.spawns && game.arena.spawns.player;
     if (!h || !sp) return false;
-    const a = sp.yaw + h.yaw;
-    _c.set(sp.pos.x + Math.sin(a) * h.dist, sp.pos.y + h.camUp, sp.pos.z + Math.cos(a) * h.dist);
+    // slow drift: the camera breathes around the pose (title only, live only; captures stay exact)
+    const live = name === 'title' && !game.manual, q = driftT;
+    const a = sp.yaw + h.yaw + (live ? 0.16 * Math.sin(q * 0.055) : 0);
+    // window shape: the side offset follows the aspect; portrait centres the rig and steps back
+    const asp = (window.innerWidth || 16) / Math.max(1, window.innerHeight || 9), k16 = asp / (16 / 9);
+    const side = h.shift * Math.max(0, Math.min(1.35, k16 < 1 ? (k16 - 0.45) / 0.55 : 1 + (k16 - 1) * 0.8));
+    const dist = (h.dist + (live ? 1.3 * Math.sin(q * 0.083 + 1) : 0)) * (k16 < 0.75 ? 1 + (0.75 - k16) * 1.1 : 1);
+    const up = h.camUp + (live ? 0.5 * Math.sin(q * 0.071 + 2) : 0);
+    _c.set(sp.pos.x + Math.sin(a) * dist, sp.pos.y + up, sp.pos.z + Math.cos(a) * dist);
     // shift the look point sideways (camera-right) so the rig sits off-centre
     const rx = -Math.cos(a), rz = Math.sin(a);
-    _l.set(sp.pos.x + rx * h.shift, sp.pos.y + h.lookUp, sp.pos.z + rz * h.shift);
-    game.cam.setOverride({ pos: _c, look: _l, fov: h.fov });
+    _l.set(sp.pos.x + rx * side, sp.pos.y + h.lookUp, sp.pos.z + rz * side);
+    const o = game.cam.override;
+    if (live && o) { o.pos.copy(_c); o.look.copy(_l); o.fov = h.fov; } // drift: move the pose in place, no allocation
+    else game.cam.setOverride({ pos: _c, look: _l, fov: h.fov });
     return true;
   }
 
@@ -598,7 +689,7 @@ export default function menusSystem(game) {
     if (au && au.setVolume) au.setVolume(opts.master / 100);
     if (au && au.setMusicVolume) au.setMusicVolume(opts.music / 100);
     if (au && au.setBusVolume) { au.setBusVolume('sfx', opts.sfx / 100); au.setBusVolume('voice', opts.voice / 100); }
-    if (game.hud && game.hud.setOpacity) { game.hud.setOpacity(opts.hud / 100); game.hud.setSubtitles(opts.subs); }
+    if (game.hud && game.hud.setOpacity) { game.hud.setOpacity(opts.hud / 100); game.hud.setSubtitles(opts.subs); if (game.hud.setMotion) game.hud.setMotion(opts.shake / 100); }
     if (withQuality && opts.quality) game.setQuality(opts.quality);
   }
   function optValue(d) {
@@ -647,6 +738,7 @@ export default function menusSystem(game) {
       // saved quality only when the URL does not force one (and never in test mode)
       applyOptions(!g.params.test && !new URLSearchParams(location.search).has('quality'));
       vizBars = [...screens.briefing.querySelectorAll('.comm .viz i')];
+      g.events.on('game:resize', () => { if (current === 'title' || current === 'briefing' || current === 'results') heroCamera(current); }); // framing follows the window shape
       g.events.on('input:action', (e) => api._onAction(e));
       g.events.on('mission:end', () => api.show('results'));
       g.events.on('game:state', (e) => {
@@ -692,7 +784,10 @@ export default function menusSystem(game) {
           const o = m.logic.objective();
           s.querySelector('.po-title').textContent = o.title || '';
           s.querySelector('.po-jp').textContent = jpWrap(o.jp || '');
-          s.querySelector('.po-time').textContent = `${fmtClock(m.logic.time)}  ·  PHASE ${m.logic.stage + 1} / ${m.logic.stages.length}${o.count > 1 ? `  ·  ${o.progress} / ${o.count}` : ''}`;
+          s.querySelector('.po-time').textContent = `TIME ${clockShort(m.logic.time)}`;
+          s.querySelector('.po-prog').textContent = o.count > 1 ? `${o.progress} / ${o.count}` : '';
+          setStrip(s, m.logic.stage, m.logic.stage);
+          offerRetry(retryBtn.pause, canRetry());
         }
       }
       if (name === 'results') {
@@ -805,6 +900,8 @@ export default function menusSystem(game) {
           if (vizQ[i] !== q) { vizQ[i] = q; vizBars[i].style.transform = `scaleY(${q / 50})`; }
         }
       }
+      // key-art drift (options and controls opened from the title keep it running behind them)
+      if (!game.manual && game.state === 'title') { driftT += dt; heroCamera('title'); }
       if (current === 'title' && introT < 4) {
         introT += dt;
         const s = screens.title;
@@ -826,8 +923,10 @@ export default function menusSystem(game) {
         if (st === 'playing') game.setState('paused');
         else if (st === 'paused') api.resume();
         else if (current === 'briefing' || current === 'controls') { game.audio.play('ui_select'); api.show('title'); }
-      } else if (visible && (e.action === 'look_up' || e.action === 'move_forward')) select(current, (sel[current] || 0) - 1, true);
-      else if (visible && (e.action === 'look_down' || e.action === 'move_back')) select(current, (sel[current] || 0) + 1, true);
+      } else if (visible && (e.action === 'look_up' || e.action === 'move_forward')) select(current, (sel[current] || 0) - 1, true, -1);
+      else if (visible && (e.action === 'look_down' || e.action === 'move_back')) select(current, (sel[current] || 0) + 1, true, 1);
+      else if (visible && ROW_MENUS.has(current) && (e.action === 'look_left' || e.action === 'move_left')) select(current, (sel[current] || 0) - 1, true, -1);
+      else if (visible && ROW_MENUS.has(current) && (e.action === 'look_right' || e.action === 'move_right')) select(current, (sel[current] || 0) + 1, true, 1);
       else if (e.action === 'confirm' || (e.source === 'gamepad' && e.code === 'Pad0')) {
         if (!visible) return;
         const L = lists[current];

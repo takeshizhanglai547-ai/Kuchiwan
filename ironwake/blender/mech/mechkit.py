@@ -853,6 +853,164 @@ def _unwrap_weighted(objs, res=2048, margin_px=6, angle=62.0, rotate=True, shape
 
 
 
+# ============================================================================ r4 (enemy modeler): secondary frequency
+PANEL_MATS = ('paint_primary', 'paint_dark', 'paint_secondary')
+PANEL_STATS = {'faces': 0, 'panels': 0, 'bolts': 0}
+
+
+def _pip(pt, poly):
+    """2D point-in-polygon (even-odd)."""
+    x, y = pt
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x0, y0 = poly[i]
+        x1, y1 = poly[(i + 1) % n]
+        if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0 + 1e-12) + x0:
+            inside = not inside
+    return inside
+
+
+def panelize(g, seed, min_area=0.1, frac=0.66, max_side=0.62, min_side=0.16, skip=None, mats=PANEL_MATS,
+             weights=(0.4, 0.38, 0.22), bolt_r=0.014, down_ok=False):
+    """r4 (critic r3: 'large flat oxide planes'): breaks every big planar paint face of a shell into
+    inset panels - a seam-loop panel, a raised 2 cm plate with corner bolts or a 2.5 cm recessed
+    panel - 0.16-0.62 m wide, centred in the face and kept inside its outline (so they never run off
+    an edge). skip(centre, normal) -> True leaves a face alone (the faces under layered plates /
+    vents). Returns the bolt geometry (merge it with the part)."""
+    import random
+    rng = random.Random(seed)
+    g.bm.normal_update()
+    mids = [g.mats.index(m) for m in mats if m in g.mats]
+    cands = []
+    for f in g.bm.faces:
+        if f.material_index not in mids or len(f.verts) < 3:
+            continue
+        if not down_ok and f.normal.z < -0.55:
+            continue
+        a_ = f.calc_area()
+        if a_ < min_area:
+            continue
+        c = f.calc_center_median()
+        if skip is not None and skip(c, f.normal):
+            continue
+        if _keeps_card(g, f, c):
+            continue
+        cands.append((round(-a_, 5), round(c.x, 4), round(c.y, 4), round(c.z, 4), f))
+    cands.sort(key=lambda t: t[:4])
+    bolts = Geo()
+    for _, cx, cy, cz, f in cands:
+        if not f.is_valid:
+            continue
+        PANEL_STATS['faces'] += 1
+        o, u, v, n, pts = g.face_frame(f)
+        us = [p[0] for p in pts]
+        vs = [p[1] for p in pts]
+        ccu = sum(us) / len(us)
+        ccv = sum(vs) / len(vs)
+        w = min(max_side, (max(us) - min(us)) * frac)
+        h = min(max_side, (max(vs) - min(vs)) * frac)
+        ok = False
+        for _k in range(5):
+            corners = [(ccu + sx * w * 0.5, ccv + sy * h * 0.5) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            if all(_pip(q, pts) for q in corners):
+                ok = True
+                break
+            w *= 0.82
+            h *= 0.82
+        if not ok or w < min_side or h < min_side:
+            continue
+        # long faces get two panels side by side (keeps every panel in the 0.2-0.6 m band)
+        L = max(max(us) - min(us), max(vs) - min(vs))
+        splits = [(0.0, 0.0)]
+        alongu = (max(us) - min(us)) >= (max(vs) - min(vs))
+        big = (w >= max_side * 0.95) if alongu else (h >= max_side * 0.95)
+        if L > 1.15 and big:
+            off = min(L * 0.24, max_side * 0.62)
+            splits = [(-off, 0.0), (off, 0.0)] if alongu else [(0.0, -off), (0.0, off)]
+            if alongu:
+                w = min(w, off * 1.6)
+            else:
+                h = min(h, off * 1.6)
+        for k, (du, dv) in enumerate(splits):
+            ctr = o + u * (ccu + du) + v * (ccv + dv)
+            # the first panel splits the face: find the sub-face under the next centre
+            face = f if (k == 0 and f.is_valid) else face_at(g, ctr, n, angle=8.0)
+            if face is None or not face.is_valid:
+                continue
+            r_ = rng.random()
+            mode = 0 if r_ < weights[0] else (1 if r_ < weights[0] + weights[1] else 2)
+            gp = 0.012
+            fm = g.mats[face.material_index]
+            # value steps that read at 20-60 m: recessed panels floor in dark oxide, every fourth raised
+            # plate on an oxide facet is a cream service plate (the player's bone-on-slate logic)
+            cap = 'paint_secondary' if (fm == 'paint_primary' and rng.random() < 0.25) else None
+            if mode == 0:     # low seam plate (8 mm): reads as a panel outline in the bevel-baked normal
+                res, sl = g.hatch(face, ctr, (w, h), gap=gp, raised=0.008, u_axis=u), 0.008
+            elif mode == 1:
+                res, sl = g.hatch(face, ctr, (w, h), gap=gp, raised=0.02, u_axis=u, mat=cap), 0.02
+            else:
+                res, sl = g.hatch(face, ctr, (w, h), gap=gp, recess=0.025, u_axis=u,
+                                  mat='paint_dark' if fm != 'paint_dark' else 'steel_dark'), 0.025
+            if res is None:
+                continue
+            _slope_walls(res, ctr, u, v, w - 2 * gp, h - 2 * gp, sl)
+            PANEL_STATS['panels'] += 1
+            if mode == 1 and bolt_r > 0:
+                lift = n * 0.02
+                for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    p = ctr + u * su * (w * 0.5 - 0.06) + v * sv * (h * 0.5 - 0.06) + lift
+                    bolts.merge(_bolt_at(p, n, bolt_r, cap or fm))
+                    PANEL_STATS['bolts'] += 1
+    return bolts
+
+
+# decal-card keep-out points (L-side build coordinates; mirrored parts are built on +X): a face that a
+# card lies on gets no panel step under it (a flat card over a 2 cm step would float or clip)
+CARD_KEEP = []
+
+
+def keep(*pts):
+    for p in pts:
+        CARD_KEEP.append(Vector(p))
+        CARD_KEEP.append(Vector((-p[0], p[1], p[2])))
+
+
+def _keeps_card(g, f, c):
+    n = f.normal
+    for p in CARD_KEEP:
+        if abs((p - c).dot(n)) > 0.14 or (p - c).length > 1.6:
+            continue
+        o, u, v, n_, pts = g.face_frame(f)
+        q = p - o
+        if _pip((q.dot(u), q.dot(v)), pts):
+            return True
+    return False
+
+
+
+def _slope_walls(faces, ctr, u, v, w, h, s):
+    """r4: pull the boundary verts of a raised cap / recess floor `s` toward the centre so the panel walls
+    slope 45 deg: they stay in the same UV island as the face (90 deg walls became hundreds of thin
+    islands and halved the atlas coverage)."""
+    vs = {vv for f in faces if f.is_valid for vv in f.verts}
+    for vv in vs:
+        d = vv.co - ctr
+        du, dv = d.dot(u), d.dot(v)
+        if abs(du) > w * 0.5 - 2e-3:
+            vv.co -= u * (s if du > 0 else -s)
+        if abs(dv) > h * 0.5 - 2e-3:
+            vv.co -= v * (s if dv > 0 else -s)
+
+def _bolt_at(p, n, r, mat='steel'):
+    """One hex bolt standing on a surface point p with normal n (identical copies UV-stack). Panel bolts
+    are painted over with their plate (bare steel heads were sub-pixel specular sparkle at 20 m)."""
+    b = P.bolt(r, 'hex', mat)
+    n = Vector(n).normalized()
+    b.align(n, up=(0, 0, 1) if abs(n.z) < 0.9 else (0, 1, 0), loc=p)
+    return b
+
+
 # ============================================================================ generic housings
 def frame_along(p0, p1, side=(1, 0, 0)):
     """4x4 frame at p0 whose +Z runs to p1 and +X follows `side` (projected)."""

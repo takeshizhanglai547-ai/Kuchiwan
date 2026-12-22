@@ -7,6 +7,12 @@
 //   register(name, parts)           add/replace an effect definition (see fx/library.js)
 //   clear()                         kill everything (restart)
 //   activeCount()
+//   glow(pos, color, intensity, range, dur, rise?)   EMBER GLOW: a light that only smoke / dust sees (no
+//                                   PointLight, light count constant): burning wrecks, ember columns
+//   boostLight(pos, color, intensity, range)   sustained booster light; uses a flash light only while it
+//                                   is idle (a shot or blast always takes it over)
+//   Part fields for the MOODS: wet: k (count x k x wetness: spray, droplets), ember: k (count x k x
+//   furnace level: glowing ash swirl). Dust (warm lit puffs) thins out and darkens on wet ground.
 //   freeze = true                   stop simulating (staged shots); rendering continues
 //   flash(pos, color, intensity, range, dur, linger?, decay?)   one of the constant flash lights
 //                                   (decay < 2: broad blast flash that relights the yard)
@@ -38,6 +44,7 @@ import { Distortion } from './distort.js';
 import { Slashes } from './slash.js';
 import { Ghosts } from './ghost.js';
 import { Status } from './status.js';
+import { SetPieces } from './setpieces.js';
 import { RandomStream, hashString } from '../core/rng.js';
 
 export { EFFECTS };
@@ -91,12 +98,26 @@ export default function particlesSystem(game) {
   const effects = { ...EFFECTS };
   const keys = new Float32Array(MAX), order = new Uint16Array(MAX), bucketCount = new Int32Array(BUCKETS + 1);
   let rng = null, baseSeed = 0, stepNo = 0, stepId = 0, batch = null, lights = [], simTime = 0, softAttached = false, tex = null;
-  let trails, decals, debris, distortion, slashes, ghosts, status;
+  let trails, decals, debris, distortion, slashes, ghosts, status, pieces;
   // ANCHORS: short-lived muzzle effects ride on a scene node (the barrel keeps moving with
   // recoil / aim after the shot). Rendered position = sim position + (node now - node at spawn).
   const anchors = [];
   for (let k = 0; k < NANCHOR; k++) anchors.push({ node: null, t: 0, p0: new THREE.Vector3(), cur: new THREE.Vector3(), dx: 0, dy: 0, dz: 0 });
   let nextAnchor = 0;
+  // ember glows: shader-only lights for smoke (see api.glow)
+  const glows = [];
+  for (let k = 0; k < 4; k++) glows.push({ pos: new THREE.Vector3(), color: new THREE.Color(), peak: 0, now: 0, range: 1, t: 0, dur: 1, rise: 0, seed: k * 1.7 });
+  const boost = { on: false, k: 0, I: 0, range: 20, pos: new THREE.Vector3(), color: [1, 0.6, 0.3] };
+  // mood response of the ground effects (0..1), refreshed once per step
+  let wet = 0, furnace = 0;
+  function readMood() {
+    const env = game.env, ms = env && env.moodState;
+    let w = ms && ms.get ? ms.get('wet') : 0;
+    if (!(w >= 0)) w = env && env.uniforms && env.uniforms.uWet ? env.uniforms.uWet.value : 0;
+    wet = Math.min(1, w > 0.25 ? w * 1.2 : 0);
+    const f = env && env.mood === 'furnace' ? 1 : 0;
+    furnace += (f - furnace) * 0.05; if (furnace < 0.01) furnace = 0;
+  }
 
   // ---------------------------------------------------------------- batch
   function makeBatch(textures) {
@@ -116,6 +137,7 @@ export default function particlesSystem(game) {
       uSunView: { value: new THREE.Vector3(0, 0.5, -0.5) }, uSunCol: { value: new THREE.Color() },
       uAmbTop: { value: new THREE.Color() }, uAmbBot: { value: new THREE.Color() }, uFireGain: { value: SMOKE_LIGHT.fireGain },
       uPixel: { value: 0.001 }, uTime: { value: 0 },
+      uFlP: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 2)) }, uFlC: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) },
     }]);
     const mat = new THREE.ShaderMaterial({
       name: 'iw_fx_particles',
@@ -138,6 +160,16 @@ export default function particlesSystem(game) {
       if (env && env.sunDir) _sv.copy(env.sunDir).transformDirection(camera.matrixWorldInverse);
       else _sv.set(0.3, 0.6, -0.4).normalize();
       mat.uniforms.uSunView.value.copy(_sv);
+      const UP = mat.uniforms.uFlP.value, UC = mat.uniforms.uFlC.value;
+      for (let k = 0; k < 6; k++) {
+        const pt = k < 2 ? lights[k] && lights[k].light : null, gl = k < 2 ? null : glows[k - 2];
+        const I = pt ? pt.intensity : gl ? gl.now : 0;
+        if (!(I > 0.01)) { UC[k].set(0, 0, 0, 0); continue; }
+        _sv.copy(pt ? pt.position : gl.pos).applyMatrix4(camera.matrixWorldInverse);
+        UP[k].set(_sv.x, _sv.y, _sv.z, pt ? pt.decay : 1.5);
+        const c = pt ? pt.color : gl.color;
+        UC[k].set(c.r * I, c.g * I, c.b * I, pt ? pt.distance : gl.range);
+      }
       const h = renderer.getDrawingBufferSize(_v2).y || 900;
       mat.uniforms.uPixel.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov || 50) * 0.5) / h;
     };
@@ -157,6 +189,8 @@ export default function particlesSystem(game) {
       // the ash-laden air itself fills the smoke with warm grey (keeps dust from reading blue)
       const fog = game.scene.fog;
       if (fog) { _col.copy(fog.color).multiplyScalar(L.ambFog); u.uAmbTop.value.add(_col); u.uAmbBot.value.add(_col); }
+      // furnace act: the melt lights every smoke bank from below
+      if (furnace > 0) { _col.setRGB(0.5 * furnace, 0.17 * furnace, 0.045 * furnace); u.uAmbBot.value.add(_col); _col.multiplyScalar(0.3); u.uAmbTop.value.add(_col); }
     } else { u.uAmbTop.value.setRGB(...L.fallbackTop); u.uAmbBot.value.setRGB(...L.fallbackBot); }
   }
 
@@ -260,6 +294,11 @@ export default function particlesSystem(game) {
     // bigger effects emit more particles — except single sprites (count [1,1]: flashes, glows,
     // eye/beacon sprites), which only grow (stacking copies would just change their brightness)
     if (part.scaleCount !== false && scale > 1 && part.count[1] > 1) count = Math.round(count * Math.min(3, scale));
+    if (part.wet !== undefined) count = Math.round(count * part.wet * wet + rng.next() * (wet > 0 ? 0.5 : 0) - 0.01);
+    if (part.ember !== undefined) count = Math.round(count * part.ember * furnace);
+    // dust (warm, lit, ground-coloured puffs) hardly lifts off a wet slab and is darker when it does
+    let dustK = 1, colK = 1;
+    if (wet > 0 && isDust(part)) { dustK = 1 - 0.7 * wet; colK = 1 - 0.45 * wet; }
     if (P.n > BUSY && part.life[1] > 1.2) count = Math.ceil(count * (1 - (P.n - BUSY) / (MAX - BUSY)) * 0.5);
     if (count <= 0) return;
     const shape = shapeOf(part);
@@ -318,9 +357,9 @@ export default function particlesSystem(game) {
       const sv = part.sizeVar ? sizeMul * (1 + rng.sym(part.sizeVar)) : sizeMul;
       P.s0[i] = part.size[0] * sv; P.s1[i] = part.size[1] * sv; P.sp[i] = part.sizePow || 1;
       const c0 = part.color0 || WHITE, c1 = part.color1 || c0;
-      P.c0[i3] = c0[0]; P.c0[i3 + 1] = c0[1]; P.c0[i3 + 2] = c0[2];
-      P.c1[i3] = c1[0]; P.c1[i3 + 1] = c1[1]; P.c1[i3 + 2] = c1[2];
-      P.a0[i] = part.alpha ? part.alpha[0] : 1; P.a1[i] = part.alpha ? part.alpha[1] : (shape === SHAPE.spark || shape === SHAPE.chunk ? 1 : 0);
+      P.c0[i3] = c0[0] * colK; P.c0[i3 + 1] = c0[1] * colK; P.c0[i3 + 2] = c0[2] * colK;
+      P.c1[i3] = c1[0] * colK; P.c1[i3 + 1] = c1[1] * colK; P.c1[i3 + 2] = c1[2] * colK;
+      P.a0[i] = (part.alpha ? part.alpha[0] : 1) * dustK; P.a1[i] = part.alpha ? part.alpha[1] : (shape === SHAPE.spark || shape === SHAPE.chunk ? 1 : 0);
       if (!part.alpha && shape === SHAPE.spark) P.a1[i] = 0.3;
       P.ap[i] = part.alphaPow || 1; P.fin[i] = part.fadeIn || 0;
       P.h0[i] = part.heat ? part.heat[0] : 0; P.h1[i] = part.heat ? part.heat[1] : 0;
@@ -361,9 +400,12 @@ export default function particlesSystem(game) {
       case 'pool': decals.poolFromEffect(part, pos, scale); break;
       case 'chunks': debris.burst(pos, dir, part, scale); break;
       case 'distort': distortion.fromEffect(part, pos, dir, o, scale); break;
+      case 'glow': api.glow(pos, part.color, part.intensity * scale, part.range * Math.sqrt(scale), part.dur, part.rise || 0); break;
       case 'shake': {
-        const cd = game.camera.position.distanceTo(pos);
-        const s = part.amount * Math.min(1.5, scale) * Math.max(0, 1 - cd / (part.range * Math.sqrt(Math.max(1, scale))));
+        // pressure falls with distance: full inside ~20% of the range, then a smooth square-law tail
+        const cd = game.camera.position.distanceTo(pos), rg = part.range * Math.sqrt(Math.max(1, scale));
+        const q = Math.max(0, 1 - Math.max(0, cd - rg * 0.2) / (rg * 0.8));
+        const s = part.amount * Math.min(1.5, scale) * q * q;
         if (s > 0.02 && game.cam && game.cam.shake) game.cam.shake(s);
         break;
       }
@@ -396,6 +438,7 @@ export default function particlesSystem(game) {
       slashes = new Slashes(g, tex, api);
       ghosts = new Ghosts(g);
       status = new Status(g, api);
+      pieces = new SetPieces(g, api);
       // Constant light count (avoids shader recompiles): intensity 0 when idle.
       for (let i = 0; i < 2; i++) {
         const light = new THREE.PointLight(0xffaa66, 0, 30, 2);
@@ -409,12 +452,14 @@ export default function particlesSystem(game) {
     reset() {
       api.clear(); api.freeze = false;
       baseSeed = (hashString('fx') ^ (game.rng.masterSeed >>> 0)) >>> 0; stepNo = 0; stepId++; simTime = 0;
-      status.reset();
+      status.reset(); pieces.reset(); furnace = 0; readMood(); nextAnchor = 0;
     },
     clear() {
       P.n = 0;
       for (const a of anchors) { a.t = 0; a.node = null; }
       for (const l of lights) { l.t = 0; l.light.intensity = 0; }
+      for (const g of glows) { g.t = 0; g.now = 0; }
+      boost.on = false; boost.k = 0;
       if (batch) batch.g.instanceCount = 0;
       trails.clear(); decals.clear(); debris.clear(); distortion.clear(); slashes.clear(); ghosts.clear();
     },
@@ -452,13 +497,13 @@ export default function particlesSystem(game) {
     /** Anchor slot for effects that should follow `node` (world pos at spawn = `pos`). Pass the
      *  returned index as opts.anchor; parts with `attach: true` then ride on the node for their
      *  (short) life. Returns 255 (no anchor) when node is missing. */
-    anchor(node, pos) {
+    anchor(node, pos, life = ANCHOR_LIFE) {
       if (!node) return NO_ANCHOR;
       let k = nextAnchor;
       for (let n = 0; n < NANCHOR; n++) { const j = (nextAnchor + n) % NANCHOR; if (anchors[j].t <= 0) { k = j; break; } }
       nextAnchor = (k + 1) % NANCHOR;
       const a = anchors[k];
-      a.node = node; a.t = ANCHOR_LIFE; a.p0.copy(pos); a.cur.copy(pos); a.dx = a.dy = a.dz = 0;
+      a.node = node; a.t = life; a.p0.copy(pos); a.cur.copy(pos); a.dx = a.dy = a.dz = 0;
       return k;
     },
 
@@ -483,25 +528,31 @@ export default function particlesSystem(game) {
     /** Low-level: one booster EXHAUST JET for this step (shaders.js shape 9). pos = nozzle exit,
      *  (dx,dy,dz) = unit exhaust direction, len = jet length (m), halfWidth (m), level = thrust
      *  (0..~1.3: heat, diamonds), gain = brightness multiplier, seed = noise offset (0..1). */
-    jet(pos, dx, dy, dz, len, halfWidth, level, gain, seed, discR = 0) {
+    jet(pos, dx, dy, dz, len, halfWidth, level, gain, seed, discR = 0, slices = 0) {
       // two sprites: the side-on flame BLADE (variant 0) and the end-on exit DISC (variant 1,
       // radius discR, ~1.2x the bell radius; the vertex shader fades each by the view angle)
-      for (let v = 0; v < (discR > 0 ? 2 : 1); v++) {
+      for (let v = 0; v < (discR > 0 ? 2 + slices : 1); v++) {
         if (P.n >= MAX) return;
         const i = P.n++, i3 = i * 3;
-        P.pos[i3] = pos.x; P.pos[i3 + 1] = pos.y; P.pos[i3 + 2] = pos.z;
+        // variants 2+: gas slices down the plume (0 exit .. 1 tail)
+        const u = v > 1 ? (v - 1.4) / slices : 0, along = u * len * 0.8;
+        P.pos[i3] = pos.x + dx * along; P.pos[i3 + 1] = pos.y + dy * along; P.pos[i3 + 2] = pos.z + dz * along;
+        if (v > 1) {   // seen end-on the plume must not stack into concentric discs: hot gas lifts and snakes
+          const sw = Math.sin(u * 5.1 + (seed || 0) * 40.0) * discR * 0.8 * u;
+          P.pos[i3] += dz * sw; P.pos[i3 + 2] -= dx * sw; P.pos[i3 + 1] += discR * (1.9 * u * u + 0.5 * u);
+        }
         P.vel[i3] = 0; P.vel[i3 + 1] = 0; P.vel[i3 + 2] = 0;
         P.axis[i3] = dx * len; P.axis[i3 + 1] = dy * len; P.axis[i3 + 2] = dz * len;
         P.flags[i] = F_FIXED | F_NOSOFT;
         P.stretch[i] = 1; P.age[i] = 0; P.life[i] = 0.016;
-        const w = v ? discR : halfWidth;
+        const w = v > 1 ? discR * (1.15 + 1.5 * u) : v ? discR : halfWidth;
         P.s0[i] = w; P.s1[i] = w; P.sp[i] = 1;
         P.c0[i3] = gain; P.c0[i3 + 1] = gain; P.c0[i3 + 2] = gain;
         P.c1[i3] = gain; P.c1[i3 + 1] = gain; P.c1[i3 + 2] = gain;
-        P.a0[i] = 1; P.a1[i] = 1; P.ap[i] = 1; P.fin[i] = 0;
-        P.h0[i] = level; P.h1[i] = level; P.k0[i] = 1; P.k1[i] = 1; P.e0[i] = 0; P.e1[i] = 0; P.cp[i] = 1;
+        P.a0[i] = P.a1[i] = v > 1 ? 0.85 - 0.45 * u : 1; P.ap[i] = 1; P.fin[i] = 0;
+        P.h0[i] = P.h1[i] = v > 1 ? Math.max(0.3, Math.min(1, level) * (0.95 - 0.55 * u)) : level; P.k0[i] = 1; P.k1[i] = 1; P.e0[i] = P.e1[i] = u; P.cp[i] = 1;
         P.drag[i] = 0; P.grav[i] = 0; P.rise[i] = 0; P.turb[i] = 0; P.bounce[i] = 0;
-        P.rot[i] = 0; P.spin[i] = 0; P.seed[i] = (seed || 0) * 99; P.shape[i] = SHAPE.jet; P.variant[i] = v; P.anc[i] = NO_ANCHOR; P.colp[i] = 1; P.wind[i] = 0;
+        P.rot[i] = 0; P.spin[i] = 0; P.seed[i] = (((seed || 0) + v * 0.31) % 1) * 99; P.shape[i] = SHAPE.jet; P.variant[i] = Math.min(v, 2); P.anc[i] = NO_ANCHOR; P.colp[i] = 1; P.wind[i] = 0;
       }
     },
 
@@ -523,9 +574,27 @@ export default function particlesSystem(game) {
       best.peak = intensity; best.dur = dur; best.t = dur * (1 + linger * 6); best.linger = linger; best.age = 0;
     },
 
+    /** Ember glow (see header): the weakest of the four slots is re-used. rise = m/s upward drift. */
+    glow(pos, color, intensity, range, dur, rise = 0) {
+      let b = glows[0], be = Infinity;
+      for (const g of glows) { const e = g.t > 0 ? g.peak * g.t / g.dur : 0; if (e < be) { be = e; b = g; } }
+      if (be > intensity * 1.5) return;
+      b.pos.copy(pos); b.color.setRGB(color[0], color[1], color[2]);
+      b.peak = intensity; b.now = intensity; b.range = range; b.dur = b.t = dur; b.rise = rise;
+    },
+
+    /** Sustained booster light (call every step while boosting; it eases out by itself). */
+    boostLight(pos, color, intensity, range) {
+      boost.on = true; boost.pos.copy(pos); boost.color = color; boost.I = intensity; boost.range = range;
+    },
+
+    get wetness() { return wet; },
+    get furnace() { return furnace; },
+
     update(dt) {
       if (!batch) return;
       stepNo++; stepId++;
+      readMood();
       if (api.freeze) { status.update(dt); return; }
       simTime += dt;
       for (const a of anchors) if (a.t > 0) { a.t -= dt; if (a.t <= 0) a.node = null; }
@@ -573,6 +642,7 @@ export default function particlesSystem(game) {
       // status AFTER the particle sim: its one-step sprites (nozzle glows, exhaust cores, halos)
       // must survive to this step's render (before, they aged past their 1-step life at once)
       status.update(dt);
+      pieces.update(dt);
       for (const l of lights) {
         if (l.t > 0) {
           l.t -= dt; l.age += dt;
@@ -585,6 +655,22 @@ export default function particlesSystem(game) {
           }
           l.light.intensity = Math.max(0, e);
         } else if (l.light.intensity !== 0) l.light.intensity = 0;
+      }
+      boost.k += ((boost.on ? 1 : 0) - boost.k) * Math.min(1, dt * (boost.on ? 14 : 9));
+      if (boost.k > 0.02) {
+        const l = lights[1].t <= 0 ? lights[1] : null;   // slot 0 stays free for the next shot
+        if (l) {
+          l.light.position.copy(boost.pos); l.light.color.setRGB(boost.color[0], boost.color[1], boost.color[2]);
+          l.light.distance = boost.range; l.light.decay = 1.6;
+          l.light.intensity = boost.I * boost.k * (0.9 + 0.1 * Math.sin(simTime * 61) * Math.sin(simTime * 37));
+        }
+      } else boost.k = 0;
+      boost.on = false;
+      for (const g of glows) {
+        if (g.t <= 0) { g.now = 0; continue; }
+        g.t -= dt; g.pos.y += g.rise * dt;
+        const f = Math.max(0, g.t / g.dur);
+        g.now = g.peak * f * f * (0.8 + 0.2 * Math.sin(simTime * 23 + g.seed) * Math.sin(simTime * 9.1 + g.seed * 3));
       }
     },
 
@@ -655,6 +741,8 @@ export default function particlesSystem(game) {
         ea[j4 + 3] = P.variant[i] + ((P.flags[i] & F_LIT) ? 16 : 0) + ((P.flags[i] & F_NOSOFT) ? 32 : 0) + 64 * ((P.seed[i] * 2.55) | 0);
       }
       upload(nv);
+      trails.flash.setRGB(0, 0, 0);
+      for (const l of lights) if (l.light.intensity > 1) { _col.copy(l.light.color).multiplyScalar(Math.min(1.5, l.light.intensity / 60)); trails.flash.add(_col); }
       trails.frame(alpha);
       decals.frame(alpha);
       debris.frame(alpha);
@@ -666,12 +754,20 @@ export default function particlesSystem(game) {
     dispose() {
       if (batch) { batch.g.dispose(); batch.mat.dispose(); game.scene.remove(batch.mesh); }
       for (const l of lights) game.scene.remove(l.light);
-      trails.dispose(); decals.dispose(); debris.dispose(); distortion.dispose(); slashes.dispose(); ghosts.dispose(); status.dispose();
+      trails.dispose(); decals.dispose(); debris.dispose(); distortion.dispose(); slashes.dispose(); ghosts.dispose(); status.dispose(); pieces.dispose();
     },
   };
   return api;
 }
 
+/** Ground dust = a lit, non-fire puff whose albedo is warm and mid-toned (cached on the part). */
+function isDust(part) {
+  if (part._dust === undefined) {
+    const c = part.color0;
+    part._dust = !!(part.lit && part.shape === 'puff' && c && c[0] > 0.09 && c[0] > c[2] * 1.12 && !part.color1 && !part.heat && part.wet === undefined);
+  }
+  return part._dust;
+}
 const WHITE = [1, 1, 1], ZERO2 = [0, 0], ONE2 = [1, 1];
 /** Additive plumes draw after the sorted particle batch (renderOrder 20). */
 function setFlameOrder(o) { if (o.isMesh) o.renderOrder = 30; }

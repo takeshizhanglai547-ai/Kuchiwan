@@ -28,9 +28,19 @@
 // Whatever no slide clears is cut out (clean hard-edged hole on the arena materials, cutout.js).
 // Thin props the camera itself skims past (within ~7 m) are cut near the eye too (cutout.js).
 //
+// Tight spots (wave B): a wall a few metres behind the rig used to pull the camera onto the rig's head
+// (player lost). The camera now never comes closer than C.minDistance: it stays put, passes INTO the
+// wall and the blocking colliders are cut away between the eye and the rig (cutout.js forced boxes),
+// in the very step it crosses them, so the wall is never on screen. The FOV opens a little instead.
+// Tall lock targets (HV-9, 16 m) near the rig: the camera eases back, wider and further over the
+// shoulder, so the target's legs and gun deck stay in frame beside the rig. Steep aim up / down
+// (act 4) opens the FOV and pushes the shoulder offset out, so the rig never covers the reticle.
+//
 // API (game.cam):
 //   shake(amount 0..1)                 trauma-based shake (adds up, decays)
 //   fovKick(deg, seconds)              temporary FOV widening
+//   recoil(back m, pitch rad, side)    weapon weight: the camera body is shoved back and the view tips up,
+//                                      critically damped (~0.2 s). View only: the aim is untouched
 //   setOverride({pos, look, fov})      free camera (staged shots, title, cutscenes)
 //   clearOverride()
 //   snap()                             drop smoothing (after teleports/restarts)
@@ -41,7 +51,7 @@
 import * as THREE from 'three';
 import { CAMERA as C } from './tuning.js';
 import { makeHit } from '../core/physics.js';
-import { installCutout, updateCutout, updateNearCut } from './cutout.js';
+import { installCutout, updateCutout, updateNearCut, boxDistance } from './cutout.js';
 
 const HFOV_CAP_TAN = Math.tan(Math.PI / 3); // tan(120 deg / 2): chase-camera horizontal FOV cap
 const _desired = new THREE.Vector3(), _dir = new THREE.Vector3(), _aim = new THREE.Vector3();
@@ -55,10 +65,15 @@ const NO_GROUND = { ground: false };
 const PROBES = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const ATTRACT_FOV = 50;   // title / briefing orbit keeps its own lens (independent of the gameplay FOV)
 
-/** Smooth deterministic noise in [-1,1] (sum of sines). */
-function noise(t, seed) {
-  return (Math.sin(t * 1.7 + seed) * 0.5 + Math.sin(t * 3.1 + seed * 2.3) * 0.3 + Math.sin(t * 7.3 + seed * 4.1) * 0.2);
+/** Smooth deterministic noise in about [-1,1]: two octaves of 1-D gradient (Perlin) noise. Band-limited
+ *  and aperiodic, so a shake never reads as a wobble (sines) nor as jitter (white noise). */
+function lattice(i, s) { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; }
+function perlin1(t, s) {
+  const i = Math.floor(t), f = t - i, u = f * f * f * (f * (f * 6 - 15) + 10);
+  const a = lattice(i, s) * f, b = lattice(i + 1, s) * (f - 1);
+  return (a + (b - a) * u) * 2.2;
 }
+function noise(t, seed) { return perlin1(t * 0.62 + seed * 7.7, seed) * 0.72 + perlin1(t * 1.45 + seed * 3.1, seed + 9.2) * 0.38; }
 /** Poles, masts, beams, cables: at least two half-extents under 1 m. */
 function isThin(c) {
   if (!c || !c.half) return false;
@@ -154,6 +169,27 @@ export default function cameraSystem(game) {
   let attractAngle = 0;
   let rigHeight = 0, rigExt = null, rigExtOf = null;
   let cutK = 0;
+  let pk = 0, pkV = 0, tightK = 0, tallK = 0, steepK = 0;
+  const wallCut = [null, null], _wq = [];
+  /** The (up to two) solid colliders the segment pivot -> camera passes through. */
+  function findWalls(d) {
+    wallCut[0] = wallCut[1] = null;
+    const ph = game.physics;
+    if (!ph.queryBox) return;
+    _o.copy(pivot).addScaledVector(_dir, d);
+    const n = ph.queryBox(Math.min(pivot.x, _o.x) - 2, Math.min(pivot.y, _o.y) - 2, Math.min(pivot.z, _o.z) - 2, Math.max(pivot.x, _o.x) + 2, Math.max(pivot.y, _o.y) + 2, Math.max(pivot.z, _o.z) + 2, _wq);
+    let d0 = 1e9, d1 = 1e9;
+    for (let i = 0; i < n; i++) {
+      const c = _wq[i];
+      if (isThin(c)) continue;
+      let hit = 1e9;
+      for (let k = 1; k <= 12; k++) {
+        _o2.copy(pivot).addScaledVector(_dir, (d + 1) * k / 12);
+        if (boxDistance(c, _o2) < 1.5) { hit = k; break; }
+      }
+      if (hit < d0) { wallCut[1] = wallCut[0]; d1 = d0; wallCut[0] = c; d0 = hit; } else if (hit < d1) { wallCut[1] = c; d1 = hit; }
+    }
+  }
   let lift = 0, rise = 0;
   // occluder-avoid slide: current offset + velocity (spring), target, timers
   let slideX = 0, slideY = 0, slideVX = 0, slideVY = 0, slideTX = 0, slideTY = 0;
@@ -178,11 +214,11 @@ export default function cameraSystem(game) {
 
   /** Collision probes for the desired camera at `lift` m above its normal height: sets _dir /
    *  probeWant and returns the allowed distance along _dir from the pivot. */
-  let probeWant = 0;
+  let probeWant = 0, shoulderNow = C.shoulder;
   function probeLift(D, h) {
     _desired.copy(pivot).addScaledVector(_aim, -D);
     _desired.y += C.heightOffset + h + rise + slideY;
-    _desired.addScaledVector(_right, C.shoulder + slideX);
+    _desired.addScaledVector(_right, shoulderNow + slideX);
     _dir.subVectors(_desired, pivot);
     probeWant = _dir.length();
     _dir.multiplyScalar(1 / Math.max(probeWant, 1e-4));
@@ -266,8 +302,13 @@ export default function cameraSystem(game) {
       if (g.arena && g.arena.root) api.cutoutMaterials = installCutout(g.arena.root);
     },
     cutoutMaterials: 0,
-    reset() { lift = 0; rise = 0; needSnap = true; slideX = slideY = slideVX = slideVY = slideTX = slideTY = 0; blockT = homeT = searchCd = 0; trauma = 0; rumble = 0; kickT = 1e3; kickDeg = 0; joltT = 1e3; kickR = kickRV = kickF = kickFV = 0; roll = rollV = 0; dip = dipV = 0; sustain = 0; pull = 0; bank = 0; },
+    reset() { lift = 0; rise = 0; needSnap = true; slideX = slideY = slideVX = slideVY = slideTX = slideTY = 0; blockT = homeT = searchCd = 0; trauma = 0; rumble = 0; kickT = 1e3; kickDeg = 0; joltT = 1e3; kickR = kickRV = kickF = kickFV = 0; roll = rollV = 0; dip = dipV = 0; sustain = 0; pull = 0; bank = 0;
+      pk = pkV = tightK = tallK = steepK = 0; cutK = 0; prevYaw = 0; dist = C.distance; lagOff.set(0, 0, 0); lagVel.set(0, 0, 0); wallCut[0] = wallCut[1] = null; },
     shake(amount) { trauma = Math.min(1, trauma + amount); },
+    recoil(back, pitch = 0, side = 0) {
+      const k = C.qbKickOmega * Math.E;
+      kickFV -= back * k; kickRV += side * k; pkV += pitch * C.recoilOmega * Math.E;
+    },
     fovKick(deg, seconds = 0.3) { kick(deg, 0.03, seconds); },
     setOverride(o) {
       override = { pos: o.pos.clone(), look: o.look.clone(), fov: o.fov || C.fov };
@@ -335,6 +376,7 @@ export default function cameraSystem(game) {
       }
       critToZero(kickR, kickRV, C.qbKickOmega, dt, sp); kickR = sp[0]; kickRV = sp[1];
       critToZero(kickF, kickFV, C.qbKickOmega, dt, sp); kickF = sp[0]; kickFV = sp[1];
+      critToZero(pk, pkV, C.recoilOmega, dt, sp); pk = sp[0]; pkV = sp[1];
       if (f.abLaunch) {
         sustain = C.fovAB; // the launch snaps wide, the kick overshoots on top of it
         kick(C.abLaunchKick, 0.06, C.abLaunchDecay); trauma = Math.min(1, trauma + C.abLaunchShake);
@@ -389,7 +431,19 @@ export default function cameraSystem(game) {
       if (!m.grounded && m.mode !== 'ab') wide = Math.max(wide, C.fovClimb * Math.min(1, Math.max(0, (Math.abs(m.vel.y) - 20) / 35)));
       sustain = damp(sustain, wide, 1 / C.fovTau, dt);
       const env = kickT < kickHold ? 1 : Math.exp(-(kickT - kickHold) * 3 / Math.max(0.01, kickDecay));
-      const fov = C.fov + sustain + kickDeg * env;
+      // framing helpers: tall lock target near the rig, steep aim, camera pulled in by a wall
+      const lt = game.lockon && game.lockon.target;
+      let tallT = 0;
+      if (lt && lt.alive && lt.height >= C.tallHeight) {
+        const td = Math.hypot(lt.pos.x - p.pos.x, lt.pos.z - p.pos.z);
+        tallT = Math.min(1, Math.max(0, (C.tallFar - td) / (C.tallFar - C.tallNear)));
+      }
+      const pit = Math.abs(p.controller.aimPitch);
+      const steepT = Math.min(1, Math.max(0, (pit - C.steepFrom) / 0.5));
+      tallK = needSnap ? tallT : damp(tallK, tallT, 2.2, dt);
+      steepK = needSnap ? steepT : damp(steepK, steepT, 5, dt);
+      const shoulder = C.shoulder + C.tallShoulder * tallK + C.steepShoulder * steepK;
+      const fov = C.fov + sustain + kickDeg * env + C.tallFov * tallK + C.steepFov * steepK + C.tightFov * tightK;
       const pullT = m.mode === 'ab' ? (m.abCharging ? C.abChargePull * m.abCharge : C.abFlightPull) : 0;
       pull = damp(pull, pullT, m.abCharging ? 4 : 3, dt);
       rise = damp(rise, m.mode === 'ab' && !m.abCharging ? C.abFlightRise : 0, 3, dt);
@@ -397,11 +451,12 @@ export default function cameraSystem(game) {
       // --- desired camera position + collision. Low blockers (a roof edge or container stack
       // skimming the camera line) first LIFT the camera over them (keeps the distance and the
       // framing); only what lifting cannot clear pulls the camera in.
-      const D = C.distance - pull;
+      const D = C.distance - pull + C.tallPull * tallK;
       // occluder avoid (before the collision probes, so a slide never pushes into geometry)
       _base.copy(pivot).addScaledVector(_aim, -D);
       _base.y += C.heightOffset + lift + rise;
-      _base.addScaledVector(_right, C.shoulder);
+      _base.addScaledVector(_right, shoulder);
+      shoulderNow = shoulder;
       if (needSnap) { slideX = slideY = slideVX = slideVY = slideTX = slideTY = 0; homeT = searchCd = 0; blockT = C.slidePersist; }
       updateSlide(dt, _base, p.pos, m.vel);
       if (needSnap) { slideX = slideTX; slideY = slideTY; }
@@ -416,7 +471,12 @@ export default function cameraSystem(game) {
       }
       lift = needSnap ? liftT : damp(lift, liftT, liftT > lift ? C.liftUpLambda : C.liftDownLambda, dt);
       let allowed = probeLift(D, lift);
-      allowed = Math.max(C.minDistance, allowed);
+      // never closer than minDistance (or the ground under a steep up-aim): cut the wall instead
+      let dMin = Math.min(C.minDistance, probeWant);
+      if (_dir.y < -0.05 && game.physics.groundHeight) dMin = Math.min(dMin, Math.max(4, (pivot.y - game.physics.groundHeight(pivot.x + _dir.x * dMin, pivot.z + _dir.z * dMin) - 1.3) / -_dir.y));
+      if (allowed < dMin - 0.05) { allowed = dMin; findWalls(dMin); } else wallCut[0] = wallCut[1] = null;
+      const tightT = Math.min(1, Math.max(0, (C.tightFrom - allowed) / (C.tightFrom - C.minDistance)));
+      tightK = needSnap ? tightT : damp(tightK, tightT, 6, dt);
       if (needSnap || allowed < dist) dist = allowed;               // pull in instantly: never clip
       else dist = damp(dist, allowed, C.pushOutLambda, dt);          // ease back out
 
@@ -439,14 +499,14 @@ export default function cameraSystem(game) {
       _m.lookAt(_zero, _aim, _up);
       curQuat.setFromRotationMatrix(_m);
       const tr = Math.min(1, trauma + rumble);
-      const amp = C.shakeMaxRot * Math.pow(tr, C.shakeExp);
+      const amp = C.shakeMaxRot * Math.pow(tr, C.shakeExp) * 1.25;   // (gradient noise peaks lower than the old sines)
       const ts = game.time * C.shakeFreq;
       // QB jolt: (1 - t/T)^2 envelope; yaw starts AGAINST the burst at full amplitude (frame 1)
       const jk = joltT < C.qbJoltDur ? (1 - joltT / C.qbJoltDur) * (1 - joltT / C.qbJoltDur) : 0;
       const ja = C.qbJoltRot * jk, jph = Math.cos(joltT * C.qbJoltFreq * Math.PI * 2);
       const jy = ja * (joltSide * jph * 0.85 + noise(ts * 1.3, 9.1) * 0.3);
       const jp = ja * (joltFwd * jph * 0.6 + noise(ts * 1.3, 5.3) * 0.6);
-      _e.set(noise(ts, 1.3) * amp + jp, noise(ts, 7.1) * amp + jy, noise(ts, 3.7) * amp * 1.3 + roll + bank);
+      _e.set(noise(ts, 1.3) * amp + jp + pk, noise(ts, 7.1) * amp + jy, noise(ts, 3.7) * amp * 1.3 + roll + bank);
       curQuat.multiply(_q.setFromEuler(_e));
       curFov = fov;
       if (needSnap) { prevPos.copy(curPos); prevQuat.copy(curQuat); prevFov = curFov; needSnap = false; }
@@ -523,7 +583,7 @@ export default function cameraSystem(game) {
       if (p && p.spawned) {
         cam.updateMatrixWorld();
         updateCutout(cam, p.root.position, rigHeight || 10.5, C, cutK);
-        metrics.nearCut = updateNearCut(cam, game.physics, C, isThin, cutK > 0.5);
+        metrics.nearCut = updateNearCut(cam, game.physics, C, isThin, cutK > 0.5 || !!wallCut[0], wallCut, dist);
       }
     },
   };

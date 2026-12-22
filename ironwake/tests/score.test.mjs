@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MANIFEST } from '../src/manifest.js';
-import { parseOpus, buildOgg, pieceRange, pieceGrid, CUE_OF, SCORE } from '../src/audio/score.js';
+import { parseOpus, buildOgg, pieceRange, pieceGrid, CUE_OF, SCORE, ScorePlayer } from '../src/audio/score.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (id) => { const b = fs.readFileSync(path.join(root, MANIFEST[id].url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
@@ -27,6 +27,11 @@ test('every cue exists, is in the manifest and covers its loop with wrapped audi
   for (const id of Object.values(CUE_OF)) assert.ok(T[id].files.base && T[id].files.add, `${id} has calm + full stems`);
 });
 
+test('the score stays inside its 13 MB', () => {
+  let n = 0; for (const id in MANIFEST) if (/^music_/.test(id)) n += fs.statSync(path.join(root, MANIFEST[id].url)).size;
+  assert.ok(n < 13e6, `${(n / 1e6).toFixed(2)} MB`);
+});
+
 test('combat cues sit at -18 +-1 LUFS, true peak below -1 dBTP', () => {
   for (const n of ['act1', 'act2', 'act3', 'act4', 'boss2']) {
     assert.ok(Math.abs(T[n].lufs + 18) <= 1, `${n} ${T[n].lufs}`); assert.ok(T[n].truePeakDb <= -1, `${n} ${T[n].truePeakDb}`);
@@ -42,4 +47,82 @@ test('a re-wrapped piece is a valid Ogg stream with the same packets', () => {
   const q = parseOpus(buildOgg(op, r.a, r.b));
   assert.equal(q.preSkip, 0); assert.equal(q.packets.length, r.b - r.a);
   for (let i = 0; i < q.packets.length; i += 37) assert.deepEqual(q.packets[i], op.packets[r.a + i]);
+});
+
+// ------------------------------------------------------------------ the player, on a virtual clock
+/** A fake AudioContext + a ScorePlayer whose decodes take `rig.delay` virtual seconds. */
+function rigUp() {
+  const P = () => ({ value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {}, cancelAndHoldAtTime() {} });
+  const rig = { t: 0, delay: 0.05, waits: [], sounds: [] };
+  const ctx = {
+    get currentTime() { return rig.t; }, decodeAudioData() {},
+    createGain: () => ({ gain: P(), connect() {}, disconnect() {} }),
+    createBufferSource: () => { const s = { connect() {}, stop() {}, start(when, off, dur) { s.when = when; s.dur = dur; rig.sounds.push(s); } }; return s; },
+  };
+  const pl = new ScorePlayer(ctx, {}); clearInterval(pl.timer);
+  const L = {};
+  pl.game = { rawTime: 0, assets: {}, events: { on(n, f) { (L[n] ||= []).push(f); return () => {}; } }, mission: { logic: { current: { id: 'mt_squad' } } } };
+  const load = pl._load; pl._load = async () => {}; pl.bind(pl.game); pl._load = load;
+  pl.table = T; pl.synth = null; pl.fail = (e) => { throw e; };
+  pl._streams = async (c) => Object.fromEntries(Object.keys(T[c].files).map((k) => [k, {}]));
+  pl._decode = (name, cue, streams) => new Promise((res) => rig.waits.push({ at: rig.t + rig.delay, go: () => res(Object.fromEntries(Object.keys(streams).map((k) => [k, { buf: { length: 1, numberOfChannels: 2, tag: name }, offset: 0 }]))) }));
+  rig.pl = pl; rig.emit = (n, e) => { for (const f of L[n] || []) f(e || {}); };
+  /** Advance; returns the longest time without a playing, un-stopped voice. */
+  rig.run = async (sec) => {
+    let gap = 0, worst = 0;
+    for (const end = rig.t + sec; rig.t < end;) {
+      rig.t += 0.1; pl.game.rawTime = rig.t;
+      for (const w of rig.waits.splice(0)) if (w.at <= rig.t) w.go(); else rig.waits.push(w);
+      for (let i = 0; i < 12; i++) await null;
+      pl.tick();
+      for (let i = 0; i < 12; i++) await null;
+      const on = pl.voices.some((v) => !v.dead && rig.t < v.stopAt + 0.3 && v.live.some((r) => rig.t >= r.src.when - 1e-6 && rig.t <= r.src.when + r.src.dur + 0.1));
+      gap = on ? 0 : gap + 0.1; worst = Math.max(worst, gap);
+    }
+    return worst;
+  };
+  return rig;
+}
+
+test('pieces of the shipped cues hold whole bars', () => {
+  for (const n in T) if (T[n].loop) { const g = pieceGrid(T[n].samples / 48000, SCORE.chunk, T[n].bars), b = (60 / T[n].bpm) * 4, k = g[0].b / b; assert.ok(Math.abs(k - Math.round(k)) < 1e-6 && g[0].b > 3 && g[0].b < 9, `${n} ${g[0].b}`); }
+});
+
+test('no silence: a late cue change, a stalled decoder, the outcome', async () => {
+  const r = rigUp(), pl = r.pl;
+  pl.setState('combat'); await r.run(3);
+  assert.equal(pl.cur.name, 'act1');
+  assert.ok(await r.run(130) < 0.15, 'across the loop point');
+  r.delay = 6; pl.primed.clear();                                   // the next act is not decoded yet: act 1 plays on
+  pl.game.mission.logic.current.id = 'relays'; r.emit('mission:stage'); pl.setState('combat2');
+  assert.ok(await r.run(4) < 0.15); assert.equal(pl.cur.name, 'act1');
+  r.delay = 0.05; assert.ok(await r.run(12) < 0.15, 'change of act'); assert.equal(pl.cur.name, 'act2');
+  await r.run(20); r.delay = 45;                                    // decoder stalls for 45 s
+  assert.ok(await r.run(44) < 0.15, 'stalled decoder'); assert.ok(pl.info().rescues > 0);
+  r.delay = 0.05; assert.ok(await r.run(60) < 0.15, 'recovery');
+  pl.primed.clear(); r.delay = 3; r.emit('mission:failed'); pl.setState('silent');
+  assert.ok(await r.run(8) < 0.15, 'outcome stinger'); assert.ok(pl.sting && pl.sting.name === 'defeat');
+  r.delay = 0.05; pl.setState('aftermath'); assert.ok(await r.run(30) < 0.15, 'results'); assert.equal(pl.cur.name, 'results');
+  pl.dispose();
+});
+
+test('act 3 waits for the BULWARK and drops exactly on its stinger, or comes in by itself', async () => {
+  for (const intro of [true, false]) {
+    const r = rigUp(), pl = r.pl;
+    pl.game.mission.logic.current.id = 'relays'; pl.setState('combat2'); await r.run(20);
+    pl.game.mission.logic.current.id = 'heavy'; r.emit('mission:stage'); pl.setState('boss');
+    assert.ok(await r.run(5) < 0.15); assert.equal(pl.cur.name, 'act2');
+    if (intro) {
+      const at = r.t + 0.504; r.emit('heavy:intro'); pl.jump(0, at, 'act3');
+      assert.ok(await r.run(4) < 0.15); assert.equal(pl.cur.name, 'act3'); assert.ok(Math.abs(pl.cur.t0 - at) < 1e-6);
+      pl.jump(0, r.t + 0.8, 'act3'); assert.ok(await r.run(4) < 0.15, 're-timed');
+    } else {
+      let gap = 0;                                                  // it is due on the next bar line; a stinger then moves it
+      while (pl.cur.name !== 'act3' && r.t < 60) gap = Math.max(gap, await r.run(0.1));
+      const old = pl.cur.t0, at = old + 0.9; assert.ok(old > r.t && gap < 0.15);
+      pl.jump(0, at, 'act3');
+      assert.ok(await r.run(6) < 0.15, 'the cue before it plays on'); assert.ok(Math.abs(pl.cur.t0 - at) < 1e-6);
+    }
+    pl.dispose();
+  }
 });

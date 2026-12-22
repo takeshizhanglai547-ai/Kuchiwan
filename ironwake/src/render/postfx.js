@@ -646,7 +646,7 @@ uniform vec3 uStreakTint; // tint x intensity (0 = off)
 // ellipsoid (world space) selects its own pixels from the depth buffer; they get a small gain and
 // a screen-space rim (a depth silhouette facing the key light / the opposite side).
 uniform vec4 uActA[MAX_ACTORS];   // centre xyz, horizontal radius (0 = unused)
-uniform vec4 uActB[MAX_ACTORS];   // half height, feet y, gain, 1 = airborne unit (seen against sky / haze)
+uniform vec4 uActB[MAX_ACTORS];   // half height, feet y, gain, 1 = airborne unit (seen against sky / haze), -1 = the player's rig
 uniform float uActN;
 uniform sampler2D tLum;           // 64x36 log2 luminance grid (eye adaptation) = local background
 uniform vec2 uActC[MAX_ACTORS];   // screen position (uv) of the actor centre
@@ -771,14 +771,15 @@ void main() {
         col = mix(col, hz * (dot(col, LW) / max(dot(hz, LW), 1e-5)), uAerial * F);
       }
       vec3 wp = cp + wv;
-      float m = 0.0; vec3 g = vec3(1.0);
+      float m = 0.0, rimK = 1.0; vec3 g = vec3(1.0);
       for (int i = 0; i < MAX_ACTORS; i++) {
         vec4 A = uActA[i];
         if (A.w <= 0.0) break;
         vec3 q = vec3(wp.xz - A.xz, wp.y - A.y) / vec3(A.w, A.w, uActB[i].x);
         float k = (1.0 - smoothstep(0.72, 1.0, dot(q, q))) * smoothstep(0.1, 0.45, wp.y - uActB[i].y);
         if (k > m) {
-          m = k; float ga = uActB[i].z, fly = uActB[i].w;
+          m = k; float ga = uActB[i].z, fly = max(uActB[i].w, 0.0);
+          rimK = uActB[i].w < 0.0 ? 0.42 : 1.0;   // the player's rig: a thin rim accent, not an outline glow
           // against bright sky / haze the unit goes DARK instead (read around it, not on it)
           if (uHasAE > 0.5 && ga > 1.0) {
             vec2 c = uActC[i]; float ox = max(0.03, 0.75 * A.w / max(-zc * uTan.x, 1.0));
@@ -790,7 +791,11 @@ void main() {
         }
       }
       if (m > 0.0) {
-        col *= mix(vec3(1.0), g, m);
+        // the gain is a SHADOW LIFT, not an exposure: it fades out on surfaces that are already lit, so sunlit
+        // slate stays slate, bone plates never clip and polished rods do not turn into white strips
+        float lit = dot(col, vec3(0.2126, 0.7152, 0.0722)) * uExposure * (uHasAE > 0.5 ? exp2(texture2D(tAE, vec2(0.5)).r) : 1.0);
+        vec3 gk = mix(g, min(g, vec3(1.0)), smoothstep(0.02, 0.16, lit));
+        col *= mix(vec3(1.0), gk, m);
         // silhouette test: is the scene behind this pixel's neighbour (toward the light) far away?
         vec2 wpx = uRimDir.xy * clamp(uRimDir.z / -zc, uRimDir.w, uRimDir.w * 3.5) / uRes;
         float a1 = -iwViewZ(uv + wpx) + zc, a2 = -iwViewZ(uv + wpx * 0.5) + zc;
@@ -798,7 +803,7 @@ void main() {
         float e = 0.6 * smoothstep(1.5, 4.0, a1) + 0.4 * smoothstep(1.5, 4.0, a2);
         // close rigs get a soft rim light shaped by their own shading, far ones a readable edge
         float far = mix(0.3 + 1.2 * smoothstep(0.0, 0.12, dot(col, vec3(0.2126, 0.7152, 0.0722)) * uExposure), 1.8, smoothstep(22.0, 60.0, -zc));
-        col += (uRim * e + uRimCool * smoothstep(1.5, 4.0, b1) * (1.0 - e)) * (m * far);
+        col += (uRim * e + uRimCool * smoothstep(1.5, 4.0, b1) * (1.0 - e)) * (m * far * rimK);
       }
     }
   }

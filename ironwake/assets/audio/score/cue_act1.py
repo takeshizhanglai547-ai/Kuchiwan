@@ -44,7 +44,7 @@ def build():
     K.render()
     # --- melody
     L['horns'] = wake(B(8), 50, 1, .82, (1.5, .5, 2, 3)) + wake(B(12), 53, 1, .85, (1.5, .5, 2, 3), (0, 7, 5, 2)) + theme(B(16), 0, .8, 1) + theme(B(24), 0, .86, 2) + theme(B(48), 3, .95, 2)
-    L['trumpets'] = mel('r/4 | r/3 f4/.5 g4/.5 | bb4/3 a4/1 | r/1 a4/.5! g4/.5 a4/2 | r/4 | r/3 d5/.5 c5/.5 | bb4/2 g4/2 | c5/1.5 e5/.5 g5/2', B(8), .66) + sh(theme(B(24), 0, .78, 2), 0, 0) + sh(theme(B(48), 3, .9, 2), 0, 12)
+    L['trumpets'] = mel('r/4 | r/3 f4/.5 g4/.5 | bb4/3 a4/1 | r/1 a4/.5! g4/.5 a4/2 | r/4 | r/3 d5/.5 c5/.5 | bb4/2 g4/2 | c5/1.5 e5/.5 g5/2', B(8), .66) + mel('d5/3 a4/1 | d5/4', 0, .5) + sh(theme(B(24), 0, .78, 2), 0, 0) + sh(theme(B(48), 3, .9, 2), 0, 12)
     L['violins'] = counter(B(24), 0, .72) + counter(B(48), 3, .82) + mel('ab5/3 f5/1 | bb5/3 g5/1 | f5/2 db5/2 | d5/4 | eb5/3 bb4/1 | c5/3 a4/1 | bb4/2 d5/2 | d5/2 c#5/2', B(56), .66)
     L['bones'] = rhythm(H, 'X..x..x-....x...', [('1', 38), ('5', 38), ('8', 38)], .25, B(24), B(32), .8) + rhythm(H, 'X..x..x-....x...', [('1', 38), ('5', 38), ('8', 38)], .25, B(44), B(60), .82) + rhythm(H, 'X---------......', [('1', 38), ('5', 38)], .25, B(12), B(24), .7)
     c.lead = L['horns']
@@ -63,7 +63,7 @@ def build():
     c.orch('basses_ost', 'basses_spic', L['basses'], -25, None, stem='base', hall=.12, hpf=38, duck=2)
     c.orch('violas_ost', 'violas_spic', L['violas'], -26, None, hall=.2, hpf=120)
     c.synth('pulse', 'bass_pulse', bassline(H, 'b! b, b b, B b, b b,', .5, 26, vel=.75), -23, stem='base', hall=.02, duck=4, curve=[(0, -.6), (B(16), .3), (B(32), .3), (B(33), -.8), (B(48), .8), (B(56), .4), (B(64), -.6)], prog=38)
-    c.synth('bass', 'bass_drive', [n for n in osti(H, 'b! . b b! . b b! . b b . b b! . b B', .25, 26, vel=.8, gate=.9) if not B(32) <= n[0] < B(44)], -19.5, hall=.02, duck=7, curve=[(0, -.8), (B(8), 0), (B(16), .5), (B(32), .3), (B(44), 0), (B(48), .9), (B(60), .3), (B(64), -.5)], prog=38, hpf=34)
+    c.synth('bass', 'bass_drive', [n for n in osti(H, 'b! . b b! . b b! . b b . b b! . b B', .25, 26, vel=.8, gate=.9) if not B(32) <= n[0] < B(44)], -17.8, hall=.02, duck=7, curve=[(0, -.8), (B(8), 0), (B(16), .5), (B(32), .3), (B(44), 0), (B(48), .9), (B(60), .3), (B(64), -.5)], prog=38, hpf=34)
     c.synth('seq', 'seq', osti(H, '8 . 5 8 . 12 8 . 5 . 8 10 . 8 5 .', .25, 50, a=B(16), b=B(32), vel=.6) + osti(H, '8 . 5 8 . 12 8 . 5 . 8 10 . 8 5 .', .25, 50, a=B(40), b=B(56), vel=.65), -28, hall=.25, hpf=250, curve=[(0, 0), (B(16), -.6), (B(32), 1), (B(40), -1), (B(48), 1.2), (B(56), .5), (B(64), 0)])
     c.orch('horns', 'horns', L['horns'], -18.5, hall=.34, hpf=90, legato=.04)
     c.orch('trumpets', 'trumpets', L['trumpets'], -21, hall=.3, hpf=180, legato=.02)
@@ -78,6 +78,6 @@ def build():
     c.orch('choir', 'choir', dodge(flat(pads(H, 55, 74, 3, .7, a=B(48), b=B(60))), L['horns'], L['violins']), -26, hall=.45, hpf=200)
     c.drums('taiko', 'taiko', [(b, v) for b, v in grid('X..X..X...X..X.. X..X..X...X.X.XX', B(8), rep=12) if b < B(32)] + grid('X..X..X...X..X..', B(40), rep=20), [48, 45, 48, 43], -20.5, hall=.3, hpf=35)
     c.drums('timp', 'timp', [(t, v) for bar in (0, 8, 16, 24, 40, 48, 56) for t, v in roll(B(bar) - 2, B(bar), .25, .25, .8) if t >= 0] + [(B(b), .95) for b in (8, 16, 24, 48, 56)], [45], -24, hall=.3)
-    transitions(c, [(8, 2, .7), (16, 2, 1), (24, 1, .7), (32, 0, .8), (48, 4, 1), (56, 1, .7), (64, 2, 0)])
+    transitions(c, [(8, 2, .7), (16, 2, 1), (24, 1, .7), (32, 0, .8), (48, 4, 1), (56, 1, .7), (64, 1, .5)])
     texture(c, lvl=-35)
     return c

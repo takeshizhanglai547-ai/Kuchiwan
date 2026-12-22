@@ -41,7 +41,9 @@ export const MT_AI = {
   flankAngle: [75, 120], anchorSpread: 32,        // degrees around the squad's bearing
   replan: [3.4, 5.8], stuck: 1.6,
   hold: [2.2, 4.2], sidestep: [3.5, 6.5], sidestepSpeed: 5.5,
-  cover: { hurtFrac: 0.6, chance: 0.35, ring: [14, 26], hold: [1.4, 2.8], peek: 8.5 },
+  // cover: the player's rig is 10 m tall and usually airborne-adjacent, so only tall props screen a walker;
+  // four rings x 10 directions find one from most posts (two rings of 8 almost never did)
+  cover: { hurtFrac: 0.65, chance: 0.45, ring: [12, 22, 34, 48], dirs: 10, far: 0.35, hold: [1.2, 2.2], peek: 8.5 },
   separation: 16,
   // evasive skate when the player commits a cannon shot / missile salvo at this walker (r3: the
   // critic logged 0 evades; missile locks now count too)
@@ -114,6 +116,8 @@ export class MT extends Enemy {
     this._fireWinT = -9; this._fireWinN = 0;
     this.kickP = this.kickR = this.kickVP = this.kickVR = 0;
     this.hasCover = false; this.cooked = false;
+    this.evadeK = 1;                                 // spawner.js: a rallied leader dodges twice as often
+    this.coverBias = MT_AI.cover.chance;             // spawner.js raises it for units told to dig in
     this.lastPos.copy(pos);
     this.setState('patrol');
     return this;
@@ -128,7 +132,7 @@ export class MT extends Enemy {
   /** Player committed a heavy shot at this walker: skate out of the line of fire. */
   threatened(kind) {
     if (!this.alive || this.staggered || this.evadeT > 0 || this.evadeCd > 0 || !this.alerted) return;
-    this.evadeCd = MT_AI.evade.cd;                  // one decision per threat window
+    this.evadeCd = MT_AI.evade.cd * this.evadeK;                  // one decision per threat window
     if (!this.rng.chance(MT_AI.evade.chance)) return;
     const t = this.target; if (!t) return;
     _dir.set(t.pos.x - this.pos.x, 0, t.pos.z - this.pos.z).normalize();
@@ -145,7 +149,7 @@ export class MT extends Enemy {
     this.planT = this.rng.range(A.replan[0], A.replan[1]);
     if (!t) return;
     const hurt = this.ap < this.apMax * A.cover.hurtFrac;
-    if ((hurt || this.rng.chance(A.cover.chance)) && this.findCover()) {
+    if ((hurt || this.rng.chance(this.coverBias)) && this.findCover()) {
       this.goal.copy(this.coverPt); this.goalKind = 'cover';
     } else {
       // firing position in this walker's formation slot around the player
@@ -186,10 +190,11 @@ export class MT extends Enemy {
     if (!t) return false;
     t.aimPoint(_p);
     let best = Infinity;
-    for (let ring = 0; ring < 2; ring++) {
+    for (let ring = 0; ring < A.ring.length; ring++) {
       const r = A.ring[ring];
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2 + ring * 0.39;
+      if (best < r * A.far) break;                              // nothing farther out can score better
+      for (let k = 0; k < A.dirs; k++) {
+        const a = (k / A.dirs) * Math.PI * 2 + ring * 0.31;
         const x = this.pos.x + Math.sin(a) * r, z = this.pos.z + Math.cos(a) * r;
         const d = Math.hypot(t.pos.x - x, t.pos.z - z);
         if (d < 40 || d > 200 || !pointFree(ph, x, z, 4.5)) continue;
@@ -201,7 +206,7 @@ export class MT extends Enemy {
           px = x - uz * s * A.peek; pz = z + ux * s * A.peek;
           if (pointFree(ph, px, pz, 4) && losFrom(ph, px, pz, 3.4, _p)) { peek = true; break; }
         }
-        const score = r * 0.3 + (peek ? 0 : 25) + Math.abs(d - 85) * 0.05;
+        const score = r * A.far + (peek ? 0 : 25) + Math.abs(d - 85) * 0.05;
         if (score < best) {
           best = score;
           this.coverPt.set(x, ph.groundHeight(x, z), z);

@@ -13,7 +13,9 @@
 //              -> quick boost through it, or rise over it; the open door is the punish window
 //     mortar   tubes slew, alarm; 5-8 shells, each with a ground ring that closes in as it falls -> keep moving
 //     ram      mantlet lowers, tracks rev, lane painted on the slab; charges past the player and skids
-//              -> sidestep; its back stays exposed. Baited into a wall it nearly staggers itself
+//              -> sidestep; its back stays exposed. Baited into a wall it nearly staggers itself AND
+//              bursts the radiator housing: EXPOSED s of extra damage from behind.
+//              P2: the BACKHAND, it slews round after the skid and rams once more
 //     stomp    (close) rears up over a lit footprint; a shock ring rolls outward -> jump it
 //     swarm    P2: twelve missiles straight up, then down -> quick boost late
 //   PHASE 2    at 50 % AP: leaves jettisoned, vents glow, everything faster, shorter gaps
@@ -32,9 +34,10 @@ import { makeContact } from '../core/physics.js';
 import { dealDamage, dealSplash } from '../game/combat.js';
 import { TEAM_ENEMY } from '../game/actor.js';
 
+// AP is the final value (the encounter table adds nothing): 50-65 s for the plain bot in the act.
 export const HEAVY_STATS = {
   name: 'HV-9 BULWARK', nameJp: 'バルワーク',
-  ap: 34000, acs: { max: 4400, decayDelay: 1.4, decayRate: 0.09, staggerTime: 3.4 },
+  ap: 23000, acs: { max: 4400, decayDelay: 1.4, decayRate: 0.09, staggerTime: 3.4 },
   shield: 5200,                      // strength of the mantlet (raw damage it soaks before it is torn off)
   radius: 6, height: 14, aimHeight: 7.5,
   blade: 0.7,                        // the hull is too thick for a full cut
@@ -46,18 +49,22 @@ export const HEAVY_STATS = {
 export const HEAVY_AI = {
   phases: [
     { walk: 7, turn: 0.62, range: [34, 74], gap: [1.3, 2.3],
-      w: { sweep: 3, mortar: 2.2, ram: 3.6, stomp: 7, swarm: 0 }, cd: { sweep: 5, mortar: 8, ram: 9, stomp: 5.5, swarm: 99 } },
+      w: { sweep: 3, mortar: 2, ram: 6, stomp: 7, swarm: 0 }, cd: { sweep: 5, mortar: 8, ram: 8, stomp: 5.5, swarm: 99 } },
     { walk: 9.5, turn: 0.85, range: [26, 60], gap: [0.8, 1.5],
-      w: { sweep: 3, mortar: 2, ram: 3.8, stomp: 7, swarm: 2.8 }, cd: { sweep: 4.5, mortar: 7.5, ram: 7.5, stomp: 4, swarm: 9 } },
+      w: { sweep: 3, mortar: 2, ram: 7, stomp: 7, swarm: 2.8 }, cd: { sweep: 4.5, mortar: 7.5, ram: 6.5, stomp: 4, swarm: 9 } },
   ],
   tell: { sweep: [1.05, 0.85], mortar: [1.1, 0.9], ram: [1.25, 1.0], stomp: [0.85, 0.72], swarm: [0.9, 0.9] },
   intro: 3.6, phaseT: 2.1, phase2At: 0.5,
   sweep: { time: [2.5, 2.3], arc: 0.46, track: 0.34, rps: 11, range: 175, close: 0.9 },
-  mortar: { shells: [5, 8], every: [0.34, 0.24], flight: 1.95, radius: 8.5, damage: 620, impact: 480, spread: 17, min: 26 },
+  mortar: { shells: [5, 8], every: [0.34, 0.24], flight: 1.95, radius: 8.5, damage: 700, impact: 480, spread: 17, min: 26 },
   ram: { speed: [40, 50], accel: 70, steer: 0.32, over: 22, min: 24, max: 125, brake: 46, half: 8.0, front: 12.5, top: 9.5,
     damage: 1450, impact: 1350, push: 46, recover: [1.7, 1.25], crash: 1500 },
-  stomp: { range: 27, speed: 46, reach: [46, 56], band: 3.2, clear: 2.3, damage: 820, impact: 900, foot: 12, footDamage: 700, again: 0.42, recover: 0.9 },
+  stomp: { range: 27, speed: 46, reach: [46, 56], band: 3.2, clear: 2.3, damage: 950, impact: 900, foot: 12, footDamage: 700, again: 0.42, recover: 0.9 },
   swarm: { recover: 0.5 },
+  // P2: chance of the second ram, its longer tell (it has to turn round first)
+  backhand: { chance: 0.6, tell: 1.75, turn: 2.3, lock: 0.45, min: 26, max: 105 },
+  // radiator housing burst open by a crash: seconds, AP damage multiplier, mantlet strength lost
+  exposed: { time: 5, mul: 1.45, shield: 1700 },
   hullR: 7.2, hullTop: 10.5,         // the player is pushed out of this cylinder
   lampLag: 0.55, turnBehind: 1.35,
   stuck: { every: 2.4, min: 1.8, detour: 3 },
@@ -129,12 +136,13 @@ export class Heavy extends Enemy {
   _resetBrain() {
     this.burnt = null;
     this.phase = 0; this.atk = null; this.atkStage = ''; this.atkT = 0; this.gapT = 1.4; this.atkN = 0; this.lastAtk = '';
-    this.cd = { sweep: 1, mortar: 2.5, ram: 4, stomp: 0, swarm: 1 };
+    this.cd = { sweep: 1, mortar: 2.5, ram: 2.5, stomp: 0, swarm: 1 };
     this.shieldHp = this.shieldMax; this.shieldGone = false;
     this._apSeen = this.ap; this.yawRate = 0; this.stepX = this.stepZ = 0;
     this.speed = 0; this.moveDir = new THREE.Vector3(0, 0, 1); this.navT = 0; this.navA = 0; this.strafe = 1; this.strafeT = 4; this.blockN = 0;
     this.stuckT = 0; this.detourT = 0; this.stuckPos = this.stuckPos || new THREE.Vector3(); this.wantMove = false; this.stillT = 0;
     this.gunT = 0; this.gunN = 0; this.sweepA = 0; this.sweepDir = 1; this.sweepB = 0; this.sweepN = 0; this.rotT = 0; this.sightK2 = 0;
+    this.exposeT = 0; this.again = false;
     this.ramDir = this.ramDir || new THREE.Vector3(); this.ramDone = false; this.ramLeft = 0; this.ramYaw = 0; this.skidYaw = 0; this.laneK = 0; this.laneLen = 0;
     this.behindT = 0; this.fxT = 0; this.steamT = 0; this.deflectT = 0; this.stage = 0; this.smokeT = 0; this.heat = 0; this.transT = 0; this._noLos = 0;
     for (const s of this.shells) s.on = false;
@@ -200,7 +208,7 @@ export class Heavy extends Enemy {
     const S = HEAVY_STATS, zone = this.zoneOf(hit), z = S.zones[zone], raw = res ? res.damage : 0;
     if (res && this.alive) {
       if (!this.invulnerable) {
-        const before = this._apSeen, ap = Math.max(0, before - Math.round(raw * z[0] * (hit.weapon && hit.weapon.indexOf('blade') === 0 ? S.blade : 1)));
+        const before = this._apSeen, ap = Math.max(0, before - Math.round(raw * z[0] * (zone === 'radiator' && this.exposeT > 0 ? HEAVY_AI.exposed.mul : 1) * (hit.weapon && hit.weapon.indexOf('blade') === 0 ? S.blade : 1)));
         this.ap = ap; res.damage = before - ap; res.killed = ap <= 0;
         this.log.zone[zone] += res.damage;
         const imp = hit.impact * (hit.splashFrac === undefined ? 1 : hit.splashFrac);
@@ -346,6 +354,11 @@ export class Heavy extends Enemy {
     const t = this.target, P = HEAVY_AI.phases[this.phase], p = this.p;
     this.wantMove = false; this.turnWant = null; this.turnRate = P.turn;
     p.vents = this.phase ? 1.0 + 0.15 * Math.sin(this.game.time * 5) : 0.3;
+    if (this.exposeT > 0) {                              // burst housing: the bank glows and vents
+      this.exposeT -= dt; this.heat = 1;
+      this.fxE = (this.fxE || 0) - dt;
+      if (this.fxE <= 0) { this.fxE = 0.09; this._radSteam(); }
+    }
     p.core = Math.min(1.9, 0.9 + this.phase * 0.5 + this.heat); this.heat = Math.max(0, this.heat - dt * 0.5);
     for (const k of ATTACKS) if (this.cd[k] > 0) this.cd[k] -= dt;
     if (this.state === 'intro') { this._introStep(dt); return; }
@@ -540,7 +553,7 @@ export class Heavy extends Enemy {
       g.hud.callout('BULWARK: ARMOR JETTISONED', 'バルワーク：装甲投棄、炉心過負荷', 'warn', 2.8);
       this._emit('heavy:phase', 2);
     }
-    if (t >= HEAVY_AI.phaseT) { this.setState('fight'); this.gapT = 0.3; this.stage = 0; this.cd.swarm = 0; this.cd.mortar = Math.max(this.cd.mortar, 4); }
+    if (t >= HEAVY_AI.phaseT) { this.setState('fight'); this.gapT = 0.3; this.stage = 0; this.cd.swarm = 2.5; this.cd.sweep = Math.max(this.cd.sweep, 2.5); this.cd.ram = 0; this.cd.mortar = Math.max(this.cd.mortar, 4); }
   }
   /** Relief valves: steam out of both flanks. */
   _steam(n) {
@@ -562,7 +575,7 @@ export class Heavy extends Enemy {
       let v = this.cd[k] > 0 ? 0 : P.w[k];
       if (k === 'stomp') { if (dist > A.stomp.range) v = 0; }
       else if (k === 'sweep') { if (dist > A.sweep.range || !this.los || aErr > 0.55 || dist < 14) v = 0; }
-      else if (k === 'ram') { if (dist < A.ram.min || dist > A.ram.max || !this.los || aErr > 0.5 || this._freeRun(this.yawToTarget(), dist) < dist - 14) v = 0; }
+      else if (k === 'ram') { if (dist < A.ram.min || dist > A.ram.max || !this.los || aErr > 0.5) v = 0; else if (v > 0) { const free = this._freeRun(this.yawToTarget(), dist); if (free < 20) v = 0; else if (free < dist - 14) v *= 0.7; } }   // a prop in the lane does not stop it: that is the crash the player can bait
       else if (k === 'mortar') { if (dist < A.mortar.min) v = 0; else if (this._noLos > 1) v *= 3; }
       else if (k === 'swarm' && dist < 18) v = 0;
       if (k === this.lastAtk) v *= 0.35;
@@ -579,7 +592,7 @@ export class Heavy extends Enemy {
     this._event(k);
     playTell(this.game, 'heavy_' + k, this.pos);
     if (k === 'sweep') { this.sweepN = 0; this._sweepSetup(); }
-    if (k === 'ram') { this.ramYaw = this.yawToTarget(); this.laneK = 0; this._steam(2); }
+    if (k === 'ram') { this.again = false; this.ramYaw = this.yawToTarget(); this.laneK = 0; this._steam(2); }
     if (k === 'swarm') this.loadout.reset();
     this._flare();
   }
@@ -747,7 +760,7 @@ export class Heavy extends Enemy {
         const i = this.atkN & 1, g = this.game;
         this.getMuzzle(i ? 'M1' : 'M0', _v, _d);
         g.fx.spawn('hv_mortar_blast', _v, _d, 1);
-        this._sound('cannon', _v, 0.72, 1);
+        this._sound('mortar_launch', _v, 1, 1);
         this.anim.recoil[i] = 1; this.anim.kick(i ? 0.12 : -0.12, -0.25, -2.4);
         // where: the first round on him, then a pattern around his predicted path
         const s = this.shells.find((q) => !q.on);
@@ -790,12 +803,13 @@ export class Heavy extends Enemy {
   // ---- ram
   _ram(dt, tell, dist) {
     const R = HEAVY_AI.ram, p = this.p, ph = this.phase, F = this.fx3, g = this.game, t = this.target;
-    const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), BH = HEAVY_AI.backhand;
+    if (this.again) tell = BH.tell;
     if (this.atkStage === 'tell') {
       // lower the mantlet, claws up, rev on the spot; heading locks for the last 0.3 s
       p.crouch = 0.95; p.pitch = 0.075; p.vents = 0.4 + 2 * this.atkT / tell; p.tracks = this.atkT > 0.25;
-      this.turnRate = 1.5;
-      if (this.atkT < tell - 0.3) this.ramYaw = this.yawToTarget();
+      this.turnRate = this.again ? BH.turn : 1.5;
+      if (this.atkT < tell - (this.again ? BH.lock : 0.3)) this.ramYaw = this.yawToTarget();
       this.turnWant = this.ramYaw;
       this.laneLen = Math.min(150, dist + R.over + 10);
       this.fxT -= dt;
@@ -827,7 +841,11 @@ export class Heavy extends Enemy {
       this.fxT -= dt;
       if (this.fxT <= 0) { this.fxT = 0.04; this._trackDust(1.6, true); }
       if (v > 14) this._ramHit();
-      if (n < 1) this._stageTo('spent');
+      if (n < 1) {
+        const back = ph === 1 && !this.again && !this.ramDone && dist > BH.min && dist < BH.max && this.los && (!this.log.backhands || this.rng.chance(BH.chance));
+        this._stageTo(back ? 'tell' : 'spent');
+        if (back) { this.log.backhands = (this.log.backhands || 0) + 1; this.again = true; this.laneK = 0; this.ramYaw = this.yawToTarget(); this._event('backhand'); playTell(g, 'heavy_ram', this.pos); this._flare(); this._steam(2); }
+      }
     } else {                                              // spent: back to the player, venting
       p.crouch = 0.9; p.vents = 0.8; p.core = 1.7; p.pitch = 0.04;
       this.fxT -= dt;
@@ -869,6 +887,9 @@ export class Heavy extends Enemy {
     this._sound('heavy_ram', this.pos, 0.6, 1); this._sound('explosion_large', _v, 1.3, 0.7);
     g.cam.shake(0.7 * this._near(170));
     this.anim.kick(0, -0.9, -3);
+    this.exposeT = HEAVY_AI.exposed.time;
+    g.hud.callout('RADIATOR EXPOSED: HIT ITS BACK', '放熱器露出：背面を狙え', 'good', 2.8);
+    if (!this.shieldGone) { this.shieldHp -= HEAVY_AI.exposed.shield; if (this.shieldHp <= 0) this._breakShield(true); if (this.staggered) return; }
     if (this._addImpact(HEAVY_AI.ram.crash)) { this._selfStagger(); return; }
     this._stageTo('spent'); this.atkT = -0.6;
   }

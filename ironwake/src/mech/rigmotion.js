@@ -75,8 +75,18 @@ export const RIG_MOTION = {
   boostLead: 0.55, boostTrailLift: 0.22,
   trailPerMs: 0.0105, trailMax: 1.3, airTrailPerMs: 0.011, airTrailMax: 1.5,
   skidBrace: 1.25,      // m the lead foot plants ahead when skidding
-  walkCycle: 7,         // m of travel per full walk cycle
-  walkStride: 1.0, walkLift: 0.75,
+  // (mech lane r5) walk = a heavy bounding run (20 m/s on 4 m legs): each foot is planted for walkDuty of the
+  // cycle and moves BACK under the rig at close to ground speed, then swings forward with the knee up. (Before r5
+  // the planted foot slid forward and the lifted one swung back: a moonwalk.) The stride follows the travel
+  // direction; the pelvis shifts over the planted foot, its free side drops, and every footfall compresses it.
+  walkCycle: 9.2,      // m of travel per full walk cycle
+  walkDuty: 0.44, walkStride: 1.85, walkLift: 0.95, walkDrop: 0.5, walkBob: 0.24,
+  walkShift: 0.2, walkHipRoll: 0.055, walkHipYaw: 0.12, walkPitch: 0.07, walkStep: 2.6, walkToeOff: 0.55,
+  // (mech lane r5) standing: slow weight shift from leg to leg (pelvis over one foot, hip drops on the other side)
+  idleShift: 0.2, idleShiftHz: 0.11, idleHipRoll: 0.035, idleHipYaw: 0.05, idleDrop: 0.12,
+  // (mech lane r5) landing follow-through (per m of crouch) and stagger collapse
+  landPitch: 0.17, landHead: 0.1, landArms: -0.1, landArmsOut: 0.12, landSpread: 0.28,
+  stagDrop: 0.85, stagStep: 0.9, stagYaw: 0.22, stagHead: 0.24, stagArms: 0.3,
   rumble: 0.014,        // rad of thrust rumble at full output
 };
 
@@ -100,6 +110,10 @@ export class RigMotion {
     this.rig = rig;
     const R = rig.rest;
     this.pelvisRest = R.pelvis.pos.clone();
+    // r5: optional per-rig stance extras on the pelvis node: iw_crouch (m of standing knee bend), iw_prowl (rad of
+    // forward torso pitch; head and weapons take it back): the rival stalks low and nose-first
+    const ud = rig.nodes.pelvis.userData || {};
+    this.restDrop = +(ud.iw_crouch || 0); this.prowl = +(ud.iw_prowl || 0);
     // Leg chains from the rest pose (identity rest rotations per the node contract).
     this.legs = {};
     for (const s of ['L', 'R']) {
@@ -123,10 +137,11 @@ export class RigMotion {
     this.crouch = 0; this.crouchV = 0;
     this.hipYaw = 0; this.torsoYaw = 0; this.aimPitchS = 0;
     this.walkPhase = 0; this.walkAmt = 0;
-    this.drop = 0;
+    this.drop = 0; this.stag = 0; this.stand = 0; this.stepSide = 0;
     this.abAmt = 0; this.skate = 0;
     this.footFollow = 0.55; this.footPoint = 0.25; this.trailSide = -1;
     this.prevVel = new THREE.Vector3(); this.accS = new THREE.Vector3();
+    this.toeOff = new Float64Array(2);   // push-off toe-down of the walk per foot (rad), [L, R]
     this.time = 0;
     this.wasGrounded = true;
     this.reset();
@@ -140,7 +155,7 @@ export class RigMotion {
     }
     this.lean.fill(0); this.leanV.fill(0); this.sway.fill(0); this.swayV.fill(0);
     this.crouch = 0; this.crouchV = 0; this.hipYaw = 0; this.torsoYaw = 0;
-    this.abAmt = 0; this.skate = 0;
+    this.abAmt = 0; this.skate = 0; this.stag = 0; this.stand = 0; this.stepSide = 0;
     this.prevVel.set(0, 0, 0); this.accS.set(0, 0, 0);
   }
 
@@ -222,6 +237,9 @@ export class RigMotion {
     if (charging) baseDrop = Math.max(baseDrop, M.abChargeDrop * Math.min(1, charge * 1.6) * (grounded ? 1 : 0.4));
     if (mode === 'hover') baseDrop = M.hoverDrop;
     if (mode === 'dead' && grounded) baseDrop = 1.2;
+    if (mode === 'stagger' && grounded) baseDrop = M.stagDrop;
+    if (grounded) baseDrop = Math.max(baseDrop, this.walkAmt * M.walkDrop, this.stand * M.idleDrop) + this.restDrop;
+    this.stag = damp(this.stag, mode === 'stagger' ? 1 : 0, mode === 'stagger' ? 14 : 4, dt);
     this.drop = damp(this.drop, baseDrop, 7, dt);
     const cw = M.crouchOmega, cz = M.crouchZeta;
     this.crouchV += (-cw * cw * this.crouch - 2 * cz * cw * this.crouchV) * dt;
@@ -241,10 +259,19 @@ export class RigMotion {
 
     // --- walk cycle (walking only; ground boost skates)
     const walking = grounded && (mode === 'walk' || mode === 'idle') && speedH > 0.5;
-    if (walking) this.walkPhase += dt * (speedH / M.walkCycle) * Math.PI * 2 * (v.z < -0.5 ? -1 : 1);
+    if (walking) this.walkPhase += dt * (speedH / M.walkCycle) * Math.PI * 2;
     this.walkAmt = damp(this.walkAmt, walking ? Math.min(1, speedH / 8) : 0, 10, dt);
     const wa = this.walkAmt, ph = this.walkPhase;
-    const bob = wa * Math.abs(Math.sin(ph)) * 0.22
+    // footfall: L plants at phase 0, R at PI; each one kicks the crouch spring (weight arriving on the leg)
+    const stepSide = Math.sin(ph) >= 0 ? 1 : -1;
+    if (walking && stepSide !== this.stepSide && this.stepSide !== 0) this.crouchV += M.walkStep * wa;
+    this.stepSide = walking ? stepSide : 0;
+    const still = grounded && mode === 'idle' && speedH < 1.5;
+    this.stand = damp(this.stand, still ? 1 : 0, still ? 2 : 9, dt);
+    // smooth but held weight shift: the rig parks on one leg, then rolls over to the other
+    const wsS = Math.sin(t * Math.PI * 2 * M.idleShiftHz), ws = this.stand * wsS * (1.5 - 0.5 * wsS * wsS);
+    const stance = Math.sin(ph + (0.5 - M.walkDuty) * Math.PI) * wa;   // + = weight over the L foot
+    const bob = wa * (0.5 - 0.5 * Math.cos(ph * 2 - M.walkDuty * Math.PI * 2)) * M.walkBob
       + (grounded ? (1 - wa) * M.idleBob * Math.sin(t * Math.PI * 2 * M.idleBobHz) : 0);
 
     // --- hips face the travel direction (skater), torso keeps the aim
@@ -264,24 +291,29 @@ export class RigMotion {
     const pel = N.pelvis;
     _ppos.copy(this.pelvisRest);
     _ppos.y += -Math.max(-0.3, this.crouch) - this.drop + bob + rp * 6 + hover;
-    _ppos.x += this.sway[0];
+    _ppos.x += this.sway[0] + stance * M.walkShift + ws * M.idleShift;
     _ppos.z += this.sway[1];
     pel.position.copy(_ppos);
-    _e.set(this.lean[0] + rp, this.hipYaw, -this.lean[1] + rr);
+    // the unloaded hip drops (+z roll lifts mech-left), the hip of the reaching leg swings ahead
+    const hipRoll = stance * M.walkHipRoll + ws * M.idleHipRoll;
+    const hipSwing = -Math.cos(ph) * wa * M.walkHipYaw * (speedH > 1 ? v.z / speedH : 0) + ws * M.idleHipYaw;
+    const heave = grounded ? clamp(this.crouch, 0, 1.8) : 0;     // landing / footfall compression (m)
+    const sg0 = this.stag;
+    _e.set(this.lean[0] + rp + wa * M.walkPitch * (speedH > 1 ? v.z / speedH : 0), this.hipYaw + hipSwing, -this.lean[1] + rr + hipRoll);
     pel.quaternion.copy(R.pelvis.quat).multiply(_q.setFromEuler(_e));
 
     // --- torso (aim twist relative to the hips, counter-lean so the upper body stays readable)
     this.torsoYaw = damp(this.torsoYaw, clamp(pose.aimYaw - this.hipYaw, -1.2, 1.2), 14, dt);
     this.aimPitchS = damp(this.aimPitchS, pose.aimPitch, 14, dt);
     const ap = this.aimPitchS;
-    const abTorso = abA * M.abTorsoPitch;
+    const abTorso = abA * M.abTorsoPitch + this.prowl * (1 - abA);
     const counter = (0.25 - 0.15 * sk) * (1 - abA);    // skating: the torso rides the lean (~12 deg)
-    _e.set(-ap * 0.25 - this.lean[0] * counter + abTorso + (mode === 'stagger' ? -0.2 : 0) + Math.sin(t * 1.3) * 0.006,
-      this.torsoYaw, this.lean[1] * (0.2 - (0.2 + M.skateTorsoRoll) * sk));
+    _e.set(-ap * 0.25 - this.lean[0] * counter + abTorso + -0.1 * sg0 + heave * M.landPitch + Math.sin(t * 1.3) * 0.006,
+      this.torsoYaw - hipSwing * 1.25 + sg0 * M.stagYaw, this.lean[1] * (0.2 - (0.2 + M.skateTorsoRoll) * sk) - hipRoll * 1.3 - sg0 * 0.1);
     N.torso.quaternion.copy(R.torso.quat).multiply(_q.setFromEuler(_e));
     // world pitch of the torso from the body lean (not the aim): weapons + head take it back
     const torsoLean = this.lean[0] * (1 - counter) + abTorso;
-    _e.set(-ap * 0.45 + this.lean[0] * 0.15 - abTorso * M.abHeadComp, 0, -this.lean[1] * 0.15);
+    _e.set(-ap * 0.45 + this.lean[0] * 0.15 - abTorso * M.abHeadComp - heave * M.landHead + sg0 * M.stagHead, 0, -this.lean[1] * 0.15);
     N.head.quaternion.copy(R.head.quat).multiply(_q.setFromEuler(_e));
 
     // --- arms aim (arm pitch follows aim; forearm holds the weapon level)
@@ -293,7 +325,9 @@ export class RigMotion {
       const raised = rd ? Math.max(rd.amt || 0, (rig.time - rd.fireT) < 1.4 ? 1 : 0) : 0;
       const sweep = (abA * M.abArmSweep + sk * M.skateArmSweep) * (1 - raised) * (blade ? 0 : 1);
       const splay = blade ? 0 : (side === 'L' ? 1 : -1) * M.fireSplay * raised;
-      _e.set(-ap * 0.75 + rec * -0.35 + (blade ? -1.2 : 0) - comp + sweep, blade ? -0.4 : 0, splay);
+      _e.set(-ap * 0.75 + rec * -0.35 + (blade ? -1.2 : 0) - comp + sweep
+        + (1 - raised) * (heave * M.landArms + sg0 * M.stagArms), blade ? -0.4 : 0,
+        splay + (side === 'L' ? 1 : -1) * (1 - raised) * (heave * M.landArmsOut + sg0 * 0.22));
       N['arm_' + side].quaternion.copy(R['arm_' + side].quat).multiply(_q.setFromEuler(_e));
       _e.set(rec * -0.25 + (blade ? 0.8 : 0), 0, -splay);
       N['forearm_' + side].quaternion.copy(R['forearm_' + side].quat).multiply(_q.setFromEuler(_e));
@@ -325,14 +359,25 @@ export class RigMotion {
       if (!air) {
         const W = M.stanceW + (M.boostW - M.stanceW) * b;
         // stance in the hip frame: lead (L) / trail (R) foot while boosting, walk cycle otherwise
-        let lx = sg * W, lz = 0, lift = 0;
+        let lx = sg * W, lz = 0, lift = 0, step = 0;
+        this.toeOff[o / 3] = 0;
         const isTrail = sg === trailSide;
         if (boosting) { lz = (isTrail ? -1 : 1) * M.boostLead * b; if (isTrail) lift = M.boostTrailLift * b; }
         else if (wa > 0.01) {
-          const phs = ph + (sg > 0 ? 0 : Math.PI);
-          lz = Math.cos(phs) * M.walkStride * wa;
-          lift = Math.max(0, Math.sin(phs)) * M.walkLift * wa;
+          let u = (ph / (Math.PI * 2) + (sg > 0 ? 0 : 0.5)) % 1; if (u < 0) u += 1;
+          const D = M.walkDuty;
+          if (u < D) step = 1 - 2 * u / D;                         // planted: carried back at ground speed
+          else {                                                   // swing: whips forward, knee up, plants flat
+            const q = (u - D) / (1 - D);
+            step = -Math.cos(q * Math.PI);
+            lift = Math.pow(Math.sin(Math.PI * Math.pow(q, 0.8)), 1.2) * M.walkLift * wa;
+            this.toeOff[o / 3] = Math.max(0, 1 - q * 2.2) * Math.min(1, q * 8) * M.walkToeOff * wa * Math.max(0, sdz);
+          }
+          step *= M.walkStride * wa;
+          lz = sg * 0.18 * (1 - wa);
         } else lz = sg * 0.18;
+        if (sg0 > 0.01) { lz += (sg > 0 ? 0.45 : -1) * M.stagStep * sg0; lx += sg * 0.25 * sg0; }  // staggered: one leg thrown back
+        lx += sg * heave * M.landSpread;                           // landings splay the stance
         // hips yaw the stance
         fx = lx * ch + lz * sh; fz = -lx * sh + lz * ch;
         if (skid > 0.05) {
@@ -340,7 +385,8 @@ export class RigMotion {
           const brace = skid * (sg > 0 ? M.skidBrace : 0.35);
           fx += sdx * brace; fz += sdz * brace;
         } else {
-          fx += trx; fz += trz;
+          // sidesteps take shorter strides (the feet must not cross)
+          fx += trx * (1 - wa) + sdx * step * 0.55; fz += trz * (1 - wa) + sdz * step;
           if (isTrail) { fx -= sdx * sk * M.skateTrailOut; fz -= sdz * sk * M.skateTrailOut; }
         }
         fy = this.ankleY + lift + hover + (isTrail ? sk * M.skateTrailLift : 0);
@@ -379,6 +425,7 @@ export class RigMotion {
       const o = s === 'L' ? 0 : 3;
       _tgt.set(this.feetX[o], this.feetX[o + 1], this.feetX[o + 2]);
       this._toe = !air && (s === 'L' ? 1 : -1) === this.trailSide ? sk * M.skateTrailPoint : 0;
+      if (!air) this._toe += this.toeOff[o / 3];
       this._solveLeg(s, _tgt, _ppos, _qinv, air);
     }
   }

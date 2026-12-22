@@ -59,6 +59,9 @@ void main() {
   // soot core, brown heat-tint rim
   // neutral soot (a brown rim read as a rust-red pool under the wreck), ash-grey fringe
   vec3 rgb = mix(vec3(0.05, 0.046, 0.042), vec3(0.011, 0.0105, 0.01), smoothstep(0.25, 0.75, burn));
+  #ifdef IW_ATMOS
+    rgb *= min(IW_SCENE_LIGHT, vec3(1.0)) * (1.0 - 0.45 * IW_WET);   // the soot takes the mood's light (it printed a pale disc at night)
+  #endif
   // fresh scorch: only scattered EMBERS glow (noise-gated), never a uniformly hot disc
   float emb = smoothstep(0.62, 0.8, (t.a * 2.0 - 1.0) + burn * 0.25);
   float hot = vDecal.z * smoothstep(0.75, 1.0, burn) * emb;

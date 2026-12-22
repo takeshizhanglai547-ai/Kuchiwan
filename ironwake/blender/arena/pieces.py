@@ -220,6 +220,9 @@ def lamp_mast(h=32.0, lo=False):
                           h=1.0, post=1.9, r=0.04, mat='steel:railing'))
         g.merge(cheap_ladder(h - 2.0, 0, 0.6, 0.6, w=0.5, facing=math.pi))
     g.merge(beacon(0, 0, h + 0.1, 0.35))
+    if not lo:   # red emergency beacon at rig eye height (runs when the grid drops)
+        g.merge(bx(0.9, 0.9, 0.3, (0, 0, 10.0), mat='steel:yellow'))
+        g.merge(bx(0.75, 0.75, 0.7, (0, 0, 10.5), mat='glow:emerg'))
     return g, [((0, 0, h / 2), (1.2, 1.2, h))]
 
 
@@ -347,7 +350,7 @@ def trestle(h, w=8.0, d=6.0, variant=0):
     variant 1: mid-height service platform (grating, railing, MCC cabinet, lamp);
     variant 2: cable-tray riser + pipe riser on the outer face, junction boxes."""
     g = Geo()
-    col = 'steel:slate'
+    col = 'steel:teal'
     for sx in (-1, 1):
         for sy in (-1, 1):
             g.merge(bx(0.7, 0.7, h, (sx * w / 2, sy * d / 2, h / 2), mat=col))
@@ -410,7 +413,7 @@ def gallery(L=24.0):
     grating along the open lower band, roof ridge."""
     g = Geo()
     W, Hh = 7.0, 5.5
-    col = 'steel:slate'
+    col = 'steel:crane'
     # bottom chords + deck
     for sx in (-1, 1):
         g.merge(bx(0.5, L, 0.8, (sx * W / 2, -L / 2, 0.4), mat=col))
@@ -429,7 +432,7 @@ def gallery(L=24.0):
         g.merge(bx(W, 0.35, 0.35, (0, y, 0.25), mat=col))
     # clad hood: walls (corrugated) + roof panels + ridge
     for sx in (-1, 1):
-        g.merge(bx(0.12, L, Hh - 2.6, (sx * (W / 2 + 0.05), -L / 2, 2.6 + (Hh - 2.6) / 2), mat='corr:grey'))
+        g.merge(bx(0.12, L, Hh - 2.6, (sx * (W / 2 + 0.05), -L / 2, 2.6 + (Hh - 2.6) / 2), mat='corr:blue'))
         g.merge(bx(0.14, L, 0.5, (sx * (W / 2 + 0.07), -L / 2, 3.2), mat='trim:louvre'))
     for sx in (-1, 1):
         r = bx(W / 2 + 0.5, L, 0.15, (0, 0, 0), mat='corr:grey')
@@ -865,7 +868,7 @@ def stove(h=42.0, r=5.5):
 
 
 # ============================================================================ STS GANTRY CRANE
-def sts_crane():
+def sts_crane(lo=False):
     """Rail-mounted ship-to-shore gantry crane. Rails along local X (legs 18 m apart), gauge
     30 m along Y; the boom reaches out along local -Y (over the water) to y=-78, backreach
     to y=+26. Portal girder at 44 m, apex 82 m."""
@@ -894,6 +897,15 @@ def sts_crane():
         g.merge(beam((sx * (lx - 2.5), 2.0, 81.0), (sx * lx, -76.0, zb + 3.0), 0.8, 0.8, 'steel:dark'))
         g.merge(beam((sx * (lx - 2.5), 2.0, 81.0), (sx * lx, -40.0, zb + 3.0), 0.8, 0.8, 'steel:dark'))
         g.merge(beam((sx * (lx - 2.5), 2.0, 81.0), (sx * lx, 26.0, zb + 3.0), 0.9, 0.9, 'steel:dark'))
+    if lo:   # far copies: portal, boom, A-frame and stays as solid 1 m+ members, nothing thinner
+        for y in (y_l, y_w, 26.0, -76.0):
+            g.merge(bx(2 * lx + 1.6, 1.6, 2.2, (0, y, zb + 1.2), mat=col))
+        for y in (y_l, y_w):
+            g.merge(bx(2 * lx, 1.2, 2.0, (0, y, 9.0), mat=col))
+        g.merge(bxz(14.0, 12.0, 7.0, 0, 19.0, zb + 3.0, mat='corr:cream'))
+        g.merge(bxz(2 * lx, 7.0, 4.0, 0, -30.0, zb + 2.0, mat='steel:dark'))
+        g.merge(beacon(0, 2.0, 83.4, 1.4))
+        return g, []
     # connection detail: bolted gusset plates where the legs meet the sill beam, the portal
     # girder and the A-frame; stiffener ribs every 4 m up the legs (no members passing through
     # each other unconnected)
@@ -1148,7 +1160,7 @@ def blast_furnace_parts():
     Returns {name: (geo, cols)}."""
     out = {}
     g = Geo()
-    sh = 'steel:dark'
+    sh = 'steel:oxide'
     prof = [(0.0, 0.0), (9.0, 0.0), (9.0, 12.0), (10.2, 17.0), (10.2, 20.0), (7.2, 46.0), (6.2, 50.0), (4.0, 55.0),
             (3.0, 58.0), (0.0, 58.0)]
     g.merge(P.lathe(prof, 48, sh))

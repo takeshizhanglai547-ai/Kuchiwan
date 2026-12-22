@@ -774,12 +774,12 @@ def _(r, k):
 
 @sound('objective', 1, 64, thr=-52, lo=30)
 def _(r, k):
-    # order received: low tuned steel + a clean fifth; same D centre as the score
+    # order received: low tuned steel + a clean fourth D-G: both notes fit the keys of all four acts
     T = 2.2
     x = buf(T)
     add(x, thump(0.6, 110, 36.7 * 2, 0.03, 0.18), 0, 0.7)
     add(x, bell(T, 293.7, ((1, 1, 1), (2.0, .4, .7), (2.76, .22, .4), (5.40, .1, .2)), 0.5, r), 0, 0.42)
-    add(x, bell(T, 440.0, ((1, 1, 1), (2.0, .3, .7), (2.76, .2, .4)), 0.45, r), 0.11, 0.36)
+    add(x, bell(T, 392.0, ((1, 1, 1), (2.0, .3, .7), (2.76, .2, .4)), 0.45, r), 0.11, 0.36)
     add(x, clack(r, 1700, 0.05, 0.12), 0, 0.3)
     w = norm(conv(x, ir_canyon(r, 2.0, 1)))
     return x + w * 0.2
@@ -856,15 +856,25 @@ def swell(r, T, f=(180, 5200)):
     return np.stack(out, 1)
 
 
-@sound('act_title', 1, 48, 2, thr=-54, lo=18)
-def _(r, k):
-    # act card: swell, a hit on 0.6 s (audio.js STAGE_PRE), steel rings over the port
+def act_hit(r, f0):
     T = 5.2
     x = buf(T, 2)
     add(x, norm(swell(r, 0.6)), 0, 0.5)
-    add(x, norm(big_hit(r, T - 0.6)), 0.6, 1)
-    add(x, norm(big_hit(r, 2.0, 36.7, 0.6)), 1.25, 0.22)
+    add(x, norm(big_hit(r, T - 0.6, f0)), 0.6, 1)
+    add(x, norm(big_hit(r, 2.0, f0, 0.6)), 1.25, 0.22)
     return x
+
+
+@sound('act_title', 1, 48, 2, thr=-54, lo=18)
+def _(r, k):
+    # act card: swell, a hit on 0.6 s (audio.js STAGE_PRE), steel rings over the port. On D: act 1 opens in D minor
+    return act_hit(r, 36.7)
+
+
+@sound('act_title_g', 1, 48, 2, thr=-54, lo=18)
+def _(r, k):
+    # the same hit on G: act 2 opens in G minor
+    return act_hit(r, 49.0)
 
 
 @sound('boss_stinger', 1, 52, 2, thr=-54, lo=18)
@@ -883,39 +893,47 @@ def _(r, k):
 
 @sound('mission_complete', 1, 48, 2, thr=-54, lo=20)
 def _(r, k):
-    # under the victory cue: one warm hit and an open D-A shimmer, no melody
+    # 1.1 s into the victory cue, so NO pitch of its own (it used to ring D-A over the cue's Gm - Eb - C):
+    # the last heavy hit, dust falling off steel, latches releasing, pressure let out
     T = 4.4
     x = buf(T, 2)
-    add(x, norm(big_hit(r, T, 36.7, 0.7)), 0, 0.8)
-    for f, p in ((146.8, 0), (220, -0.5), (293.7, 0.5), (440, -0.3), (587.3, 0.35)):
-        s = bell(T, f, ((1, 1, 1), (2, .3, .7), (3, .12, .5)), 1.1, r) * exp_env(T, 9, 0.18)
-        add(x, pan(s, p), 0.02, 0.10)
+    m = buf(1.8)
+    add(m, crack(r, 1.6, 0.004, 0.5, 0.05), 0, 0.5)
+    add(m, blast_noise(r, 1.6, 3800, 180, 0.05, 0.12, -4), 0, 0.8)
+    m = sat(m, 1.6, 0.05)
+    add(x, m, 0, 0.8)
+    add(x, norm(conv(m, ir_canyon(r, 4.2, 2, 1.3), T)), 0, 0.4)
+    for i, (t0, f, p) in enumerate(((0.75, 900, -0.4), (0.98, 1250, 0.35), (1.32, 760, 0.1))):
+        add(x, pan(clack(r, f, 0.08, 0.3), p), t0, 0.2)
+    h = bp(noise(r, 2.4, -1), 700, 5200) * pts(2.4, (0, 0), (0.12, 1), (0.7, 0.35), (2.4, 0))
+    add(x, pan(norm(h), 0.15), 1.4, 0.10)
     return x
 
 
 @sound('mission_failed', 1, 48, 2, thr=-54, lo=18)
 def _(r, k):
-    # reactor dies: hit, everything winds down, steel settles
+    # reactor dies under the defeat cue (D minor): hit on D, then an UNPITCHED wind-down (the old gliding
+    # semitone D3-Eb3 fought the cue's melody): turbine noise closing, flutter slowing, steel settling
     T = 4.6
     x = buf(T, 2)
-    add(x, norm(big_hit(r, T, 32.7, 0.6)), 0, 0.85)
-    f = pts(T, (0, 1), (T, 0.42), curve='exp')
-    for b, p in ((146.8, -0.4), (155.6, 0.4), (73.4, 0)):
-        ph = TAU * np.cumsum(b * f) / SR
-        s = lp(np.tanh(2 * (np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.3 * np.sin(3 * ph))), 900) * pts(T, (0, 0), (0.1, 1), (T, 0))
-        add(x, pan(s, p), 0.03, 0.14)
+    add(x, norm(big_hit(r, T, 36.7, 0.6)), 0, 0.85)
+    ph = np.cumsum(pts(T, (0, 26), (T, 3), curve='exp')) / SR
+    for p in (-0.45, 0.45):
+        n = svf(noise(r, T, -2), pts(T, (0, 1500), (T, 110), curve='exp'), 0.9, 'bp')
+        n = norm(n) * (0.62 + 0.38 * np.cos(TAU * ph + p)) * pts(T, (0, 0), (0.1, 1), (3.2, 0.5), (T, 0))
+        add(x, pan(n, p), 0.03, 0.2)
     add(x, pan(groan(r, 2.6, 45, 70, 18), 0.2), 1.1, 0.24)
     return x
 
 
 @sound('checkpoint', 1, 48, 2, thr=-52, lo=30)
 def _(r, k):
-    # quiet, reassuring: data written, latch home
+    # quiet, reassuring (D-G-D, neutral in every act): data written, latch home
     T = 1.9
     x = buf(T, 2)
     add(x, clack(r, 760, 0.1, 0.3), 0, 0.5)
     add(x, thump(0.4, 120, 73.4, 0.02, 0.12), 0, 0.6)
-    for i, (f, p) in enumerate(((587.3, -0.4), (880, 0.0), (1174.7, 0.4))):
+    for i, (f, p) in enumerate(((587.3, -0.4), (784, 0.0), (1174.7, 0.4))):
         s = bell(1.6, f, ((1, 1, 1), (2, .25, .6), (2.76, .1, .3)), 0.33, r)
         add(x, pan(s * exp_env(1.6, 9, 0.006), p), 0.09 * i, 0.26)
     for i in range(7):
@@ -1194,10 +1212,10 @@ def _(r, k):
 
 @sound('heavy_intro', 1, 48, 2, thr=-54, lo=17)
 def _(r, k):
-    # BULWARK wakes: foghorn-like pressure horns over three leg servos, floor shaking
+    # BULWARK wakes: foghorn-like pressure horns (C - Db - G, act 3 drops on them at 0.5 s) over three leg servos, floor shaking
     T = 4.8
     y = buf(T, 2)
-    for f, p, t0 in ((55, -0.4, 0.0), (58.3, 0.4, 0.02), (82.4, 0, 0.05)):
+    for f, p, t0 in ((65.4, -0.4, 0.0), (69.3, 0.4, 0.02), (98.0, 0, 0.05)):
         d = 3.0
         t = tt(d)
         ph = TAU * np.cumsum(f * pts(d, (0, 0.86), (0.25, 1), (2.4, 1), (d, 0.9)) * (1 + 0.003 * smooth(r, d, 20))) / SR

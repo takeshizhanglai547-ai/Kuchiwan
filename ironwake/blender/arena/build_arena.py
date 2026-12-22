@@ -43,6 +43,7 @@ import buildings as B  # noqa: E402
 import megakit as MK  # noqa: E402
 import farkit as FK  # noqa: E402
 import pieces as K  # noqa: E402
+import setpieces as SP  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 ROOT = A.ROOT
@@ -119,6 +120,20 @@ def fx_light(x, y, z, r, color=SODIUM, i=0.35):
     e['c'] = [float(c) for c in color]
 
 
+def fx_melt(a, b, width, power=1.0):
+    """Line light of the analytic melt glow (src/world/materials.js iwMelt): game points a -> b."""
+    FXN[0] += 1
+    e = A.marker(f'FX_melt_{FXN[0]}', a, 0.0)
+    e['x2'], e['y2'], e['z2'], e['w'], e['p'] = (float(v) for v in (*b, width, power))
+
+
+def fx_pour(x, y1, z, y0, r):
+    """Falling metal stream (src/world/slagworks.js): from y1 down to y0, radius r."""
+    FXN[0] += 1
+    e = A.marker(f'FX_pour_{FXN[0]}', (x, y1, z), 0.0)
+    e['y0'], e['r'] = float(y0), float(r)
+
+
 STACK_TOP = {'stack120': (121.4, 3.3), 'stack120p': (125.4, 3.1), 'stack200': (201.4, 4.7), 'stack200p': (206.4, 4.3),
              'stack70': (71.4, 2.0), 'stack_steel': (141.0, 3.9), 'twinflue': (168.8, 2.4),
              'fstack0': (191.4, 4.4), 'fstack1': (241.4, 5.6), 'fstack2': (171.0, 5.5), 'fstack3': (216.0, 3.4)}
@@ -180,6 +195,8 @@ def place(name, x, z, yaw=0.0, y=0.0, fk=None, fs=None, **kw):
     A.inst(name, (x, y, z), yaw=yaw, **kw)
     if name in ('mast', 'mast_lo'):
         fx_light(x, y, z, 17.0, SODIUM, 0.17)
+        if name == 'mast':
+            fx_light(x, y, z, 15.0, SP.EMERG, 0.55)
     if fk:
         foot(fk, x, z, fs[0], fs[1], yaw)
 
@@ -234,6 +251,7 @@ def build_kit():
         A.kit('bf_' + name, g, cols)
     g, cols = K.sts_crane()
     A.kit('crane', g, cols)
+    A.kit('crane_lo', K.sts_crane(lo=True)[0])      # 0.6 km+ copies: solid plates instead of lattice
     g, cols = K.ore_bridge()
     A.kit('orebridge', g, cols)
     # stack profiles (r3: no copy-paste skyline): banded concrete, painted day-mark concrete,
@@ -518,13 +536,16 @@ def east():
     for (c, sz, ang) in cols:
         A.collider_m(Matrix.Translation(c) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Diagonal((sz[0] / 2, sz[1] / 2, sz[2] / 2, 1.0)))
     foot('slag', 170, 50, 80, 16)
+    for (p0, p1, w) in (((204, 0.5, 50), (150, 0.5, 50), 5.0), ((150, 0.5, 50), (128, 0.5, 28), 5.0), ((128, 0.5, 28), (128, 0.5, -22), 5.0),
+                        ((122, 0.5, -30), (134, 0.5, -30), 13.0)):
+        fx_melt(p0, p1, w)
     for k in range(6):
         fx_light(200 - k * 11, 0, 50, 9.0, FIRE, 0.4)
     for k in range(5):
         fx_light(128, 0, 24 - k * 10, 9.0, FIRE, 0.4)
     fx_light(128, 0, -30, 20.0, FIRE, 0.55)
     for (xx, zz) in ((190, 50), (150, 50), (128, 10), (128, -30)):   # heat haze / fume over the melt
-        fx_smoke(xx, 1.0, zz, 2.2, 26.0, 2)
+        fx_smoke(xx, 1.0, zz, 1.0, 64.0, 1)      # thin heat haze column (was a fuzzy black bush at eye level)
     foot('slag', 128, 5, 16, 60)
     pool = B.slag_pool(12.0, 8.0)
     pool.transform(Matrix.Translation(G(128, 0, -30)))
@@ -849,8 +870,8 @@ def overhead():
     for c, sz in cols:
         A.collider((-5 + c[0], c[2], 145 - c[1]), (sz[0], sz[2], sz[1]))
     foot('heap', -5, 145, 52, 36)
-    # ore stocking bridge straddling the pile, on its own rails (N-S)
-    place('orebridge', -10, 150, 0.0)
+    # ore stocking bridge: one leg gone, the girder a ramp from the containers up to 47 m
+    SP.fallen_bridge(sys.modules[__name__])
     for xr in (-74.0, 54.0):
         for k in range(5):
             A.inst('crail', (xr, 0.0, 112 + k * 20), yaw=PI / 2, collide=False)
@@ -872,7 +893,7 @@ def dock():
     foot('quay', 0, 243, 520, 14)
     # container blocks on the dock
     cols = ['c_red', 'c_blue', 'c_green', 'c_grey', 'c_cream', 'c_orange']
-    blocks = [(-215, 165, 6, 2, 3), (-178, 165, 6, 2, 2), (-55, 150, 5, 2, 4), (-55, 180, 5, 2, 3), (60, 150, 4, 3, 2),
+    blocks = [(-215, 165, 6, 2, 3), (-178, 165, 6, 2, 2), (-55, 150, 5, 2, 4), (-55, 180, 5, 2, 3), (76, 150, 3, 2, 2),
               (150, 158, 6, 3, 3), (215, 158, 5, 2, 4), (150, 188, 6, 2, 2)]
     for (bx0, bz0, nrow, ncol, hmax) in blocks:
         for c in range(ncol):
@@ -889,9 +910,11 @@ def dock():
         foot('cont', cx, cz, W + 4, D + 4)
     # dock rail + hoppers
     for i in range(-1, 21):
+        if 0 <= i <= 3:              # the line runs dead against Furnace No.7
+            continue
         place('track', i * 12, 105, 0.0, collide=False)
-    for k in range(5):
-        place('hopper', -10 + k * 15.2, 105)
+    for k in range(2):
+        place('hopper', 58 + k * 15.2, 105)
     for k in range(3):
         place('hopper', 150 + k * 15.2, 105)
     foot('rail', 114, 105, 252, 6)
@@ -920,7 +943,7 @@ def dock():
         A.inst(k, (x, terrain_h(x, z), z), collide=False)
     # across the bay: pier 5/6 silhouettes at 650-1100 m
     for (x, z, yaw) in ((-620, 820, 0.0), (-470, 830, 0.0), (520, 760, 0.1), (660, 770, 0.1), (820, 790, 0.1)):
-        A.inst('crane', (x, SEA + 4.0, z), yaw=yaw, collide=False)
+        A.inst('crane_lo', (x, SEA + 4.0, z), yaw=yaw, collide=False)
     for (x, z, k, yaw) in ((-760, 880, 0, 0.1), (-300, 900, 2, 0.0), (420, 860, 1, 0.1), (700, 900, 3, 0.0), (1000, 820, 0, 0.3)):
         A.inst(f'far_block{k}', (x, SEA + 4.0, z), yaw=PI + yaw, collide=False)
     for (x, z, k) in ((-560, 930, 'fstack1'), (-200, 980, 'fstack2'), (600, 940, 'fstack0'), (900, 900, 'fstack3')):
@@ -974,14 +997,13 @@ def yard():
     for i in range(-12, 21):
         place('track', i * 12 + 6, -120, 0.0, collide=False)
     foot('rail', 53, -120, 396, 6)
-    for k in range(3):
-        place('hopper', -134 + k * 15.2, -120)
-    for k in range(3):
-        place('hopper', 70 + k * 15.2, -120)
-    place('hopper', -60, -120)
+    # ladle-car train on the west leg of the yard track: a 76 m wall of 7 m cars with two gaps
+    for x in (-124.0, -97.0, -70.0):
+        place('ladle', x, -120)
+    for k in range(2):
+        place('hopper', 136 + k * 15.2, -120)
     # container clusters (mid-yard cover)
-    clusters = [(-48, -62, [(0, 0, 0), (0, 0, 1), (0, 2.6, 0), (0, 5.2, 0), (0, 5.2, 1)], 0.15),
-                (46, -40, [(0, 0, 0), (0, 2.6, 0), (0, 2.6, 1), (0, 2.6, 2)], -0.35),
+    clusters = [(50, -58, [(0, 0, 0), (0, 2.6, 0), (0, 2.6, 1), (0, 2.6, 2)], -0.35),
                 (-18, 8, [(0, 0, 0), (12.8, 0, 0), (0, 0, 1), (6.4, 2.6, 0)], 0.05),
                 (92, -96, [(0, 0, 0), (0, 2.6, 0), (0, 0, 1)], 0.6),
                 (-86, -170, [(0, 0, 0), (0, 2.6, 0), (0, 2.6, 1)], -0.2),
@@ -995,13 +1017,13 @@ def yard():
             A.inst('cont_' + RND.choice(cc), (x, lvl * 2.59, z), yaw=yaw + RND.uniform(-0.03, 0.03), collide=True)
         foot('cont', cx, cz, 18, 12, yaw)
     # low cover: barriers, billets, spools, jersey rows
-    for (x, z, yaw) in ((-30, -140, 0.2), (24, -150, -0.3), (-62, -30, 1.3), (28, -4, 0.1), (-8, -84, 0.0), (60, -70, 0.9),
+    for (x, z, yaw) in ((-30, -140, 0.2), (24, -150, -0.3), (28, -4, 0.1), (-8, -84, 0.0), (60, -70, 0.9),
                         (-118, -60, 0.4), (110, -140, -0.2), (-40, 40, 0.0), (152, -30, 0.5), (-68, 128, 0.2),
-                        (30, 60, 1.1), (100, 20, 0.3), (-130, 190, 0.0)):
+                        (30, 60, 1.1), (-130, 190, 0.0)):
         place('barrier', x, z, yaw, fk='cover', fs=(8, 4))
     for (x, z, yaw) in ((-36, -104, 0.0), (40, -108, 0.05), (-126, -155, 0.3), (160, -150, 0.1)):
         place('billets', x, z, yaw, fk='cover', fs=(11, 6))
-    for (x, z, yaw) in ((-70, -142, 0.4), (82, 82, 0.0), (-60, 60, 1.2)):
+    for (x, z, yaw) in ((-70, -142, 0.4), (-20, 98, 1.2)):
         place('spools', x, z, yaw, fk='cover', fs=(14, 8))
     for (x, z, yaw) in ((-120, -225, 0.0), (120, -225, 0.0), (40, -230, 0.0), (-40, -230, 0.0)):
         place('jersey', x, z, yaw)
@@ -1039,7 +1061,7 @@ def yard():
         d.merge(decal_quad('line', 'yellow', x, -111.0, 0.8, 13.0, PI / 2))
         d.merge(decal_quad('line', 'yellow', x, -129.0, 0.8, 13.0, PI / 2))
     rs = random.Random(99)
-    for i in range(70):
+    for i in range(26):
         x, z = rs.uniform(-230, 230), rs.uniform(-230, 230)
         s = rs.uniform(4, 13)
         d.merge(decal_quad(rs.choice(['stain', 'stain', 'scorch']), rs.choice(['stain', 'stain', 'rust', 'soot']), x, z, s, s * rs.uniform(0.6, 1.2),
@@ -1056,14 +1078,14 @@ def yard():
             d.merge(decal_quad('hatch', 'yellow', x + k * 9.0, 199.0, 8.0, 4.0, 0.0, 0.036))
     for (x, z, yaw) in ((-150, 60, 0.0), (120, -60, PI / 2), (-40, -170, 0.0), (190, 120, PI)):
         d.merge(decal_quad('p7', 'white', x, z, 12, 12, yaw, 0.037))
-    for i in range(60):
+    for i in range(34):
         x, z = rs.uniform(-240, 240), rs.uniform(-240, 240)
         sz = rs.uniform(10, 26)
         d.merge(decal_quad('stain', rs.choice(['stain', 'soot']), x, z, sz, sz * rs.uniform(0.5, 1.0), rs.uniform(0, 6.28), 0.026 + i * 0.0002))
     for (x, z, yaw, cell, colr, w, l) in ((0, -150, 0.0, 'p7', 'white', 7, 7), (-100, -30, 0.0, 'hatch', 'yellow', 9, 9),
                                          (95, 105 - 14, 0.0, 'noentry', 'white', 14, 7), (200, 70, PI / 2, 'hatch', 'yellow', 8, 8),
                                          (0, 205, 0.0, 'hatch', 'yellow', 10, 10), (115, 205, 0.0, 'hatch', 'yellow', 10, 10),
-                                         (-100, 200, PI, 'noentry', 'yellow', 14, 7), (-20, -40, 0.3, 'ring', 'white', 18, 18)):
+                                         (-100, 200, PI, 'noentry', 'yellow', 14, 7), (-20, -60, 0.0, 'ring', 'white', 20, 20)):
         d.merge(decal_quad(cell, colr, x, z, w, l, yaw, 0.035))
     A.unique('decals', d, weighted=False, noshadow=True)
 
@@ -1073,12 +1095,43 @@ def mid_masses():
     open: a crib of 6 m billets, a row of slag pots (one tipped), a fallen gantry-crane bogie with
     its snapped leg, a torpedo car derailed beside the yard track. Dust / soot decals under each."""
     for (name, x, z, yaw, sz) in (('billets6', 26.0, 14.0, 0.2, 13.0), ('slagpots', 10.0, 80.0, -0.15, 26.0),
-                                  ('bogie', -52.0, 0.0, 0.4, 24.0), ('slagpots', 46.0, -92.0, 0.35, 26.0)):
+                                  ('bogie', -52.0, 0.0, 0.4, 24.0), ('slagpots', 40.0, -90.0, 0.35, 26.0)):
         place(name, x, z, yaw, fk='clutter', fs=(sz, sz * 0.7))
         UNDER.append((x, z, sz, yaw))
-    A.inst('ladle', (50.0, 0.35, -128.5), yaw=0.12, roll=0.3, collide=True)
-    foot('clutter', 50.0, -128.5, 26.0, 8.0, 0.12)
-    UNDER.append((50.0, -129.5, 24.0, 0.12))
+
+
+def landmarks():
+    """Wave B: the playable set pieces and the molten metal crossing the yard (setpieces.py)."""
+    BA = sys.modules[__name__]
+    zb = SP.hero_furnace(BA)                                              # Furnace No.7 on the launch axis
+    ZT = -36.0
+    SP.melt_channel(BA, [(13.0, 0.0, zb), (13.0, 0.0, ZT + 2.0)], 5.0, plates=((13.0, 28.0, False), (13.0, -10.0, False)), power=1.0, name='melt_ns')
+    SP.melt_channel(BA, [(13.0, 0.0, ZT), (-56.0, 0.0, ZT)], 5.0, plates=((-20.0, ZT, True),), power=1.0, name='melt_w')
+    SP.melt_channel(BA, [(13.0, 0.0, ZT), (113.0, 0.0, ZT)], 5.0, plates=((40.0, ZT, True), (80.0, ZT, True)), power=1.0, name='melt_e')
+    SP.melt_pool(BA, -66.0, ZT - 3.0, 9.0, 6.0, name='melt_pit_w')
+    foot('slag', 13.0, 14.0, 10, 100)
+    foot('slag', 28.0, ZT, 170, 9)
+    foot('slag', -66.0, ZT - 3.0, 24, 16)
+    for (x, z, n, a) in ((13.0, 56.0, 6, 0), (6.0, ZT, 7, 1), (22.0, ZT, 9, 2)):      # bounce on the slab beside the runners
+        for k in range(n):
+            px, pz = (x, z - k * 15.0) if a == 0 else (x - k * 11.0, z) if a == 1 else (x + k * 11.0, z)
+            fx_light(px, 0.0, pz, 12.0, FIRE, 0.3)
+    fx_light(22.0, 0.0, 74.0, 26.0, FIRE, 0.9)
+    SP.gantry_deck(BA)
+    SP.breached_hall(BA)
+    SP.step_stack(BA, 92.0, 4.0, (1, 2, 3, 4, 4, 2), cols=2, seed=5)      # east stair of containers
+    SP.step_stack(BA, -66.0, 62.0, (4, 3, 3, 2, 1), cols=2, seed=8)       # west one, below the transfer tower
+    SP.step_stack(BA, 154.0, 118.0, (1, 2, 3), yaw=PI / 2, seed=9)
+    # Furnace No.6 on the ore mole is tapped as well: two streams off its cast deck, seen over the dock
+    g = A.Geo()
+    for (x, r) in ((44.0, 2.4), (84.0, 1.9)):
+        g.merge(SP.gb(9.0, 2.2, 26.0, x, 50.0, 536.0, 'steel:dark'))
+        g.merge(SP.gb(9.4, 3.4, 1.2, x, 50.4, 523.4, 'steel:oxide'))
+        g.merge(SP.gm((x, 48.5, 524.5), (x, 30.0, 540.0), 2.0, 2.2, 'steel:crane'))
+        fx_pour(x, 51.0, 521.5, -9.6, r)
+    A.unique('no6_spouts', g)
+    fx_melt((64.0, 0.0, 520.0), (64.0, 50.0, 520.0), 60.0, 3.0)
+    SP.deck_paint(BA)
 
 
 def clutter():
@@ -1094,6 +1147,7 @@ def clutter():
     foot('clutter', mx + 16.0 * dx, mz + 16.0 * dz, 34.0, 5.0, my)
     UNDER.append((mx + 14.0 * dx, mz + 14.0 * dz, 12.0, my))
     keep = [(0, -140, 36, 200), (0, -205, 50, 50)]          # launch lane + pad
+    keep += [(-26, -36, 90, 18), (14, 10, 22, 130)]         # melt runners + the ground beside them
     keep += [(0, -120, 520, 9), (114, 105, 260, 9), (200, 78, 160, 9)]   # rails
     clear = [(-40, -40), (-5, -22), (30, -58), (62, -18), (-72, -92), (0, -60), (90, -150), (-80, -150), (-20, 60),
              (130, 100), (-80, 170), (-120, 140), (185, -100), (16, 178)]
@@ -1112,8 +1166,8 @@ def clutter():
             if abs(lx) < sx / 2 + r and abs(lz) < sz / 2 + r:
                 return False
         return (not spawn) or all(math.hypot(x - cx, z - cz) > 16 + r for (cx, cz) in clear)
-    plan = [('rubble0', 5, 4), ('rubble1', 5, 4), ('rubble2', 4, 5), ('scrap0', 4, 5), ('scrap1', 4, 5), ('drums0', 8, 3),
-            ('drums1', 6, 3), ('cabledrum', 5, 3), ('plates', 6, 4), ('wreck', 3, 6)]
+    plan = [('rubble0', 2, 4), ('rubble2', 2, 5), ('scrap0', 2, 5), ('scrap1', 2, 5), ('drums0', 3, 3),
+            ('cabledrum', 2, 3), ('plates', 3, 4), ('wreck', 2, 6)]
     for name, n, r in plan:
         done = 0
         for attempt in range(400):
@@ -1127,22 +1181,14 @@ def clutter():
             if name.startswith(('rubble', 'scrap')):
                 UNDER.append((x, z, r * 2.6, yaw))
             done += 1
-    # hand-placed foreground dressing along the launch lane (gameplay / ground cameras)
-    for (name, x, z, yaw) in (('rubble1', -27, -150, 0.3), ('drums0', -24, -128, 0.0), ('plates', 26, -165, 1.4),
-                              ('scrap0', 34, -135, 0.2), ('cabledrum', -30, -96, 0.9), ('rubble0', 30, -82, 2.0),
-                              ('drums1', 24, -99, 0.5), ('wreck', -48, -142, 0.35)):
+    # composed groups on the shoulders of the launch lane (the lane itself stays clean slab): a burnt-out
+    # hauler with its spilled load on the right, a maintenance pile against the ladle train on the left
+    for (name, x, z, yaw) in (('wreck', 30.0, -140.0, 2.7), ('scrap0', 36.0, -146.5, 0.2), ('drums0', 26.5, -147.0, 0.0),
+                              ('plates', -34.0, -132.5, 0.1), ('cabledrum', -42.0, -131.0, 0.9), ('drums1', -48.5, -131.5, 0.5),
+                              ('rubble1', -36.0, -96.0, 0.3), ('scrap1', -31.0, -91.0, 1.2)):
         place(name, x, z, yaw, fk='clutter', fs=(8, 8))
-        if name.startswith(('rubble', 'scrap')):
-            UNDER.append((x, z, 10.0, yaw))
-    # launch lane 0-60 m foreground: walk-through ash patches, cable runs, flat debris; a toppled
-    # lamp mast and a burnt-out hauler on the shoulders (with colliders), oil / soot under them
-    for (k, x, z, yaw) in ((0, -7, -186, 0.4), (1, 9, -160, 1.9), (2, -4, -128, 0.2), (0, 11, -104, 2.6), (1, -12, -78, 0.9),
-                           (2, 6, -58, 1.3), (0, -15, -150, 2.2)):
-        A.inst(f'ashpatch{k}', (x, 0.0, z), yaw=yaw, collide=False)
-    for (k, x, z, yaw) in ((0, 2, -170, 0.25), (1, -6, -112, -0.4), (0, 8, -88, 1.35), (1, -2, -142, 1.5)):
-        A.inst(f'cables{k}', (x, 0.0, z), yaw=yaw, collide=False)
-    place('wreck', 27.0, -122.0, 2.7, fk='clutter', fs=(10, 10))
-    UNDER.append((27.0, -122.0, 12.0, 2.7))
+        if name.startswith(('rubble', 'scrap', 'wreck')):
+            UNDER.append((x, z, 11.0, yaw))
     d = A.Geo()
     for i, (x, z, sz, yaw) in enumerate(UNDER):
         d.merge(decal_quad('stain', 'stain', x, z, sz, sz * 0.85, yaw, 0.03 + i * 0.0003))
@@ -1188,11 +1234,9 @@ def dressing(free, rs):
         if free(x, z, 7.0):
             place('ctray', x, z, yaw, fk='cover', fs=(26, 4))
     # flat litter: launch lane shoulders + scattered over the yard
-    for (x, z) in ((-14, -186), (13, -172), (-10, -132), (15, -118), (-16, -74), (9, -58), (-4, -100)):
-        A.inst(f'litter{rs.randint(0, 3)}', (x + rs.uniform(-2, 2), 0.0, z), yaw=rs.uniform(0, 6.28), collide=False)
     n = 0
     for attempt in range(900):
-        if n >= 70:
+        if n >= 16:
             break
         x, z = rs.uniform(-236, 236), rs.uniform(-236, 236)
         if not free(x, z, 3.0):
@@ -1202,7 +1246,7 @@ def dressing(free, rs):
     # burning debris: ember beds + underlit hot smoke + fire light (a derelict, burning foundry)
     nb = 0
     burns = []
-    for (x, z) in ((-40, -152), (38, -28), (-88, -64), (62, -122), (-28, 24), (-112, 152), (172, -94), (118, 118), (-176, -128),
+    for (x, z) in ((-60, -146), (-104, -58), (-112, 152), (172, -94), (118, 118), (-176, -128),
                    (150, 184), (18, -196), (-60, 208)):
         if not free(x, z, 4.5, spawn=False):
             continue
@@ -1226,7 +1270,7 @@ def dressing(free, rs):
             if abs(x) > 238 or abs(z) > 238:
                 continue
             d.merge(decal_quad('tracks', rs.choice(['soot', 'stain']), x, z, 6.0, L / nseg + 1.0, yaw + rs.uniform(-0.04, 0.04), 0.028 + i * 0.0003))
-    for i in range(40):
+    for i in range(22):
         x, z = rs.uniform(-230, 230), rs.uniform(-230, 230)
         sz = rs.uniform(3, 8)
         d.merge(decal_quad('stain', 'soot', x, z, sz, sz * rs.uniform(0.6, 1.0), rs.uniform(0, 6.28), 0.031 + i * 0.0002))
@@ -1346,7 +1390,8 @@ def splat(path, n=512):
                                 (40, -20, 9, 5, 1.2), (-8, -176, 4, 2.5, 0.0), (60, -120, 8, 3, 0.1), (-60, -180, 10, 5, 0.5),
                                 # r4: standing water in the open foregrounds (west yard, control block, south lane)
                                 (42, -64, 7, 3.5, 0.4), (30, -48, 4, 2.2, 1.1), (122, -203, 5, 2.6, 0.5), (130, -192, 3, 1.8, 0.2),
-                                (-14, -163, 4, 2.0, 0.6), (14, -183, 3.5, 2.0, 0.3), (-120, -40, 8, 4, 0.9), (150, 30, 7, 3, 0.2)):
+                                (-14, -163, 6, 2.6, 0.6), (-24, -52, 10, 4, 0.2), (34, -108, 10, 4, -0.15), (0, 24, 6, 9, 0.2), (-34, 58, 9, 5, 0.4), (64, 14, 9, 5, 0.9), (112, 74, 8, 4, 0.1),
+                                (-104, -100, 9, 3, 0.0), (170, -140, 10, 5, 0.4), (14, -183, 3.5, 2.0, 0.3), (-120, -40, 8, 4, 0.9), (150, 30, 7, 3, 0.2)):
         c, s_ = math.cos(a), math.sin(a)
         lx, lz = (gx - px) * c - (gz - pz) * s_, (gx - px) * s_ + (gz - pz) * c
         wet = np.maximum(wet, 1 - sstep(0.7, 1.15, np.sqrt((lx / rx) ** 2 + (lz / rz) ** 2)))
@@ -1386,6 +1431,7 @@ def main():
     trench_plan()
     yard()
     mid_masses()
+    landmarks()
     clutter()
     far_districts()
     markers()

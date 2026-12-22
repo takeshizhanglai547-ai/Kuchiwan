@@ -1,15 +1,20 @@
 // src/world/fxworld.js — stage-bound ambient effects (owner: arena artist).
 //
-//   createPlumes(list, noiseTex, sunDir)   smoke / steam columns rising from stacks, cooling
+//   createPlumes(list, noiseTex, sunDir, W)   smoke / steam columns rising from stacks, cooling
 //        towers and furnace bleeders. ONE draw call: camera-facing puffs animated entirely in
 //        the vertex shader from uTime (deterministic, no per-frame CPU work).
 //        list: [{pos:Vector3, r, h, kind: 0 smoke | 1 steam | 2 hot smoke | 3 sea spray}]
-//   createLightPools(list)                 sodium / furnace light pools (dst x (1 + light)) on the
+//   createGlares(list, W)    {pos, kind 0 floodlight head | 1 red emergency beacon}: haze halo of a lamp.
+//                            One additive draw; follows sector power, thicker in rain (IW_WET)
+//   createLightPools(list, W)                 sodium / furnace light pools (dst x (1 + light)) on the
 //        ground under floodlights, doors and slag (fake bounce light). ONE draw call.
 //        list: [{pos:Vector3, r, color:[r,g,b], i}]
+// W = worldstate.js: hot plumes swell with the slag, pools follow sector power / emergency / slag.
+// Smoke colours are baked for dusk and scaled by IW_SCENE_LIGHT (mood + lightning, render lane).
 // Both return { mesh, uniforms, dispose() }. Positions come from FX_smoke_* / FX_light_*
 // empties in the arena GLB (extras: r, h, kind / r, c, i).
 import * as THREE from 'three';
+import { SECTOR_GLSL } from './worldstate.js';
 
 const PLUME_VS = /* glsl */`
 attribute vec3 aBase;
@@ -69,6 +74,7 @@ uniform sampler2D uNoise;
 uniform float uTime;
 uniform vec3 uSun;
 uniform vec3 uSunCol;
+uniform float uSlag;
 varying vec2 vUv;
 varying float vLife;
 varying float vSeed;
@@ -99,6 +105,10 @@ void main() {
   vec3 smokeC = mix(vec3(0.020, 0.018, 0.016), vec3(0.055, 0.048, 0.042), n1) * (0.55 + 0.9 * sunL) + uSunCol * 0.025 * sunL * sunL;
   vec3 steamC = mix(vec3(0.20, 0.195, 0.185), vec3(0.42, 0.40, 0.37), sunL) * (0.85 + 0.3 * n1);
   vec3 col = mix(smokeC, steamC, steam);
+  #ifdef USE_FOG
+    col *= IW_SCENE_LIGHT;                                    // mood level of the baked dusk colours
+    col += IW_FLASH * (0.05 + 0.16 * steam) * (0.4 + 0.6 * n1); // lightning lights the columns from inside
+  #endif
   // hot plumes: underlit by the furnace mouth near the base (fades as T^2 with the fog, like the
   // furnace glow it comes from: no glowing puffs floating over fogged-out stacks)
   float fogT = 1.0;
@@ -107,7 +117,7 @@ void main() {
   #endif
   // (shaped like the puff: brightest in its lower core, broken by the noise -> no flat lit disc)
   float under = (1.0 - smoothstep(0.0, 0.85, r)) * smoothstep(0.25, -0.35, q.y + (n1 - 0.5) * 0.5) * smoothstep(0.25, 0.7, n2 + n1 * 0.4);
-  col += hot * vec3(1.0, 0.32, 0.07) * (1.0 - smoothstep(0.0, 0.22, vLife)) * 2.2 * under * fogT * fogT;
+  col += hot * vec3(1.0, 0.32, 0.07) * (1.0 - smoothstep(0.0, 0.22, vLife)) * (1.0 + 2.6 * uSlag) * under * fogT * fogT;
   gl_FragColor = vec4(col, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -116,7 +126,7 @@ void main() {
   #endif
 }`;
 
-export function createPlumes(list, noiseTex, sunDir) {
+export function createPlumes(list, noiseTex, sunDir, W) {
   const PER = { 0: 44, 1: 26, 2: 44, 3: 10 };
   let n = 0;
   for (const p of list) n += p.kind === 1 && p.r < 8 ? 40 : (PER[p.kind] || 24);
@@ -165,6 +175,7 @@ export function createPlumes(list, noiseTex, sunDir) {
     uSun: { value: new THREE.Vector3(-0.45, 0.42, -0.78).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.7, 0.45) },
   }]);
   uniforms.uNoise.value = noiseTex;
+  uniforms.uSlag = W.uniforms.uSlag;
   if (sunDir) uniforms.uSun.value.copy(sunDir);
   const mat = new THREE.ShaderMaterial({
     name: 'plumes', uniforms, vertexShader: PLUME_VS, fragmentShader: PLUME_FS,
@@ -174,6 +185,60 @@ export function createPlumes(list, noiseTex, sunDir) {
   mesh.name = 'arena_plumes';
   mesh.frustumCulled = false;
   mesh.renderOrder = 5;
+  return { mesh, uniforms, dispose() { g.dispose(); mat.dispose(); } };
+}
+
+const GLARE_VS = /* glsl */`
+attribute vec3 aQ;       // corner xy, kind
+uniform float uTime;
+${SECTOR_GLSL}
+varying vec2 vUv; varying vec4 vC;
+#include <fog_pars_vertex>
+void main() {
+  vUv = aQ.xy;
+  float ph = fract(sin(dot(floor(position.xz), vec2(12.99, 78.23))) * 43758.5);
+  float red = aQ.z, s, e;
+  if (red > 0.5) { e = iwSect(position, uEmerg) * (0.25 + 1.5 * smoothstep(0.55, 0.95, sin(uTime * 4.4 + ph * 6.2831853))); s = 4.5; vC = vec4(1.0, 0.03, 0.045, e * 0.8); }
+  else { e = iwLampOn(position, ph); s = 9.0; vC = vec4(1.0, 0.72, 0.4, e * 0.42); }
+  vec4 mvPosition = viewMatrix * vec4(position, 1.0);
+  float d = length(mvPosition.xyz);
+  mvPosition.xy += aQ.xy * (s + d * 0.012);
+  mvPosition.xyz *= 1.0 - 2.5 / max(d, 5.0);     // stands off its own housing
+  gl_Position = projectionMatrix * mvPosition;
+  if (e < 0.005) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  #include <fog_vertex>
+}`;
+const GLARE_FS = /* glsl */`
+varying vec2 vUv; varying vec4 vC;
+#include <fog_pars_fragment>
+void main() {
+  float r = length(vUv), k = max(0.0, 1.0 - r);
+  float g = k * k * k * 0.5 + 0.8 * pow(k, 12.0);
+  float air = 0.5;
+  #ifdef USE_FOG
+    air = (0.45 + 0.9 * IW_WET) * exp(-fogDensity * fogDensity * vFogDepth * vFogDepth * 0.5);
+  #endif
+  gl_FragColor = vec4(vC.rgb * vC.a * g * air, 0.0);
+}`;
+export function createGlares(list, W) {
+  const n = list.length, pos = new Float32Array(n * 12), q = new Float32Array(n * 12), index = [];
+  const C = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  list.forEach((p, i) => {
+    for (let v = 0; v < 4; v++) { pos.set([p.pos.x, p.pos.y, p.pos.z], (i * 4 + v) * 3); q.set([C[v][0], C[v][1], p.kind], (i * 4 + v) * 3); }
+    index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aQ', new THREE.BufferAttribute(q, 3));
+  g.setIndex(index);
+  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]);
+  for (const k of ['uPower', 'uEmerg']) uniforms[k] = W.uniforms[k];
+  const mat = new THREE.ShaderMaterial({
+    name: 'glares', uniforms, vertexShader: GLARE_VS, fragmentShader: GLARE_FS, fog: true, transparent: true, depthWrite: false,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.name = 'arena_glares'; mesh.renderOrder = 5; mesh.frustumCulled = false;
   return { mesh, uniforms, dispose() { g.dispose(); mat.dispose(); } };
 }
 
@@ -193,6 +258,8 @@ void main() {
 }`;
 const POOL_FS = /* glsl */`
 uniform float uTime;
+uniform float uSlag;
+${SECTOR_GLSL}
 varying vec2 vUv;
 varying vec4 vCol;
 varying vec3 vW;
@@ -202,7 +269,25 @@ void main() {
   float f = pow(max(0.0, 1.0 - r), 2.2);
   float flick = 1.0;
   if (vCol.r > 0.9 && vCol.g < 0.45) flick = 0.8 + 0.2 * sin(uTime * 3.1 + vW.x * 0.3) * sin(uTime * 1.7 + vW.z * 0.2);
-  vec3 c = vCol.rgb * vCol.a * f * flick * 2.2;   // multiplicative: dst * (1 + c) = lamp light x ground albedo
+  // a pool multiplies what is already there: divide by the mood's level so a lamp keeps ITS light at night
+  float amb = 1.0;
+  #ifdef USE_FOG
+    amb = clamp(dot(IW_SCENE_LIGHT, vec3(0.3333)), 0.12, 1.5);
+  #endif
+  float gain;
+  if (vCol.g < 0.025) {              // emergency beacon: a beam sweeping the slab, a dim ring under it
+    vec2 q = vUv - 0.5;
+    float a = atan(q.y, q.x) - uTime * 4.4 - vCol.g * 900.0;
+    float beam = pow(0.5 + 0.5 * cos(a), 10.0);
+    gain = iwSect(vW, uEmerg) * (0.8 + 7.0 * beam) / amb;
+  } else if (vCol.r > 0.9 && vCol.g < 0.45) gain = (0.2 + 1.5 * uSlag * uSlag) / amb;    // melt / fires
+  else {
+    gain = iwLampOn(vW, 0.4) / amb;
+    #ifdef USE_FOG
+      gain *= 1.0 + 1.5 * IW_WET;      // floodlights matter under the storm
+    #endif
+  }
+  vec3 c = vCol.rgb * vCol.a * f * flick * 2.2 * gain;   // multiplicative: dst * (1 + c) = lamp light x ground albedo
   #ifdef USE_FOG
     #ifdef FOG_EXP2
       float fogF = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
@@ -216,7 +301,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function createLightPools(list) {
+export function createLightPools(list, W) {
   const n = list.length;
   const pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), col = new Float32Array(n * 16), index = new Uint32Array(n * 6);
   list.forEach((p, i) => {
@@ -237,6 +322,7 @@ export function createLightPools(list) {
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingSphere();
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]);
+  for (const k of ['uPower', 'uEmerg', 'uSlag']) uniforms[k] = W.uniforms[k];
   const mat = new THREE.ShaderMaterial({
     name: 'lightpools', uniforms, vertexShader: POOL_VS, fragmentShader: POOL_FS, fog: true,
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
@@ -298,6 +384,9 @@ void main() {
   float a = (1.0 - smoothstep(0.35, 1.0, r)) * vA;
   if (a < 0.01) discard;
   vec3 ash = vec3(0.11, 0.104, 0.097);
+  #ifdef USE_FOG
+    ash *= IW_SCENE_LIGHT;
+  #endif
   vec3 ember = vec3(2.6, 0.75, 0.2);
   gl_FragColor = vec4(mix(ash, ember, vEmber), a * mix(0.42, 0.85, vEmber));
   #include <tonemapping_fragment>

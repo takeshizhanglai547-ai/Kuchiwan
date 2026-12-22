@@ -2,15 +2,15 @@
  "title": {
   "title": "PIER SEVEN",
   "bpm": 76,
-  "bars": 16,
+  "bars": 24,
   "key": "D minor",
   "loop": true,
-  "seconds": 50.5263,
-  "samples": 2425263,
+  "seconds": 75.7895,
+  "samples": 3637895,
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -18.0,
-  "truePeakDb": -2.29,
+  "truePeakDb": -2.18,
   "sections": [
    {
     "name": "harbour",
@@ -21,8 +21,12 @@
     "bar": 4
    },
    {
-    "name": "tide",
+    "name": "LIFT",
     "bar": 12
+   },
+   {
+    "name": "tide",
+    "bar": 20
    }
   ],
   "files": {
@@ -40,7 +44,7 @@
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -21.5,
-  "truePeakDb": -5.68,
+  "truePeakDb": -6.14,
   "sections": [
    {
     "name": "intel",
@@ -66,7 +70,7 @@
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -18.0,
-  "truePeakDb": -2.38,
+  "truePeakDb": -2.49,
   "sections": [
    {
     "name": "approach",
@@ -101,7 +105,7 @@
     "bar": 56
    }
   ],
-  "calmLufs": -23.3,
+  "calmLufs": -23.34,
   "files": {
    "base": "act1_base.ogg",
    "add": "act1_add.ogg"
@@ -110,15 +114,15 @@
  "act2": {
   "title": "BLACKOUT",
   "bpm": 124,
-  "bars": 60,
+  "bars": 76,
   "key": "G minor",
   "loop": true,
-  "seconds": 116.129,
-  "samples": 5574194,
+  "seconds": 147.0968,
+  "samples": 7060645,
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -18.0,
-  "truePeakDb": -1.47,
+  "truePeakDb": -2.4,
   "sections": [
    {
     "name": "pulse",
@@ -137,19 +141,27 @@
     "bar": 28
    },
    {
-    "name": "blackout",
+    "name": "storm wall",
     "bar": 36
    },
    {
-    "name": "theme Bbm",
+    "name": "blackout",
     "bar": 44
    },
    {
-    "name": "fallout",
+    "name": "theme Bbm",
     "bar": 52
+   },
+   {
+    "name": "eye",
+    "bar": 60
+   },
+   {
+    "name": "fallout",
+    "bar": 68
    }
   ],
-  "calmLufs": -22.55,
+  "calmLufs": -22.69,
   "files": {
    "base": "act2_base.ogg",
    "add": "act2_add.ogg"
@@ -158,15 +170,15 @@
  "act3": {
   "title": "BULWARK",
   "bpm": 96,
-  "bars": 48,
+  "bars": 72,
   "key": "C minor",
   "loop": true,
-  "seconds": 120.0,
-  "samples": 5760000,
+  "seconds": 180.0,
+  "samples": 8640000,
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -18.0,
-  "truePeakDb": -2.02,
+  "truePeakDb": -2.0,
   "sections": [
    {
     "name": "footfall",
@@ -185,15 +197,23 @@
     "bar": 28
    },
    {
-    "name": "breach Ebm",
+    "name": "column",
     "bar": 36
    },
    {
+    "name": "breach Ebm",
+    "bar": 48
+   },
+   {
+    "name": "LIFT Cm",
+    "bar": 56
+   },
+   {
     "name": "aftershock",
-    "bar": 44
+    "bar": 64
    }
   ],
-  "calmLufs": -24.08,
+  "calmLufs": -23.84,
   "files": {
    "base": "act3_base.ogg",
    "add": "act3_add.ogg"
@@ -202,58 +222,66 @@
  "act4": {
   "title": "CINDERHOUND",
   "bpm": 156,
-  "bars": 72,
+  "bars": 88,
   "key": "D minor",
   "loop": true,
-  "seconds": 110.7692,
-  "samples": 5316923,
+  "seconds": 135.3846,
+  "samples": 6498462,
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -18.0,
-  "truePeakDb": -2.75,
+  "truePeakDb": -2.65,
   "sections": [
    {
     "name": "draw",
     "bar": 0
    },
    {
-    "name": "theme",
+    "name": "verse",
     "bar": 4
    },
    {
-    "name": "theme2",
+    "name": "verse 2",
     "bar": 12
    },
    {
-    "name": "chase",
+    "name": "LIFT",
     "bar": 20
    },
    {
-    "name": "duel",
+    "name": "chase",
     "bar": 28
    },
    {
-    "name": "ash",
+    "name": "duel",
     "bar": 36
    },
    {
-    "name": "build",
+    "name": "ash",
     "bar": 44
    },
    {
-    "name": "theme Fm",
-    "bar": 48
+    "name": "build",
+    "bar": 52
    },
    {
-    "name": "theme Gm",
+    "name": "verse Fm",
     "bar": 56
    },
    {
-    "name": "turn",
+    "name": "LIFT Gm",
     "bar": 64
+   },
+   {
+    "name": "LIFT Gm 2",
+    "bar": 72
+   },
+   {
+    "name": "turn",
+    "bar": 80
    }
   ],
-  "calmLufs": -24.44,
+  "calmLufs": -24.69,
   "files": {
    "base": "act4_base.ogg",
    "add": "act4_add.ogg"
@@ -262,15 +290,15 @@
  "boss2": {
   "title": "LIMITER RELEASE",
   "bpm": 166,
-  "bars": 64,
+  "bars": 72,
   "key": "E minor",
   "loop": true,
-  "seconds": 92.5301,
-  "samples": 4441446,
+  "seconds": 104.0964,
+  "samples": 4996627,
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -18.0,
-  "truePeakDb": -2.91,
+  "truePeakDb": -3.32,
   "sections": [
    {
     "name": "release",
@@ -301,12 +329,16 @@
     "bar": 44
    },
    {
-    "name": "theme Am",
+    "name": "LIFT Am",
     "bar": 52
    },
    {
-    "name": "turn",
+    "name": "theme Am",
     "bar": 60
+   },
+   {
+    "name": "turn",
+    "bar": 68
    }
   ],
   "files": {
@@ -324,7 +356,7 @@
   "beatsPerBar": 4,
   "start": 0,
   "lufs": -18.0,
-  "truePeakDb": -3.36,
+  "truePeakDb": -4.57,
   "sections": [
    {
     "name": "turn",
@@ -350,7 +382,7 @@
   "beatsPerBar": 4,
   "start": 0,
   "lufs": -18.0,
-  "truePeakDb": -1.51,
+  "truePeakDb": -2.52,
   "sections": [
    {
     "name": "fall",
@@ -364,15 +396,15 @@
  "results": {
   "title": "LOW WATER",
   "bpm": 84,
-  "bars": 12,
+  "bars": 20,
   "key": "D minor",
   "loop": true,
-  "seconds": 34.2857,
-  "samples": 1645714,
+  "seconds": 57.1429,
+  "samples": 2742857,
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -21.0,
-  "truePeakDb": -5.17,
+  "truePeakDb": -5.8,
   "sections": [
    {
     "name": "ebb",
@@ -381,6 +413,10 @@
    {
     "name": "still",
     "bar": 6
+   },
+   {
+    "name": "LIFT",
+    "bar": 12
    }
   ],
   "files": {

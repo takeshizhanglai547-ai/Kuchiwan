@@ -7,10 +7,13 @@
 // line up seamlessly and every instance weathers differently. Macro breakup comes from a
 // periodic noise texture at several world scales, the yard floor from a 512 m splat map.
 //
-//   createArenaMaterials(textures) -> { byName: {M_concrete: material, ...}, uniforms, dispose() }
+//   createArenaMaterials(textures, world) -> { byName: {M_concrete: material, ...}, uniforms, dispose() }
 //   textures: { concrete:{a,n,d}, slab:{…}, ash:{…}, steel:{…}, corr:{…}, trim:{…}, detail, noise, decal, splat }
 //   (any may be null -> flat fallbacks; the arena still renders)
+//   world: createWorldState() (worldstate.js): every lamp / window follows its sector's power, every lit
+//   surface picks up the analytic glow of the molten metal (iwMelt), the melt itself follows uSlag / uFlow.
 import * as THREE from 'three';
+import { MELT_GLSL, SECTOR_GLSL } from './worldstate.js';
 
 // ---------------------------------------------------------------- shared GLSL
 const VERT_HEAD = /* glsl */`
@@ -32,6 +35,7 @@ varying vec3 vWNrm;
 uniform sampler2D tNoise;
 uniform sampler2D tDetail;
 uniform float uTime;
+${SECTOR_GLSL}${MELT_GLSL}
 float iwRough = 0.8, iwMetal = 0.0, iwAO = 1.0;
 vec3 iwN = vec3(0.0, 1.0, 0.0);
 
@@ -348,10 +352,37 @@ const SURF = {
     alb = mix(alb, alb * vec3(0.42, 0.4, 0.38), oil * 0.75);
     alb = mix(alb, alb * vec3(1.05, 0.72, 0.52), rustS * 0.5);
     alb = mix(alb, mix(alb, vec3(0.2, 0.19, 0.18), 0.5), dustF * 0.45);
-    // puddles: height-aware threshold of the wet mask, glossy dark water, flat normal
-    float wetN = spl.g + (fbm - 0.5) * 0.35 - dat.b * 0.25;
+    // (wave B) the slab is patched, not one pour: asphalt haul roads, pale repair squares, open cracks
+    vec2 rp = p + (vec2(nzA, texture2D(tNoise, p / 29.0 + 0.4).r) - 0.5) * 5.0;
+    float roadZ = max(1.0 - smoothstep(6.2, 6.9, abs(rp.y + 102.0)), 1.0 - smoothstep(6.0, 6.7, abs(rp.x - 98.0)));
+    roadZ = max(roadZ, 1.0 - smoothstep(5.6, 6.3, abs(rp.x + 140.0)));
+    roadZ = max(roadZ, (1.0 - smoothstep(5.4, 6.1, abs(rp.y - 82.0))) * step(-140.0, p.x) * step(p.x, 98.0));
+    roadZ *= 1.0 - bl;
+    vec3 asph = vec3(0.052, 0.054, 0.058) * (0.75 + 0.5 * m) * (0.85 + 0.3 * texture2D(tNoise, p / 2.3).r);
+    alb = mix(alb, asph, roadZ * 0.9);
+    dat.g = mix(dat.g, 0.86, roadZ);
+    vec2 rc = floor((p + 3.0) / 12.0);
+    vec2 rf = abs(fract((p + 3.0) / 12.0) - 0.5) * 12.0;
+    float rh = h12(rc + 31.7);
+    float rep = step(0.88, rh) * (1.0 - smoothstep(4.4, 4.5, max(rf.x, rf.y * (0.8 + rh * 0.6)))) * (1.0 - bl) * (1.0 - roadZ);
+    alb = mix(alb, vec3(0.225, 0.222, 0.212) * (0.7 + 0.5 * m), rep * 0.75);
+    alb *= mix(vec3(1.0), vec3(0.93, 1.0, 1.07), smoothstep(0.35, 0.75, texture2D(tNoise, p / 83.0 + 0.2).g) * 0.8);   // cool / warm batches of concrete
+    float ck = abs(texture2D(tNoise, p / 31.0 + 0.09).r + 0.22 * texture2D(tNoise, p / 6.7).g - 0.61);
+    float crackW = 0.0035 + 0.006 * smoothstep(0.5, 0.8, texture2D(tNoise, p / 53.0 + 0.77).b);
+    float ckAA = fwidth(ck);
+    float crack = (1.0 - smoothstep(crackW, crackW + ckAA * 1.2 + 0.002, ck)) * (1.0 - bl) * (1.0 - smoothstep(0.01, 0.035, ckAA));
+    crack *= smoothstep(0.4, 0.6, texture2D(tNoise, p / 71.0 + 0.33).g);
+    alb *= 1.0 - 0.72 * crack;
+    // puddles: height-aware threshold of the wet mask, glossy dark water, flat normal. The mood's wetness
+    // (IW_WET, render lane) raises the water table: the storm floods the hollows and glazes the slab
+    #ifdef USE_FOG
+      float iwWetU = IW_WET;
+    #else
+      float iwWetU = 0.0;
+    #endif
+    float wetN = spl.g + (fbm - 0.5) * 0.35 - dat.b * 0.25 + iwWetU * (0.20 + 0.22 * smoothstep(0.35, 0.7, texture2D(tNoise, p / 47.0 + 0.6).r)) + crack * 0.1 * iwWetU;
     float pud = smoothstep(0.42, 0.47, wetN);
-    float damp = smoothstep(0.25, 0.42, wetN);
+    float damp = max(smoothstep(0.25, 0.42, wetN), iwWetU * 0.7 * (1.0 - 0.6 * bl));
     alb *= mix(1.0, 0.7, damp);
     alb = mix(alb, alb * 0.5 + vec3(0.006, 0.008, 0.009), pud);
     tn = normalize(mix(tn, vec3(0.0, 0.0, 1.0), pud * 0.92));
@@ -520,6 +551,7 @@ const SURF = {
     vec3 tn = texture2D(tN, vUvI).xyz * 2.0 - 1.0;
     tn.y = -tn.y;   // atlas sampled without flipY (glTF UVs)
     vec3 n0 = normalize(vWNrm);
+    iwN = n0;
     float m = macro(vWPos);
     vec3 alb = tA0.rgb * (0.82 + 0.36 * m);
     float band = 1.0 - smoothstep(0.0, 2.2 + 2.0 * m, vWPos.y);
@@ -553,11 +585,14 @@ const SURF = {
     iwLit = mix(iwLit, step(vTint.a, 0.75) * 0.5, smoothstep(45.0, 130.0, length(vWPos - cameraPosition)));
     // per-pane lamp value / a few dead panes in a lit bay, darker toward the grimy sill
     iwLit *= mix(1.0, (0.7 + 0.6 * iwPane) * step(0.1, fract(iwPane * 13.7)) * (1.0 - 0.3 * iwSill), iwWin * (1.0 - iwFarW));
+    iwLit *= iwLampOn(vWPos, h12(floor(vWPos.xz / 9.0) + floor(vWPos.y / 5.0)));
   `,
 };
 
 // ---------------------------------------------------------------- builders
-function patchStandard(mat, { uniforms = {}, surf, defines = {}, uv = false, tangentNormal = false, fragExtra = '', emissive = '' }) {
+const SHARED = new Set(['tNoise', 'tDetail', 'uTime', 'uPower', 'uEmerg', 'uSlag', 'uFlow', 'uPour', 'uPourT', 'uMeltA', 'uMeltB']);
+const MELT_EMIT = 'totalEmissiveRadiance += diffuseColor.rgb * iwMelt(vWPos, iwN) * iwAO;\n';
+function patchStandard(mat, { uniforms = {}, surf, defines = {}, uv = false, tangentNormal = false, fragExtra = '', emissive = '', melt = true }) {
   mat.defines = { ...(mat.defines || {}), ...defines };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
@@ -565,7 +600,7 @@ function patchStandard(mat, { uniforms = {}, surf, defines = {}, uv = false, tan
     let fs = sh.fragmentShader;
     vs = vs.replace('#include <common>', '#include <common>\n' + VERT_HEAD + (uv ? 'varying vec2 vUvI;\n' : ''));
     vs = vs.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_BODY + (uv ? 'vUvI = uv;\n' : ''));
-    const decl = Object.keys(uniforms).filter((k) => !['tNoise', 'tDetail', 'uTime'].includes(k))
+    const decl = Object.keys(uniforms).filter((k) => !SHARED.has(k))
       .map((k) => `uniform ${uniforms[k].value && uniforms[k].value.isTexture ? 'sampler2D' : 'float'} ${k};`).join('\n');
     fs = fs.replace('#include <common>', '#include <common>\n' + FRAG_HEAD + decl + '\n' + (uv ? 'varying vec2 vUvI;\n' : '') + fragExtra);
     fs = fs.replace('#include <map_fragment>', (tangentNormal ? 'vec3 iwTan = vec3(0.0, 0.0, 1.0);\n' : '') + '{\n' + surf + '\n}');
@@ -590,7 +625,7 @@ function patchStandard(mat, { uniforms = {}, surf, defines = {}, uv = false, tan
     }
     fs = fs.replace('#include <aomap_fragment>', REPL_AO);
     fs = fs.replace('#include <fog_fragment>', FOG_H);
-    if (emissive) fs = fs.replace('#include <emissivemap_fragment>', emissive);
+    fs = fs.replace('#include <emissivemap_fragment>', emissive + (melt ? '\n' + MELT_EMIT : ''));
     sh.vertexShader = vs;
     sh.fragmentShader = fs;
   };
@@ -607,7 +642,7 @@ function fallbackTex(rgb, name) {
   return t;
 }
 
-export function createArenaMaterials(T) {
+export function createArenaMaterials(T, world) {
   const own = [];   // fallback textures we created (disposed with the materials)
   const fb = (rgb, name, srgb = false) => { const t = fallbackTex(rgb, name); if (srgb) t.colorSpace = THREE.SRGBColorSpace; own.push(t); return t; };
   const FLAT_N = fb([128, 128, 255], 'flatN');
@@ -619,7 +654,7 @@ export function createArenaMaterials(T) {
   const noise = T.noise || fb([128, 128, 128], 'noise');
   const detail = T.detail || fb([128, 128, 128], 'detail');
   const uniforms = { uTime: { value: 0 } };
-  const common = { tNoise: { value: noise }, tDetail: { value: detail }, uTime: uniforms.uTime };
+  const common = { tNoise: { value: noise }, tDetail: { value: detail }, uTime: uniforms.uTime, ...world.uniforms };
   const mats = {};
 
   const tri = (name, s, surf, defines = {}, extra = {}) => {
@@ -717,22 +752,34 @@ export function createArenaMaterials(T) {
     const m = new THREE.MeshBasicMaterial({ name: 'glow', color: 0xffffff });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = uniforms.uTime;
+      for (const k of ['uPower', 'uEmerg', 'uSlag']) sh.uniforms[k] = world.uniforms[k];
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint;\nvarying vec4 vTint;\nvarying vec3 vWPos;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvTint = tint;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint;\nvarying vec3 vWPos;\nuniform float uTime;\nfloat h1(vec3 p){return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);}')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint;\nvarying vec3 vWPos;\nuniform float uTime;\nuniform float uSlag;\n' + SECTOR_GLSL + 'float h1(vec3 p){return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);}')
         .replace('#include <map_fragment>', /* glsl */`
           vec3 c = vTint.rgb;
           float I = vTint.a * 16.0;
           float ph = h1(floor(vWPos / 3.0));
-          bool isRed = c.r > 0.8 && c.g < 0.1;
-          bool isFurnace = c.r > 0.8 && c.g > 0.05 && c.g < 0.3 && c.b < 0.1;   // furnace / ember / haze / dim
+          bool isEmerg = c.r > 0.8 && c.g < 0.025;                              // red emergency beacons
+          bool isRed = !isEmerg && c.r > 0.8 && c.g < 0.1;
+          bool isHot = vTint.a > 0.95;                                          // tapholes, ladle mouths
+          bool isFurnace = isHot || (c.r > 0.8 && c.g > 0.05 && c.g < 0.3 && c.b < 0.1);   // furnace / ember / haze / dim
           I *= isRed ? 1.0 : (isFurnace ? 1.9 : 1.7);   // (render r3: highlight budget) brighter sodium heads / furnace mouths
-          if (isRed) I *= 0.12 + 0.88 * step(0.62, fract(uTime * 0.55 + ph));          // aviation beacons blink
+          bool yard = max(abs(vWPos.x), abs(vWPos.z)) < 345.0;
+          if (isEmerg) {     // rotating lens: a hard flash once per turn over a steady ember
+            float tn = sin(uTime * 4.4 + ph * 6.2831853);
+            I *= iwSect(vWPos, uEmerg) * (0.16 + 1.5 * smoothstep(0.55, 0.95, tn));
+            c = mix(c, vec3(0.05, 0.008, 0.008), 1.0 - step(0.01, iwSect(vWPos, uEmerg)));
+            I = max(I, 0.35);
+          }
+          else if (isRed) I *= 0.12 + 0.88 * step(0.62, fract(uTime * 0.55 + ph));          // aviation beacons blink
           else if (isFurnace) {                                                         // furnace flicker
             float sp = sin(vWPos.x * 0.11 + vWPos.z * 0.07) * 1.7 + sin(vWPos.y * 0.23 - vWPos.x * 0.05) * 1.3;
             I *= 0.8 + 0.12 * sin(uTime * 2.3 + sp) + 0.08 * sin(uTime * 5.1 + sp * 1.9);
+            if (yard) I *= 0.55 + 0.65 * uSlag;
           }
           else I *= 0.94 + 0.06 * sin(uTime * 13.0 + ph * 60.0) * step(0.97, fract(ph * 91.0 + uTime * 0.03));
+          if (!isRed && !isFurnace && !isEmerg) { float on = iwLampOn(vWPos, ph); I *= on; c = mix(vec3(0.11, 0.105, 0.1), c, on); I = max(I, 0.25); }
           // Far emitters fade WITH their (fogged) structure: the fog mix alone leaves an HDR lamp
           // brighter than the haze long after its stack / block has dissolved (floating ovals).
           // Extra transmittance factor (T^2 furnace / window glow, T for lamps; beacons keep T^0.5
@@ -741,7 +788,7 @@ export function createArenaMaterials(T) {
           {
             float iwT = exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
             float iwD = length(vWPos - cameraPosition);
-            if (isRed) I *= sqrt(iwT);
+            if (isRed || isEmerg) I *= sqrt(iwT);
             else {
               I *= (isFurnace || c.g < 0.4) ? iwT * iwT : iwT;    // furnace / window glow vs lamps
               I = min(I, mix(64.0, 2.0, smoothstep(220.0, 300.0, iwD)));
@@ -759,33 +806,37 @@ export function createArenaMaterials(T) {
     const m = new THREE.MeshStandardMaterial({ name: 'slag', roughness: 0.85, metalness: 0.0 });
     patchStandard(m, {
       uniforms: { ...common }, uv: true,
+      melt: false,
       surf: /* glsl */`
+        // uSlag 0: a sealed crust with a few red seams; 1: open metal carrying torn plates downstream
         vec2 q = vUvI;
-        float t = uTime;
-        float plates = texture2D(tNoise, vec2(q.x * 0.33 - t * 0.018, q.y * 0.42 + 0.13)).r;
-        float det = texture2D(tNoise, vec2(q.x * 1.4 - t * 0.05, q.y * 1.2 + 0.4)).g;
-        float fine = texture2D(tNoise, vec2(q.x * 4.0 - t * 0.09, q.y * 3.1)).g;
-        float edge = smoothstep(0.0, 0.28, q.y) * smoothstep(1.0, 0.72, q.y);
-        float pv = plates + (det - 0.5) * 0.22;
-        // distance LOD: veins / fine flicker are sub-pixel far away -> they would alias into a
-        // sparkling dotted line; widen the seams with the pixel footprint, then settle to the mean
-        float lodf = smoothstep(0.04, 0.3, max(fwidth(q.x), fwidth(q.y) * 0.25));
-        float open = smoothstep(0.47, 0.36, pv);                                  // open melt between crust plates
-        float vein = (1.0 - smoothstep(0.0, 0.035 + 0.02 * fine + fwidth(pv) * 1.5, abs(pv - 0.52))) * (1.0 - 0.7 * lodf); // glowing plate seams
-        float heat = clamp(open * (0.35 + 0.65 * edge) + vein * 0.6 * (0.3 + 0.7 * edge), 0.0, 1.0);
-        heat *= mix(0.8 + 0.4 * fine, 1.0, lodf);
-        heat = mix(heat, 0.3 * (0.35 + 0.65 * edge), lodf);
-        float n2 = det;
+        float t = uFlow, L = uSlag;
+        float shear = 0.55 + 0.45 * sin(clamp(q.y, 0.0, 1.0) * 3.14159);          // faster mid-stream
+        float plates = texture2D(tNoise, vec2(q.x * 0.33 - t * 0.10 * shear, q.y * 0.42 + 0.13)).r;
+        float det = texture2D(tNoise, vec2(q.x * 1.3 - t * 0.38 * shear, q.y * 1.2 + 0.4)).g;
+        float fine = texture2D(tNoise, vec2(q.x * 3.2 - t * 0.95 * shear, q.y * 3.1)).g;
+        float edge = smoothstep(0.0, 0.16, q.y) * smoothstep(1.0, 0.84, q.y);
+        float pv = plates + (det - 0.5) * 0.30;
+        float lodf = smoothstep(0.10, 0.6, max(fwidth(q.x), fwidth(q.y) * 0.2));
+        float cut = mix(0.33, 0.60, L);                                            // how much of the crust has gone
+        float open = smoothstep(cut + 0.05, cut - 0.10, pv);
+        float vein = (1.0 - smoothstep(0.0, 0.035 + 0.02 * fine + fwidth(pv) * 1.5, abs(pv - cut - 0.03))) * (1.0 - 0.7 * lodf);
+        float heat = clamp(open * (0.45 + 0.55 * edge) + vein * mix(0.45, 0.75, L) * (0.3 + 0.7 * edge), 0.0, 1.0);
+        heat *= mix(0.55 + 0.75 * fine, 1.0, lodf);
+        heat *= 0.72 + 0.42 * texture2D(tNoise, vec2(q.x * 0.11 - t * 0.05, 0.37)).b;      // surges travelling down the runner
+        heat = mix(heat, mix(0.16, 0.66, L) * (0.45 + 0.55 * edge), lodf);
         vec3 crust = vec3(0.03, 0.026, 0.024) * (0.55 + 0.9 * det);
         diffuseColor.rgb = mix(crust, vec3(0.16, 0.06, 0.02), heat);
         iwSlagHeat = heat;
         iwRough = mix(0.9, 0.35, heat); iwMetal = 0.0; iwAO = 1.0;
         iwN = normalize(vec3((det - 0.5) * 0.7 * (1.0 - heat), 1.0, (plates - 0.5) * 0.9 * (1.0 - heat)));
       `,
-      fragExtra: 'float iwSlagHeat = 0.0;\n',
+      fragExtra: 'float iwSlagHeat = 0.0;\nuniform float uFlow;\n',
       emissive: /* glsl */`
-        vec3 hot = mix(vec3(1.0, 0.15, 0.01), vec3(1.0, 0.55, 0.2), smoothstep(0.55, 1.0, iwSlagHeat));
-        totalEmissiveRadiance = hot * pow(iwSlagHeat, 1.4) * (5.4 * (0.85 + 0.15 * sin(uTime * 1.7 + vWPos.x * 0.21)));   // (render r3: +0.75 EV, tight bloom)
+        // soot red -> orange -> #FFD27A core (same ramp as the eruptions in hazards.js)
+        vec3 hot = mix(vec3(0.5, 0.035, 0.004), vec3(2.4, 0.42, 0.04), smoothstep(0.2, 0.55, iwSlagHeat));
+        hot = mix(hot, vec3(4.6, 1.75, 0.34), smoothstep(0.55, 0.9, iwSlagHeat));
+        totalEmissiveRadiance = hot * smoothstep(0.04, 0.3, iwSlagHeat) * (0.55 + 0.75 * uSlag) * (0.92 + 0.08 * sin(uTime * 1.7 + vWPos.x * 0.21));
       `,
     });
     mats.M_slag = m;

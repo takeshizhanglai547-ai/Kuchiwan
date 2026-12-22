@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ENCOUNTERS, EncounterDirector, pickSite } from '../src/game/encounters.js';
 import { HAZARD, siteClear, canEscape, exits } from '../src/world/hazards.js';
+import { LINK } from '../src/enemies/turret.js';
 import { STAGES } from '../src/game/missionLogic.js';
 import { loadArenaPhysics } from './arena_fixture.mjs';
 
@@ -55,6 +56,18 @@ test('spawn clearance: every unit lands on free ground, inside the arena, with a
   assert.deepEqual(bad, []);
 });
 
+test('three relays, three fights; helpers never block an objective', () => {
+  const A = ENCOUNTERS.relays.groups, all = A.flatMap((g) => g.sites.flat());
+  assert.equal(all.filter((u) => u.spotter && u.sniper).length, 1, 'one spotter');
+  const link = all.filter((u) => u.link !== undefined);
+  assert.equal(link.length, 1, 'one shielded relay'); assert.ok(link[0].hold > 0, 'its walker stays near');
+  assert.ok(LINK.mul > 0 && LINK.max <= 90, 'the barrier leaks and burns out: an unreachable walker is no soft lock');
+  const R = marks[`relay_${link[0].link + 1}`];
+  assert.ok(Math.hypot(R.x - link[0].x, R.z - link[0].z) < 40);
+  // no group an objective needs may hang on a signal
+  for (const s of STAGES) for (const g of ENCOUNTERS[s.id].groups) if (g.when.signal) assert.ok(!g.sites.flat().some((u) => u.type === s.target), `${s.id}/${g.id}`);
+});
+
 test('relay references and holds make sense', () => {
   for (const { u } of units) {
     if (u.relay !== undefined) assert.ok(marks[`relay_${u.relay + 1}`], `relay ${u.relay}`);
@@ -80,23 +93,28 @@ test('pickSite: authored order inside the band, nearest-to-ideal otherwise, no-p
   assert.equal(pickSite([[{ type: 'boss' }]], 0, 0), 0);
 });
 
-test('act 1 waves: contact, flank once they fall, leader once the flank is down', () => {
+test('act 1 waves: contact, scouts once both fell, flank under a clear sky, leader, last stand on his call', () => {
   const d = new EncounterDirector(); d.start('mt_squad');
-  const id = (i) => (i < 0 ? null : d.groups[i].id);
+  const id = (i) => (i < 0 ? null : d.groups[i].id), G = (n) => d.groups.findIndex((g) => g.id === n);
   assert.equal(id(d.poll()), 'contact'); assert.equal(d.poll(), -1);
   d.tick(5); assert.equal(d.poll(), -1, 'nothing until a walker falls');
-  d.onKill(0); d.tick(3); assert.equal(d.poll(), -1, 'the flank waits for both');
-  d.onKill(0); assert.equal(d.poll(), -1, 'delay'); d.tick(2.3);
+  d.onKill(0); d.tick(3); assert.equal(d.poll(), -1, 'the scouts wait for both');
+  d.onKill(0); assert.equal(d.poll(), -1, 'delay'); d.tick(1.3); assert.equal(id(d.poll()), 'scouts');
+  d.tick(3); assert.equal(d.poll(), -1, 'the flank waits for a clear sky');
+  for (let i = 0; i < 3; i++) d.onKill(G('scouts')); assert.equal(d.poll(), -1); d.tick(1.6);
   assert.equal(id(d.poll()), 'silo_flank');
-  d.onKill(1); d.tick(3); assert.equal(d.poll(), -1, 'one of two');
-  d.onKill(1); assert.equal(d.poll(), -1); d.tick(2.5);
-  assert.equal(id(d.poll()), 'leader'); assert.equal(d.pending, false);
+  d.onKill(G('silo_flank')); d.tick(4.5); assert.equal(d.poll(), -1, 'one of two');
+  d.onKill(G('silo_flank')); assert.equal(d.poll(), -1); d.tick(4.1);
+  assert.equal(id(d.poll()), 'leader'); assert.equal(d.poll(), -1);
+  d.signal('leader:rally'); assert.equal(d.poll(), -1); d.tick(0.4);
+  assert.equal(id(d.poll()), 'last_stand'); assert.equal(d.pending, false);
 });
 
-test('waves do not wait forever: `max` forces the next one in', () => {
-  const d = new EncounterDirector(); d.start('mt_squad'); d.poll();
-  d.tick(39); assert.equal(d.poll(), -1); d.tick(1.1);
-  assert.equal(d.poll(), -1); d.tick(2.3); assert.equal(d.groups[d.poll()].id, 'silo_flank');
+test('waves do not wait forever: `max` forces the next one in, whatever the player does', () => {
+  const d = new EncounterDirector(); d.start('mt_squad');
+  const got = [];
+  for (let t = 0; t < 200; t++) { for (let i; (i = d.poll()) >= 0;) got.push(d.groups[i].id); d.tick(1); }
+  assert.deepEqual(got, ['contact', 'scouts', 'silo_flank', 'leader'], 'all five walkers arrive without a single kill');
 });
 
 test('act 2: hive wakes by proximity, each fallen relay brings one counter-attack', () => {
@@ -104,6 +122,7 @@ test('act 2: hive wakes by proximity, each fallen relay brings one counter-attac
   const got = []; for (let i; (i = d.poll([300, 300, 300])) >= 0;) got.push(d.groups[i].id);
   assert.deepEqual(got, ['relays', 'west_overwatch', 'east_guard']);
   assert.equal(d.groups[d.poll([300, 300, 100])].id, 'north_hive');
+  assert.equal(d.groups[d.poll([100, 300, 300])].id, 'west_battery');
   d.onRelayDown(); assert.equal(d.poll([300, 300, 300]), -1); d.tick(3);
   assert.equal(d.groups[d.poll()].id, 'counter_1'); assert.equal(d.poll(), -1);
   d.onRelayDown(); assert.equal(d.poll(), -1); d.tick(3); assert.equal(d.groups[d.poll()].id, 'counter_2');

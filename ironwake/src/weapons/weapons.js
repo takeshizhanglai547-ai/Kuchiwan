@@ -57,7 +57,7 @@ export const WEAPONS = {
     speed: 360, gravity: 12, life: 4, reloadTime: 4.6, ammo: 24, magSize: 1,
     projectile: 'grenade', bodyColor: [1, 0.5, 0.2], glowColor: [8, 3.8, 1.1],
     muzzleFx: 'muzzle_cannon', impactFx: 'explosion_large', trailFx: 'shell_trail', trailEvery: 0.025, trailStyle: 'shell',
-    sound: 'cannon', recoil: 1.2, shake: 0.6, fovKick: 3, hitstop: 0.07,
+    sound: 'cannon', recoil: 1.2, shake: 0.6, fovKick: 3, hitstop: 0.07, camRecoil: [1.5, 0.02],
   },
 
   // --- enemy weapons -------------------------------------------------------
@@ -109,6 +109,7 @@ const _firedEvt = { owner: null, slot: '', weapon: '' }; // reused payload (copy
 const _bladeHit = { damage: 0, impact: 0, direct: true, directHitMul: 1, point: new THREE.Vector3(), dir: new THREE.Vector3(), source: null, weapon: '' };
 const _muzzleOpts = { scale: 1, vel: null, normal: null, yaw: 0, incoming: null, anchor: 255 };
 const _back = new THREE.Vector3();
+const _meltOpts = { scale: 1, vel: null, normal: null, yaw: 0, incoming: null, anchor: 255 };
 
 /** Perturb unit vector `dir` inside a cone of `deg` degrees using rng stream r. */
 export function applySpread(dir, deg, r) {
@@ -365,6 +366,18 @@ export class Loadout {
       for (let k = 0; k < 5; k++) {
         _aim.copy(_t).addScaledVector(_u, (k - 2) * 1.3);
         game.fx.spawn('blade_edge', _aim, _w, 1);
+      }
+      // the cut itself stays molten on the hull for about a second (rides on the target)
+      if (a.root && game.fx.anchor) {
+        a.root.getWorldPosition(_aim);
+        _meltOpts.anchor = game.fx.anchor(a.root, _aim, 1.4);
+        const L = Math.min(3.4, a.radius * 0.9);
+        for (let k = 0; k < 7; k++) {
+          const u = (k - 3) / 3;
+          _aim.copy(_t).addScaledVector(_u, u * L).addScaledVector(_back, a.radius * 0.75 * (1 - 0.35 * u * u));
+          _meltOpts.scale = 1.1 - 0.5 * Math.abs(u);
+          game.fx.spawn('blade_melt', _aim, _back, _meltOpts);
+        }
       }
       hits++;
     }

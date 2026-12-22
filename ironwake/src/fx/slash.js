@@ -84,11 +84,11 @@ function sectorGeometry(r0, r1, arc, seg = 48, rows = 4) {
 const _p = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 /** Slash timing (s): sweep head across the arc, visible life, afterglow. */
 export const SLASH = { sweep: 0.05, life: 0.12, glow: 0.034 };
-const CORE = [4.5, 5.5, 7.0];
+const CORE = [4.5, 5.5, 7.0], ARC = [1.8, 3.6, 7.5];
 
 export class Slashes {
   constructor(game, tex, fx) {
-    this.game = game; this.fx = fx;
+    this.game = game; this.fx = fx; this.rng = game.rng.stream('fx_slash');
     // (combat r4: a ~30 m tube far past the blade) the arc stays inside the blade's reach: cutting
     // edge at ~11.7 m (reach 14 m to the hull centre), 125 deg sweep
     this.geo = sectorGeometry(4.0, 13.0, THREE.MathUtils.degToRad(125));
@@ -145,7 +145,23 @@ export class Slashes {
     for (const it of this.items) {
       if (!it.alive) continue;
       it.t += dt;
-      if (it.t >= it.life) { it.alive = false; it.mesh.visible = false; }
+      if (it.t >= it.life) { it.alive = false; it.mesh.visible = false; continue; }
+      // electricity crawls over the cut: jagged bolts bridge the edge just behind the sweep head and
+      // whip off it (their light trail is what is left when the sheet is gone)
+      const r = this.rng, head = Math.min(1, it.t / SLASH.sweep), half = THREE.MathUtils.degToRad(125) * 0.5;
+      it.mesh.updateMatrixWorld(true);
+      const nb = it.t < SLASH.sweep + 0.03 ? 3 : 2;
+      for (let k = 0; k < nb; k++) {
+        const x0 = Math.max(0.06, head - r.range(0.05, 0.5)), x1 = Math.min(0.96, x0 + r.range(0.12, 0.3));
+        const n = 5; let first = true;
+        for (let j = 0; j <= n; j++) {
+          const x = x0 + (x1 - x0) * j / n, a = x * 2 * half - half;
+          const rad = 11.7 * (1 + r.sym(0.045)) + (k === 2 ? j * 0.25 : 0);
+          _e.set(-Math.sin(a) * rad, r.sym(0.5) + (k === 2 ? j * 0.22 : 0), Math.cos(a) * rad).applyMatrix4(it.mesh.matrixWorld);
+          if (!first) this.fx.bolt(_p.x, _p.y, _p.z, _e.x, _e.y, _e.z, r.range(0.03, 0.08), ARC, r.range(0.16, 0.34));
+          _p.copy(_e); first = false;
+        }
+      }
     }
     // blade beam: a hot core bolt + glow along the emitter axis
     for (let i = this.beams.length - 1; i >= 0; i--) {
@@ -161,6 +177,15 @@ export class Slashes {
       this.fx.bolt(_p.x, _p.y, _p.z, _e.x, _e.y, _e.z, 0.016, CORE, 0.55 * fl);
       _e.copy(_p).addScaledVector(_d, len * 0.5);
       this.fx.spawn('blade_glow', _e, _d, 0.6 + 0.4 * ign * out);
+      // a restless arc winds around the beam
+      if (len > 2) {
+        const r = this.rng; let lx = _p.x, ly = _p.y, lz = _p.z;
+        for (let j = 1; j <= 5; j++) {
+          const f = j / 5, w = 0.75 * Math.sin(f * Math.PI) + 0.1;
+          const x = _p.x + _d.x * len * f + r.sym(w), y = _p.y + _d.y * len * f + r.sym(w), z = _p.z + _d.z * len * f + r.sym(w);
+          this.fx.bolt(lx, ly, lz, x, y, z, 0.03, ARC, 0.2); lx = x; ly = y; lz = z;
+        }
+      }
     }
   }
 

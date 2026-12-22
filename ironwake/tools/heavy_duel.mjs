@@ -1,5 +1,5 @@
 // tools/heavy_duel.mjs — bot duels against the siege walker HV-9 "BULWARK" (owner: enemy AI designer).
-//   node tools/heavy_duel.mjs [--seeds 1,2,3] [--bots plain,skilled,close] [--god] [--native-ap] [--out dir] [--limit 240]
+//   node tools/heavy_duel.mjs [--seeds 1,2,3] [--bots plain,skilled,close] [--god] [--out dir] [--limit 240]
 // Runs the real game headless (real weapons, lock-on, physics), act `heavy` only.
 //   plain    keeps the reticle on it and strafes; no reaction to any telegraph (floor of play)
 //   skilled  answers the tells the way the design intends: jumps the shock ring, quick-boosts off the
@@ -18,9 +18,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const arg = (n, d) => { const i = argv.indexOf(n); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
 const SEEDS = arg('--seeds', '1,2,3,4').split(',').map(Number), BOTS = arg('--bots', 'plain,skilled,close').split(',');
-const GOD = argv.includes('--god'), OUT = path.resolve(arg('--out', path.join(ROOT, '.shots'))), LIMIT = Number(arg('--limit', 240)), NATIVE = argv.includes('--native-ap');
+const GOD = argv.includes('--god'), OUT = path.resolve(arg('--out', path.join(ROOT, '.shots'))), LIMIT = Number(arg('--limit', 240));
 
-function duel([seed, kind, god, limit, native]) {
+function duel([seed, kind, god, limit]) {
   const iw = window.__iw, g = iw.game;
   iw.startMission({ seed }); iw.godmode(god); iw.step(2, { render: false });
   g.mission.forceStage('heavy');
@@ -28,8 +28,6 @@ function duel([seed, kind, god, limit, native]) {
   const b = g.enemies.heavy, p = g.player;
   if (!b) return { error: 'no heavy spawned' };
   for (let i = 0; i < 400 && b.state === 'intro'; i++) g.advance(1, { render: false });
-  // the act may scale its AP (encounters.js `ap`); --native-ap fights the unit as heavy.js defines it
-  if (native) { b.apMax = b.ap = b._apSeen = 34000; }
   const bossApMax = b.apMax, ap0 = p.ap, kits0 = p.repairKits, on = new Set(), shots = { R: 0, L: 0, LB: 0, RB: 0 };
   const off = g.events.on('weapon:fired', (e) => { if (e.owner === p) shots[e.slot]++; });
   const byWeapon = {}, off2 = g.events.on('actor:hit', (e) => { if (e.target === b) byWeapon[e.hit.weapon] = (byWeapon[e.hit.weapon] || 0) + (e.result ? e.result.damage : 0); });
@@ -98,9 +96,9 @@ const rows = [];
 try {
   await page.goto(`${server.url}index.html?test=1&seed=1`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction(() => window.__iw && window.__iw.ready === true, null, { timeout: 240000 });
-  for (const kind of BOTS) for (const seed of SEEDS) { const r = await page.evaluate(duel, [seed, kind, GOD, LIMIT, NATIVE]); rows.push(r); console.log(JSON.stringify(r)); }
+  for (const kind of BOTS) for (const seed of SEEDS) { const r = await page.evaluate(duel, [seed, kind, GOD, LIMIT]); rows.push(r); console.log(JSON.stringify(r)); }
   // determinism: replay the first duel
-  const again = await page.evaluate(duel, [SEEDS[0], BOTS[0], GOD, LIMIT, NATIVE]);
+  const again = await page.evaluate(duel, [SEEDS[0], BOTS[0], GOD, LIMIT]);
   // bullet-level drift of a few AP between replays exists in every act (also mt_squad, without this unit);
   // here the course of the fight has to match: same attacks, same outcome, time within 2 %
   const A = rows[0], exact = JSON.stringify(again) === JSON.stringify(A);

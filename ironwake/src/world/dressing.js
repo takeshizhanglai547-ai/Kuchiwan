@@ -7,6 +7,7 @@
 //     plates, pipe offcuts, concrete chunks, brick / billet scraps) lying at random tilts,
 //   - every wall / container / block that stands on the deck gets an ash drift wedge and a soot
 //     band along its base (wind-blown ash banks against anything solid),
+//   - wave B: open deck is left clean (paint, puddles and plates carry it); scraps gather near structures,
 //   - nothing here collides (cover is authored in the GLB); nothing sits on the launch pad.
 //
 //   createDressing({ colliders, mats }) -> { meshes: [Mesh...], stats, dispose() }
@@ -143,6 +144,7 @@ export function createDressing({ colliders, mats }) {
       const x = gx + u(-4.5, 4.5), z = gz + u(-4.5, 4.5);
       if (onPad(x, z, 2) || inside(x, z, 1.5)) continue;
       const kind = R();
+      if (kind > 0.55 && !inside(x, z, 14)) continue;
       const yd = 0.012 + R() * 0.006;
       if (kind < 0.3) decal(D, x, z, u(3, 8), u(3, 8), u(0, 6.28), 'stain', DCOL.oil, yd);
       else if (kind < 0.5) decal(D, x, z, u(4, 10), u(3, 7), u(0, 6.28), 'stain', DCOL.soot, yd);
@@ -151,9 +153,10 @@ export function createDressing({ colliders, mats }) {
       else if (kind < 0.88) decal(D, x, z, u(3, 6), u(3, 6), u(0, 6.28), 'stain', DCOL.rust, yd);
       else decal(D, x, z, u(6, 12), u(4, 8), u(0, 6.28), 'stain', DCOL.ash, yd);
       nDec++;
-      if (R() < 0.35) { decal(D, x + u(-4, 4), z + u(-4, 4), u(1.5, 3.5), u(1.5, 3.5), u(0, 6.28), 'stain', pick([DCOL.oil, DCOL.soot, DCOL.rust]), yd + 0.002); nDec++; }
+      const near = inside(x, z, 11);          // (wave B) debris gathers against structures, open deck stays legible
+      if (R() < (near ? 0.35 : 0.12)) { decal(D, x + u(-4, 4), z + u(-4, 4), u(1.5, 3.5), u(1.5, 3.5), u(0, 6.28), 'stain', pick([DCOL.oil, DCOL.soot, DCOL.rust]), yd + 0.002); nDec++; }
       // debris (walk-through scraps; never on the launch lane centre line)
-      if (R() < 0.4 && Math.abs(x) > 6) {
+      if (R() < (near ? 0.5 : 0.05) && Math.abs(x) > 24) {
         const n = 2 + Math.floor(R() * 4);
         for (let k = 0; k < n; k++) {
           const px = x + u(-4, 4), pz = z + u(-4, 4);

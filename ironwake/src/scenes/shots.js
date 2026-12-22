@@ -328,6 +328,7 @@ export const SHOTS = {
       if (S.game.hud.frame) { S.game.hud.setVisible(true); S.game.hud.frame(); }
       S.player.ap = Math.round(S.player.apMax * 0.84);
       S.game.hud.damageFrom(S.rel(65, -60, 5));
+      if (S.game.hud.skipActCard) S.game.hud.skipActCard();
       S.game.hud.callout('OBJECTIVE UPDATED', '目標更新', 'info', 3);
       S.press('fire_r'); S.steps(8);
     },
@@ -1260,7 +1261,132 @@ export const SHOTS = {
     },
     camera(S) { heavyCam(S, 36, 9, 48, 44); },
   },
+
+  // ---- vfx + combat-feel lane (overhaul wave B): effects in the night / storm / furnace light, set
+  // pieces, camera in tight spots. View them as sequences (frames = steps after setup).
+  fx_cannon_night: { desc: 'HC-90 fired at night: blast light, pressure skirt, slug wake (chase camera)', frames: [0, 3, 8, 16, 40], hud: false, setup: (S) => stageCannon(S, 'night') },
+  fx_cannon_furnace: { desc: 'HC-90 fired in the furnace act', frames: [0, 3, 8, 16, 40], hud: false, setup: (S) => stageCannon(S, 'furnace') },
+  fx_explosion_furnace: { desc: 'Walker killed by the cannon in the furnace act: ball, streamers, ember column', frames: [0, 6, 20, 50, 110, 200], hud: false,
+    async setup(S) { await SHOTS.explosion.setup(S); snapMood(S, 'furnace'); }, camera(S) { S.cam(S.rel(87, 34, 9), S.rel(110, 0, 8), 55); } },
+  fx_boost_storm: { desc: 'Ground boost on the flooded yard: rooster tail of water', frames: [0, 10, 20], hud: false,
+    async setup(S) { S.begin({ clear: true }); snapMood(S, 'storm'); const L = findClearLane(S, S.rel(85, 20), [[0, 4, 0, -110], [-30, 4, -30, -110]]); S.place(L.pos, L.yaw); S.press('move_left'); S.steps(50); } },
+  fx_ab_furnace: { desc: 'Assault boost in the furnace act: plume volume from behind', frames: [0, 6, 12, 30], hud: false,
+    async setup(S) { await SHOTS.ab_flight.setup(S); snapMood(S, 'furnace'); S.steps(2); } },
+  fx_relay_down: { desc: 'Relay generator destroyed (storm): overload, cook-offs, core blast, ember column', frames: [0, 14, 30, 62, 74, 100, 200], hud: false,
+    async setup(S) {
+      S.begin(); const g = S.game;
+      g.mission.forceStage('relays'); S.steps(8);
+      const r = g.enemies.list.find((e) => e.alive && e.type === 'turret');
+      for (const e of g.enemies.list) if (e !== r && e.alive && e.type !== 'turret') e.root.visible = false;
+      S.place(V(r.pos.x - 40, 0, r.pos.z - 70), Math.atan2(40, 70)); S._relay = r.pos.clone(); S._relayCam = relayCam(S, r.pos);
+      S.steps(20); r.invulnerable = false; r.kill(S.player); S.steps(3);
+    },
+    camera(S) { const p = S._relay; S.cam(S._relayCam, V(p.x, 13, p.z), 55); } },
+  cam_wall_behind: { desc: 'Chase camera with a tall wall 3 m behind the rig: the rig stays in frame, the wall is cut away', frames: [0, 20], hud: false,
+    async setup(S) {
+      S.begin({ clear: true });
+      const w = S._wall = findTallWall(S);
+      S.place(w.pos, w.yaw); S.player.controller.aimPitch = -0.02; S.steps(40);
+    } },
+  cam_tall_lock: { desc: 'Lock-on framing of the 16 m HV-9 at 40 m', frames: [0], hud: true,
+    async setup(S) { const h = stageHeavy(S, 40); S.player.controller.setHardLock(true); S.steps(70); h.gapT = 99; } },
+  cam_act4_up: { desc: 'Act 4 vertical action: rival 45 m up, aim pitched steeply', frames: [0, 12], hud: true,
+    async setup(S) {
+      const b = stageBoss(S, 100, 8, 62); b.pos.y += 45; b.motor.pos.y += 45; b.motor.disabled = true; b.update = () => { b.syncVisual && b.syncVisual(1); };
+      const at = b.aimPoint(V(0, 0, 0)); S.aimAt(at); S.steps(20); S.player.controller.setHardLock(true); S.steps(50);
+    } },
+
+  // ---- arena lane (overhaul wave B): act events and landmarks, world state as the mission sets it
+  arena_wide_storm: { desc: 'Aerial overview, act 2 (storm)', frames: [0], hud: false, setup: (S) => stageWorld(S, 'relays'), camera: (S) => S.cam(V(-235, 150, -265), V(0, 0, 20), 55) },
+  // ---- ui lane: HUD states and menus
+  ui_act_card: { desc: 'Act 1 title card over the opening yard', frames: [0], hud: true, setup: (S) => stageUi(S, 'mt_squad', 'act') },
+  ui_act_card_furnace: { desc: 'Act 4 title card, furnace mood', frames: [0], hud: true, setup: (S) => stageUi(S, 'boss', 'act') },
+  ui_heavy_panel: { desc: 'HV-9 panel: AP, stagger, mantlet; night', frames: [0], hud: true, setup: (S) => stageUi(S, 'heavy', '') },
+  ui_boss_panel: { desc: 'GC-X1 panel in the furnace mood, low AP and EN', frames: [0], hud: true, setup: (S) => stageUi(S, 'boss', 'low') },
+  ui_checkpoint: { desc: 'Act 2 opening: checkpoint toast in the ash storm', frames: [0], hud: true, setup: (S) => stageUi(S, 'relays', 'toast') },
+  ui_hazard: { desc: 'Hazard cue: slag vent about to blow, front right', frames: [0], hud: true, setup: (S) => stageUi(S, 'boss', 'hazard') },
+  results_retry: {
+    desc: 'Results after a loss in act 2: RETRY FROM CHECKPOINT', frames: [0], hud: false,
+    setup(S) {
+      const g = S.game;
+      S.begin(); g.mission.forceStage('relays'); S.clearEnemies();
+      Object.assign(g.mission.logic, { time: 274.1, damageTaken: 11260, kitsUsed: 2, progress: 1, checkpoints: 1, kills: { mt: 5, drone: 4, turret: 1 }, shots: { rifle_ar: 288, missile_pod: 48, cannon_heavy: 9 } });
+      dealDamage(g, S.player, { damage: 1e6, impact: 0, point: S.player.pos.clone(), weapon: 'debug' });
+      for (let i = 0; i < 700 && g.state !== 'results'; i++) S.steps(1);
+      if (g.state !== 'results') g.menus.showResults(g.mission.logic.result(g.player.apMax));
+    },
+    camera(S) { S.game.menus.heroCamera('results'); },
+  },
+  arena_wide_night: { desc: 'Aerial overview, act 3 (grid dead)', frames: [0], hud: false, setup: (S) => stageWorld(S, 'heavy'), camera: (S) => S.cam(V(-235, 150, -265), V(0, 0, 20), 55) },
+  arena_wide_furnace: { desc: 'Aerial overview, act 4 (melt crossing the yard)', frames: [0], hud: false, setup: (S) => stageWorld(S, 'boss'), camera: (S) => S.cam(V(-235, 150, -265), V(0, 0, 20), 55) },
+  arena_slag: {
+    desc: 'Act 4 start pose: Furnace No.7 tapped, melt runners across the yard',
+    frames: [0], hud: false,
+    async setup(S) { stageWorld(S, 'boss'); S.place(V(4, 0, -58), 0); S.steps(30); },
+    camera(S) { S.cam(V(-8, 9, -84), V(14, 17, 40), 60); },
+  },
+  arena_slag_close: {
+    desc: 'The two falling streams, basin and cast deck of Furnace No.7',
+    frames: [0], hud: false,
+    async setup(S) { stageWorld(S, 'boss'); S.place(V(2, 0, 34), 0.3); S.steps(30); },
+    camera(S) { S.cam(V(-9, 9, 12), V(20, 13, 80), 60); },
+  },
+  arena_blackout: {
+    desc: 'Act 2: the east sector loses power (flicker, dark, red beacons)',
+    frames: [0, 40, 190], hud: false,
+    async setup(S) { stageWorld(S, 'relays'); },
+    camera(S, f) { if (f === 0) S.game.arena.setPower(1, false); S.cam(V(24, 9, -160), V(88, 11, -92), 62); },
+  },
+  arena_deck: {
+    desc: 'East: raised gantry deck, ramp and lanes under it, from the launch side',
+    frames: [0], hud: false,
+    async setup(S) { stageWorld(S, 'mt_squad'); S.place(V(56, 1, -178), 0); S.steps(20); },
+    camera(S) { S.cam(V(24, 9, -196), V(82, 10, -120), 58); },
+  },
+  arena_casthouse: {
+    desc: 'West: breached casthouse and the ladle-car train',
+    frames: [0], hud: false,
+    async setup(S) { stageWorld(S, 'mt_squad'); S.place(V(-46, 0, -98), -0.5); S.steps(20); },
+    camera(S) { S.cam(V(-20, 9, -118), V(-66, 9, -66), 60); },
+  },
+  arena_bridge: {
+    desc: 'North: the fallen ore bridge as a road up, Furnace No.7 behind',
+    frames: [0], hud: false,
+    async setup(S) { stageWorld(S, 'mt_squad'); S.place(V(70, 0, 172), -2.0); S.steps(20); },
+    camera(S) { S.cam(V(84, 14, 196), V(10, 20, 140), 60); },
+  },
+  // --- mech lane r5 (appended): gait, landing and stagger body language
+  mech_walk: {
+    desc: 'Side tracking camera: walk gait over one cycle (planted foot travels back, weight over it), then the idle weight shift (mech lane r5)',
+    frames: [0, 5, 10, 15, 20, 25, 120], hud: false,
+    async setup(S) {
+      S.begin({ clear: true });
+      const L = S._lane = findClearLane(S, S.rel(10), [[0, 0, 90, 0]]);
+      S.place(L.pos, L.yaw);
+      S.tap('boost_toggle'); S.press('move_forward'); S.steps(50);
+      scheduleShot(S, { 26: () => S.release('move_forward') });
+    },
+    camera(S) { mechSideCam(S); },
+  },
+  mech_land_stagger: {
+    desc: 'Side tracking camera: drop from 26 m, touchdown compression, recovery, then an ACS stagger (mech lane r5)',
+    frames: [0, 8, 14, 24, 60, 84, 110], hud: false,
+    async setup(S) {
+      S.begin({ clear: true });
+      const L = S._lane = findClearLane(S, S.rel(10), [[0, 0, 40, 0]]);
+      S.place(V(L.pos.x, L.pos.y + 26, L.pos.z), L.yaw); S.steps(8);
+      for (let i = 0; i < 400 && !S.player.motor.grounded; i++) S.steps(1);
+      scheduleShot(S, { 70: () => S.player.motor.stagger(1.4) });
+    },
+    camera(S) { mechSideCam(S); },
+  },
 };
+/** Side tracking camera of the mech-lane motion shots. */
+function mechSideCam(S) {
+  const L = S._lane, p = S.player.pos;
+  const f = V(Math.sin(L.yaw), 0, Math.cos(L.yaw)), r = V(-Math.cos(L.yaw), 0, Math.sin(L.yaw));
+  S.cam(V(p.x, p.y + 5, p.z).addScaledVector(f, 10).addScaledVector(r, -22), V(p.x, p.y + 5, p.z), 40);
+}
 
 
 export const SHOT_NAMES = Object.keys(SHOTS);
@@ -1548,4 +1674,81 @@ function stageHeavy(S, dist) {
 function heavyCam(S, yaw, pitch, dist, fov) {
   const h = S._heavy;
   S.orbit(V(h.pos.x, h.pos.y + 7, h.pos.z), THREE.MathUtils.radToDeg(h.yaw) + yaw, pitch, dist, fov);
+}
+
+/** (arena lane) Enter an act for its world state only: mood, power and slag snapped, nobody on the yard. */
+function stageWorld(S, act) {
+  S.begin();
+  S.game.mission.forceStage(act);
+  S.clearEnemies();
+  if (S.game.hazards) { S.game.hazards.setAct(null); S.game.hazards.clear(); }
+  S.steps(110);
+}
+
+/** (vfx lane) Snap a mood on the staged yard. */
+function snapMood(S, mood) { if (S.game.env.setMood) S.game.env.setMood(mood, 0); S.steps(1); }
+/** (vfx lane) Cannon at a walker 60 m out, stopped 1 step after the shot. */
+function stageCannon(S, mood) {
+  S.begin({ clear: true }); snapMood(S, mood);
+  S.place(S.rel(55), S.yaw);
+  const mt = S.spawn('mt', S.rel(118, 6), S.yaw + Math.PI);
+  mt.update = () => {};   // a still target: no return fire over the muzzle blast
+  S.aimAt(mt.aimPoint(V(0, 0, 0)));
+  S.steps(24); S.tap('fire_rb'); S.steps(2);
+}
+/** (vfx lane) A spot 3 m in front of the largest tall wall whose front yard is open; yaw faces away. */
+function findTallWall(S) {
+  const ph = S.game.physics, n = V(0, 0, 0), hit = { hit: false, dist: 0, point: V(0, 0, 0), normal: V(0, 0, 0), collider: null, body: null, ground: false };
+  let best = null, bs = -1;
+  for (const c of ph.colliders) {
+    if (c.half.y < 9 || Math.abs(c.ay.y) < 0.99) continue;
+    for (const [ax, h, w] of [[c.ax, c.half.x, c.half.z], [c.az, c.half.z, c.half.x]]) for (const sg of [1, -1]) {
+      if (w < 9 || h < 4) continue;
+      n.copy(ax).multiplyScalar(sg);
+      const p = V(c.center.x + n.x * (h + 5.6), 0, c.center.z + n.z * (h + 5.6));
+      if (Math.abs(p.x) > 190 || Math.abs(p.z) > 190) continue;
+      p.y = ph.groundHeight(p.x, p.z);
+      if (p.y > 1 || !ph.raycast(V(p.x, 5, p.z), n.clone().negate(), 6, hit) || hit.dist > 6) continue;
+      let open = 60; for (const y of [2, 6, 11]) { if (ph.raycast(V(p.x, y, p.z), n, 60, hit)) open = Math.min(open, hit.dist); }
+      const s = open + Math.min(20, w) * 0.3;
+      if (open > 30 && s > bs) { bs = s; best = { pos: p, yaw: Math.atan2(n.x, n.z) }; }
+    }
+  }
+  return best || { pos: S.rel(55), yaw: S.yaw };
+}
+
+/** (ui lane) Enter an act with its panels live: 'act' title card, 'toast', 'hazard', 'low' (AP / EN alerts). */
+function stageUi(S, act, what) {
+  S.begin({ godmode: true });
+  const g = S.game, h = g.hud;
+  S.place(S.rel(what === 'toast' ? 60 : 40), S.yaw);
+  g.mission.forceStage(act);
+  h.skipActCard();
+  const big = act === 'heavy' ? g.enemies.heavy : act === 'boss' ? g.enemies.boss : null;
+  for (let i = 0; i < 300 && big && big.state === 'intro'; i++) S.steps(1);
+  if (big) {
+    big.ap = big.apMax * 0.72;
+    const f = V(big.pos.x - S.player.pos.x, 0, big.pos.z - S.player.pos.z), d = f.length() || 1;
+    f.multiplyScalar(1 / d);
+    S.place(V(big.pos.x - f.x * Math.min(d, 62), 0, big.pos.z - f.z * Math.min(d, 62)), Math.atan2(f.x, f.z));
+    S.aimAt(big.aimPoint(V(0, 0, 0)));
+  } else S.aimAt(S.rel(185, 0, 6));
+  S.steps(40);
+  if (what === 'act') g.events.emit('mission:act', { index: g.mission.logic.stage, id: act, def: g.mission.logic.current });
+  if (what === 'toast') h.toast('CHECKPOINT SAVED', 'チェックポイント記録');
+  if (what === 'low') { S.player.ap = Math.round(S.player.apMax * 0.21); S.press('fire_r'); }
+  if (what === 'hazard') {
+    const p = S.player.pos, y = S.player.yaw + 0.9;
+    g.hazards.erupt(p.x + Math.sin(y) * 9, p.z + Math.cos(y) * 9, { kind: 'slag', warn: 1.6 });
+  }
+  S.steps(what === 'act' ? 66 : 26);
+}
+/** (vfx lane) A clear three-quarter view of the relay tower (base, waist and crown visible). */
+function relayCam(S, p) {
+  const c = V(0, 0, 0), pts = [V(p.x, 5, p.z), V(p.x, 10, p.z), V(p.x - 5, 12, p.z), V(p.x + 5, 12, p.z), V(p.x, 24, p.z)];
+  for (const r of [62, 52, 44]) for (const y of [16, 10, 24]) for (let k = 0; k < 24; k++) {
+    const a = k / 24 * Math.PI * 2; c.set(p.x + Math.sin(a) * r, y, p.z + Math.cos(a) * r);
+    if (viewClearVisual(S, c, pts)) return c;
+  }
+  return c.set(p.x - 38, 30, p.z - 52);
 }

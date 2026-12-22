@@ -3,7 +3,7 @@
 // results screen. Owner: stage lane.
 //   missionLogic.js  objectives, books, rank (pure)      encounters.js  who arrives when/where (pure)
 //   spawner.js       entrances and posts                 supply.js      the pod between acts
-//   world/hazards.js slag eruptions / mortar rounds
+//   world/hazards.js slag eruptions / mortar rounds      difficulty.js  game.setDifficulty(name)
 //
 // game.mission API:
 //   logic            MissionLogic (stage, current.id, progress, status, time...)
@@ -13,6 +13,7 @@
 //   live             true while the act's encounter is running (false in staged shots after hold())
 //   forceStage(i|id) debug / shots: jump to an act at once (moods snap, no title card)
 //   hold()           debug / shots: nothing more arrives on its own
+//   testHit(t, n)    debug / smoke: n points of damage, no impact
 // Events: 'mission:stage' {stage, def, checkpoint}, 'mission:act' {index, id, def},
 //         'mission:relay-down' {index, pos, remaining}, 'mission:progress', 'mission:complete' {result},
 //         'mission:failed' {result}, 'mission:end' {result} (after the outro delay).
@@ -21,6 +22,8 @@ import { MissionLogic, STAGES, stageIndex, radioCueForProgress } from './mission
 import { ENCOUNTERS, EncounterDirector, pickSite } from './encounters.js';
 import { Spawner } from './spawner.js';
 import { SupplyPod } from './supply.js';
+import { dealDamage } from './combat.js';
+import { installDifficulty, scaleTokens } from './difficulty.js';
 
 export { pickBossSpawn } from './spawner.js';
 
@@ -34,7 +37,7 @@ const ACT_FX = {
   mt_squad: { mood: 4, slag: 0.25, dark: false, cues: [] },
   relays: { mood: 5, slag: 0.25, dark: false, cues: [[0.2, 'storm'], [0.3, 'relays']], lightning: [[1.6, 0.8], [3.4, 1], [3.75, 0.5]] },
   heavy: { mood: 5, slag: 0.4, dark: true, cues: [[3.2, 'heavy']] },
-  boss: { mood: 5, slag: 1, dark: true, cues: [[0.2, 'heavy_down'], [0.4, 'furnace'], [6.2, 'boss']] },
+  boss: { mood: 5, slag: 1, dark: true, cues: [[0.2, 'heavy_down'], [0.4, 'furnace'], [8.7, 'boss']] },
 };
 
 export default function missionSystem(game) {
@@ -44,7 +47,8 @@ export default function missionSystem(game) {
   const dir = new EncounterDirector(ENCOUNTERS);
   let spawner = null, pod = null;
   let endT = -1, actT = 0, titleT = -1, supplied = false, cueI = 0, boltI = 0, resuming = null, baseTokens = null;
-  let hazardStop = false, podCd = 0;
+  let hazardStop = false, podCd = 0, diff = null;
+  const fire = { on: false, t: 0, spec: null };      // spotted mortar fire (group.strikes with `every`)
   const relayDist = [Infinity, Infinity, Infinity];
   const relays = [null, null, null];     // the live generators by index
   // Radio beats that fire once per session (see src/ui/radio.js for the lines).
@@ -62,7 +66,7 @@ export default function missionSystem(game) {
     const T = game.enemies && game.enemies.tokens;
     if (!T) return;
     if (!baseTokens) baseTokens = { ...T.max };
-    T.max = { ...baseTokens, ...t };
+    T.max = scaleTokens({ ...baseTokens, ...t }, diff.cfg);
     for (const k in T.max) if (!(k in T.used)) T.used[k] = 0;
   }
 
@@ -82,6 +86,8 @@ export default function missionSystem(game) {
     const def = logic.current, i = logic.stage, E = ENCOUNTERS[def.id];
     actT = 0; supplied = false; cueI = 0; boltI = 0;
     relays.fill(null); relayDist.fill(Infinity);
+    fire.on = false; diff.apply(); spawner.apMul = diff.cfg.ap;
+    spawner.beginAct(def.id);
     if (!keepCheckpoint) {
       const p = game.player;
       api.checkpoint = { ...logic.snapshot(), id: def.id, ap: p ? p.ap : 0, kits: p ? p.repairKits : 0 };
@@ -101,11 +107,33 @@ export default function missionSystem(game) {
       const site = G.sites[pickSite(G.sites, p ? p.pos.x : 0, p ? p.pos.z : 0)];
       spawner.bring(site, k, dir.id);
       if (G.radio) hudCall('radio', G.radio);
+      if (G.strikes && game.hazards && game.hazards.barrage) {
+        if (G.strikes.every) { fire.on = true; fire.t = G.strikes.first || 0; fire.spec = G.strikes; } else game.hazards.barrage(G.strikes.salvo);
+      }
       if (G.call) {
         hudCall('callout', G.call[0], G.call[1], 'warn', 2.6);
-        game.audio.play(site[0].type === 'boss' || site[0].type === 'heavy' ? 'alarm' : 'lock_switch');
+        const big = site[0] && (site[0].type === 'boss' || site[0].type === 'heavy');
+        game.audio.play(big ? 'alarm' : 'lock_switch');
       }
     }
+  }
+
+  /** Mortar fire called in by a spotter: salvo after salvo until he is dead. */
+  function spottedFire(dt) {
+    if (!fire.on) return;
+    fire.t -= dt;
+    if (fire.t > 0) return;
+    fire.t = fire.spec.every;
+    const e = spawner.spotter, p = game.player;
+    if (!e || !e.alive || !p || !p.alive) return;
+    if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > fire.spec.range) return;
+    game.hazards.barrage(fire.spec.salvo);
+  }
+  function spotterDown() {
+    if (!fire.on) return;
+    fire.on = false;
+    if (game.hazards) game.hazards.ceaseFire();
+    hudCall('callout', 'SPOTTER DOWN: MORTARS BLIND', '観測機撃破：迫撃砲沈黙', 'good', 2.6);
   }
 
   function handle(ev) {
@@ -166,7 +194,8 @@ export default function missionSystem(game) {
     get stage() { return logic.stage; },
     get live() { return dir.running; },
     init(g) {
-      spawner = new Spawner(g); pod = new SupplyPod(g);
+      diff = installDifficulty(g);
+      spawner = new Spawner(g, { signal: (n) => dir.signal(n), spotterDown }); pod = new SupplyPod(g);
       api.spawner = spawner; api.supply = pod;
       g.mission = api;
       g.events.on('actor:killed', (e) => {
@@ -217,7 +246,7 @@ export default function missionSystem(game) {
       game.enemies.clear();
       spawner.reset(); pod.reset();
       logic.stage = i; logic.progress = 0; logic.status = 'active';
-      titleT = -1; api._retry = false;
+      titleT = -1; endT = -1; api._retry = false;
       // keep the radio consistent with the forced act (the opening line never plays later)
       beats.start = true;
       beginAct({ snap: true, announce: false });
@@ -225,6 +254,10 @@ export default function missionSystem(game) {
       cueI = ACT_FX[logic.current.id].cues.length; boltI = 99; supplied = true;
       if (i > 0) hudCall('radio', logic.current.id);
       runGroups();
+    },
+    /** debug / smoke: a plain hit without impact, from world point `from` (default: the target itself). */
+    testHit(target, damage, from = null) {
+      return dealDamage(game, target, { damage, impact: 0, direct: false, splashFrac: 1, point: from || target.pos.clone(), source: null, weapon: 'debug' });
     },
     hold() { dir.stop(); titleT = -1; beats.start = true; if (spawner) spawner.reset(); if (game.hazards) game.hazards.setAct(null); },
     update(dt) {
@@ -256,6 +289,7 @@ export default function missionSystem(game) {
           if (id === 'relays') watchRelays(p);
           dir.tick(raw);
           runGroups();
+          spottedFire(raw);
         }
       }
       spawner.update(dt);

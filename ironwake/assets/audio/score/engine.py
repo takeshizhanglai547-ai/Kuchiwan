@@ -11,6 +11,7 @@ from scipy import signal
 import dsp
 from dsp import SR, F, db
 import sampler
+import players
 import theory
 
 import sys
@@ -50,6 +51,27 @@ PATCH = {
     'bassoon': [_p('M', 17, 70, pan=.2, expr=True), _p('F', 0, 70, pan=.1, cents=-4, gain=.5)],
     'orch_perc': [_p('M', 128, 48), _p('F', 128, 48, delay=.004, gain=.7)],
     'march_sn': [_p('M', 128, 56, pan=-.15), _p('F', 128, 48, pan=.15, gain=.6)],
+}
+# Recorded players (players.py) per section: what the listener actually hears; the soundfonts above are the body behind them.
+# 'mix' = their level over the soundfont layer (dB). lo / hi = the notes a desk plays.
+def _v(name, **k): return dict(name=name, **k)
+
+
+PLAYERS = {
+    'basses_spic': (2, [_v('spic', pan=.35), _v('spic', shift=2, pan=.15, cents=-6, delay=.006, gain=.7)]),
+    'celli_spic': (4, [_v('spic', pan=.3), _v('spic', shift=2, pan=.08, cents=5, delay=.007, gain=.8)]),
+    'violas_spic': (4, [_v('spic', shift=1, pan=.1), _v('spic', shift=3, pan=-.15, cents=7, delay=.006, gain=.8)]),
+    'violins_spic': (0, [_v('spic', pan=-.4, hi=79), _v('spic', shift=2, pan=-.1, cents=6, delay=.006, gain=.7, hi=79)]),
+    'basses': (3, [_v('basses', pan=.3, width=1.0), _v('celli', pan=.35, cents=-5, gain=.45, lo=36)]),
+    'celli': (4, [_v('celli', pan=.25), _v('celli', shift=2, pan=.05, cents=6, delay=.012, gain=.7)]),
+    'violas': (4, [_v('violas', pan=.12), _v('celli', shift=1, pan=0, cents=-5, delay=.01, gain=.6, hi=76)]),
+    'violins': (4, [_v('violins', pan=-.35), _v('violins', shift=2, pan=.02, cents=6, delay=.013, gain=.75)]),
+    'strings': (3, [_v('violins', pan=-.3, lo=60), _v('violas', pan=.1, lo=52, hi=72), _v('celli', pan=.3, hi=63)]),
+    'horns': (4, [_v('horn', pan=-.3, delay=-.015), _v('horn', shift=2, pan=-.05, cents=6, delay=.004, gain=.85), _v('horn', shift=4, pan=.12, cents=-7, delay=.012, gain=.6)]),
+    'bones': (4, [_v('bone', pan=.3, delay=-.01), _v('bone', shift=2, pan=.08, cents=-6, delay=.008, gain=.85)]),
+    'tuba': (4, [_v('tuba', pan=.12, delay=-.01), _v('bone', pan=.25, cents=4, gain=.6, delay=.005)]),
+    'trumpets': (3, [_v('trumpet', pan=.2, delay=-.01), _v('trumpet', shift=1, pan=.42, cents=6, delay=.006, gain=.8)]),
+    'timp': (5, [_v('timp', pan=-.05)]), 'taiko': (0, [_v('bdrum', pan=.05)]), 'piano': (8, [_v('piano', pan=0)]), 'harp': (8, [_v('harp', pan=-.15)]), 'bassoon': (5, [_v('bassoon', pan=.15)]),
 }
 GM = {'basses_spic': 43, 'celli_spic': 42, 'violas_spic': 41, 'violins_spic': 40, 'basses': 43, 'celli': 42, 'violas': 41, 'violins': 40, 'strings': 48, 'trem_hi': 44, 'trem_lo': 44, 'horns': 60, 'bones': 57,
       'tuba': 58, 'trumpets': 56, 'stabs': 61, 'choir': 52, 'timp': 47, 'piano': 0, 'glass': 92, 'harp': 46, 'taiko': 116, 'clarinet': 71, 'bassoon': 70}
@@ -146,8 +168,20 @@ class Cue:
         f = None
         if isinstance(cc, str): f = s.phrase(notes)
         elif cc is not None: c = s.beat_curve(cc); TB = s.N / SR / s.spb; f = lambda t: np.interp(t, np.linspace(0, TB, len(c)), c)
-        x = sampler.render(notes, PATCH[patch], s.spb, s.N, s.loop, f, seed=s.seed * 97 + s.k, gate=gate, legato=legato, human=human)
-        s.mix(name, x, lvl, **mx)
+        s.mix(name, s.section(patch, notes, f, s.seed * 97 + s.k, gate=gate, legato=legato, human=human), lvl, **mx)
+
+    def section(s, patch, notes, f=None, seed=1, **k):
+        """Soundfont body + recorded players of one section."""
+        x = sampler.render(notes, PATCH[patch], s.spb, s.N, s.loop, f, seed=seed, **k) if patch in PATCH else None
+        if patch not in PLAYERS: return x
+        lv, desks = PLAYERS[patch]; y = np.zeros((2, s.N), F); k.pop('human', None)
+        for i, d in enumerate(desks):
+            d = dict(d); lo, hi = d.pop('lo', 0), d.pop('hi', 127)
+            nt = [n for n in notes if lo <= n[2] <= hi]
+            if nt: y += players.render(nt, spb=s.spb, N=s.N, loop=s.loop, cc=f, seed=seed * 7 + i, **{**k, **d})
+        if x is None: return y
+        l = dsp.lufs(y, s.loop)
+        return x + y * db(dsp.lufs(x, s.loop) + lv - l) if l > -90 else x
 
     def phrase(s, notes):
         """Breathing dynamics: velocity target with a small swell inside every note, smoothed."""
@@ -192,7 +226,7 @@ class Cue:
         nt = [(b, .45, ps[i % len(ps)], v) for i, (b, v) in enumerate(sorted(hits))]
         if not nt or DRY: return
         s.midi.append((name, 'drum' if patch in ('orch_perc', 'march_sn') else GM.get(patch, 116), nt)); s.k += 1
-        x = sampler.render(nt, PATCH[patch], s.spb, s.N, s.loop, None, seed=s.seed * 53 + s.k, human=.006, gate=1.0)
+        x = s.section(patch, nt, None, s.seed * 53 + s.k, human=.006, gate=1.0)
         s.mix(name, x, lvl, group=mx.pop('group', 'drums'), **mx)
 
     def fx(s, name, x, lvl, **mx): s.mix(name, x, lvl, group=mx.pop('group', 'fx'), **mx)

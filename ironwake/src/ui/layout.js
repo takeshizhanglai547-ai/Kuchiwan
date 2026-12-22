@@ -1,6 +1,26 @@
 // src/ui/layout.js — pure HUD / menu layout helpers (no DOM, no three.js; owner: mission/HUD
 // designer). Unit-tested in tests/mission.test.mjs.
 
+// ------------------------------------------------------------------------------ UI scale
+export const UI_SCALE = { w: 1280, h: 720, floor: 0.92, minW: 720, minH: 470 };
+/**
+ * Pixels per design pixel (1rem = 10 design px). Scales with the window at 16:9, but never below
+ * `floor` while the window still offers minW x minH design px: portrait, 4:3 and small windows get a
+ * REFLOWED layout at a readable size instead of a miniature of the 16:9 one.
+ * css/ui.css `html { font-size }` is the same formula (tests/ui_layout.test.mjs compares them).
+ */
+export function uiScale(W, H) {
+  return Math.max(Math.min(W / UI_SCALE.w, H / UI_SCALE.h), Math.min(UI_SCALE.floor, W / UI_SCALE.minW, H / UI_SCALE.minH));
+}
+/** Layout class of a window: narrow (portrait, stacked), mid (4:3), wide; `zoom` fits menus into short windows. */
+export function uiLayout(W, H, out = {}) {
+  const U = uiScale(W, H);
+  out.U = U; out.w = W / U; out.h = H / U;
+  out.narrow = out.w < 1000; out.mid = !out.narrow && out.w < 1250; out.wide = out.w > 1500;
+  out.zoom = out.narrow ? 1 : Math.min(1, out.h / 712);
+  return out;
+}
+
 /** Overlap area of two axis-aligned rects (x0, y0, x1, y1). */
 export function overlap(ax0, ay0, ax1, ay1, bx0, by0, bx1, by1) {
   const w = Math.min(ax1, bx1) - Math.max(ax0, bx0);

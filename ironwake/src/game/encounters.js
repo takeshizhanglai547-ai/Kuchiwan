@@ -10,6 +10,8 @@
 //   standDown  units left over from the act before lose their uplink and drop (the grid is dead)
 //   supply     s after the act start: a resupply pod lands near the player
 // GROUP    { id, when: WHEN, sites: [[UNIT...], ...], call?: [en, jp], radio? }
+//   strikes    mortar fire on the player: { salvo {n, every, spread} } once, or with { every, first,
+//              range } again and again until the act's `spotter` is dead
 //   sites      alternatives; the first one whose centre is a fair distance from the player wins
 // WHEN     { t }                          s after the act start
 //          { after, kills, delay?, max? } `kills` units of group `after` are dead (or `max` s passed)
@@ -23,50 +25,77 @@
 //         'dive'   drones only: starts high in the smoke at `y` and dives in
 //         'relay'  relay `relay` launches it out of its mast
 //   delay s inside the group · lead: squad leader (tougher) · hold: guards a radius around its post
+//   role 'anchor' | 'flank' | 'rush' · digIn: 0..1 how often it plans behind cover
+//   rally {at, signal}: below that armour share it sends `signal` and rushes · spotter: directs strikes
+//   link: index of the relay this walker shields while it lives (src/enemies/turret.js linkTo)
 //   ap: armour multiplier for this encounter (pacing) · sniper: long rifle, long tell · relay: index into arena.spawns.relay · calls: drone launches left
 
 export const ENCOUNTERS = {
   // ------------------------------------------------------------------------------ ACT 1
-  // Two walkers hold the ore yard in plain sight. When they fall, a pair vaults off the silo
-  // roofs into the player's flank. The leader comes last, straight down, with gnats out of the smoke.
+  // Five walkers, four beats. CONTACT: two dug in behind the ore yard's blocks. SCOUTS: once they
+  // fall, gnats come down on the player's head. FLANK: with the sky clear, a pair vaults off the silo roofs,
+  // one pins, one rushes. LEADER: straight down between the blocks; at half armour he calls the battery and his last
+  // gnats, and comes in: the act ends on that.
   mt_squad: {
     retry: { x: 0, z: -205, yaw: 0 },
-    tokens: { mt: 2, drone: 1, turret: 2, dive: 1 },
+    tokens: { mt: 2, drone: 2, turret: 2, dive: 1 },
     groups: [
       {
         id: 'contact', when: { t: 0 },
-        sites: [[{ type: 'mt', x: -5, z: -22, ap: 1.4 }, { type: 'mt', x: 30, z: -58, ap: 1.4 }]],
+        sites: [[
+          { type: 'mt', x: -5, z: -22, ap: 1.9, role: 'anchor', digIn: 0.85 },
+          { type: 'mt', x: 30, z: -58, ap: 1.9, role: 'flank' }]],
       },
       {
-        id: 'silo_flank', when: { after: 'contact', kills: 2, delay: 2.2, max: 40 },
+        id: 'scouts', when: { after: 'contact', kills: 2, delay: 1.2, max: 40 },
+        call: ['DRONES OVERHEAD', '上空にドローン'],
+        sites: [
+          [{ type: 'drone', x: -30, z: 6, y: 62, entry: 'dive' }, { type: 'drone', x: 38, z: -28, y: 58, entry: 'dive', delay: 0.5 },
+            { type: 'drone', x: -52, z: 8, y: 70, entry: 'dive', delay: 1.0 }, { type: 'drone', x: 20, z: -90, y: 74, entry: 'dive', delay: 1.6 }],
+          [{ type: 'drone', x: 20, z: -90, y: 62, entry: 'dive' }, { type: 'drone', x: 38, z: -28, y: 58, entry: 'dive', delay: 0.5 },
+            { type: 'drone', x: -30, z: 6, y: 70, entry: 'dive', delay: 1.0 }, { type: 'drone', x: -52, z: 8, y: 74, entry: 'dive', delay: 1.6 }],
+        ],
+      },
+      {
+        id: 'silo_flank', when: { after: 'scouts', kills: 3, delay: 1.5, max: 22 },
         call: ['PICKETS ON THE FLANK', '側面に敵ピケット'],
         sites: [
-          [{ type: 'mt', x: -128, z: -48, ap: 1.4, entry: 'vault', from: [-178, 18, -62] },
-            { type: 'mt', x: -126, z: -84, ap: 1.4, entry: 'vault', from: [-178, 18, -62], delay: 0.9 }],
-          [{ type: 'mt', x: 108, z: -52, ap: 1.4, entry: 'vault', from: [160, 10, -48] },
-            { type: 'mt', x: 104, z: -76, ap: 1.4, entry: 'vault', from: [160, 10, -48], delay: 0.9 }],
+          [{ type: 'mt', x: -128, z: -48, ap: 1.9, entry: 'vault', from: [-178, 18, -62], role: 'anchor', digIn: 0.85 },
+            { type: 'mt', x: -126, z: -84, ap: 1.9, entry: 'vault', from: [-178, 18, -62], delay: 0.9, role: 'rush' }],
+          [{ type: 'mt', x: 108, z: -52, ap: 1.9, entry: 'vault', from: [160, 10, -48], role: 'anchor', digIn: 0.85 },
+            { type: 'mt', x: 104, z: -76, ap: 1.9, entry: 'vault', from: [160, 10, -48], delay: 0.9, role: 'rush' }],
         ],
       },
       {
-        id: 'leader', when: { after: 'silo_flank', kills: 2, delay: 2.4, max: 60 },
+        id: 'leader', when: { after: 'silo_flank', kills: 2, delay: 4, max: 60 },
         call: ['SQUAD LEADER INBOUND', '隊長機 接近'],
         sites: [
-          [{ type: 'mt', x: -20, z: 60, entry: 'drop', lead: true },
-            { type: 'drone', x: -30, z: 6, y: 62, entry: 'dive', delay: 0.5 },
+          [{ type: 'mt', x: -20, z: 60, entry: 'drop', lead: true, digIn: 0.6, rally: { at: 0.5, signal: 'leader:rally' } },
             { type: 'drone', x: 38, z: -28, y: 58, entry: 'dive', delay: 1.0 },
             { type: 'drone', x: -52, z: 8, y: 70, entry: 'dive', delay: 1.5 }],
-          [{ type: 'mt', x: 0, z: -60, entry: 'drop', lead: true },
-            { type: 'drone', x: 38, z: -28, y: 62, entry: 'dive', delay: 0.5 },
-            { type: 'drone', x: -30, z: 6, y: 58, entry: 'dive', delay: 1.0 },
+          [{ type: 'mt', x: 0, z: -60, entry: 'drop', lead: true, digIn: 0.6, rally: { at: 0.5, signal: 'leader:rally' } },
+            { type: 'drone', x: 38, z: -28, y: 62, entry: 'dive', delay: 1.0 },
             { type: 'drone', x: 20, z: -90, y: 70, entry: 'dive', delay: 1.5 }],
         ],
+      },
+      {
+        id: 'last_stand', when: { signal: 'leader:rally', delay: 0.3 },
+        call: ['LEADER CALLING THE BATTERY', '隊長機が砲撃を要請'],
+        strikes: { salvo: { n: 6, every: 0.85, spread: 14 } },
+        sites: [[
+          { type: 'drone', x: -30, z: 6, y: 66, entry: 'dive', delay: 0.4 },
+          { type: 'drone', x: 20, z: -90, y: 72, entry: 'dive', delay: 1.0 }]],
       },
     ],
   },
 
   // ------------------------------------------------------------------------------ ACT 2
-  // Three relays, three problems. WEST (0): a marksman on the depot roof watches the approach.
-  // EAST (1): a leader fights at arm's length around the generator. NORTH (2): a gnat hive.
+  // Three relays, three problems, in any order.
+  //   WEST (0)   THE SPOTTER: a marksman on the depot roof directs mortar fire. Climb or outrange him,
+  //              and the shells stop.
+  //   EAST (1)   THE BARRIER: the generator is shielded by a beam from a leader on a short leash. Break
+  //              into his ring and kill him at arm's length, then the relay is soft.
+  //   NORTH (2)  THE HIVE: no walkers. The mast throws gnats until it falls: be fast.
   // Every relay that falls darkens a sector and brings a counter-attack.
   relays: {
     retry: { x: 0, z: -60, yaw: 0 },
@@ -76,18 +105,24 @@ export const ENCOUNTERS = {
         id: 'relays', when: { t: 1 },
         sites: [[
           { type: 'turret', relay: 0, ap: 3.2, calls: 0 },
-          { type: 'turret', relay: 1, ap: 3.2, calls: 0 },
-          { type: 'turret', relay: 2, ap: 3.2, calls: 2, callIn: 7 }]],
+          { type: 'turret', relay: 1, ap: 2.6, calls: 0 },
+          { type: 'turret', relay: 2, ap: 3.8, calls: 2, callIn: 7 }]],
       },
       {
         id: 'west_overwatch', when: { t: 1 },
         sites: [[
-          { type: 'mt', x: -33, z: 109, y: 14, sniper: true, hold: 5 },
-          { type: 'mt', x: -122, z: 112 }]],
+          { type: 'mt', x: -33, z: 109, y: 14, sniper: true, spotter: true, hold: 5 },
+          { type: 'mt', x: -122, z: 112, digIn: 0.7 }]],
       },
       {
         id: 'east_guard', when: { t: 1 },
-        sites: [[{ type: 'mt', x: 158, z: -92, lead: true, hold: 26 }]],
+        sites: [[{ type: 'mt', x: 158, z: -92, lead: true, ap: 0.6, hold: 26, link: 1 }]],
+      },
+      {
+        id: 'west_battery', when: { near: 0, r: 130 },
+        call: ['SPOTTER ON THE DEPOT ROOF', '倉庫屋上に観測機'],
+        strikes: { every: 8.5, first: 1.5, range: 260, salvo: { n: 3, every: 0.9, spread: 11 } },
+        sites: [[]],
       },
       {
         id: 'north_hive', when: { near: 2, r: 125 },
@@ -125,6 +160,7 @@ export const ENCOUNTERS = {
   // ------------------------------------------------------------------------------ ACT 3
   // The lights are out and everything on the grid drops. Seven quiet seconds, a supply pod, then the
   // siege walker. Its escorts are light and few: they flush the player out of cover, nothing more.
+  // Its armour is HEAVY_STATS.ap (src/enemies/heavy.js), nothing here changes it.
   heavy: {
     retry: { x: -20, z: -60, yaw: 0 },
     tokens: { mt: 1, drone: 1, turret: 2, dive: 1, sniper: 1 },
@@ -134,24 +170,24 @@ export const ENCOUNTERS = {
         id: 'bulwark', when: { t: 7 },
         call: ['WARNING: SIEGE CLASS HV-9', '警告：攻城型HV-9'],
         sites: [
-          [{ type: 'heavy', x: -20, z: 62, ap: 0.62 }],
-          [{ type: 'heavy', x: 75, z: -15, ap: 0.62 }],
-          [{ type: 'heavy', x: 0, z: -60, ap: 0.62 }],
-          [{ type: 'heavy', x: -50, z: 210, ap: 0.62 }],
+          [{ type: 'heavy', x: -20, z: 62 }],
+          [{ type: 'heavy', x: 75, z: -15 }],
+          [{ type: 'heavy', x: 0, z: -60 }],
+          [{ type: 'heavy', x: -50, z: 210 }],
         ],
       },
       {
         id: 'escort', when: { t: 24 },
         call: ['ESCORT WALKERS', '護衛ピケット'],
         sites: [
-          [{ type: 'mt', x: -128, z: -48, entry: 'vault', from: [-178, 18, -62] },
-            { type: 'mt', x: -126, z: -84, entry: 'vault', from: [-178, 18, -62], delay: 0.8 }],
-          [{ type: 'mt', x: 92, z: 108, entry: 'drop' }, { type: 'mt', x: 100, z: 86, entry: 'drop', delay: 0.6 }],
-          [{ type: 'mt', x: 100, z: -60, entry: 'drop' }, { type: 'mt', x: 90, z: -20, entry: 'drop', delay: 0.6 }],
+          [{ type: 'mt', x: -128, z: -48, entry: 'vault', from: [-178, 18, -62], digIn: 0.7 },
+            { type: 'mt', x: -126, z: -84, entry: 'vault', from: [-178, 18, -62], delay: 0.8, digIn: 0.7 }],
+          [{ type: 'mt', x: 92, z: 108, entry: 'drop', digIn: 0.7 }, { type: 'mt', x: 100, z: 86, entry: 'drop', delay: 0.6, digIn: 0.7 }],
+          [{ type: 'mt', x: 100, z: -60, entry: 'drop', digIn: 0.7 }, { type: 'mt', x: 90, z: -20, entry: 'drop', delay: 0.6, digIn: 0.7 }],
         ],
       },
       {
-        id: 'gnats', when: { after: 'escort', kills: 2, delay: 14 },
+        id: 'gnats', when: { signal: 'heavy:phase', delay: 9 },
         sites: [[
           { type: 'drone', x: -30, z: 6, y: 64, entry: 'dive' },
           { type: 'drone', x: 38, z: -28, y: 70, entry: 'dive', delay: 0.5 }]],
@@ -160,13 +196,14 @@ export const ENCOUNTERS = {
   },
 
   // ------------------------------------------------------------------------------ ACT 4
-  // A duel. Nobody else on the pier but the ground itself (src/world/hazards.js).
+  // Nine seconds to breathe: the furnace is tapped, a pod comes down, nobody shoots. Then a duel, with
+  // nobody else on the pier but the ground itself (src/world/hazards.js).
   boss: {
     retry: { x: 0, z: -60, yaw: 0 },
     tokens: { mt: 2, drone: 2, turret: 2, dive: 1, sniper: 1 },
-    standDown: true, supply: 3,
+    standDown: true, supply: 2,
     groups: [
-      { id: 'cinderhound', when: { t: 6.5 }, call: ['WARNING: RIVAL RIG INBOUND', '警告：敵リグ接近'], sites: [[{ type: 'boss' }]] },
+      { id: 'cinderhound', when: { t: 9 }, call: ['WARNING: RIVAL RIG INBOUND', '警告：敵リグ接近'], sites: [[{ type: 'boss' }]] },
     ],
   },
 };

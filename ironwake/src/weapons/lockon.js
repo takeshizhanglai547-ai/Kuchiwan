@@ -49,7 +49,10 @@ export default function lockonSystem(game) {
     _switch: false,
     leadPoint,
     init(g) { g.lockon = api; },
-    reset() { api.target = null; api.missileLocks.length = 0; api.candidates.length = 0; },
+    reset() {
+      api.target = null; api.missileLocks.length = 0; api.candidates.length = 0; api._switch = false;
+      for (const a of game.actors) { a.lockProgress = 0; a.lockAngle = undefined; }   // the rival rig persists across sessions
+    },
     switchTarget() { api._switch = true; },
 
     update(dt) {

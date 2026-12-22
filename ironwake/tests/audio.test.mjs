@@ -140,7 +140,7 @@ test('rendered effects: files, mix data and fallbacks line up', async () => {
     assert.ok(MANIFEST[id], `${id} not in the manifest`);
     bytes += fs.statSync(new URL('../' + m.url, import.meta.url)).size;
   }
-  assert.ok(bytes < 1.6 * 1024 * 1024, `sfx budget: ${(bytes / 1048576).toFixed(2)} MB`);
+  assert.ok(bytes < 3e6, `sfx budget: ${(bytes / 1048576).toFixed(2)} MB`);
   for (const [id, t] of Object.entries(SFX_TABLE)) {
     if (/^(boost|ab|rocket)_loop$/.test(id)) continue; // driven by the beds
     assert.ok(metaOf(id), `no voice metadata for ${id}`);

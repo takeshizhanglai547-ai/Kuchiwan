@@ -39,6 +39,7 @@ export const EXT = {
   boss_death: { ...TWO_D, bus: 'impact', prio: 10, max: 1, gap: 4, duck: [0.2, 1.8, 2], dur: 5.6, alt: ['explosion_large', 0.75, 1] },
   // mission
   act_title: { ...TWO_D, bus: 'stinger', prio: 10, max: 1, gap: 2, send: 0.15, duck: [0.55, 0.9, 1.4], dur: 5.2, alt: ['stage_stinger', 1, 1] },
+  act_title_g: { ...TWO_D, bus: 'stinger', prio: 10, max: 1, gap: 2, send: 0.15, duck: [0.55, 0.9, 1.4], dur: 5.2, alt: ['stage_stinger', 1.33, 1] }, // same hit on G (act 2)
   checkpoint: { ...TWO_D, bus: 'ui', prio: 6, max: 1, gap: 1, dur: 1.9, alt: ['objective', 1.25, 0.6] },
   // loops (E.loop / beds)
   siren: { bus: 'amb', prio: 3 }, heavy_engine: { bus: 'sfx', ref: 30, prio: 3 },
@@ -49,7 +50,7 @@ export const metaOf = (id) => SFX[id] || EXT[id] || null;
 /** Loudness ranking, loudest first. The cannon and the big blasts own the top; a rifle round sits
  *  ~7 dB under them, incoming fire ~3 dB under the rifle, UI ticks are quiet but alone in their band. */
 export const LOUD = {
-  heavy_death: -14.5, explosion_large: -15, boss_death: -15, cannon: -15, shield_break: -15.5, act_title: -16, boss_stinger: -16,
+  heavy_death: -14.5, explosion_large: -15, boss_death: -15, cannon: -15, shield_break: -15.5, act_title: -16, act_title_g: -16, boss_stinger: -16,
   heavy_ram: -16, blade_hit: -16.5, heavy_intro: -16.5, mortar_launch: -17, heavy_stomp: -17, slag_erupt: -17, steel_collapse: -18, thunder_near: -18,
   mission_complete: -18, mission_failed: -18, ab_start: -18, qb: -18.5, cannon_tail: -19, blade: -19, stagger: -18.5, explosion_small: -19, power_down: -18.5,
   land: -20.5, explosion_far: -20, rifle: -21.5, jump: -22.5, damage_taken: -21, missile_launch: -21.5, slag_warn: -20, mortar_whistle: -20.5,
@@ -86,6 +87,6 @@ export const MOOD_AMB = {
 
 /** Decode order: what the player hears first; everything not listed follows in table order. */
 export const DECODE_FIRST = ['ui_confirm', 'ui_select', 'rifle', 'qb', 'boost_ignite', 'boost_loop', 'ab_loop', 'footstep', 'land', 'jump', 'enemy_gun',
-  'hit_confirm', 'impact_metal', 'impact_ground', 'explosion_small', 'missile_launch', 'cannon', 'cannon_tail', 'explosion_large', 'act_title', 'whiz', 'rifle_tail'];
+  'hit_confirm', 'impact_metal', 'impact_ground', 'explosion_small', 'missile_launch', 'cannon', 'cannon_tail', 'explosion_large', 'act_title', 'act_title_g', 'whiz', 'rifle_tail'];
 /** Long mood beds are decoded on demand and dropped afterwards (decoded-audio memory budget). */
 export const LAZY = new Set(Object.values(MOOD_AMB).map((m) => m.loop));

@@ -92,15 +92,15 @@ export const BOSS_AI = {
       dodge: { cannon: 0.8, missile: 0.8, blade: 0.75, rifle: 0.55 }, dodgeCd: 0.9, enReserve: 24,
       gap: [0.45, 1.1], rifleChain: [1, 3],
       weights: { rifle: 4.2, missiles: 2.4, blade: 2.2, charge: 2.2, barrage: 0, flank: 0, plunge: 0 },
-      cd: { missiles: 6.5, blade: 5, charge: 8, barrage: 99, flank: 99, plunge: 99 },
+      cd: { missiles: 6.5, blade: 5, charge: 8, barrage: 99, flank: 99, plunge: 99, fissure: 99 },
       chargeMin: 75, abBlade: 0.55, radialK: 1.2, rangeQB: 35, dead: 0.25, salvo2: 0.55,
     },
     { // P2 — limiter released: aggressive, close, air-mobile (new: barrage, QB flank, plunge, AB->blade)
       range: [25, 60], strafeFlip: [1.4, 2.8], flipQB: 0.8, rhythmQB: [0.65, 1.3], jump: [5, 9], hover: [0.6, 1.6], alt: [12, 30],
       dodge: { cannon: 0.85, missile: 0.88, blade: 0.8, rifle: 0.6 }, dodgeCd: 0.75, enReserve: 22,
       gap: [0.2, 0.55], rifleChain: [2, 4],
-      weights: { rifle: 3.4, missiles: 0.9, blade: 2.6, charge: 2.2, barrage: 2.2, flank: 2, plunge: 3.2 },
-      cd: { missiles: 6, blade: 3.8, charge: 7, barrage: 9, flank: 7, plunge: 9 },
+      weights: { rifle: 3.4, missiles: 0.9, blade: 2.6, charge: 2.2, barrage: 2.2, flank: 2, plunge: 3.2, fissure: 4 },
+      cd: { missiles: 6, blade: 3.8, charge: 7, barrage: 9, flank: 7, plunge: 9, fissure: 13 },
       // r4 (critic: "P2 band [25,60] held 33 % of the time, median 71 m"): a stiffer radial pull with a
       // narrow dead zone, range QBs from 64 m, and every evasive QB lands back inside the band (_bandFix)
       chargeMin: 62, abBlade: 0.85, radialK: 2.3, rangeQB: 4, dead: 0.12, salvo2: 0.85,
@@ -109,11 +109,15 @@ export const BOSS_AI = {
   // Telegraph lead (s) between the tell (glint + sound) and the moment the attack can hurt.
   // Big attacks sit in the fair 0.4-0.6 s window; the rifle burst is a small, fast tell.
   // r2: big attacks 0.5-0.8 s (critic: mean 0.29 s was too tight), each with an audible ramp
-  tell: { rifle: 0.22, missiles: 0.7, barrage: 0.7, blade: 0.55, charge: 0.8, flank: 0, cover: 0, plunge: 0.6, abBlade: 0.5 },
+  tell: { rifle: 0.22, missiles: 0.7, barrage: 0.7, blade: 0.55, charge: 0.8, flank: 0, cover: 0, plunge: 0.6, abBlade: 0.5, fissure: 0.8 },
   // rising warning ticks during a big tell (sound id, pitch from -> to, volume from -> to, every s)
   tellRamp: { id: 'lock', pitch: [0.85, 1.7], volume: [0.25, 0.7], every: 0.14 },
   combo: { missiles: 0.8, barrage: 0.8, blade: 0.5, flank: 0.4 },   // P2: chance the attack flows into a rifle burst
   plunge: { alt: [24, 32], riseMax: 1.7, blade: 66, maxT: 2.6, slamR: 18 },
+  // FISSURE (P2, act 4 only: needs the slag under the deck): it climbs, hangs over the deck with the
+  // blade lit, drives the arc into the slab and a line of slag columns walks from it to the player and
+  // past him, one every `every` s behind the usual 1.2 s ring -> leave the line sideways
+  fissure: { alt: 17, riseMax: 1.5, n: 5, gap: 19.5, first: 16, every: 0.24, warn: 1.25, min: 30, max: 120, hang: 0.5 },
   // r4 missile timing (critic: "boss missiles never connect"): the salvo is released early (never
   // before tellMin, so the telegraph stays fair) the moment the player has just spent a quick boost
   // (its QB cooldown has > qbLeft s left); a second salvo follows `gap` s later from the RIGHT pod,
@@ -162,13 +166,13 @@ const _hit = { hit: false, dist: 0, point: new THREE.Vector3(), normal: new THRE
 const _glintOpts = { scale: 1, vel: null };
 const _rampOpts = { pos: null, pitch: 1, volume: 1 };
 const _tp = new THREE.Vector3();
-const ATTACKS = ['rifle', 'missiles', 'barrage', 'blade', 'charge', 'flank', 'plunge'];
+const ATTACKS = ['rifle', 'missiles', 'barrage', 'blade', 'charge', 'flank', 'plunge', 'fissure'];
 /** Hit-volume parts: rig joints that own plating (rig.js node contract). */
 const BOSS_PARTS = ['pelvis', 'torso', 'head', 'arm_L', 'arm_R', 'forearm_L', 'forearm_R', 'hand_L', 'hand_R',
   'weapon_L', 'weapon_R', 'shoulder_L', 'shoulder_R', 'thigh_L', 'thigh_R', 'shin_L', 'shin_R', 'foot_L', 'foot_R',
   'booster_back', 'booster_L', 'booster_R'];
 const COVER_DIRS = 12;
-const TELL_NODE = { rifle: 'R', missiles: 'LB', barrage: 'RB', blade: 'L', charge: 'booster_back', plunge: 'L', abBlade: 'L' };
+const TELL_NODE = { rifle: 'R', missiles: 'LB', barrage: 'RB', blade: 'L', charge: 'booster_back', plunge: 'L', abBlade: 'L', fissure: 'L' };
 
 function newPhaseLog() {
   return { time: 0, attacks: {}, dodges: 0, dodgeTriggers: 0, qb: 0, dmgTaken: 0, hitsOnPlayer: 0, dmgOnPlayer: 0, staggers: 0, distSum: 0, enSum: 0, steps: 0, inBand: 0, dists: [] };
@@ -178,7 +182,7 @@ function newLog() {
     engagedAt: -1, killedAt: -1, time: 0, phase2At: -1,
     dodges: { cannon: 0, missile: 0, blade: 0, rifle: 0 }, dodgeTriggers: { cannon: 0, missile: 0, blade: 0, rifle: 0 },
     qb: { total: 0, rhythm: 0, flip: 0, dodge: 0, gap: 0, escape: 0, flank: 0, charge: 0, range: 0, cover: 0, plunge: 0, clear: 0 },
-    attacks: { rifle: 0, missiles: 0, barrage: 0, blade: 0, charge: 0, flank: 0, cover: 0, plunge: 0, ab_blade: 0 },
+    attacks: { rifle: 0, missiles: 0, barrage: 0, blade: 0, charge: 0, flank: 0, cover: 0, plunge: 0, ab_blade: 0, fissure: 0 },
     tells: 0, tellLead: [], tellBy: {}, jumps: 0, ab: 0, combos: 0,
     hitsOnPlayer: { boss_laser: 0, cinder_missile: 0, boss_barrage: 0, boss_blade: 0, other: 0 }, dmgOnPlayer: 0,
     salvos: 0, salvo2: 0, salvoTimed: 0, camSamples: 0, camBlocked: 0, camClears: 0, bandFixes: 0,
@@ -251,7 +255,7 @@ export class Boss extends Enemy {
     this.qbT = 2; this.flipT = 3; this.jumpT = 6; this.hoverT = 0; this.airAlt = 12; this.strafe = 1; this.probeT = 0;
     this.dodge = null; this.dodgeT = 0; this.dodgeCd = 0;
     this.atk = null; this.atkT = 0; this.atkStage = ''; this.atkN = 0; this.gapT = 1.2;
-    this.cd = { rifle: 0, missiles: 3, barrage: 0, blade: 2, charge: 6, flank: 0, plunge: 0 };
+    this.cd = { rifle: 0, missiles: 3, barrage: 0, blade: 2, charge: 6, flank: 0, plunge: 0, fissure: 0 };
     this._tellAt = -1; this._tellKind = ''; this._combo = null; this._plungeAlt = 26; this._slammed = false;
     this.wasStaggered = false; this.phase = 0; this.transT = 0; this.postureT = 0;
     this.deathStage = 0; this.smokeT = 0; this.fxT = 0; this.sampleT = 0;
@@ -491,7 +495,7 @@ export class Boss extends Enemy {
   _startAttack(kind) {
     this.atk = kind; this.atkT = 0; this.atkN = 0;
     // the blade first rushes in (boost + gap-close QBs) and only tells once inside bladeTellR
-    this.atkStage = kind === 'plunge' ? 'rise' : kind === 'blade' && this.distanceToTarget() > BOSS_AI.bladeTellR ? 'close' : 'tell';
+    this.atkStage = kind === 'plunge' || kind === 'fissure' ? 'rise' : kind === 'blade' && this.distanceToTarget() > BOSS_AI.bladeTellR ? 'close' : 'tell';
     this.log.attacks[kind]++;
     this._countPhase(kind);
     if (kind === 'rifle') { const P = BOSS_AI.phases[this.phase]; this._chain = this.rng.int(P.rifleChain[0], P.rifleChain[1]); }
@@ -539,10 +543,27 @@ export class Boss extends Enemy {
     this.rig.landImpact(0.9);
     this._event('slam');
   }
+  /** The line of slag columns from under the rig through the player (the hazard pool owns the rings). */
+  _openFissure() {
+    const F = BOSS_AI.fissure, g = this.game, B = g.physics.bounds, y = g.physics.groundHeight(this.pos.x, this.pos.z);
+    _v.set(this.pos.x + _to.x * 5, y + 0.4, this.pos.z + _to.z * 5);
+    g.fx.spawn('shockwave', _v, null, 1); g.fx.spawn('iw_skid', _v, null, 2.5);
+    g.fx.spawn('iw_vent', _v, _d.set(0, 1, 0), 1);
+    g.audio.play('explosion_small', { pos: this.pos, pitch: 0.6, volume: 1 });
+    if (g.cam.shake) g.cam.shake(0.35);
+    let made = 0;
+    for (let i = 0; i < F.n; i++) {
+      const r = F.first + i * F.gap, x = this.pos.x + _to.x * r, z = this.pos.z + _to.z * r;
+      if (x < B.minX + 8 || x > B.maxX - 8 || z < B.minZ + 8 || z > B.maxZ - 8 || !pointFree(g.physics, x, z, 4)) continue;
+      if (g.hazards.erupt(x, z, { warn: F.warn, delay: i * F.every })) made++;
+    }
+    this._event('fissure_open');
+    return made;
+  }
   /** An attack that must not be broken by dodges (commitment = the player's punish window). */
   get committed() {
     return (this.atk === 'blade' && this.atkStage !== 'close') || (this.atk === 'charge' && this.motor.abActive) || this.atk === 'barrage' || this.state === 'transition' ||
-      (this.atk === 'plunge' && this.atkStage !== 'rise');
+      ((this.atk === 'plunge' || this.atk === 'fissure') && this.atkStage !== 'rise');
   }
 
   /** Point 38-88 m away whose chest height is screened from the target (nearest wins). */
@@ -583,6 +604,7 @@ export class Boss extends Enemy {
         case 'charge': if (dist < (this._fromCover ? 70 : P.chargeMin) || m.en.frac < 0.4 || !los) x = 0; else x *= (dist > 220 ? 3 : 1) * (this._fromCover ? 3 : 1); break;
         case 'flank': if (dist > 130 || m.en.frac < 0.55 || !los) x = 0; break;
         case 'plunge': if (dist < 40 || dist > 170 || m.en.frac < 0.45 || !L.L.ready || !los) x = 0; break;
+        case 'fissure': { const F = BOSS_AI.fissure, H = this.game.hazards; if (dist < F.min || dist > F.max || m.en.frac < 0.35 || !H || H.act !== 'boss' || H.activeCount() > 3 || this.target.staggered) x = 0; break; }
       }
       w[k] = x; total += x;
     }
@@ -1126,6 +1148,20 @@ export class Boss extends Enemy {
             this.cd.plunge = P.cd.plunge; this.atk = null; this.gapT = 0.4;
           }
         }
+        return;
+      }
+      case 'fissure': {
+        const F = S.fissure, alt = this.pos.y - this.game.physics.groundHeight(this.pos.x, this.pos.z);
+        it.move.set(0, 0, 0);
+        if (this.atkStage === 'rise') {
+          if (this.atkT < 0.05 && m.grounded) it.jumpPressed = true;
+          it.jump = alt < F.alt;
+          it.move.copy(_tan).multiplyScalar(0.6);
+          if ((alt >= F.alt - 2 && this.atkT > 0.35) || this.atkT > F.riseMax) { this.atkStage = 'tell'; this.atkT = 0; this._tell('fissure'); }
+        } else if (this.atkStage === 'tell') {
+          it.jump = alt < F.alt;                                  // hangs in the open: a free shot for the player
+          if (this.atkT >= tell) { this.atkStage = 'exec'; this.atkT = 0; this._released('fissure'); this._openFissure(); }
+        } else if (this.atkT >= F.hang) { this.cd.fissure = P.cd.fissure; this._endAttack(); }
         return;
       }
       case 'cover': {

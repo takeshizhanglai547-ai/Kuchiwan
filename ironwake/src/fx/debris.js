@@ -136,11 +136,11 @@ export class Debris {
       c.size = r.range(part.size[0], part.size[1]) * Math.sqrt(scale);
       c.age = 0; c.life = r.range(2.5, 4.5);
       c.hot = (part.hot || 0) * (r.chance(0.5) ? r.range(0.6, 1) : r.range(0, 0.3));
-      c.trailT = 0; c.tint = r.next();
+      c.trailT = 0; c.tint = r.next(); c.shape = Math.floor(c.tint * NSHAPES) % NSHAPES; c.glow = Math.min(1, c.hot * 1.3);
     }
   }
 
-  clear() { for (const c of this.C) c.alive = false; this.mesh.count = 0; }
+  clear() { for (const c of this.C) c.alive = false; this.mesh.count = 0; this.next = 0; }
 
   update(dt) {
     const phys = this.game.physics, fx = this.fx;

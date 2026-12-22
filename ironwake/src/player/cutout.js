@@ -15,7 +15,7 @@
 // quarter of the frame in boost_ground / qb_chase) are cut too: the camera hands over up to two
 // thin colliders as view->box matrices (inflated OBBs); fragments inside one of them AND within
 // uIwNearP.x m of the eye are discarded, so the prop is eaten from its nearest point outward as the
-// camera closes in (no pop). Walls and buildings are never in this set (thin colliders only). One shared uniform block (no per-frame allocation); the camera writes
+// camera closes in (no pop). Walls and buildings only enter this set when the camera had to pass into them (camera.js 'tight spots'). One shared uniform block (no per-frame allocation); the camera writes
 // it once per rendered frame from the interpolated camera + rig pose.
 import * as THREE from 'three';
 
@@ -61,7 +61,9 @@ const BODY = /* glsl */`
 
 function patchMaterial(mat) {
   if (!mat || mat.userData.iwCut) return false;
-  if (!(mat.isMeshStandardMaterial || mat.isMeshLambertMaterial || mat.isMeshPhongMaterial)) return false;
+  // unlit 'glow' panes (lit windows, lamps) have no vViewPosition: it is added, so a cut wall takes its windows along
+  const basic = !!mat.isMeshBasicMaterial;
+  if (!(basic || mat.isMeshStandardMaterial || mat.isMeshLambertMaterial || mat.isMeshPhongMaterial)) return false;
   mat.userData.iwCut = true;
   const prev = mat.onBeforeCompile;
   const protoKey = THREE.Material.prototype.customProgramCacheKey;
@@ -78,6 +80,12 @@ function patchMaterial(mat) {
     sh.uniforms.uIwNearP = CUT_UNIFORMS.uIwNearP;
     let fs = sh.fragmentShader;
     if (!fs.includes('void main() {') || !fs.includes('#include <clipping_planes_fragment>')) return;
+    if (basic) {
+      if (fs.includes('vViewPosition') || !sh.vertexShader.includes('#include <project_vertex>')) return;
+      sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vViewPosition;\nvoid main() {')
+        .replace('#include <project_vertex>', '#include <project_vertex>\n  vViewPosition = -mvPosition.xyz;');
+      fs = fs.replace('void main() {', 'varying vec3 vViewPosition;\nvoid main() {');
+    }
     fs = fs.replace('void main() {', DECL + 'void main() {');
     fs = fs.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + BODY);
     sh.fragmentShader = fs;
@@ -125,26 +133,28 @@ export function updateCutout(cam, rigPos, height, C, strength) {
 const _near = [], _nm = new THREE.Matrix4(), _nl = new THREE.Vector3(), _nd = new THREE.Vector3();
 const _nbest = [null, null], _ndist = [0, 0];
 /** Distance from point p to an oriented box collider (0 inside). */
-function boxDistance(c, p) {
+export function boxDistance(c, p) {
   _nd.subVectors(p, c.center);
   const lx = Math.max(0, Math.abs(_nd.dot(c.ax)) - c.half.x);
   const ly = Math.max(0, Math.abs(_nd.dot(c.ay)) - c.half.y);
   const lz = Math.max(0, Math.abs(_nd.dot(c.az)) - c.half.z);
   return Math.sqrt(lx * lx + ly * ly + lz * lz);
 }
-function nearMatrix(c, cam, out, C) {
+function nearMatrix(c, cam, out, C, wall) {
   // box local (unit cube) -> world: basis * scale(inflated half) at the centre; then -> view; invert
   const h = c.half;
   _nm.makeBasis(c.ax, c.ay, c.az);
-  _nm.scale(_nl.set(h.x + C.nearInflate, h.y + C.nearInflateY, h.z + C.nearInflate));
-  _nm.setPosition(c.center);
+  // (walls: lamps and canopies stick out up to ~3 m; the floor under and before the wall is never cut)
+  const g = wall ? C.wallInflate : C.nearInflate, up = C.nearInflateY, dn = wall ? -0.08 : C.nearInflateY;
+  _nm.scale(_nl.set(h.x + g, h.y + (up + dn) * 0.5, h.z + g));
+  _nm.setPosition(_nl.copy(c.center).addScaledVector(c.ay, (up - dn) * 0.5));
   out.multiplyMatrices(cam.matrixWorldInverse, _nm).invert();
 }
 /**
  * Near-prop cut: pick up to two THIN colliders (isThin) within C.nearRadius of the rendered camera
  * and hand them to the shader. `isThin` is the camera's classifier (poles, masts, beams).
  */
-export function updateNearCut(cam, physics, C, isThin, enabled) {
+export function updateNearCut(cam, physics, C, isThin, enabled, walls = null, wallDist = 0) {
   const P = CUT_UNIFORMS.uIwNearP.value;
   P.y = 0;
   if (!enabled || !physics || !physics.queryBox) return 0;
@@ -159,10 +169,13 @@ export function updateNearCut(cam, physics, C, isThin, enabled) {
     if (!_nbest[0] || d < _ndist[0]) { _nbest[1] = _nbest[0]; _ndist[1] = _ndist[0]; _nbest[0] = c; _ndist[0] = d; }
     else if (!_nbest[1] || d < _ndist[1]) { _nbest[1] = c; _ndist[1] = d; }
   }
+  // a wall the camera had to pass into (camera.js, tight spots) goes first: cut from the eye to the rig
+  const wall = walls && walls[0];
+  if (wall) { _nbest[1] = walls[1] || _nbest[0]; _nbest[0] = wall; }
   let k = 0;
-  if (_nbest[0]) { nearMatrix(_nbest[0], cam, CUT_UNIFORMS.uIwNear0.value, C); k = 1; }
-  if (_nbest[1]) { nearMatrix(_nbest[1], cam, CUT_UNIFORMS.uIwNear1.value, C); k = 2; }
-  P.x = R + C.nearInflate + 0.5;
+  if (_nbest[0]) { nearMatrix(_nbest[0], cam, CUT_UNIFORMS.uIwNear0.value, C, !!wall); k = 1; }
+  if (_nbest[1]) { nearMatrix(_nbest[1], cam, CUT_UNIFORMS.uIwNear1.value, C, !!(walls && walls[1])); k = 2; }
+  P.x = wall ? Math.max(R, wallDist) + 4 : R + C.nearInflate + 0.5;
   P.y = k;
   return k;
 }

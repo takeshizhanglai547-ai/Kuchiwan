@@ -11,6 +11,7 @@
 // never overlap, and a player staggered inside a ring gets a short extension once.
 //
 // API (game.hazards):  setAct(id | null, seconds)  ·  erupt(x, z, {kind, warn}) -> slot | null
+//                      barrage({n, every, spread}) walking mortar fire on the player  ·  ceaseFire()
 //                      eruptions (pool)  ·  activeCount()  ·  clear()
 // Events: 'hazard:warn' / 'hazard:erupt' { pos, radius, kind, seconds } (payloads reused)
 // Two draw calls (instanced ground rings + instanced columns), no lights of its own (fx pool).
@@ -222,6 +223,7 @@ export default function hazardsSystem(game) {
   const uniforms = [];
   let act = null, rng = null, timer = 0, ramp = 0;
   let campT = 0, campCd = 0;
+  const fire = { left: 0, t: 0, every: 0.8, spread: 12 };
   const campPos = new THREE.Vector3();
 
   function makeMesh(geo, vs, fs, name) {
@@ -315,11 +317,26 @@ export default function hazardsSystem(game) {
     },
     clear() {
       for (const s of slots) { s.state = 'idle'; s.hits.length = 0; s.delay = 0; }
-      campT = 0; campCd = 3; timer = 0;
+      campT = 0; campCd = 3; timer = 0; fire.left = 0;
+    },
+    /** Called-in mortar fire: `n` rounds, one every `every` s, each near where the player will be. */
+    barrage({ n = 4, every = 0.8, spread = 12 } = {}) { fire.left = n; fire.t = 0; fire.every = every; fire.spread = spread; },
+    ceaseFire() { fire.left = 0; },
+    _fire(dt, p) {
+      fire.t -= dt;
+      if (fire.t > 0) return;
+      fire.t = fire.every; fire.left--;
+      const R = HAZARD.mortar.radius, ph = game.physics;
+      if (!canEscape(ph, p, R)) return;                    // the round is lost, not saved up
+      for (let i = 0; i < 5; i++) {
+        const lead = HAZARD.mortar.warn * rng.range(0.1, 0.7);
+        const x = p.pos.x + p.vel.x * lead + rng.sym(fire.spread), z = p.pos.z + p.vel.z * lead + rng.sym(fire.spread);
+        if (siteClear(ph, x, z, 4) && !near(x, z, R * 1.5) && api.erupt(x, z, { kind: 'mortar' })) return;
+      }
     },
     /** Select the hazards of an act; `seconds` = how long before the first one may appear. */
     setAct(id, seconds = 0) {
-      act = id || null; ramp = seconds; campT = 0; campCd = 3;
+      act = id || null; ramp = seconds; campT = 0; campCd = 3; fire.left = 0;
       timer = HAZARD.boss.first;
     },
     activeCount() { let n = 0; for (const s of slots) if (s.state !== 'idle') n++; return n; },
@@ -375,6 +392,7 @@ export default function hazardsSystem(game) {
       for (let i = 0; i < N; i++) if (slots[i].state !== 'idle') step(slots[i], dt);
       const p = game.player, m = game.mission;
       if (!act || game.state !== 'playing' || !p || !p.alive || !m || !m.logic.active || !m.live) return;
+      if (fire.left > 0) api._fire(dt, p);
       if (ramp > 0) { ramp -= dt; return; }
       if (act === 'boss') {
         const b = game.enemies && game.enemies.boss;

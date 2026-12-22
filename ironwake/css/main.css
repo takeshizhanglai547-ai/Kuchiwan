@@ -39,15 +39,15 @@ html, body {
 /* Live-play mouse capture hint (src/core/hints.js): bottom centre, between the repair-kit and
    FCS rows; HUD scale (rem) and fonts; never catches the mouse (#ui is pointer-events: none). */
 .iw-aimhint {
-  position: absolute; left: 50%; bottom: 3.6rem; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: 13.4rem; transform: translateX(-50%);
   display: flex; align-items: center; gap: 0.9rem; padding: 0.55rem 1.6rem 0.55rem 1.2rem;
   background: linear-gradient(90deg, rgba(11, 15, 18, 0), rgba(11, 15, 18, 0.62) 12% 88%, rgba(11, 15, 18, 0));
   border-top: max(1px, 0.1rem) solid rgba(255, 180, 0, 0.75); border-bottom: max(1px, 0.1rem) solid rgba(255, 180, 0, 0.75);
   color: rgba(240, 245, 246, 0.97); white-space: nowrap; pointer-events: none;
   text-shadow: 0 0 0.1rem rgba(0, 0, 0, 0.95), 0 0 0.25rem rgba(0, 0, 0, 0.75);
 }
-.iw-aimhint .en { font-family: var(--f-label, var(--iw-font)); font-weight: 600; font-size: 1.5rem; letter-spacing: 0.3em; }
-.iw-aimhint .jp { font-style: normal; font-family: var(--f-jp, var(--iw-font)); font-size: 1.25rem; letter-spacing: 0.12em; color: rgb(191, 205, 210); }
+.iw-aimhint .en { font-family: var(--f-label, var(--iw-font)); font-weight: 600; font-size: 1.5rem; letter-spacing: 0.06em; }
+.iw-aimhint .jp { font-style: normal; font-family: var(--f-jp, var(--iw-font)); font-size: 1.25rem; letter-spacing: 0.02em; color: rgb(191, 205, 210); }
 /* stylised mouse: body outline + amber left button; drag mode adds a horizontal motion bar */
 .iw-aimhint .iw-mouse {
   position: relative; width: 1.3rem; height: 2rem; border: max(1px, 0.15rem) solid rgba(240, 245, 246, 0.9);
@@ -60,3 +60,5 @@ html, body {
   content: ""; position: absolute; left: -1.1rem; top: 50%; width: 3.1rem; height: max(1px, 0.15rem); margin-top: -0.075rem;
   background: linear-gradient(90deg, #ffb400 0 22%, transparent 22% 78%, #ffb400 78%);
 }
+
+.ui-narrow .iw-aimhint { bottom: 38rem; }   /* above the stacked comms + vitals */

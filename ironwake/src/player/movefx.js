@@ -15,6 +15,9 @@
 // All positional randomness uses the RNG stream 'movefx' (deterministic, independent).
 import * as THREE from 'three';
 import { makeHit } from '../core/physics.js';
+import { MOOD_PARTS } from '../fx/library.js';
+
+const { drops, spray, swirl } = MOOD_PARTS;   // water on wet ground, ember swirl in the furnace (count 0 elsewhere)
 
 // Parts use the VFX lane's particle format (src/fx/library.js header): lit, noise-ERODED billow
 // puffs (never flat discs: combat r1 tell), low alpha, strongly varied sizes, fade-in, swirl, so
@@ -33,14 +36,15 @@ const TRAIL_STEP = 0.6, TRAIL_JIT = 0.5;
 //  take it down to ~0.15-0.25 on screen)
 const TRAIL = { shape: 'puff', count: [1, 1], life: [1.2, 2.0], speed: [4, 8], dirMode: 'dir', cone: 8, size: [2.2, 5.6], sizePow: 1.7, sizeVar: 0.3, stretch: 0.75, color0: DUST, alpha: [0.9, 0], alphaPow: 0.8, fadeIn: 0.03, erode: [0.08, 0.5], drag: 0.55, rise: 0.15, turb: 0.3, lit: true, scaleCount: false };
 export const MOVE_FX = {
-  mv_trail: [TRAIL],
-  mv_trail_f: [{ ...TRAIL, alpha: [0.6, 0], color0: DUST_L }],
+  mv_trail: [TRAIL, spray(2, 3, 6, 16, 'dir', { cone: 34, life: [0.5, 1.0], size: [1.0, 5.2], stretch: 0.1, alpha: [0.62, 0] }), drops(4, 6, 8, 20, 'dir', { cone: 50 }), swirl(1, 1, 3, 12, 'dir', { cone: 60 })],
+  mv_trail_f: [{ ...TRAIL, alpha: [0.6, 0], color0: DUST_L }, drops(1, 2, 8, 18, 'dir', { cone: 45 })],
   mv_skid: [
     // braking spray thrown forward-out along the slide: low and streaked (the drag streak itself is mv_trail)
     { shape: 'puff', count: [1, 2], life: [0.6, 1.2], speed: [10, 24], dirMode: 'dir', cone: 26, size: [0.9, 4.8], sizePow: 2.2, stretch: 0.1, color0: DUST, alphaPow: 0.7, alpha: [0.28, 0], fadeIn: 0.06, erode: [0.08, 0.55], drag: 2.8, rise: 0.35, turb: 0.8, lit: true, jitter: 0.8 },
     { shape: 'puff', count: [0, 1], life: [0.35, 0.6], speed: [16, 30], dirMode: 'dir', cone: 22, size: [0.5, 2.4], sizePow: 2, stretch: 0.06, color0: DUST_D, alphaPow: 0.7, alpha: [0.34, 0], erode: [0.12, 0.6], drag: 4, lit: true },
     { shape: 'chunk', count: [1, 2], life: [0.3, 0.6], speed: [12, 26], dirMode: 'dir', cone: 30, size: [0.2, 0.16], color0: GRIT, variant: [0, 11], gravity: 30, collide: true, bounce: 0.3, spin: [-15, 15] },
     { shape: 'spark', count: [2, 4], life: [0.1, 0.28], speed: [16, 42], dirMode: 'dir', cone: 40, size: [0.14, 0.05], stretch: 0.035, color0: HOT, color1: HOT_D, heat: [1, 0.3], gravity: 26, drag: 1.2, collide: true, bounce: 0.3 },
+    drops(5, 7, 14, 32, 'dir', { cone: 34 }), spray(3, 4, 14, 30, 'dir', { cone: 28, alpha: [0.6, 0], size: [1.0, 5.5] }), swirl(1, 2, 6, 18, 'dir', { cone: 50 }),
   ],
   mv_wake: [
     // (the continuous body of the tail is mv_trail, emitted by distance) a low, fast spray thrown
@@ -49,6 +53,7 @@ export const MOVE_FX = {
     // kicked grit streaks + the odd chip
     { shape: 'puff', count: [0, 1], life: [0.25, 0.45], speed: [22, 36], dirMode: 'dir', cone: 16, size: [0.3, 1.4], sizePow: 2, stretch: 0.06, color0: DUST_L, alphaPow: 0.7, alpha: [0.3, 0], erode: [0.2, 0.6], drag: 4, lit: true },
     { shape: 'chunk', count: [0, 1], life: [0.3, 0.55], speed: [10, 20], dirMode: 'dir', cone: 25, size: [0.16, 0.14], color0: GRIT, variant: [0, 11], gravity: 30, collide: true, bounce: 0.3, spin: [-15, 15] },
+    drops(1, 2, 12, 24, 'dir', { cone: 26 }),
   ],
   mv_wash: [
     // thruster downwash under a low flight (AB / QB / hover): the dust is FLATTENED and slides out
@@ -57,6 +62,7 @@ export const MOVE_FX = {
     { shape: 'puff', count: [1, 1], life: [0.4, 0.8], speed: [14, 28], dirMode: 'dir', cone: 55, size: [2.0, 9], sizePow: 1.6, color0: DUST, alphaPow: 0.7, alpha: [0.22, 0], fadeIn: 0.06, erode: [0.14, 0.6], drag: 3.5, orient: 'up', lit: true, spin: [-0.6, 0.6] },
     // (r4: DUST, fainter: lit dust is not shadowed, so a pale streak printed on a shadowed slab)
     { shape: 'puff', count: [0, 1], life: [0.3, 0.55], speed: [24, 44], dirMode: 'dir', cone: 65, size: [0.6, 2.6], sizePow: 2, stretch: 0.08, color0: DUST, alphaPow: 0.7, alpha: [0.16, 0], erode: [0.16, 0.6], drag: 4, rise: 0.3, lit: true },
+    spray(1, 2, 16, 30, 'dir', { cone: 60 }), drops(2, 3, 14, 30, 'dir', { cone: 60 }), swirl(1, 1, 6, 20, 'dir', { cone: 70 }),
   ],
   mv_qb_ring: [
     // pressure blast flattening the dust outward: radial streaks (stretched by their speed) + a
@@ -64,6 +70,7 @@ export const MOVE_FX = {
     { shape: 'puff', count: [18, 18], life: [0.4, 0.85], speed: [24, 48], dirMode: 'ring', size: [0.9, 4.6], sizePow: 2.4, stretch: 0.07, color0: DUST, alphaPow: 0.7, alpha: [0.3, 0], fadeIn: 0.04, erode: [0.1, 0.6], drag: 4.5, rise: 0.8, turb: 1.6, lit: true, jitter: 1.2, scaleCount: false },
     { shape: 'puff', count: [8, 8], life: [0.25, 0.45], speed: [44, 66], dirMode: 'ring', size: [0.5, 2.2], sizePow: 2, stretch: 0.06, color0: DUST_L, alphaPow: 0.7, alpha: [0.24, 0], erode: [0.18, 0.6], drag: 5, lit: true, scaleCount: false },
     { shape: 'chunk', count: [5, 7], life: [0.35, 0.7], speed: [18, 34], dirMode: 'ring', size: [0.2, 0.16], color0: GRIT, variant: [0, 11], gravity: 30, collide: true, bounce: 0.3, spin: [-15, 15], scaleCount: false },
+    drops(18, 22, 18, 40, 'ring', { scaleCount: false }), spray(12, 14, 26, 46, 'ring', { scaleCount: false }), swirl(12, 16, 10, 30, 'ring', { scaleCount: false }),
   ],
   mv_ab_ring: [
     // assault-boost launch blast on the slab: FLAT sheets + low streaks racing outward (the chase
@@ -72,6 +79,7 @@ export const MOVE_FX = {
     //  'flower' on the slab from the chase camera)
     { shape: 'puff', count: [9, 9], life: [0.4, 0.75], speed: [26, 50], dirMode: 'ring', size: [1.4, 6.5], sizePow: 1.8, sizeVar: 0.5, color0: DUST, alphaPow: 0.7, alpha: [0.2, 0], fadeIn: 0.05, erode: [0.12, 0.6], drag: 4.5, rise: 0.4, lit: true, spin: [-1, 1], jitter: 0.8, variant: [4, 7], scaleCount: false },
     { shape: 'puff', count: [8, 8], life: [0.25, 0.45], speed: [44, 66], dirMode: 'ring', size: [0.5, 2.2], sizePow: 2, stretch: 0.06, color0: DUST, alphaPow: 0.7, alpha: [0.16, 0], erode: [0.18, 0.6], drag: 5, rise: 0.3, lit: true, scaleCount: false },
+    drops(16, 20, 20, 44, 'ring', { scaleCount: false }), spray(10, 12, 28, 50, 'ring', { scaleCount: false }), swirl(16, 20, 12, 34, 'ring', { scaleCount: false }),
   ],
   mv_land: [
     // landing: radial streaked billows + flat sheets hugging the slab (no translucent dome), dark grit
@@ -79,6 +87,7 @@ export const MOVE_FX = {
     { shape: 'puff', count: [6, 6], life: [0.5, 0.9], speed: [18, 36], dirMode: 'ring', size: [2, 8], sizePow: 1.8, color0: DUST_D, alphaPow: 0.7, alpha: [0.28, 0], fadeIn: 0.04, erode: [0.12, 0.6], drag: 4, orient: 'up', lit: true, spin: [-1, 1], scaleCount: false },
     { shape: 'puff', count: [4, 4], life: [0.35, 0.6], speed: [26, 40], dirMode: 'ring', size: [0.6, 2.4], sizePow: 2, stretch: 0.06, color0: DUST_L, alphaPow: 0.7, alpha: [0.3, 0], erode: [0.15, 0.6], drag: 4.5, lit: true, scaleCount: false },
     { shape: 'chunk', count: [5, 8], life: [0.5, 0.9], speed: [8, 18], dirMode: 'up', cone: 70, size: [0.26, 0.22], color0: GRIT, variant: [0, 11], gravity: 32, collide: true, bounce: 0.3, spin: [-15, 15] },
+    drops(16, 20, 10, 26, 'up', { cone: 78, scaleCount: false }), spray(10, 12, 16, 34, 'ring', { scaleCount: false }), swirl(8, 12, 6, 18, 'ring', { scaleCount: false }),
   ],
   mv_ab_charge: [
     { shape: 'spark', count: [1, 2], life: [0.06, 0.12], speed: [4, 14], dirMode: 'dir', cone: 20, size: [0.8, 0.25], stretch: 0.02, color0: [3.2, 1.5, 0.45], color1: [1, 0.3, 0.06], heat: [1, 0.6], nosoft: true },

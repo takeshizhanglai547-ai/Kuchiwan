@@ -505,8 +505,76 @@ def post_weather(a, tag, objs, lo, hi, P=None):
     maps['basecolor'] = (np.clip(TC.lin_to_srgb(base), 0, 1) * 255 + 0.5).astype(np.uint8)
     maps['orm'] = (np.clip(orm, 0, 1) * 255 + 0.5).astype(np.uint8)
     maps['emissive'] = (np.clip(TC.lin_to_srgb(emis), 0, 1) * 255 + 0.5).astype(np.uint8)
+    uv_material_check(objs, mid, tag, getattr(a, '_face_mats', {}))
     log(f'post-weather {tag}: chips {chip[paint].mean():.3f}, grime-gradient {gb[keep].mean():.3f}, '
         f'soot sources {len(srcs)}, throats {len(getattr(a, "throats", []))}')
+
+
+def uv_material_check(objs, mid, tag, idx):
+    """r5 QA: every face centroid must land on a texel baked for ITS material (catches faces that sample a
+    neighbour island: the r4 rigs had glowing / chrome patches on painted leg drums and soles)."""
+    H, W = mid.shape
+    bad = {}
+    for o in objs:
+        me = o.data
+        if len(idx.get(o.name, ())) != len(me.polygons):
+            continue
+        uv = me.uv_layers[0].data
+        for p in me.polygons:
+            if p.area < 2e-4:
+                continue
+            u = sum((uv[l].uv.x for l in p.loop_indices)) / p.loop_total
+            v = sum((uv[l].uv.y for l in p.loop_indices)) / p.loop_total
+            m = mid[min(H - 1, max(0, int((1 - v) * H))), min(W - 1, max(0, int(u * W)))]
+            if m != idx[o.name][p.index]:
+                bad[o.name] = bad.get(o.name, 0.0) + p.area
+    log(f'uv-material check {tag}: mismatched area m2 ' + json.dumps({k: round(v, 3) for k, v in
+        sorted(bad.items(), key=lambda t: -t[1]) if v > 0.002}))
+    return bad
+
+
+def hide_mirrors(a):
+    """r5: parts listed in a.mirror_pairs [(L name, R name)] are baked ONCE (the L side) and the R mesh becomes
+    its mirrored copy after the bake: both legs share their texels, ~40% more texel density on the set. The R
+    mesh stays in the scene as an occluder during the bake."""
+    # palette index per face before apply_atlas collapses the slots (uv_material_check)
+    a._face_mats = {o.name: [p.material_index for p in o.data.polygons] for o in a.parts}
+    pairs = getattr(a, 'mirror_pairs', [])
+    by = {o.name: o for o in a.parts}
+    a._mirrors = [(by[l], by[r]) for l, r in pairs if l in by and r in by]
+    a._mirror_occluders = [r for _, r in a._mirrors]
+    a.parts = [o for o in a.parts if o not in a._mirror_occluders]
+
+
+def restore_mirrors(a):
+    for L, R_ in getattr(a, '_mirrors', []):
+        src = L.data
+        nl = len(src.loops)
+        nrm = np.empty(nl * 3, np.float32)
+        src.corner_normals.foreach_get('vector', nrm)
+        nrm = nrm.reshape(-1, 3) * np.array([-1, 1, 1], np.float32)
+        lv = np.empty(nl, np.int32)
+        src.loops.foreach_get('vertex_index', lv)
+        me = src.copy()
+        me.name = R_.name
+        co = np.empty(len(me.vertices) * 3, np.float32)
+        me.vertices.foreach_get('co', co)
+        co = co.reshape(-1, 3) * np.array([-1, 1, 1], np.float32)
+        me.vertices.foreach_set('co', co.ravel())
+        me.flip_normals()
+        lv2 = np.empty(nl, np.int32)
+        me.loops.foreach_get('vertex_index', lv2)
+        out = np.empty((nl, 3), np.float32)
+        for p in me.polygons:
+            old = {int(lv[i]): i for i in p.loop_indices}
+            for i in p.loop_indices:
+                out[i] = nrm[old[int(lv2[i])]]
+        me.normals_split_custom_set([tuple(x) for x in out])
+        me.update()
+        R_.data = me
+        a.parts.append(R_)
+    if getattr(a, '_mirrors', None):
+        log(f'mirrored parts: {len(a._mirrors)} R meshes share their L texels')
 
 
 def merge_glow_materials(a):
@@ -538,7 +606,7 @@ def bake_sets(a, sets, weathering=None, reuse=False, sizes=None, **bake_kw):
     all_objs = a.bake_objects()
     lo, hi = world_bbox(all_objs)
     name0, bo0, bbox0, pass0 = a.name, a.bake_objects, IA.world_bbox, IB.bake_pass
-    a._all_bake_objects = list(all_objs)
+    a._all_bake_objects = list(all_objs) + list(getattr(a, '_mirror_occluders', []))
     IA.world_bbox = lambda objs: (lo.copy(), hi.copy())   # macro gradients over the WHOLE rig
     IB.bake_pass = _bake_pass_occluders
     out = {}
@@ -845,6 +913,7 @@ def run(name, build_fn, decal_fn, set_of, scheme='player', colors=None, seed=7, 
         return a
     decal_fn(a)
     a.triangulate()
+    hide_mirrors(a)
     sets = {}
     for o in a.bake_objects():
         sets.setdefault(set_of(o.name), []).append(o)
@@ -868,6 +937,7 @@ def run(name, build_fn, decal_fn, set_of, scheme='player', colors=None, seed=7, 
             sz = {k: max(256, v // 2) for k, v in sz.items()}
         sizes[tag] = sz
     bake_sets(a, sets, weathering=weathering, reuse=args.reuse_bakes, sizes=sizes, **kw)
+    restore_mirrors(a)
     build_cards(a)
     merge_glow_materials(a)
     # Blender -> GLB (placeholder JPEGs) -> gltfpack (meshopt) -> WebP from the lossless sources

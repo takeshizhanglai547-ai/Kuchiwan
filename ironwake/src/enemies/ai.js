@@ -171,6 +171,7 @@ export const TELL_SFX = {
   boss_charge: ['ab_start', 1.15, 1],
   boss_abBlade: ['blade', 0.62, 1],
   boss_plunge: ['alarm', 0.85, 0.9],
+  boss_fissure: ['alarm', 0.62, 1],
   boss_posture: ['lock_switch', 0.6, 1],
   heavy_mortar: ['alarm', 0.72, 0.9],
   heavy_sweep: ['lock', 0.62, 1],
@@ -200,7 +201,7 @@ export function registerAiFx(game) {
 export const ENEMY_WEAPONS = {
   // CINDERHOUND right arm: laser rifle, 3-shot bursts
   boss_laser: {
-    id: 'boss_laser', name: 'LR-3 SCORCHLINE', type: 'ballistic', damage: 175, impact: 85, directHitMul: 1.5,
+    id: 'boss_laser', name: 'LR-3 SCORCHLINE', type: 'ballistic', damage: 90, impact: 85, directHitMul: 1.5,
     speed: 640, range: 460, spread: 0.55, auto: true, fireInterval: 0.9, burst: 3, burstInterval: 0.11,
     ammo: Infinity, projectile: 'energy', tracerColor: [2.2, 3.8, 7], tracerWidth: 0.6, tracerLength: 22,
     muzzleFx: 'muzzle_energy', muzzleScale: 1.5, impactFx: 'impact_energy', sound: 'enemy_laser', recoil: 0.4,
@@ -219,7 +220,7 @@ export const ENEMY_WEAPONS = {
   // fired as TWO 4-cell salvos (left pod, then the right pod 0.4 s later with a 25 deg fan, see
   // Boss._runAttack 'missiles'), so a single sidestep no longer shakes the whole volley.
   cinder_missile: {
-    id: 'cinder_missile', name: 'SM-4 EMBERLINE', type: 'missile', damage: 240, impact: 150, splashRadius: 6.5, splashMul: 0.5,
+    id: 'cinder_missile', name: 'SM-4 EMBERLINE', type: 'missile', damage: 150, impact: 150, splashRadius: 6.5, splashMul: 0.5,
     count: 4, launchInterval: 0.08, maxTargets: 1, speed: 70, maxSpeed: 215, accel: 460, turnRate: 3.9,
     homingDelay: 0.2, life: 4.5, reloadTime: 6, ammo: Infinity, magSize: 8,
     projectile: 'missile', bodyColor: [0.26, 0.24, 0.23], glowColor: [7, 2.2, 0.9],
@@ -245,14 +246,14 @@ export const ENEMY_WEAPONS = {
   },
   // BULWARK rotary guns (fired round by round along the barrels, Heavy._gun)
   heavy_rotary: {
-    id: 'heavy_rotary', name: 'RC-6 GRINDER', type: 'ballistic', damage: 58, impact: 42,
+    id: 'heavy_rotary', name: 'RC-6 GRINDER', type: 'ballistic', damage: 88, impact: 42,
     speed: 430, range: 360, spread: 0.7, auto: true, fireInterval: 0.09, burst: 1, burstInterval: 0.09,
     ammo: Infinity, projectile: 'bullet', tracerColor: [6, 1.9, 0.5], tracerWidth: 0.42, tracerLength: 13,
     muzzleFx: 'muzzle', muzzleScale: 1.7, impactFx: 'impact_sparks', impactScale: 1.1, sound: 'heavy_rotary',
   },
   // BULWARK phase 2: twelve cells popped off both shoulder boxes, steep climb, then a wide-turning dive
   heavy_missile: {
-    id: 'heavy_missile', name: 'VM-12 HAILSTORM', type: 'missile', damage: 125, impact: 110, splashRadius: 6, splashMul: 0.5,
+    id: 'heavy_missile', name: 'VM-12 HAILSTORM', type: 'missile', damage: 170, impact: 110, splashRadius: 6, splashMul: 0.5,
     count: 12, launchInterval: 0.075, maxTargets: 1, speed: 40, maxSpeed: 150, accel: 210, turnRate: 2.2,
     homingDelay: 0.55, life: 5.5, reloadTime: 1, ammo: Infinity, magSize: 12,
     projectile: 'missile', bodyColor: [0.26, 0.24, 0.23], glowColor: [7, 2.2, 0.9],

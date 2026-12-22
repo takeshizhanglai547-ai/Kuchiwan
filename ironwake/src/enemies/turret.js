@@ -8,7 +8,10 @@
 //   * SUPPRESSIVE FIRE (relay_suppressor) — a long, wide burst that walks ACROSS the target's
 //     predicted path (area denial: it forces the player to move rather than to be hit);
 //   * REINFORCEMENTS — once engaged (or hurt) the relay launches a pair of GNAT drones out of
-//     its mast (HUD warning + launch tube blast), at most `calls` times, with a global drone cap.
+//     its mast (HUD warning + launch tube blast), at most `calls` times, with a global drone cap;
+//   * BARRIER (act 2, east) — `linkTo(walker)`: while that walker lives the relay takes LINK.mul of the
+//     damage; a cyan beam runs from the walker to the core. It burns out by itself after LINK.max s
+//     under fire, so a walker nobody can reach never blocks the mission.
 import * as THREE from 'three';
 import { Enemy } from './enemy.js';
 import { node, makeAnimator } from './models.js';
@@ -37,6 +40,9 @@ export const RELAY_AI = {
   reinforce: { range: 230, delay: [9, 14], hurt: 0.7, every: 24, calls: 2, count: 2, cap: 7, up: 24 },
 };
 
+/** Barrier fed by a guard walker. */
+export const LINK = { mul: 0.12, max: 60, color: [0.9, 4.2, 6.5], width: 0.16, px: 2.2 };
+
 const _c = new THREE.Vector3(), _h = new THREE.Vector3(5, 4, 5), _d = new THREE.Vector3(), _p = new THREE.Vector3();
 
 export class Turret extends Enemy {
@@ -57,6 +63,7 @@ export class Turret extends Enemy {
     this.mode = 'aimed';
     this.suppressT = 0; this.callT = 0; this.calls = 0; this.engagedT = 0;
     this.sweepSide = 1;
+    this.link = null; this.linkT = 0; this.linkSaid = false; this.beam = -1; this.deflectT = 0;
     this.kickP = 0; this.kickR = 0; this.kickVP = 0; this.kickVR = 0;
     this.headRest = this.head.rotation.clone();          // kick / droop are offsets from the authored pose
     this.anim = makeAnimator('turret', this.model, this);
@@ -67,6 +74,7 @@ export class Turret extends Enemy {
   /** Hit reaction: the gun head rocks on its mount (spring); heavy hits arc off the core. */
   onHit(hit, res) {
     super.onHit(hit, res);
+    if (this.linkUp) this._deflect(hit);
     if (!this.alive || !(res && res.damage > 0)) return;
     const imp = hit.impact * (hit.splashFrac === undefined ? 1 : hit.splashFrac);
     const amt = Math.min(0.12, 0.01 + imp / 3000);
@@ -78,6 +86,39 @@ export class Turret extends Enemy {
       this.kickVP += (_d.x * s + _d.z * c) * amt * 24; this.kickVR -= (_d.x * c - _d.z * s) * amt * 24;
     }
     if (imp >= 280) { _c.set(this.pos.x, this.pos.y + 9.2, this.pos.z); this.game.fx.spawn('arc_spark', _c, null, 1.2); }
+  }
+
+  get linkUp() { return !!this.link && this.link.alive && this.link.spawned; }
+  linkTo(e) {
+    this.link = e; this.linkT = 0; this.damageMul = LINK.mul; this.linkSaid = false;
+    const E = this.game.enemies;
+    if (this.beam < 0 && E && E.sights) this.beam = E.sights.acquire();
+  }
+  _dropLink(loud = true) {
+    this.damageMul = undefined; this.link = null;
+    const E = this.game.enemies;
+    if (this.beam >= 0 && E && E.sights) E.sights.release(this.beam);
+    this.beam = -1;
+    if (!loud || !this.alive) return;
+    _c.set(this.pos.x, this.pos.y + 9.2, this.pos.z);
+    this.game.fx.spawn('arc_spark', _c, null, 3); this.game.fx.spawn('iw_boss_overload', _c, null, 1.2);
+    this.game.audio.play('stagger', { pos: this.pos, pitch: 1.2 });
+    this.game.hud.callout('BARRIER DOWN', '障壁消失', 'good', 2.4);
+  }
+  _deflect(hit) {
+    const G = this.game;
+    if (hit.point && this.deflectT <= 0) { this.deflectT = 0.09; _d.subVectors(hit.point, this.pos).setY(0.2).normalize(); G.fx.spawn('impact_energy', hit.point, _d, 1.8); }
+    if (!this.linkSaid) { this.linkSaid = true; G.hud.callout('RELAY SHIELDED: KILL THE LINK WALKER', '障壁展開中：リンク機を先に撃破せよ', 'warn', 3.4); }
+  }
+  _linkStep(dt) {
+    if (this.deflectT > 0) this.deflectT -= dt;
+    if (!this.link) return;
+    if (this.linkSaid) this.linkT += dt;
+    if (!this.linkUp || this.linkT > LINK.max) { this._dropLink(); return; }
+    const E = this.game.enemies;
+    if (this.beam < 0 || !E || !E.sights) return;
+    this.link.aimPoint(_p); _c.set(this.pos.x, this.pos.y + 9.2, this.pos.z);
+    E.sights.set(this.beam, _p, _c, 0.75 + 0.25 * Math.sin(this.game.time * 23), LINK.width, LINK.color, LINK.px);
   }
 
   /** Stagger = generator overload: the head drops off target, sparks, the burst is lost. */
@@ -120,12 +161,14 @@ export class Turret extends Enemy {
   }
 
   despawn() {
+    this._dropLink(false);
     if (this.collider) { this.game.physics.removeCollider(this.collider); this.collider = null; }
     super.despawn();
   }
 
   onDeath(by) {
     super.onDeath(by);
+    this._dropLink(false);
     this.core.visible = false;
     this.game.fx.spawn('explosion_large', this.aimPoint(_c), null, 1.3);
   }
@@ -151,6 +194,7 @@ export class Turret extends Enemy {
     super.update(dt);
     if (this.anim) this.anim.update(dt);
     if (!this.alive) return;
+    this._linkStep(dt);
     this._kickStep(dt);
     const A = RELAY_AI, t = this.target;
     const T = this.tele;
