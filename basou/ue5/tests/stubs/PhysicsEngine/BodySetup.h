@@ -10,6 +10,7 @@ class UBodySetup : public UBodySetupCore
 public:
 	using Super = UBodySetupCore;
 public:
+	ECollisionTraceFlag CollisionTraceFlag;
 	UBodySetup(const FObjectInitializer&);
 	FKAggregateGeom AggGeom;
 	void RemoveSimpleCollision();
@@ -17,5 +18,4 @@ public:
 	virtual void InvalidatePhysicsData();
 	UBodySetup();
 	static UClass* StaticClass();
-	ECollisionTraceFlag CollisionTraceFlag;
 };

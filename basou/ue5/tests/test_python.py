@@ -211,8 +211,12 @@ class Build(unittest.TestCase):
         cls.proj = os.path.join(cls.tmp, 'ue5')
         os.makedirs(cls.proj)
         shutil.copytree(os.path.join(UE, 'Import'), os.path.join(cls.proj, 'Import'))
-        os.symlink(os.path.join(REPO, 'data'), os.path.join(cls.tmp, 'data'))
-        os.symlink(os.path.join(REPO, 'assets'), os.path.join(cls.tmp, 'assets'))
+        shutil.copytree(os.path.join(REPO, 'data'), os.path.join(cls.tmp, 'data'))     # 途中で書き換えられても結果がぶれないように写しを使う
+        cls.world = json.load(open(os.path.join(cls.tmp, 'data', 'world.json'), encoding='utf-8'))
+        try:
+            os.symlink(os.path.join(REPO, 'assets'), os.path.join(cls.tmp, 'assets'))
+        except OSError:      # Windows では近道を作れないことがある
+            shutil.copytree(os.path.join(REPO, 'assets'), os.path.join(cls.tmp, 'assets'))
         cls.F = fake_unreal
         cls.F.make(cls.proj)
         import basou_build
@@ -233,7 +237,7 @@ class Build(unittest.TestCase):
         self.assertNotIn('気になる点', self.rep)
 
     def test_2_everything_placed(self):
-        w = world()
+        w = self.world
         got = {}
         for a in self.F.ACTORS:
             if hasattr(a, 'xf') and 'collide' in a.__dict__:
@@ -243,7 +247,7 @@ class Build(unittest.TestCase):
 
     def test_3_house_place(self):
         """梅の家が、web版と同じ所・同じ向きに置かれる。扉も家の中の正しい所にある"""
-        w = world()
+        w = self.world
         i = w['instances']['house_ume'][0]
         t = next(a for a in self.F.ACTORS if a.__dict__.get('mid') == 'house_ume').xf[0]
         self.assertTrue(near(t.p['location'].p.values(), geo.ue_pos(*i[:3]), .01))
@@ -268,6 +272,36 @@ class Build(unittest.TestCase):
             if isinstance(q, dict) and q.get('model'):
                 self.assertTrue('/Game/Basou/Models/SM_' + q['model'] in self.F.ASSETS, q['model'])
 
+    def test_4b_people(self):
+        """C++ が名前で呼ぶ人物・服・動きがそろっている"""
+        import glob
+        import re
+        info = json.load(open(os.path.join(self.proj, 'Content', 'Data', 'ue_chars.json'), encoding='utf-8'))
+        src = ''.join(open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(UE, 'Source', 'Basou', '*.cpp')))
+        clips = set(re.findall(r'(?:PlayClip|PlayAction)\(TEXT\("(\w+)"', src)) | set(re.findall(r'AddLoop\(Out, TEXT\("(\w+)"', src)) | set(re.findall(r'Gaits\.Add\(TEXT\("(\w+)"', src))
+        clips |= {q['clip'] for q in self.walk(json.load(open(os.path.join(self.tmp, 'data', 'weapons.json'), encoding='utf-8'))) if isinstance(q.get('clip'), str)}
+        self.assertGreater(len(clips), 15)
+        for c in clips:
+            self.assertIn('/Game/Basou/Anims/A_' + c, self.F.ASSETS)
+        npc = json.load(open(os.path.join(self.tmp, 'data', 'npcs.json'), encoding='utf-8'))
+        for q in self.walk(npc):
+            if isinstance(q.get('archetype'), str):
+                self.assertIn(q['archetype'], info['chars'])
+        for k, c in info['chars'].items():
+            self.assertIn('/Game/Basou/Chars/SK_' + k, self.F.ASSETS)
+            for i in range(c['variants']):
+                self.assertIn('/Game/Basou/Materials/M_Char_%s_v%d' % (k, i), self.F.ASSETS)
+        for k in ('boar', 'monkey', 'cat', 'dog', 'crow', 'egret', 'chicken', 'horse'):
+            self.assertIn('/Game/Basou/Models/SM_' + k, self.F.ASSETS)
+
+    def walk(self, o):
+        if isinstance(o, dict):
+            yield o
+            o = list(o.values())
+        if isinstance(o, list):
+            for v in o:
+                yield from self.walk(v)
+
     def test_5_second_run(self):
         """2回目は取り込み直さず、置いた物も増えない。自分で足した物は残る"""
         n = len(self.F.ACTORS)
@@ -282,7 +316,9 @@ class Build(unittest.TestCase):
 
     def test_6_clip_names(self):
         c = self.B.clip_name
+        self.assertEqual(len(self.B.CLIPS), 53)
         for k in self.B.CLIPS:
+            self.assertIn('/Game/Basou/Anims/A_' + k, self.F.ASSETS)
             self.assertEqual(c('SK_ume_Anim_' + k, 'SK_ume'), k)
             self.assertEqual(c('anims_' + k), k)
 

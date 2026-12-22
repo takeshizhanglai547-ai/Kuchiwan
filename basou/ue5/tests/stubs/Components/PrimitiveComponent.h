@@ -15,6 +15,7 @@ class UPrimitiveComponent : public USceneComponent
 public:
 	using Super = USceneComponent;
 public:
+	FBoxSphereBounds Bounds; // USceneComponent
 	TDynamicMulticast<UPrimitiveComponent*, AActor*, UPrimitiveComponent*, FVector, const FHitResult&> OnComponentHit;
 	FVector GetPhysicsAngularVelocityInRadians(FName BoneName = FName{}) const;
 	FVector GetPhysicsLinearVelocity(FName BoneName = FName{}) const;
@@ -44,5 +45,4 @@ public:
 	virtual int32 GetNumMaterials() const;
 	UPrimitiveComponent();
 	static UClass* StaticClass();
-	FBoxSphereBounds Bounds; // USceneComponent
 };

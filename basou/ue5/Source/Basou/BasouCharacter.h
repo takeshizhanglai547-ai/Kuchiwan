@@ -63,6 +63,8 @@ public:
 	ABasouGameMode* Mode() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Basou") FName Archetype = TEXT("jiji");
+	/** 服の色違い。-1 なら自動（主役は0、ほかは人ごとに違う色） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Basou") int32 Variant = -1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Basou") FString DisplayName;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Basou") float MaxHp = 100.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Basou") float Hp = 100.f;

@@ -17,6 +17,7 @@ class AActor : public UObject
 public:
 	using Super = UObject;
 public:
+	TObjectPtr<USceneComponent> RootComponent;
 	AActor();
 	AActor(const FObjectInitializer&);
 	TObjectPtr< UInputComponent > InputComponent;
@@ -62,7 +63,6 @@ public:
 	virtual void Tick(float DeltaSeconds);
 	virtual bool Modify(bool bAlwaysMarkDirty = bool{});
 	static UClass* StaticClass();
-	TObjectPtr<USceneComponent> RootComponent;
 protected:
 	virtual void BeginPlay();
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason);

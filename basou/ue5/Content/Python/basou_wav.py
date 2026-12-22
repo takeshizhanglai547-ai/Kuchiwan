@@ -150,6 +150,7 @@ SFX = {
     'glass': lambda: S(1.0, 9).noise(dur=.1, vol=.6, hi=.95, lo=.4, decay=30).bell(2900, vol=.22, decay=8).bell(3700, t0=.05, vol=.2, decay=10).bell(4400, t0=.13, vol=.16, decay=9).bell(3300, t0=.24, vol=.12, decay=9),
     'break': lambda: S(.6, 10).noise(vol=.9, hi=.6, hi2=.2, decay=12).tone(320, 120, dur=.1, vol=.5, decay=30, wave='tri').noise(t0=.1, vol=.45, hi=.5, decay=16).noise(t0=.22, vol=.3, hi=.5, decay=18),
     'explosion': lambda: S(2.2, 11).noise(vol=1.0, hi=.5, hi2=.03, decay=2.2).tone(75, 28, vol=.9, decay=2.4),
+    'chime_note': lambda: S(1.7).bell(523, vol=.45, decay=2.2).bell(659, t0=.42, vol=.4, decay=2.2).bell(784, t0=.84, vol=.4, decay=2.2),
     'chime': lambda: S(1.6).bell(988, vol=.4, decay=3).bell(784, t0=.38, vol=.4, decay=3),
     'wanted': lambda: melody([76, 82, 76, 82], .12, wav='sq', vol=.3, decay=4),
     'swing': lambda: S(.28, 12).noise(vol=.7, hi=.12, hi2=.5, lo=.05, flat=True, attack=.12),

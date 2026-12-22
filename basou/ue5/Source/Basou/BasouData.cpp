@@ -249,6 +249,7 @@ void UBasouData::LoadAll()
 	Npcs = FBasouJson::LoadFile(Dir / TEXT("npcs.json"));
 	Activities = FBasouJson::LoadFile(Dir / TEXT("activities.json"));
 	Models = FBasouJson::LoadFile(Dir / TEXT("ue_models.json"));
+	ParseChars(FBasouJson::LoadFile(Dir / TEXT("ue_chars.json")));
 	LoadHeightmap();
 
 	for (const FBasouJson& P : PoiJson.Arr(TEXT("pois")))
@@ -288,6 +289,51 @@ void UBasouData::LoadAll()
 	UE_LOG(LogBasou, Log, TEXT("データ読み込み: 拠点 %d / 乗り物 %d / 武器 %d / 任務 %d"),
 		Pois.Num(), Vehicles.Num(), Weapons.Num(),
 		(Missions.IsArray() ? Missions.AsArray() : Missions.Arr(TEXT("missions"))).Num());
+}
+
+void UBasouData::ParseChars(const FBasouJson& J)
+{
+	auto Vec = [](const TArray<FBasouJson>& A) { return A.Num() >= 3 ? FVector(A[0].AsNum(), A[1].AsNum(), A[2].AsNum()) : FVector::ZeroVector; };
+	const FBasouJson A = J.Get(TEXT("anim"));
+	const FVector P = Vec(A.Arr(TEXT("pelvis")));
+	AnimPelvis = BasouMath::ToUE(P.X, P.Y, P.Z);
+	AnimUp = A.Num(TEXT("up")) * 100.0;
+	const FBasouJson C = A.Get(TEXT("clips"));
+	for (const FString& Key : C.Keys())
+	{
+		const FBasouJson V = C.Get(*Key);
+		FBasouClipMeta M;
+		M.Speed = V.Num(TEXT("speed")) * 100.0;
+		M.Stoop = static_cast<float>(V.Num(TEXT("stoop"), 1.0));
+		M.bAbs = V.Bool(TEXT("abs"));
+		Clips.Add(FName(*Key), M);
+	}
+	const FBasouJson B = J.Get(TEXT("chars"));
+	for (const FString& Key : B.Keys())
+	{
+		const FBasouJson V = B.Get(*Key);
+		FBasouBodyMeta M;
+		M.Variants = FMath::Max(1, static_cast<int32>(V.Num(TEXT("variants"), 1.0)));
+		M.Leg = V.Num(TEXT("k"), 1.0);
+		M.Stoop = static_cast<float>(V.Num(TEXT("stoop")));
+		const FBasouJson G = V.Get(TEXT("grip"));
+		M.GripPos = Vec(G.Arr(TEXT("pos")));
+		const TArray<FBasouJson> Q = G.Arr(TEXT("quat"));
+		if (Q.Num() >= 4) { M.GripRot = FQuat(Q[0].AsNum(), Q[1].AsNum(), Q[2].AsNum(), Q[3].AsNum(1.0)); }
+		Bodies.Add(FName(*Key), M);
+	}
+}
+
+FBasouClipMeta UBasouData::ClipMeta(FName Clip) const
+{
+	const FBasouClipMeta* M = Clips.Find(Clip);
+	return M ? *M : FBasouClipMeta();
+}
+
+FBasouBodyMeta UBasouData::BodyMeta(FName Archetype) const
+{
+	const FBasouBodyMeta* M = Bodies.Find(Archetype);
+	return M ? *M : FBasouBodyMeta();
 }
 
 void UBasouData::LoadHeightmap()

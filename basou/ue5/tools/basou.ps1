@@ -70,7 +70,7 @@ function Build-Village($Ue) {
     Remove-Item (Join-Path $Out 'report.txt') -ErrorAction SilentlyContinue
     $cmd = Join-Path $Ue 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
     $py = (Join-Path $Ue5 'Content\Python\basou_build.py') -replace '\\', '/'
-Invoke-Logged (Join-Path $Out 'village_log.txt') $cmd @("$Proj", '-run=pythonscript', "-script=`"$py`"", '-unattended', '-nopause', '-nosplash', '-stdout') '婆走|Error:|Fatal'
+    Invoke-Logged (Join-Path $Out 'village_log.txt') $cmd @("$Proj", '-run=pythonscript', "-script=`"$py`"", '-unattended', '-nopause', '-nosplash', '-stdout') '婆走|Error:|Fatal'
     $r = Get-Result
     if ($r -eq 'NONE' -or $r -eq 'ABORT') {
         Say '画面なしの方法では終わりませんでした。エディターを開いて同じ作業をします（窓が開きます。終わるまで触らないでください）。' 'Yellow'

@@ -10,14 +10,13 @@ class UNavMovementComponent : public UMovementComponent
 public:
 	using Super = UMovementComponent;
 public:
-	FNavAgentProperties NavAgentProps;
 	FVector GetActorLocation() const;
 	FTransform GetActorTransform() const;
 	virtual void StopMovementImmediately();
 	virtual FVector GetLocation() const;
+	virtual FNavAgentProperties & GetNavAgentPropertiesRef() const;
 	virtual bool IsFalling() const;
 	virtual bool IsMovingOnGround() const;
 	UNavMovementComponent();
 	static UClass* StaticClass();
-	FNavAgentProperties& GetNavAgentPropertiesRef();
 };

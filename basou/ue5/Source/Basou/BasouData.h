@@ -96,6 +96,24 @@ struct FBasouModelPart
 	FVector Pos = FVector::ZeroVector;
 };
 
+/** 動き1つぶんの数値（Content/Data/ue_chars.json） */
+struct FBasouClipMeta
+{
+	double Speed = 0.0;    // その動きが前へ進む速さ cm/s（基準の体格）
+	float Stoop = 1.f;     // 腰の曲がりをどれだけ残すか
+	bool bAbs = false;     // 腰の高さが座面基準の動き（座る・運転など）
+};
+
+/** 人物1人ぶんの体格 */
+struct FBasouBodyMeta
+{
+	int32 Variants = 1;    // 服の色違いの数
+	double Leg = 1.0;      // 基準の体格に対する脚の長さの比
+	float Stoop = 0.f;     // 腰の曲がり（ラジアン）
+	FVector GripPos = FVector::ZeroVector;
+	FQuat GripRot = FQuat::Identity;
+};
+
 /** 道の上の点 */
 struct FBasouRoadPoint
 {
@@ -178,6 +196,11 @@ public:
 	UStaticMesh* LoadModel(FName ModelId);
 	USkeletalMesh* LoadCharacter(FName Archetype);
 	UAnimSequence* LoadClip(FName Clip);
+	FBasouClipMeta ClipMeta(FName Clip) const;
+	FBasouBodyMeta BodyMeta(FName Archetype) const;
+	/** 動きを作ったときの骨組みの寸法（cm）。Z=0 なら情報なし */
+	FVector AnimPelvis = FVector::ZeroVector;
+	double AnimUp = 0.0;
 	USoundBase* LoadSfx(FName Id);
 	UTexture2D* LoadUiTexture(FName Id);
 	UMaterialInterface* LoadMaterial(FName Id);
@@ -190,6 +213,7 @@ private:
 	void LoadHeightmap();
 	void ParseVehicles(const FBasouJson& J);
 	void ParseWeapons(const FBasouJson& J);
+	void ParseChars(const FBasouJson& J);
 	void WarnOnce(const FString& Key, const FString& Message);
 
 	TArray<uint16> Heights;
@@ -201,6 +225,8 @@ private:
 
 	/** 読み込んだ素材が片付けられないように持っておく */
 	UPROPERTY() TMap<FString, TObjectPtr<UObject>> Cache;
+	TMap<FName, FBasouClipMeta> Clips;
+	TMap<FName, FBasouBodyMeta> Bodies;
 
 	template <typename T> T* LoadCached(const FString& Path, const TCHAR* What)
 	{

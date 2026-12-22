@@ -156,7 +156,7 @@ for inc, cl in files.items():
         ex = EXTRA['members'].get(cls, [])
         need = set(need)
         if cls == 'FCollisionQueryParams': pass
-        for l in ex: lines.append(('public', l)); need |= set(re.findall(r'\b[AUFTE][A-Z]\w+', l))
+        for l in ex: lines.insert(0, ('public', l)); need |= set(re.findall(r'\b[AUFTE][A-Z]\w+', l))
         body += f"\n{kind} {cls}{' : public ' + b if b else ''}\n{{\n"
         if cls[0] in 'AU': body += f'public:\n\tusing Super = {b};\n'
         for acc in ('public', 'protected'):

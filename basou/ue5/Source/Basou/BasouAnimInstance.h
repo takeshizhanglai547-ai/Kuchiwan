@@ -15,6 +15,10 @@ struct FBasouAnimSample
 	float Weight = 0.f;
 	bool bLoop = true;
 	bool bUpper = false;
+	/** 腰の高さが座面基準の動き */
+	bool bAbs = false;
+	/** 腰の曲がりをどれだけ残すか */
+	float Stoop = 1.f;
 };
 
 /** 別スレッドで骨の姿勢を計算する側。Samples を上から順に重ねて混ぜる */
@@ -26,6 +30,12 @@ struct FBasouAnimProxy : public FAnimInstanceProxy
 	TArray<FBasouAnimSample> Samples;
 	/** 狙うときの上半身の上下（度） */
 	float AimPitch = 0.f;
+	/** 動きを作ったときの骨組み（cm）。Z=0 なら合わせない */
+	FVector AnimPelvis = FVector::ZeroVector;
+	double AnimUp = 0.0;
+	/** 体格: 脚の長さの比と、腰の曲がり（ラジアン） */
+	double Leg = 1.0;
+	float BodyStoop = 0.f;
 
 protected:
 	virtual bool Evaluate(FPoseContext& Output) override;
@@ -49,8 +59,8 @@ public:
 
 	/** 移動の状態。SpeedCm は水平の速さ(cm/s) */
 	void SetLocomotion(float SpeedCm, bool bInCrouch, bool bInAir, float VerticalSpeed);
-	/** 歩き・走り・待機の動きを差し替える（婆さん専用の歩き方など） */
-	void SetStyle(FName InIdle, FName InWalk, FName InRun, FName InSprint);
+	/** 体格と、遅い順に並べた移動の動き（婆さん専用の歩き方など）を決める */
+	void SetBody(FName Archetype, FName InIdle, const TArray<FName>& InGaits);
 	/** 動きを再生する。戻り値 = 長さ（秒。再生できなければ 0） */
 	float PlayAction(FName Clip, float Fade = 0.15f, bool bLoop = false, float Rate = 1.f, bool bUpper = false);
 	void StopAction(float Fade = 0.2f);
@@ -80,12 +90,17 @@ private:
 	TArray<FLayer> Layers;
 
 	const UAnimSequence* Clip(FName Id);
-	void AddLoop(TArray<FBasouAnimSample>& Out, FName Id, double Time, float Weight);
+	/** Time は秒。bPhase なら 0..1 の位相 */
+	void AddLoop(TArray<FBasouAnimSample>& Out, FName Id, double Time, float Weight, bool bPhase = false);
+
+	/** 移動の段: 速さ → 前後2つの動きの配合と、足が滑らない位相の速さ */
+	struct FGait { int32 A = 0; int32 B = 0; float Mix = 0.f; float Idle = 1.f; double Rate = 0.0; };
+	FGait PickGait(const TArray<FName>& Names, double SpeedCm);
 
 	FName IdleClip = TEXT("idle");
-	FName WalkClip = TEXT("walk");
-	FName RunClip = TEXT("run");
-	FName SprintClip = TEXT("run");
+	TArray<FName> Gaits;
+	double Leg = 1.0;
+	float BodyStoop = 0.f;
 	float Speed = 0.f;
 	float SmoothSpeed = 0.f;
 	float CrouchWeight = 0.f;

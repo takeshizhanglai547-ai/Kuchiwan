@@ -43,6 +43,8 @@ public:
 	const TArray<TObjectPtr<ABasouCharacter>>& GetCharacters() const { return Characters; }
 	const TArray<TObjectPtr<ABasouVehicle>>& GetVehicles() const { return Vehicles; }
 	void RegisterCharacter(ABasouCharacter* C) { Characters.AddUnique(C); }
+	/** 誰も乗っていない Type の車を片づける（自分の車を出し直すとき用） */
+	void RemoveParked(FName Type);
 	void RegisterVehicle(ABasouVehicle* V) { Vehicles.AddUnique(V); }
 	ABasouPlayer* GetUme() const;
 	ABasouFx* GetFx() const { return Fx; }

@@ -73,6 +73,14 @@ void ABasouMissionRunner::LoadDefs()
 	Add(D->Missions.Arr(TEXT("sides")), 1);
 	Add(D->Activities.Arr(TEXT("gp")), 2);
 	Add(D->Missions.Arr(TEXT("events")), 3);
+	if (D->Missions.Get(TEXT("opening")).IsObject())
+	{
+		FDef X;
+		X.Id = TEXT("opening");
+		X.Json = D->Missions.Get(TEXT("opening"));
+		X.Kind = 4;
+		Defs.Add(X);
+	}
 	UE_LOG(LogBasou, Log, TEXT("任務の定義を %d 件読みました。"), Defs.Num());
 	if (Defs.Num() == 0) { UE_LOG(LogBasou, Error, TEXT("任務が1件もありません。Content/Data/missions.json を確認してください。")); }
 }
@@ -85,7 +93,7 @@ const ABasouMissionRunner::FDef* ABasouMissionRunner::Find(FName Id) const
 bool ABasouMissionRunner::IsAvailable(const FDef& M) const
 {
 	const UBasouGameInstance* GI = UBasouGameInstance::Get(this);
-	if (!GI || M.Kind == 3) { return false; }
+	if (!GI || M.Kind >= 3) { return false; }
 	if (GI->IsMissionDone(M.Id) && !(M.Kind != 0 && M.Json.Bool(TEXT("repeat")))) { return false; }
 	if (M.Json.Has(TEXT("rep")) && GI->GetReputation() < M.Json.Num(TEXT("rep"))) { return false; }
 	for (const FBasouJson& R : M.Json.Arr(TEXT("requires"))) { if (!GI->IsMissionDone(FName(*R.AsStr()))) { return false; } }
@@ -174,6 +182,13 @@ void ABasouMissionRunner::CountStory(int32& OutDone, int32& OutTotal) const
 	for (const FDef& M : Defs) { if (M.Kind == 0) { ++OutTotal; if (GI && GI->IsMissionDone(M.Id)) { ++OutDone; } } }
 }
 
+bool ABasouMissionRunner::StartOpening()
+{
+	const UBasouGameInstance* GI = UBasouGameInstance::Get(this);
+	for (const FDef& M : Defs) { if (GI && M.Kind == 0 && GI->IsMissionDone(M.Id)) { return false; } }
+	return StartMission(TEXT("opening"), 0, true);
+}
+
 bool ABasouMissionRunner::StartMission(FName Id, int32 From, bool bIntro)
 {
 	const FDef* M = Find(Id);
@@ -185,7 +200,7 @@ bool ABasouMissionRunner::StartMission(FName Id, int32 From, bool bIntro)
 	if (G->GetPolice()) { G->GetPolice()->Clear(); }
 	if (From == 0)
 	{
-		if (H) { H->MissionTitle(M->Json.Str(TEXT("title")), M->Kind == 0 ? FString::Printf(TEXT("任務 %d"), M->No) : FString(M->Kind == 1 ? TEXT("村の頼まれごと") : TEXT("タイム計測"))); }
+		if (H && M->Kind != 4) { H->MissionTitle(M->Json.Str(TEXT("title")), M->Kind == 0 ? FString::Printf(TEXT("任務 %d"), M->No) : FString(M->Kind == 1 ? TEXT("村の頼まれごと") : TEXT("タイム計測"))); }
 		if (M->Json.Has(TEXT("hour")) && G->GetSky()) { G->GetSky()->SetTime(static_cast<float>(M->Json.Num(TEXT("hour")))); }
 	}
 	if (M->Json.Has(TEXT("weather")) && G->GetSky()) { G->GetSky()->SetWeatherByName(M->Json.Str(TEXT("weather"))); }
@@ -211,6 +226,11 @@ void ABasouMissionRunner::OnPassed()
 	bDirty = true;
 	EventCool = FMath::Max(EventCool, 40.f);
 	if (!M || !GI || !G) { return; }
+	if (M->Kind == 4)
+	{
+		if (H) { H->Help(TEXT("橙の印に近づいて[[E]]。村の用事は、だいたいこれで始まる。"), 8.f); }
+		return;
+	}
 	const FBasouJson& J = M->Json;
 	const bool bFirst = !GI->IsMissionDone(ActiveId);
 	const double Base = J.Num(TEXT("reward"));
@@ -258,6 +278,8 @@ void ABasouMissionRunner::OnFailed()
 	Active->Cleanup();
 	Active.Reset();
 	EndCut();
+	const FDef* M = Find(ActiveId);
+	if (M && M->Kind == 4) { bDirty = true; return; }   // 幕開けは失敗にしない
 	FailWait = 3.2f;
 	if (ABasouHUD* H = ABasouHUD::Get(this)) { H->MissionFailed(FailReason); }
 	if (ABasouGameMode* G = GetWorld()->GetAuthGameMode<ABasouGameMode>()) { G->PlayUi(TEXT("mission_fail"), 0.9f); }
@@ -353,12 +375,27 @@ void ABasouMissionRunner::ShowLine()
 	ABasouGameMode* G = GetWorld()->GetAuthGameMode<ABasouGameMode>();
 	if (!G) { return; }
 	G->Say(Who, T, CutTime);
+	if (L.Has(TEXT("sfx"))) { G->PlayUi(FName(*L.Str(TEXT("sfx"))), 0.8f); }
 	if (!Who.IsEmpty() && Who != TEXT("ウメ")) { LastOther = Who; }
 
 	ABasouPlayer* U = G->GetUme();
 	ABasouCharacter* A = CutRun ? Cast<ABasouCharacter>(CutRun->FindSpeaker(Who)) : nullptr;
 	ABasouCharacter* B = Who == TEXT("ウメ") ? (CutRun ? Cast<ABasouCharacter>(CutRun->FindSpeaker(LastOther)) : nullptr) : U;
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	bShotMove = false;
+	const FBasouJson Shot = L.Get(TEXT("shot"));
+	if (Shot.IsObject() && CutRun && PC && CutCamera && Shot.Has(TEXT("from")) && Shot.Has(TEXT("look")))
+	{
+		ShotFrom = CutRun->Pos(Shot.Get(TEXT("from")));
+		ShotTo = Shot.Has(TEXT("to")) ? CutRun->Pos(Shot.Get(TEXT("to"))) : ShotFrom;
+		ShotLook = CutRun->Pos(Shot.Get(TEXT("look")));
+		ShotLen = FMath::Max(0.5f, CutTime);
+		bShotMove = true;
+		CutCamera->SetActorLocationAndRotation(ShotFrom, (ShotLook - ShotFrom).Rotation());
+		CutCamera->GetCameraComponent()->SetFieldOfView(static_cast<float>(Shot.Num(TEXT("fov"), 42.0)) * 1.4f);   // データは縦の画角。UEは横
+		PC->SetViewTargetWithBlend(CutCamera, 0.f);
+		return;
+	}
 	if (!A || !U || !PC || !CutCamera || A->IsDown() || A->GetVehicle()) { return; }
 	A->PlayClip(CutIndex % 2 ? TEXT("talk2") : TEXT("talk"), 0.25f, false, 1.f, true);
 	const FVector Face = A->GetActorLocation() + FVector(0.0, 0.0, 58.0);
@@ -383,6 +420,11 @@ void ABasouMissionRunner::SkipCut() { if (bCut) { CutTime = 0.f; } }
 void ABasouMissionRunner::TickCut(float Dt)
 {
 	CutTime -= Dt;
+	if (bShotMove && CutCamera)
+	{
+		const FVector P = FMath::Lerp(ShotFrom, ShotTo, static_cast<double>(FMath::SmoothStep(0.f, 1.f, 1.f - CutTime / ShotLen)));
+		CutCamera->SetActorLocationAndRotation(P, (ShotLook - P).Rotation());
+	}
 	if (CutTime > 0.f) { return; }
 	if (++CutIndex < CutLines.Num()) { ShowLine(); return; }
 	const TFunction<void()> Fn = CutDone;
@@ -394,6 +436,7 @@ void ABasouMissionRunner::EndCut()
 {
 	if (!bCut) { return; }
 	bCut = false;
+	bShotMove = false;
 	CutDone = nullptr;
 	CutRun = nullptr;
 	CutLines.Reset();

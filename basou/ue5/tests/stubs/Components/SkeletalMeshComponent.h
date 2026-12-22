@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "EngineEnums.h"
 #include "Components/SkinnedMeshComponent.h"
+#include "PhysicsEngine/BodyInstance.h"
 class UAnimInstance;
 class UBodySetup;
 class USkeletalMesh;
@@ -13,6 +14,7 @@ public:
 	using Super = USkinnedMeshComponent;
 public:
 	USkeletalMeshComponent(const FObjectInitializer&);
+	TArray< FBodyInstance * > Bodies;
 	TObjectPtr< UBodySetup > BodySetup;
 	void CreateBodySetup();
 	UAnimInstance * GetAnimInstance() const;

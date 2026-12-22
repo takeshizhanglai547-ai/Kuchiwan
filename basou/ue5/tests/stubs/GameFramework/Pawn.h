@@ -2,6 +2,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "EngineEnums.h"
+#include "AI/Navigation/NavigationTypes.h"
 #include "GameFramework/Actor.h"
 class AController;
 
@@ -21,6 +22,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason);
 	virtual FVector GetVelocity() const;
 	virtual void Reset();
+	virtual const FNavAgentProperties & GetNavAgentPropertiesRef() const;
 	APawn();
 	static UClass* StaticClass();
 };

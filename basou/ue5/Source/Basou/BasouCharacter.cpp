@@ -13,6 +13,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
 ABasouCharacter::ABasouCharacter()
@@ -95,22 +96,36 @@ void ABasouCharacter::SetArchetype(FName InArchetype)
 		Placeholder->SetVisibility(true);
 		return;
 	}
-	USkeletalMesh* Sk = D ? D->LoadCharacter(Archetype) : nullptr;
-	if (!Sk && D) { Sk = D->LoadCharacter(TEXT("ume")); }
+	FName Look = Archetype;
+	USkeletalMesh* Sk = D ? D->LoadCharacter(Look) : nullptr;
+	if (!Sk && D) { Look = TEXT("ume"); Sk = D->LoadCharacter(Look); }
 	if (Sk)
 	{
 		GetMesh()->SetSkeletalMesh(Sk);
 		GetMesh()->SetAnimInstanceClass(UBasouAnimInstance::StaticClass());
 		Placeholder->SetVisibility(false);
+		const FBasouBodyMeta Body = D->BodyMeta(Look);
+		const bool bHero = Look == TEXT("ume") || Look == TEXT("kiyo");
+		const uint32 Seed = DisplayName.IsEmpty() ? GetUniqueID() : GetTypeHash(DisplayName);
+		const int32 V = Variant >= 0 ? Variant % Body.Variants : bHero ? 0 : static_cast<int32>(Seed % static_cast<uint32>(Body.Variants));
+		const FName MatId(*FString::Printf(TEXT("M_Char_%s_v%d"), *Look.ToString(), V));
+		if (UMaterialInterface* Mat = D->LoadMaterial(MatId))
+		{
+			for (int32 I = 0; I < GetMesh()->GetNumMaterials(); ++I) { GetMesh()->SetMaterial(I, Mat); }
+		}
+		HandMesh->SetRelativeLocationAndRotation(Body.GripPos, Body.GripRot);
 	}
 	else { Placeholder->SetVisibility(true); }
 
 	if (UBasouAnimInstance* A = Anim())
 	{
-		const FName Id = Archetype;
-		if (Id == TEXT("ume")) { A->SetStyle(TEXT("idle"), TEXT("walk_old"), TEXT("run"), TEXT("run_mad")); }
-		else if (Id == TEXT("jiji") || Id == TEXT("baba") || Id == TEXT("kiyo")) { A->SetStyle(TEXT("idle2"), TEXT("walk_old"), TEXT("run"), TEXT("run")); }
-		else { A->SetStyle(TEXT("idle"), TEXT("walk"), TEXT("run"), TEXT("run")); }
+		TArray<FName> Gaits;
+		const bool bOld = Look == TEXT("ume") || Look == TEXT("jiji") || Look == TEXT("baba");
+		if (bOld) { Gaits.Add(TEXT("walk_old")); }
+		Gaits.Add(TEXT("walk"));
+		Gaits.Add(TEXT("run"));
+		if (Look == TEXT("ume") || Look == TEXT("baba") || Look == TEXT("kiyo")) { Gaits.Add(TEXT("run_mad")); }
+		A->SetBody(Look, TEXT("idle"), Gaits);
 	}
 }
 
@@ -275,8 +290,8 @@ void ABasouCharacter::SeatIn(ABasouVehicle* InVehicle, int32 Seat, const FVector
 	GetCharacterMovement()->DisableMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AttachToActor(InVehicle, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-	// 座席の点 = 座面。座る動きの腰の高さ（約45cm）ぶん下げて足元を合わせる
-	SetActorRelativeLocation(SeatPos + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 45.0));
+	// 座席の点 = 座面。座る動きの座面の高さ（47cm）ぶん下げて足元を合わせる
+	SetActorRelativeLocation(SeatPos + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 47.0));
 	SetActorRelativeRotation(FRotator::ZeroRotator);
 	HandMesh->SetVisibility(false);
 	PlayClip(SitClip, 0.15f, true);

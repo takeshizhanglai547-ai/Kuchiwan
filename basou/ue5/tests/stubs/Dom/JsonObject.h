@@ -8,8 +8,8 @@ struct FStringType;
 class FJsonObject
 {
 public:
+	using FStringType = FString;
+	void RemoveIf(TFunctionRef< bool(const FStringType&, TSharedPtr< const FJsonValue >)> Predicate);
 	TSharedPtr< FJsonValue > TryGetField(FStringView FieldName) const;
 	FJsonObject();
-	using FStringType = FString;
-	void RemoveIf(TFunctionRef<bool(const FStringType&, TSharedPtr<const FJsonValue>)>);
 };

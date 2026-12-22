@@ -515,7 +515,7 @@ def make_own_materials(T):
 def make_glb_material(name, d, T):
     """GLBに書いてある素材の設定から、同じ見た目の素材を作る"""
     alpha = d['alpha']
-    leaf = alpha == 'MASK' or 'leaf' in name.lower() or 'foliage' in name.lower()
+    leaf = not d.get('human') and (alpha == 'MASK' or 'leaf' in name.lower() or 'foliage' in name.lower())
     see = alpha == 'BLEND'
     BM = unreal.BlendMode
     m = Mat(name, two_sided=d['two_sided'] or leaf, blend_mode=BM.BLEND_TRANSLUCENT if see else BM.BLEND_MASKED if alpha == 'MASK' else BM.BLEND_OPAQUE,
@@ -584,7 +584,7 @@ def stage_models(P, world):
         files.append({'name': name, 'kind': kind, 'collision': collision, 'slots': [[s, s if s in ORIGINAL else 'M_%s_%s' % (gmats, s[2:] if s.startswith('M_') else s)] for s in slots]})
         return True
 
-    for group, path in glb_sources(P).items():
+    for group, path in sorted(glb_sources(P).items(), key=lambda q: (q[0] == 'animals', q[0])):
         try:
             g = glb.Glb(path)
             info = glb.materials_of(g)
@@ -608,7 +608,8 @@ def stage_models(P, world):
                 mats['M_%s_%s' % (group, n[2:] if n.startswith('M_') else n)] = d
             for r in g.roots():
                 mid = g.nodes[r].get('name', '')
-                if not mid or glb.SKIP.search(mid):
+                mid = mid[:-4] if mid.endswith('_rig') else mid
+                if not mid or glb.SKIP.search(mid) or mid in models:      # 同じ名前は先に読んだほう（乗れる馬は vehicles のもの）を使う
                     continue
                 s = glb.split_model(g, r)
                 m = Model(mid, group)
@@ -772,7 +773,7 @@ def import_meshes(P, S, files):
                 if a is None:
                     R.fail('形を取り込めませんでした: ' + f['name'])
                     continue
-                assign(a, f['slots'])
+                assign(a, f['slots'], f['name'])
                 c = f['collision']
                 try:
                     if c == 'mesh':
@@ -794,7 +795,7 @@ def import_meshes(P, S, files):
     R.info('形 %d 個（今回新しく取り込んだのは %d 個）' % (n_ok, n_new))
 
 
-def assign(mesh, slots):
+def assign(mesh, slots, name):
     """slots = [[GLBの中の素材名, 使うマテリアル名], …]。名前で合わせ、だめなら並び順で合わせる"""
     by = {a: b for a, b in slots}
     names = [str(q.get_editor_property('material_slot_name')) for q in mesh.get_editor_property('static_materials')]
@@ -802,7 +803,7 @@ def assign(mesh, slots):
         want = by.get(n) or (slots[i][1] if i < len(slots) else None)
         m = load(MATS + '/' + want) if want else None
         if m is None:
-            R.warn('素材が見つかりません: %s' % (want or n))
+            R.warn('素材が見つかりません: %s（モデル %s）' % (want or n, name))
             continue
         mesh.set_material(i, m)
 
@@ -837,14 +838,45 @@ def make_audio(P, S):
     R.info('効果音 %d 種類' % len(wav.SFX))
 
 
+def stage_chars(P):
+    """人物の絵を取り込み置き場に出し、服の色違いごとの素材の設定を返す。体格と動きの数値もゲーム用データへ写す"""
+    d, mats = os.path.join(P.imp, 'chars'), {}
+    meta = os.path.join(d, 'chars.json')
+    if not os.path.exists(meta):
+        R.warn('人物の設定（ue5/Import/chars/chars.json）がありません')
+        return mats
+    with open(meta, encoding='utf-8') as f:
+        info = json.load(f)
+    shutil.copyfile(meta, os.path.join(P.data, 'ue_chars.json'))
+    for cid, c in info['chars'].items():
+        names = {'normal': ('n', 'nrmgl'), 'orm': ('orm', 'orm')}
+        names.update({'c%d' % i: ('c%d' % i, 'c%d_col' % i) for i in range(c['variants'])})
+        got = {}
+        for k, (f, suf) in names.items():
+            q = os.path.join(d, 'tex', '%s_%s.png' % (cid, f))
+            if os.path.exists(q):
+                got[k] = 'T_glb_char_%s_%s' % (cid, suf)
+                shutil.copyfile(q, P.st(got[k] + '.png'))
+            else:
+                R.warn('人物の絵がありません: ' + q)
+        for i in range(c['variants']):
+            mats['M_Char_%s_v%d' % (cid, i)] = {'human': True, 'alpha': 'MASK', 'cutoff': .5, 'two_sided': True, 'color': [1, 1, 1, 1], 'rough': 1.0, 'metal': 1.0, 'emissive': [0, 0, 0], 'emissive_strength': 1.0,
+                                                't_base': got.get('c%d' % i), 't_orm': got.get('orm'), 't_normal': got.get('normal')}
+    CLIPS[:] = list(info['anim']['clips'])
+    return mats
+
+
 def import_chars(P, S):
-    """assets/chars/ue/*.glb（または .fbx）。骨つきの人物と、動き"""
-    src = []
+    """ue5/Import/chars/*.glb（または assets/chars/ue の .glb .fbx）。骨つきの人物と、動き"""
+    src, seen = [], set()
     for d in (os.path.join(P.imp, 'chars'), os.path.join(P.assets, 'chars', 'ue')):
-        if os.path.isdir(d):
-            src += [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.lower().endswith(('.glb', '.fbx'))]
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            stem, ext = os.path.splitext(f.lower())
+            if ext in ('.glb', '.fbx') and stem not in seen:
+                seen.add(stem)
+                src.append(os.path.join(d, f))
     if not src:
-        R.warn('人物モデル（assets/chars/ue）がまだありません。人は仮の円柱で表示されます。届いてからもう一度この村づくりを実行してください')
+        R.warn('人物モデル（ue5/Import/chars）がありません。人は仮の円柱で表示されます')
         return
     src.sort(key=lambda p: ('anim' in os.path.basename(p).lower(), not os.path.basename(p).lower().startswith(('granny', 'ume')), p))
     skel, n, na = None, 0, 0
@@ -894,11 +926,14 @@ def import_chars(P, S):
             lib().save_directory(ANIMS, True, True)
         except Exception as e:
             R.fail('人物の取り込みに失敗: ' + os.path.basename(p), e)
-    R.info('人物 %d 人・動き %d 種類' % (n, na))
+    lost = [c for c in CLIPS if not lib().does_asset_exist(ANIMS + '/A_' + c)]
+    R.info('人物 %d 人・動き %d 種類' % (n, len(CLIPS) - len(lost)))
+    if lost:
+        R.warn('取り込めていない動き %d 種類: %s（その場面では、立ったままの姿勢になります）' % (len(lost), ' '.join(lost)))
 
 
-CLIPS = ('idle idle2 talk talk2 walk walk_old run run_mad jump fall land roll crouch_idle crouch_walk punch1 punch2 kick swing swing2h throw aim_pistol aim_rifle fire reload hit knockdown getup stunned '
-         'cower handsup sit drive ride_bike ride_scooter enter_car exit_car pickup carry_idle carry_walk bow wave cheer dance taiso farm pull phone eat sleep swim taunt fish surrender').split()
+# 動きの名前の一覧。人物の設定（chars.json）を読んだときに入れ替わる
+CLIPS = 'idle walk run'.split()
 
 
 def clip_name(asset, prefix=''):
@@ -1142,6 +1177,7 @@ def main():
         check_axis(P)
         models, files, mats = stage_models(P, world)
         V.wire_points = [q['pos'] for q in models['denchu'].points if q['name'].startswith('WIRE_')] if 'denchu' in models else []
+        mats.update(step('人物の準備', stage_chars, P) or {})
         land, place = stage_land(P, V)
         T = step('画像の取り込み', make_textures, P, S) or {}
         S.save()

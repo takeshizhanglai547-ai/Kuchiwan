@@ -65,12 +65,8 @@
   "UPrimitiveComponent": [
    "FBoxSphereBounds Bounds; // USceneComponent"
   ],
-  "UNavMovementComponent": [
-   "FNavAgentProperties& GetNavAgentPropertiesRef();"
-  ],
   "FJsonObject": [
-   "using FStringType = FString;",
-   "void RemoveIf(TFunctionRef<bool(const FStringType&, TSharedPtr<const FJsonValue>)>);"
+   "using FStringType = FString;"
   ],
   "FAnimInstanceProxy": [
    "virtual ~FAnimInstanceProxy();"

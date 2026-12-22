@@ -76,6 +76,7 @@ public:
 	void NotifyCrash(ABasouVehicle* V, float DeltaV);
 	bool HasFlag(const FString& F) const { const bool* B = Flags.Find(F); return B && *B; }
 	/** 話し手の名前から人物を探す */
+	FVector Pos(const FBasouJson& Spec, double* OutHeading = nullptr) const;
 	AActor* FindSpeaker(const FString& Who) const;
 
 	EState State = EState::Running;
@@ -153,7 +154,6 @@ private:
 	void StartMini(const FBasouJson& S, FName Name);
 
 	// 場所と登場物
-	FVector Pos(const FBasouJson& Spec, double* OutHeading = nullptr) const;
 	void SpawnAll(const FBasouJson& List);
 	void SpawnSpec(const FBasouJson& D);
 	void SpawnOne(const FBasouJson& D, const FVector& P, double Heading, int32 Index);

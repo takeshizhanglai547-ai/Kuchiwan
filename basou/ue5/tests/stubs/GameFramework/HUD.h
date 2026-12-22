@@ -11,11 +11,11 @@ class AHUD : public AActor
 public:
 	using Super = AActor;
 public:
+	TObjectPtr<UCanvas> Canvas; // 5.9のページに載らない（HUD.h の protected メンバー）
 	AHUD(const FObjectInitializer&);
 	APlayerController * GetOwningPlayerController() const;
 	FVector Project(FVector Location, bool bClampToZeroPlane = bool{}) const;
 	virtual void DrawHUD();
 	AHUD();
 	static UClass* StaticClass();
-	TObjectPtr<UCanvas> Canvas; // 5.9のページに載らない（HUD.h の protected メンバー）
 };

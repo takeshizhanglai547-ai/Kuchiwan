@@ -17,4 +17,5 @@ public:
 	void ToString(const TCHAR* Format, FStringBuilderBase& Result) const;
 	FString ToString(const TCHAR* Format) const;
 	static FDateTime Now();
+	static bool Parse(const FString& DateTimeString, FDateTime& OutDateTime);
 };

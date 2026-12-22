@@ -575,6 +575,35 @@ bool FBasouRun::Tick(const FBasouJson& S, const FString& Type, float Dt)
 	if (Type == TEXT("cutscene")) { return St.bEnd || (St.T > 0.5f && !Owner->IsCutscene()); }
 	if (Type == TEXT("say")) { return true; }
 	if (Type == TEXT("wait")) { return St.T >= S.Num(TEXT("sec"), 1.0); }
+	if (Type == TEXT("learn"))
+	{
+		// 操作の手ほどき。やれば進む。やらなくても max 秒で進む（詰まらせない）
+		const FString Act = S.Str(TEXT("action"));
+		if (Act == TEXT("look"))
+		{
+			const FVector V = FVector(U->GetControlRotation().Yaw, U->GetControlRotation().Pitch, 0.0);
+			if (St.bOn) { St.Race += FMath::Abs(static_cast<float>(FRotator::NormalizeAxis(V.X - St.Q.X))); }
+			St.Q = V;
+			St.bOk |= St.Race > 40.f;
+		}
+		else if (Act == TEXT("walk"))
+		{
+			if (St.bOn) { St.Race += FMath::Min(50.f, static_cast<float>(FVector::Dist2D(St.Q, Me()))); }
+			St.Q = Me();
+			St.bOk |= St.Race > 500.f;
+		}
+		else if (Act == TEXT("phone")) { if (const ABasouHUD* H = Hud()) { St.bOk |= H->PhoneCalls() > St.K && St.bOn; if (!St.bOn) { St.K = H->PhoneCalls(); } } }
+		else { return true; }
+		St.bOn = true;
+		St.Cool += Dt;
+		if (St.Cool > 6.f && !St.bOk) { St.Cool = 0.f; if (ABasouHUD* H = Hud()) { H->Help(S.Str(TEXT("help")), 6.2f); } }
+		if ((St.bOk && St.T > 1.2f) || St.T > S.Num(TEXT("max"), 20.0))
+		{
+			if (St.bOk) { G->PlayUi(TEXT("confirm"), 0.6f); }
+			return true;
+		}
+		return false;
+	}
 	if (Type == TEXT("choice"))
 	{
 		if (St.Pick < 0) { return false; }
@@ -1053,6 +1082,7 @@ void FBasouRun::SpawnOne(const FBasouJson& Spec, const FVector& P, double Headin
 	{
 		E->Kind = FBasouEnt::EKind::Vehicle;
 		const FName Type(*Spec.Str(TEXT("vehicle")));
+		if (Spec.Bool(TEXT("own"))) { G->RemoveParked(Type); }   // 自分の車は1台だけ。前のを片づけて出し直す
 		ABasouVehicle* V = G->SpawnVehicle(Type, P, E->SpawnYaw);
 		if (!V) { return; }
 		if (E->Name.IsEmpty()) { E->Name = V->GetDef().Name; }

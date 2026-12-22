@@ -26,6 +26,8 @@ public:
 	bool IsRunning() const { return Active.IsValid(); }
 	FString ActiveTitle() const;
 	bool StartMission(FName Id, int32 From, bool bIntro);
+	/** 幕開け（はじめて遊ぶときの会話と手ほどき）。無ければ何もせず false */
+	bool StartOpening();
 	void Abandon();
 	void FailActive(const FString& Reason);
 
@@ -44,7 +46,7 @@ public:
 	void CountStory(int32& OutDone, int32& OutTotal) const;
 
 private:
-	struct FDef { FName Id; FBasouJson Json; int32 Kind = 0; int32 No = 0; };   // Kind 0=物語 1=頼まれごと 2=計測 3=出来事
+	struct FDef { FName Id; FBasouJson Json; int32 Kind = 0; int32 No = 0; };   // Kind 0=物語 1=頼まれごと 2=計測 3=出来事 4=幕開け
 	void LoadDefs();
 	const FDef* Find(FName Id) const;
 	bool IsAvailable(const FDef& M) const;
@@ -78,6 +80,12 @@ private:
 	int32 CutIndex = 0;
 	float CutTime = 0.f;
 	FString LastOther;
+	/** データで決められたカメラ（from → to へゆっくり動く） */
+	bool bShotMove = false;
+	FVector ShotFrom = FVector::ZeroVector;
+	FVector ShotTo = FVector::ZeroVector;
+	FVector ShotLook = FVector::ZeroVector;
+	float ShotLen = 1.f;
 	UPROPERTY() TObjectPtr<ACameraActor> CutCamera;
 	FRandomStream Rng;
 };

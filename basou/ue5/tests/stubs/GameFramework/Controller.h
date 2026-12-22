@@ -2,6 +2,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "EngineEnums.h"
+#include "AI/Navigation/NavigationTypes.h"
 #include "GameFramework/Actor.h"
 class ACharacter;
 class APawn;
@@ -17,6 +18,7 @@ public:
 	virtual FRotator GetControlRotation() const;
 	virtual void SetControlRotation(const FRotator& NewRotation);
 	virtual void Reset();
+	virtual const FNavAgentProperties & GetNavAgentPropertiesRef() const;
 	AController();
 	static UClass* StaticClass();
 protected:

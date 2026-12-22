@@ -371,6 +371,8 @@ void ABasouHUD::OpenTitle()
 			return;
 		}
 		if (Pick == (bHave ? 2 : 1)) { UKismetSystemLibrary::QuitGame(this, GetOwningPlayerController(), EQuitPreference::Quit, false); return; }
+		const ABasouGameMode* Gm = GetWorld()->GetAuthGameMode<ABasouGameMode>();
+		if (!bHave && Gm && Gm->GetMissions() && Gm->GetMissions()->StartOpening()) { return; }
 		Help(TEXT("WASDで移動、マウスで視点、左クリックで攻撃、Fで乗り物、Eで話す・調べる。橙の光の柱が[[任務]]。"), 14.f);
 	};
 	SetMenu(EMenu::Title);
@@ -443,6 +445,7 @@ void ABasouHUD::OpenPhone()
 	O.Add({ TEXT("地図を見る"), TEXT(""), 0, true });
 	Choice(TEXT("電話"), O, [this, G](int32 Pick)
 	{
+		if (Pick == 0) { ++KiyoCalls; }
 		if (Pick == 0 && G->GetPopulation()) { G->GetPopulation()->ToggleKiyo(); }
 		else if (Pick == 1) { OpenItems(); }
 		else if (Pick == 2) { OpenMap(); }

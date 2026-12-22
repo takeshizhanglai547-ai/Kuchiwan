@@ -11,6 +11,7 @@ class USkeleton;
 struct FAnimInstanceProxy
 {
 public:
+	virtual ~FAnimInstanceProxy();
 	FAnimInstanceProxy();
 	FAnimInstanceProxy(UAnimInstance* Instance);
 	FAnimInstanceProxy(const FAnimInstanceProxy&);
@@ -18,7 +19,6 @@ public:
 	const FTransform & GetComponentTransform() const;
 	float GetDeltaSeconds() const;
 	USkeleton * GetSkeleton() const;
-	virtual ~FAnimInstanceProxy();
 protected:
 	USkeletalMeshComponent * SkeletalMeshComponent;
 	USkeleton * Skeleton;

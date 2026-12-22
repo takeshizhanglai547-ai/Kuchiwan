@@ -454,7 +454,7 @@ void ABasouPlayer::Dodge()
 void ABasouPlayer::Taunt()
 {
 	if (!bControl || Vehicle || IsBusy()) { return; }
-	static const TCHAR* Clips[] = { TEXT("taunt"), TEXT("dance"), TEXT("bow") };
+	static const TCHAR* Clips[] = { TEXT("cheer"), TEXT("dance"), TEXT("bow") };
 	static const TCHAR* Lines[] = { TEXT("まだまだ[[若い]]もんには負けないよ。"), TEXT("腰？　[[これが定位置]]だよ。"), TEXT("年金の[[底力]]、見せてやろうか。"), TEXT("八十二年、[[負けた覚え]]がない。忘れただけかもしれない。") };
 	PlayClip(Clips[Rng.RandRange(0, 2)], 0.15f);
 	ActionTime = 1.4f;
@@ -641,7 +641,7 @@ void ABasouPlayer::BeArrested()
 	bRespawning = true;
 	if (Vehicle) { Vehicle->Exit(this, true); }
 	SetControl(false);
-	PlayClip(TEXT("surrender"), 0.2f, true);
+	PlayClip(TEXT("arrested"), 0.2f, true);
 	if (ABasouGameMode* G = Mode()) { G->PlayerArrested(); }
 }
 

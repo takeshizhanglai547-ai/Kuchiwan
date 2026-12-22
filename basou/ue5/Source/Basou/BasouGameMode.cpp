@@ -112,6 +112,18 @@ ABasouVehicle* ABasouGameMode::SpawnVehicle(FName Type, const FVector& GroundPos
 	return V;
 }
 
+void ABasouGameMode::RemoveParked(FName Type)
+{
+	const TArray<TObjectPtr<ABasouVehicle>> Vs = Vehicles;
+	for (ABasouVehicle* V : Vs)
+	{
+		if (!IsValid(V) || V->GetDef().Id != Type) { continue; }
+		bool bUsed = false;
+		for (int32 S = 0; S < V->SeatCount(); ++S) { bUsed |= V->GetOccupant(S) != nullptr; }
+		if (!bUsed) { V->Destroy(); }
+	}
+}
+
 ABasouNpc* ABasouGameMode::SpawnNpc(FName Archetype, const FVector& GroundPos, double Yaw, const FString& Name)
 {
 	const FTransform T(FRotator(0.0, Yaw, 0.0), GroundPos + FVector(0.0, 0.0, 90.0));

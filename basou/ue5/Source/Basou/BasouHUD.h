@@ -33,6 +33,8 @@ public:
 	void Subtitle(const FString& Who, const FString& Text, float Seconds = 0.f);
 	void Toast(const FString& Text);
 	void Help(const FString& Text, float Seconds);
+	/** 電話でキヨを選んだ回数（手ほどきの判定用） */
+	int32 PhoneCalls() const { return KiyoCalls; }
 	void Objective(const FString& Text);
 	/** 残り秒。負なら消す */
 	void Timer(float Seconds) { TimerLeft = Seconds; }
@@ -68,6 +70,7 @@ public:
 	void MenuZoom(float D);
 
 private:
+	int32 KiyoCalls = 0;
 	enum class EMenu : uint8 { None, Title, Pause, Map, Choice };
 	void SetMenu(EMenu M);
 
