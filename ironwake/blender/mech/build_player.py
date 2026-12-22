@@ -1647,8 +1647,8 @@ WEATHER = iw.Weathering(edge_wear=1.5, grime=1.05, streaks=1.5, rust=0.55, dust=
 BAKE_KW = {'edge': 0.035}
 # r3: ORM A 1536 (r2: 1024), basecolor B 1536 (r2: 2048); WebP qualities keep the GLB under r2's 2.42 MB
 TEX_SIZES = {'A': {'basecolor': 2048, 'orm': 1536, 'normal': 2048, 'emissive': 1024},
-             'B': {'basecolor': 1536, 'orm': 1024, 'normal': 1024, 'emissive': 1024}}
-TEX_QUALITY = {'basecolor': 76, 'orm': 66, 'normal': 72, 'emissive': 88, 'decals': 74}
+             'B': {'basecolor': 2048, 'orm': 1536, 'normal': 1536, 'emissive': 1024}}
+TEX_QUALITY = {'basecolor': 87, 'orm': 76, 'normal': 82, 'emissive': 88, 'decals': 84}
 
 
 def main():

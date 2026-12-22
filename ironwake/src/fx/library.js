@@ -58,8 +58,8 @@ export const EFFECTS = {
     { shape: 'glow', count: [1, 1], life: [0.045, 0.055], size: [4.2, 2.0], color0: [3.2, 1.5, 0.45], alpha: [0.85, 0], heat: [1, 1], attach: true, nosoft: true },
     { shape: 'flare', count: [1, 1], life: [0.03, 0.036], size: [5, 4], color0: [1.6, 0.9, 0.38], alpha: [0.45, 0], attach: true, nosoft: true },
     // side-flash 1.3 m down-range: pokes past the rig's silhouette so the chase camera sees each shot
-    { shape: 'star', count: [1, 1], life: [0.03, 0.038], size: [2.8, 3.4], color0: [5, 2.7, 1.0], alpha: [1, 0.5], variant: [0, 3], offset: 1.3, attach: true, nosoft: true },
-    { shape: 'glow', count: [1, 1], life: [0.04, 0.05], size: [3.2, 1.6], color0: [2.6, 1.3, 0.4], alpha: [0.7, 0], heat: [1, 1], offset: 1.0, attach: true, nosoft: true },
+    { shape: 'star', count: [1, 1], life: [0.034, 0.042], size: [4.8, 6.2], color0: [5, 2.7, 1.0], alpha: [1, 0.5], variant: [0, 3], offset: 1.7, attach: true, nosoft: true },
+    { shape: 'glow', count: [1, 1], life: [0.045, 0.055], size: [4.6, 2.2], color0: [2.6, 1.3, 0.4], alpha: [0.7, 0], heat: [1, 1], offset: 1.4, attach: true, nosoft: true },
     { shape: 'spark', count: [3, 4], life: [0.035, 0.06], speed: [70, 130], dirMode: 'dir', cone: 4, size: [0.55, 0.25], sizeVar: 0.4, stretch: 0.02, color0: [6, 3.4, 1.2], heat: [1, 1], inherit: 1 },
     { shape: 'spark', count: [4, 6], life: [0.03, 0.05], speed: [30, 55], dirMode: 'ringAxis', size: [0.35, 0.15], sizeVar: 0.4, stretch: 0.02, color0: [5, 2.6, 0.9], heat: [1, 1], inherit: 1 },
     { shape: 'fire', count: [1, 2], life: [0.045, 0.07], speed: [25, 45], dirMode: 'dir', cone: 6, size: [1.6, 2.8], stretch: 0.02, color0: FB_SOOT, alpha: [1, 0], heat: [1.0, 0.9], add: [0.85, 0.5], erode: [0.04, 0.2], drag: 6, attach: true, nosoft: true },
@@ -172,7 +172,7 @@ export const EFFECTS = {
     { kind: 'decal', size: [5, 7], life: 24, glow: 0.7, ground: 7 },
     { kind: 'pool', size: 16, life: 0.26, intensity: 0.55, ground: 8 },
     { kind: 'distort', shape: 'ring', size: [2, 16], life: 0.3, strength: 0.5 },
-    { kind: 'light', color: [1, 0.55, 0.25], intensity: 650, range: 60, dur: 0.15, linger: 0.3, decay: 1.4 },
+    { kind: 'light', color: [1, 0.55, 0.25], intensity: 650, range: 60, dur: 0.15, linger: 0.6, decay: 1.4 },
     { kind: 'shake', amount: 0.28, range: 80 },
   ],
   explosion_large: [ // cannon shell / enemy death: flash, ignition core, flipbook fireball of mixed scale,
@@ -186,7 +186,7 @@ export const EFFECTS = {
     // fireball: a few big volumetric flipbook billows (ignition -> roll -> soot) + delayed upper lobes
     // (combat r4: 3-4 billows read as 2-3 discrete popcorn lobes) 8-10 overlapping billows of
     // mixed size at staggered flipbook phases (erodeVar) merge into one rolling mass
-    { shape: 'fire', count: [8, 10], life: [1.4, 1.95], speed: [3, 9], dirMode: 'sphere', size: [17, 26], sizePow: 1.5, sizeVar: 0.5, color0: FB_SOOT, alpha: [1, 0], alphaPow: 1.7, heat: [1.0, 0.95], erode: [0.0, 0.8], erodeVar: 0.12, drag: 2.2, rise: 8, jitter: 3.4, lit: true, scaleCount: false },
+    { shape: 'fire', count: [8, 10], life: [1.0, 1.85], speed: [3, 13], dirMode: 'sphere', size: [16, 24], sizePow: 1.5, sizeVar: 0.55, turb: 5, color0: FB_SOOT, alpha: [1, 0], alphaPow: 1.45, heat: [1.0, 0.95], erode: [0.0, 0.8], erodeVar: 0.12, drag: 2.2, rise: 8, jitter: 3.4, lit: true, scaleCount: false },
     { shape: 'fire', count: [2, 3], life: [1.6, 2.1], speed: [7, 14], dirMode: 'up', cone: 55, size: [17, 24], sizePow: 1.4, sizeVar: 0.2, color0: FB_SOOT, alpha: [1, 0], alphaPow: 1.8, heat: [0.9, 0.85], erode: [0.03, 0.82], drag: 2.2, rise: 10, jitter: 3, lit: true, delay: [0.04, 0.12] },
     // fire tongues: a FEW large flipbook billows thrown out and rolling (combat r2: 10-14 small
     // ones read as popcorn at 200%)
@@ -207,17 +207,17 @@ export const EFFECTS = {
     // fragments on long molten arcs, thrown clear of the ball
     { shape: 'spark', count: [12, 15], life: [0.9, 1.7], speed: [34, 62], dirMode: 'up', cone: 72, size: [0.5, 0.14], sizeVar: 0.45, stretch: 0.085, color0: HOT, color1: HOT_D, heat: [1, 0.22], gravity: 26, drag: 0.3, collide: true, bounce: 0.3, delay: [0, 0.05], scaleCount: false },
     // shock ring racing over the slab (two frames of light on the dust, then only refraction)
-    { shape: 'ring', count: [1, 1], life: [0.2, 0.2], size: [6, 44], sizePow: 1.6, color0: [1.5, 0.95, 0.5], alpha: [0.13, 0], add: [1, 1], orient: 'up', erode: [0.7, 0.9], ground: 9, scaleCount: false },
+    { shape: 'ring', count: [1, 1], life: [0.2, 0.2], size: [6, 44], sizePow: 1.6, color0: [1.5, 0.95, 0.5], alpha: [0.08, 0], add: [1, 1], orient: 'up', erode: [0.7, 0.9], ground: 9, scaleCount: false },
     drops(34, 44, 14, 38, 'up', { cone: 78, ground: 9 }), spray(18, 24, 26, 48, 'ring', { ground: 9, scaleCount: false }), swirl(30, 40, 8, 34, 'sphere', { jitter: 2 }),
     { kind: 'chunks', count: 11, speed: [16, 44], size: [0.2, 0.6], hot: 1 },
     { kind: 'decal', size: [11, 15], life: 40, glow: 0.8, ground: 10 },
     { kind: 'pool', size: 32, life: 0.34, intensity: 0.85, ground: 12 },
     { kind: 'distort', shape: 'ring', size: [4, 40], life: 0.45, strength: 0.65 },
-    { kind: 'light', color: [1, 0.44, 0.14], intensity: 950, range: 110, dur: 0.22, linger: 0.35, decay: 1.2 },
+    { kind: 'light', color: [1, 0.44, 0.14], intensity: 950, range: 110, dur: 0.22, linger: 0.9, decay: 1.2 },
     { kind: 'shake', amount: 0.85, range: 170 },
   ],
   shockwave: [       // ground pressure wave (boss death)
-    { shape: 'ring', count: [1, 1], life: [0.35, 0.35], size: [3, 42], sizePow: 2, color0: [1.4, 1.1, 0.85], alpha: [0.45, 0], add: [1, 1], orient: 'up', erode: [0.7, 0.7], scaleCount: false },
+    { shape: 'ring', count: [1, 1], life: [0.35, 0.35], size: [3, 46], sizePow: 2, color0: [1.4, 1.0, 0.7], alpha: [0.3, 0], add: [1, 1], orient: 'up', erode: [0.7, 0.9], ground: 9, scaleCount: false },
     { shape: 'puff', count: [36, 36], life: [1.2, 2.2], speed: [45, 65], dirMode: 'ring', size: [3, 9], sizePow: 2.5, sizeVar: 0.4, stretch: 0.025, color0: DUST, alpha: [0.26, 0], erode: [0.2, 0.72], drag: 3.5, rise: 0.6, lit: true, spin: [-1, 1], scaleCount: false, variant: WISP },
     drops(40, 50, 26, 50, 'ring'), spray(26, 30, 40, 60, 'ring', { scaleCount: false }), swirl(24, 30, 14, 40, 'ring'),
     { kind: 'distort', shape: 'ring', size: [4, 60], life: 0.5, strength: 0.72 },

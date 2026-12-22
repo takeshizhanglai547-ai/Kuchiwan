@@ -13,9 +13,12 @@
 // shifts every piece by the same amount: harmless.
 //
 // NO SILENCE. A running cue is only ever stopped by a cue whose first piece is already decoded, at the
-// moment that one starts. AHEAD seconds stay scheduled; if a decode is still late when the ring runs dry, the
-// cue repeats its opening piece (a whole number of bars, so tempo and metre hold) and goes on from there.
-// The stingers, the results and the next act are decoded long before they are due.
+// moment that one starts. AHEAD seconds stay scheduled, and behind the last scheduled piece there is always a
+// GUARD: the opening piece (a whole number of bars, so tempo and metre hold), looping without end on the audio
+// thread. When the next piece is decoded in time it takes the guard's place before anyone hears it; when the
+// decoder or the main thread stalls, for however long, the guard plays until the cue can rejoin on a piece boundary.
+// Stingers are decoded whole, the results are scheduled together with the stinger, and the next act's opening
+// is decoded long before it is due.
 //
 // FORM. The cue follows mission.logic.current.id (mt_squad / relays / heavy / boss) and the boss phase;
 // changes land on a bar line of the running cue, or exactly at the time given to jump() (a stage
@@ -32,7 +35,7 @@ export const SCORE = {
   chunk: 6,               // s per decoded piece
   xfade: 0.02,            // s crossfade between pieces
   ahead: 16,              // s of audio kept scheduled
-  rescue: 3,              // s left in the ring with the next piece still not decoded: play the opening piece again instead
+  late: 0.25,             // s a piece may be late and still join; later than that the guard plays on to the next boundary
   parallel: 3,            // pieces decoded at once while the ring fills
   entry: 10,              // s that an act waits for its boss's own stinger while the previous cue plays on
   preroll: 4,             // packets decoded and thrown away in front of a piece (80 ms)
@@ -132,14 +135,18 @@ export function pieceGrid(D, chunk = SCORE.chunk, bars = 0) {
   return out;
 }
 
+/** The pieces of a cue: whole bars of a loop; a stinger is one piece. */
+export const cueGrid = (cue) => pieceGrid(cue.samples / 48000, cue.loop ? SCORE.chunk : 1e9, cue.loop ? cue.bars || 0 : 0);
+
 // ------------------------------------------------------------------ one playing cue
 export class Voice {
   constructor(pl, name, cue, streams, t0, fadeIn) {
     this.pl = pl; this.name = name; this.cue = cue; this.streams = streams; this.t0 = t0;
     this.D = cue.samples / 48000; this.bar = (60 / cue.bpm) * cue.beatsPerBar;
-    this.grid = pieceGrid(this.D, SCORE.chunk, cue.bars || 0);
+    this.grid = cueGrid(cue);
     this.jobs = new Map();      // piece number -> decode in progress
-    this.safe = null; this.rescues = 0; this.prev = null; // opening piece kept for rescue(); the cue this one takes over from
+    this.safe = null; this.guards = []; this.guardAt = Infinity; // opening piece kept for the guard; its sources; when it starts
+    this.rescues = 0; this.prev = null; // times the guard was heard; the cue this one takes over from
     this.k = 0;                 // next piece to schedule (counts on through the loops)
     this.busy = false; this.dead = false; this.stopAt = this.endAt = Infinity; this.live = [];
     this.g = gain(pl.ctx, fadeIn > 0 ? 0 : 1); this.g.connect(pl.out);
@@ -156,6 +163,7 @@ export class Voice {
       while (!this.dead && this.at(this.k) < Math.min(this.endAt, this.pl.ctx.currentTime + SCORE.ahead)) {
         const n = this.grid.length;
         if (!this.cue.loop && this.k >= n) break;
+        while (this.guards.length && this.at(this.k) + SCORE.late < this.pl.ctx.currentTime) this.k++; // missed: the guard has it
         const k = this.k, lim = Math.min(this.endAt, this.pl.ctx.currentTime + SCORE.ahead);
         for (const j of this.jobs.keys()) if (j < k) this.jobs.delete(j);
         for (let j = k; j < k + SCORE.parallel && (j === k || this.at(j) < lim) && (this.cue.loop || j < n); j++) {
@@ -165,22 +173,48 @@ export class Voice {
         this.jobs.delete(k);
         if (this.dead) break;
         if (!this.safe && this.cue.loop) this.safe = bufs;
-        if (this.k !== k) continue;                    // rescue() filled this place meanwhile
-        this._schedule(k, bufs); this.k = k + 1;
+        if (this.guards.length && this.at(k) + SCORE.late < this.pl.ctx.currentTime) continue;
+        const when = this._schedule(k, bufs); this.k = k + 1;
+        this._guard(when);
       }
     } catch (e) { this.pl.fail(e); }
     this.busy = false;
   }
-  /** The next piece is not decoded and the ring is about to run dry: repeat the opening piece in its place. */
-  rescue(now) {
-    if (!this.safe || this.dead || this.at(this.k) >= Math.min(this.endAt, now + SCORE.rescue)) return;
-    while (this.at(this.k + 1) < now) this.k++;        // a long stall: rejoin the running timeline
-    this._schedule(this.k, this.safe); this.k++; this.rescues++;
+  /** Loop the opening piece from the end of the last scheduled piece on; the guard before it ends at `when`. */
+  _guard(when = Infinity) {
+    const ctx = this.pl.ctx, now = ctx.currentTime, X = SCORE.xfade;
+    if (this.guardAt < now) this.rescues++;
+    for (const r of this.guards) {
+      const p = r.g.gain;
+      if (this.guardAt > now) { r.src.stop(); this._free(r); } else { p.cancelScheduledValues(when); p.setValueAtTime(1, when); p.linearRampToValueAtTime(0, when + X); r.src.stop(when + X + 0.005); }
+    }
+    this.guards.length = 0; this.guardAt = Infinity;
+    if (!this.safe || this.dead) return;
+    const at = this.at(this.k), len = this.grid[0].b;
+    for (const s in this.safe) {
+      const { buf, offset } = this.safe[s], src = ctx.createBufferSource(), g = gain(ctx, 0);
+      src.buffer = buf; src.loop = true; src.loopStart = offset; src.loopEnd = offset + len;
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + (this.k ? X : 0.002));
+      src.connect(g); g.connect(this.stem[s]); src.start(at, offset);
+      this.guards.push(this._keep(src, g, 0));
+    }
+    this.guardAt = at;
   }
+  _keep(src, g, bytes) {
+    const rec = { src, g, bytes };
+    this.live.push(rec); src.onended = () => this._free(rec);
+    return rec;
+  }
+  _free(rec) {
+    try { rec.g.disconnect(); } catch (e) { /* gone */ }
+    rec.src.onended = null;
+    const i = this.live.indexOf(rec); if (i >= 0) this.live.splice(i, 1);
+  }
+  /** Returns the context time at which the piece starts. */
   _schedule(k, bufs) {
     const ctx = this.pl.ctx, X = SCORE.xfade, p = this.grid[k % this.grid.length], now = ctx.currentTime;
     let when = this.at(k), late = 0; const len = p.b - p.a;
-    if (when < now + 0.005) { late = now + 0.02 - when; when += late; if (late > len) return; }
+    if (when < now + 0.005) { late = now + 0.02 - when; when += late; if (late > len) return when; }
     for (const s in bufs) {
       const { buf, offset } = bufs[s];
       const src = ctx.createBufferSource(); src.buffer = buf;
@@ -189,10 +223,9 @@ export class Voice {
       if (this.cue.loop || k < this.grid.length - 1) { g.gain.setValueAtTime(1, when + len - late); g.gain.linearRampToValueAtTime(0, when + len - late + X); }
       src.connect(g); g.connect(this.stem[s]);
       src.start(when, offset + late, len - late + X + 0.005);
-      const rec = { src, g, bytes: buf.length * buf.numberOfChannels * 4 };
-      this.live.push(rec);
-      src.onended = () => { try { g.disconnect(); } catch (e) { /* gone */ } src.buffer = null; const i = this.live.indexOf(rec); if (i >= 0) this.live.splice(i, 1); };
+      this._keep(src, g, buf.length * buf.numberOfChannels * 4);
     }
+    return when;
   }
   /** Fade out from context time `at` over about `fade` s, then free everything. */
   stop(at, fade) {
@@ -213,7 +246,7 @@ export class Voice {
     return true;
   }
   kill() {
-    this.dead = true; this.safe = this.prev = null; this.jobs.clear();
+    this.dead = true; this.safe = this.prev = null; this.guards.length = 0; this.jobs.clear();
     for (const r of this.live) { try { r.src.stop(); } catch (e) { /* not started */ } }
     this.live.length = 0;
     try { this.g.disconnect(); } catch (e) { /* gone */ }
@@ -301,7 +334,7 @@ export class ScorePlayer {
     return this._decode(name, cue, streams, i);
   }
   async _decode(name, cue, streams, i) {
-    const g = pieceGrid(cue.samples / 48000, SCORE.chunk, cue.bars || 0)[i], out = {}, t0 = cue.start / 48000 + g.a, dur = g.b - g.a + SCORE.xfade + 0.01;
+    const g = cueGrid(cue)[i], out = {}, t0 = cue.start / 48000 + g.a, dur = g.b - g.a + SCORE.xfade + 0.01;
     // both stems at once: a busy main thread then costs one event-loop turn per piece, not two
     await Promise.all(Object.keys(streams).map(async (k) => {
       const r = pieceRange(streams[k], t0, dur);
@@ -326,9 +359,9 @@ export class ScorePlayer {
   // ---------------------------------------------------------------- form
   _wanted() {
     const s = this.state;
-    if (s === 'silent') return null;
     if (s === 'title' || s === 'briefing' || s === 'aftermath') return BY_STATE[s];
-    if (this.ended) return null;                       // the outcome stinger owns the moment
+    if (this.ended) return this.want === 'results' ? 'results' : null; // the outcome stinger owns the moment, the results follow by themselves
+    if (s === 'silent') return null;
     const g = this.game, L = g && g.mission && g.mission.logic, id = L && L.current && L.current.id;
     let cue = CUE_OF[id] || BY_STATE[s] || 'act1';
     if (cue === 'act4' && this.boss && this.boss.phase >= 1) cue = 'boss2';
@@ -361,7 +394,9 @@ export class ScorePlayer {
     const tok = ++this.pending; this.want = name;
     if (!name) { if (this.cur) { this.cur.stop(this.ctx.currentTime + 0.02, Math.max(0.6, this.fade)); this.cur = null; } return; }
     let data;
-    try { data = await this.prime(name); } catch (e) { return; }
+    const same = this.cur;
+    if (same && same.name === name && same.safe && !same.dead) data = { streams: same.streams, bufs: same.safe }; // re-timed: nothing to decode
+    else try { data = await this.prime(name); } catch (e) { return; }
     if (tok !== this.pending || this.disposed || this.synth || !data) return;
     const ctx = this.ctx, now = ctx.currentTime, old = this.cur, cue = this.table[name];
     const menu = !/^(act|boss)/.test(name) || !old || !/^(act|boss)/.test(old.name);
@@ -377,10 +412,12 @@ export class ScorePlayer {
       prev = old.prev; old.kill(); this.voices.splice(this.voices.indexOf(old), 1);
       if (prev && !prev.resume(t, out)) prev = null;
     } else if (old) old.stop(t, out);
-    if (this.sting) { const s = this.sting; this.sting = null; s.stop(Math.max(now + 0.02, t), name === 'results' ? 4 : 0.8); if (name !== 'results') this.stingT = -99; }
+    for (const s of this.voices) if (!s.cue.loop) s.stop(Math.max(now + 0.02, t), name === 'results' ? 4 : 0.8);
+    if (name !== 'results') { this.sting = null; this.stingT = -99; }
     const v = new Voice(this, name, cue, data.streams, t, fadeIn);
     v.prev = prev; v.safe = cue.loop ? data.bufs : null;
     this.primed.set(name, Promise.resolve(data));      // its first piece, consumed by the first pump
+    v._guard();
     this.voices.push(v); this.cur = v;
     this.form.push(name); if (this.form.length > 24) this.form.shift();
     await v.pump(now);
@@ -392,6 +429,7 @@ export class ScorePlayer {
     this.pending++; this.want = null; this.ended = true;
     const tok = this.pending, now = this.ctx.currentTime;
     this.stingT = now;
+    this.prime('results');
     let data; try { data = await this.prime(name); } catch (e) { return; }
     if (this.disposed || this.synth || !data || tok !== this.pending) return;
     if (this.cur) { this.cur.stop(this.ctx.currentTime + 0.05, 0.7); this.cur = null; } // only now: the stinger is ready
@@ -400,7 +438,7 @@ export class ScorePlayer {
     this.primed.set(name, Promise.resolve(data));
     this.voices.push(v); this.sting = v; this.form.push(name);
     v.pump(now);
-    this.prime('results');
+    this._goto('results');                             // lands resultsAt s into the stinger, whatever the main thread does by then
   }
   _endSting(fade) { if (this.sting) { this.sting.stop(this.ctx.currentTime + 0.02, fade); this.sting = null; } if (fade < 1) this.stingT = -99; }
 
@@ -415,7 +453,7 @@ export class ScorePlayer {
     if (full !== this.full) { this.full = full; this._mix(full ? 1.2 : 4); }
     for (let i = this.voices.length - 1; i >= 0; i--) {
       const v = this.voices[i];
-      if ((v.killAt && now > v.killAt) || (!v.cue.loop && now > v.t0 + v.D + 0.5)) { v.kill(); this.voices.splice(i, 1); if (this.sting === v) this.sting = null; } else { v.pump(now); v.rescue(now); }
+      if ((v.killAt && now > v.killAt) || (!v.cue.loop && now > v.t0 + v.D + 0.5)) { v.kill(); this.voices.splice(i, 1); if (this.sting === v) this.sting = null; } else v.pump(now);
     }
   }
   _mix(fade) {
@@ -461,9 +499,9 @@ export class ScorePlayer {
     const v = this.cur, now = this.ctx.currentTime; let bytes = 0;
     for (const x of this.voices) for (const r of x.live) bytes += r.bytes;
     return {
-      mode: this.mode, cue: v ? v.name : this.sting ? this.sting.name : null, full: this.full,
+      mode: this.mode, cue: this.sting && !(v && now >= v.t0) ? this.sting.name : v ? v.name : null, full: this.full,
       bar: v && now >= v.t0 ? Math.floor(((now - v.t0) % v.D) / v.bar) : -1, voices: this.voices.length,
-      pieces: this.voices.reduce((n, x) => n + x.live.length, 0), decodedMB: +(bytes / 1e6).toFixed(1), form: this.form.join(' '), rescues: this.voices.reduce((n, x) => n + x.rescues, 0),
+      pieces: this.voices.reduce((n, x) => n + x.live.length, 0), decodedMB: +(bytes / 1e6).toFixed(1), form: this.form.join(' '), rescues: this.voices.reduce((n, x) => n + x.rescues + (x.guardAt < now ? 1 : 0), 0),
       ahead: v ? +(v.at(v.k) - now).toFixed(1) : 0, primed: [...this.primed.keys()].join(' '),
     };
   }

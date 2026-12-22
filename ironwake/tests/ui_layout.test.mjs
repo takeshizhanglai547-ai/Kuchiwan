@@ -32,6 +32,16 @@ test('shape classes', () => {
   assert.equal(k(1280, 720), ''); assert.equal(k(1024, 768), 'mid'); assert.equal(k(720, 1280), 'narrow'); assert.equal(k(2560, 1080), 'wide');
 });
 
+test('menus always get a page that fits the window', () => {
+  for (let W = 640; W <= 3840; W += 40) for (let H = 360; H <= 2160; H += 40) {
+    const L = uiLayout(W, H);
+    if (L.narrow) { assert.equal(L.zoom, 1); continue; }              // one scrolling column
+    const w = L.w / L.zoom, h = L.h / L.zoom;
+    assert.ok(L.menuMid ? h >= 830 && w >= 1000 : h >= 711 && w >= 1249, `${W}x${H}: ${w.toFixed(0)} x ${h.toFixed(0)} design px`);
+  }
+  assert.equal(uiLayout(1024, 768).menuMid, true); assert.equal(uiLayout(1024, 600).menuMid, false); assert.equal(uiLayout(2560, 1080).menuWide, true);
+});
+
 test('no HUD / menu text below 1.1rem in ui.css', () => {
   for (const m of css.matchAll(/font(?:-size)?:\s*(?:\d{3}\s+)?([\d.]+)rem/g)) assert.ok(+m[1] >= 1.1, m[0]);
 });

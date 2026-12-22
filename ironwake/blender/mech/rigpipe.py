@@ -245,6 +245,21 @@ def uv_png(objs, path, res=1024):
     return path
 
 
+def _grow_margin(arr, px):
+    """Texel gutter over the WHOLE atlas. Blender bakes several objects into one image one after the other and
+    grows each object's margin without knowing the others, so a 16 px margin overwrote the islands of the objects
+    baked before it (r5: ember-glow and chrome patches on painted drums, wrong paint on ~15 % of the small faces)."""
+    from scipy.ndimage import distance_transform_edt
+    ok = arr[..., 3] > 0.5
+    if px <= 0 or ok.all() or not ok.any():
+        return arr
+    d, (iy, ix) = distance_transform_edt(~ok, return_indices=True)
+    m = (~ok) & (d <= px)
+    out = arr.copy()
+    out[m] = arr[iy[m], ix[m]]
+    return out
+
+
 def _bake_pass_occluders(asset, pass_name, res, samples=None, margin_px=None, shader_kw=None):
     """iwkit.bake.bake_pass, except that the OTHER texture set's meshes stay visible as
     occluders (AO / cavity across the set boundary) instead of being hidden."""
@@ -279,7 +294,7 @@ def _bake_pass_occluders(asset, pass_name, res, samples=None, margin_px=None, sh
     sc.cycles.use_denoising = False
     sc.cycles.max_bounces = 2 if pass_name == 'normal' else 0
     bk = sc.render.bake
-    bk.margin = margin_px
+    bk.margin = 0          # see _grow_margin
     bk.margin_type = 'EXTEND'
     bk.use_clear = True
     bk.target = 'IMAGE_TEXTURES'
@@ -290,8 +305,8 @@ def _bake_pass_occluders(asset, pass_name, res, samples=None, margin_px=None, sh
     select_only(objs)
     with timed(f'bake.{asset.name}.{pass_name}'):
         with quiet():
-            bpy.ops.object.bake(type='NORMAL' if pass_name == 'normal' else 'EMIT', margin=margin_px, use_clear=True)
-    arr = IB.to_numpy(img)
+            bpy.ops.object.bake(type='NORMAL' if pass_name == 'normal' else 'EMIT', margin=0, use_clear=True)
+    arr = _grow_margin(IB.to_numpy(img), margin_px)
     for o in objs:
         for i, m in enumerate(saved[o.name]):
             o.material_slots[i].material = m

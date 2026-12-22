@@ -45,6 +45,7 @@
 //   userData: Object3D.clone() JSON-copies userData),
 //   material, so a wreck keeps its panel detail); Enemy.onDeath uses it.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { metalTexture, hazardTexture } from '../render/proctex.js';
 import { createFlameMaterial } from '../fx/flame.js'; // booster plume shader (VFX lane), same as the rigs
 
@@ -300,7 +301,9 @@ export function addSpecAA(material, rimNear = 35, rimFar = 80) {
  * #FFB060 halo; the albedo is untouched) and a 2-frame vertex kick (iwKick, world m) that dents
  * the struck plating along the shot. Driven per unit by hitvol.js HitFlash; k = 0 costs nothing.
  */
-export const HIT_PULSE = { color: [1.0, 0.25, 0.045], gain: 2.2, core: [1.0, 0.5, 0.16], coreGain: 3.5, coreFrac: 0.22 };
+// (tuning: gain 2.2 -> 1.3, core 3.5 -> 1.7: a blade hit lit the whole struck plate past the bloom clip and
+// the target became a white hole; now the plate glows orange around a small hot core)
+export const HIT_PULSE = { color: [1.0, 0.25, 0.045], gain: 1.3, core: [1.0, 0.5, 0.16], coreGain: 1.7, coreFrac: 0.2 };
 function makeHitUniforms() {
   const C = HIT_PULSE.color, g = HIT_PULSE.gain;
   return { pos: { value: new THREE.Vector3(0, -1e4, 0) }, k: { value: 0 }, r: { value: 1.2 },
@@ -710,6 +713,9 @@ const MODEL_FX = {
   iw_beacon_glow: [
     { shape: 'glow', count: [1, 1], life: [0.025, 0.025], size: [1, 1], color0: [6.0, 0.2, 0.12], alpha: [0.95, 0.95], nosoft: true },
     { shape: 'glow', count: [1, 1], life: [0.025, 0.025], size: [1.0, 1.0], color0: [1.4, 0.05, 0.03], alpha: [0.15, 0.15], nosoft: true },
+  ],
+  iw_drone_nav: [   // GNAT duct lights at range: amber pair either side of the red eye (color0 set by NAV)
+    { shape: 'glow', count: [1, 1], life: [0.025, 0.025], size: [1, 1], color0: [4.2, 1.75, 0.35], alpha: [0.9, 0.9], nosoft: true },
   ],
   iw_core_glow: [   // relay capacitor column seen from 40-250 m: a cyan objective point (THE target)
     { shape: 'glow', count: [1, 1], life: [0.025, 0.025], size: [1, 1], color0: [2.2, 5.0, 6.8], alpha: [0.9, 0.9], nosoft: true },
@@ -1342,6 +1348,31 @@ function ghostMaterial(m) {
 }
 const _m4 = new THREE.Matrix4(), _m4b = new THREE.Matrix4();
 
+/**
+ * GNAT running lights: a thin amber hoop around each duct (one merged mesh per drone, near and mid range)
+ * and a pair of small sprites that take over with distance. At night a gnat was a dark blob on a dark sky;
+ * two amber points with the red eye between them now say "drone", its bank and its heading, at 60-200 m.
+ */
+export const NAV = { radius: 0.515, tube: 0.021, drop: 0.075, color: [2.5, 0.95, 0.16], near: 38, far: 85, size: 0.0056, min: 0.3, max: 1.0, stagger: 13 };
+let NAV_GEO = null, NAV_MAT = null;
+function navHoops(rotors) {
+  if (!NAV_GEO) {
+    const parts = [];
+    for (const r of rotors) {
+      const t = new THREE.TorusGeometry(NAV.radius, NAV.tube, 5, 28);
+      t.rotateX(Math.PI / 2); t.translate(0, -NAV.drop, 0); t.applyQuaternion(r.quaternion); t.translate(r.position.x, r.position.y, r.position.z);
+      parts.push(t);
+    }
+    NAV_GEO = mergeGeometries(parts); NAV_GEO.userData.shared = true;
+    NAV_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(...NAV.color), fog: false });
+    NAV_MAT.userData.shared = true;
+  }
+  const m = new THREE.Mesh(NAV_GEO, NAV_MAT);
+  m.name = 'nav_glow'; m.castShadow = m.receiveShadow = false;
+  m.userData.noBurn = true; m.userData.keepGeometry = true;
+  return m;
+}
+
 class DroneAnimator {
   constructor(model, enemy) {
     this.enemy = enemy;
@@ -1375,14 +1406,34 @@ class DroneAnimator {
       }
       return { rotor: r, disc: d, blade, ghost };
     });
-    this.rev = 0;
+    this.rev = 0; this.navT = (enemy.id || 0) * 0.37;
+    this.hoops = null;
+    if (this.rotors.length === 2 && this.rotors[0].parent) { this.hoops = navHoops(this.rotors); this.rotors[0].parent.add(this.hoops); }
     ensureFx(enemy.game);
     this.eye = new EyeCtl(model);
     this.beacon = new Blinker(model, 'beacon', SIGNATURE.beaconPeriod * 0.8, SIGNATURE.beaconOn * 0.8, (enemy.id || 0) * 0.29);
   }
   fired() {}
+  /** Running lights: steady while it flies, stuttering while staggered, out when it falls. */
+  _nav(dt) {
+    const e = this.enemy, g = e.game, N = NAV;
+    this.navT += dt;
+    const on = e.alive && (!e.staggered || Math.sin(this.navT * N.stagger * 6.283) > 0.1);
+    if (this.hoops) this.hoops.visible = on;
+    if (!on || g.fx.freeze || !g.camera) return;
+    for (let i = 0; i < this.rotors.length; i++) {
+      this.rotors[i].getWorldPosition(_v);
+      _c.copy(g.camera.position).sub(_v);
+      const d = _c.length(), f = Math.min(1, Math.max(0, (d - N.near) / (N.far - N.near)));
+      if (f <= 0.05) return;
+      _v.addScaledVector(_c, 0.7 / d);                    // in front of the duct wall
+      _sprite.scale = Math.min(N.max, Math.max(N.min, d * N.size)) * Math.sqrt(f);
+      g.fx.spawn('iw_drone_nav', _v, null, _sprite);
+    }
+  }
   dispose() {
     this.eye.dispose(); this.beacon.dispose();
+    if (this.hoops) this.hoops.removeFromParent();
     for (const f of this.fans) if (f.ghost) { f.ghost.removeFromParent(); f.ghost.dispose(); }
   }
   update(dt) {
@@ -1401,6 +1452,7 @@ class DroneAnimator {
     }
     this.beacon.update(dt, e.alive);
     if (e.alive) { this.eye.update(dt, e); e.syncSim(); this.eye.sprite(e.game, e); this.beacon.sprite(e.game); }
+    this._nav(dt);
   }
 }
 

@@ -16,7 +16,8 @@
 //                                 (.rt-arc / .rt-cue: rifle magazine <= 25 %, reload, empty)
 //   .hud-inst     wrapper of all fixed instruments: it lags the rig's lateral speed by a few px,
 //                 kicks when the rig is hit and tears for an instant in the ash storm (setMotion)
-//   .hud-act      act title card (event 'mission:act'; hud.actCard tells the mission it exists)
+//   .hud-act      act title card (event 'mission:act'; hud.actCard tells the mission it exists). While
+//                 it is up .hud-objective and .hud-target are faded out (cardHold)
 //   .hud-markers  pooled enemy markers (.mk; .locked, .locking, .missile, .obj, .boss, .heavy).
 //                 One symbol per state: hostile = red chevron; missile lock = 4 amber corner ticks
 //                 that fill clockwise (.mk-lk.n0..n4) + lock order digit; FCS target = white corner
@@ -91,7 +92,7 @@ const PERSISTENT = new Set(['EN DEPLETED', 'STAGGERED']);
 const MK_MODS = ['locked', 'locking', 'missile', 'obj', 'boss', 'far', 'stagger', 'occl', 'heavy'];
 const W_MODS = ['busy', 'empty', 'fire', 'locked', 'named', 'low'];
 const LOW_MAG = 0.25;                       // rifle magazine share that raises the ammo cue
-const ACT = { in: 0.3, hold: 3.6, out: 0.45 }; // act title card (s)
+const ACT = { in: 0.3, hold: 3.6, out: 0.45, after: 0.35 }; // act title card (s); `after` = objective box + target plate fade back in
 const TOAST = { in: 0.2, hold: 3.4, out: 0.4 };
 /** Readout name: a long one drops its model code ("PK-2S MARKSMAN" -> "MARKSMAN") to stay beside the range. */
 const shortNames = new Map();
@@ -191,7 +192,7 @@ export default function hudSystem(game) {
   const stRect = new Float32Array(4 * ST_ALL);      // instrument boxes (px), see measure()
   let stDirty = true;
   const L_ = { U: 1, w: 1280, h: 720 };             // layout class of the window (layout.js uiLayout)
-  const act = { t: -9, on: false };                 // act title card
+  const act = { t: -9, on: false, end: -9, wait: -9, held: false }; // act title card; end = when it left, wait = one is due until then
   const toast = { t: -9 };
   const haz = [];                                   // hazard warnings {x, z, r, t0, t1, kind}
   for (let i = 0; i < HAZ; i++) haz.push({ x: 0, z: 0, r: 0, t0: -9, t1: -9, kind: '' });
@@ -614,6 +615,15 @@ export default function hudSystem(game) {
     if (game.audio.radio) game.audio.radio(line.hold, line); // LEDGER comm voice-over (audio lane; matched by line.en)
   }
 
+  /** 1 = the act card has the screen: the objective box and the target plate step aside (the card carries
+   *  the order itself, and stands where the first enemy's plate would open); 0 = both fully back. */
+  function cardHold(now) {
+    const over = act.t + ACT.hold + ACT.out;
+    if (act.on) return now < over ? (act.held ? 1 : clamp01((now - act.t) / 0.2)) : 1 - clamp01((now - over) / ACT.after);
+    if (now < act.wait) return 1;            // sortie: the first card opens 0.7 s in, no flash of the box before it
+    return 1 - clamp01((now - act.end) / ACT.after);
+  }
+
   /** Act title card: built once per 'mission:act' (stencil word + molten seam), animated in frame(). */
   function showAct(e) {
     const d = e.def, i = e.index;
@@ -623,7 +633,7 @@ export default function hudSystem(game) {
     E.acObj.textContent = d.objective || d.title;
     E.acObjJp.textContent = jpWrap(d.objectiveJp || d.jp);
     E.acPips.forEach((p, k) => { p.className = k < i ? 'done' : k === i ? 'on' : ''; });
-    act.t = game.rawTime; act.on = true; stDirty = true;
+    act.held = cardHold(game.rawTime) > 0; act.t = game.rawTime; act.on = true; act.wait = -9; stDirty = true;
   }
 
   /** Instruments as a physical panel: inertia against the rig's lateral speed, a kick on every hit,
@@ -702,6 +712,7 @@ export default function hudSystem(game) {
         W = window.innerWidth || 1280; H = window.innerHeight || 720;
         uiLayout(W, H, L_); U = L_.U;
         ui.classList.toggle('ui-narrow', L_.narrow); ui.classList.toggle('ui-mid', L_.mid); ui.classList.toggle('ui-wide', L_.wide);
+        ui.classList.toggle('mn-mid', L_.menuMid); ui.classList.toggle('mn-wide', L_.menuWide);
         ui.style.setProperty('--menu-zoom', L_.zoom.toFixed(3));
         stDirty = true;
       };
@@ -758,7 +769,7 @@ export default function hudSystem(game) {
       for (const d of dmg) { d.t = -9; d.el.style.opacity = '0'; }
       for (const b of bars) { b.g = -1; b.v = 1; b.drop = -9; }
       tgPos.side = -1; tgPos.actor = null; tgPos.shown = false; tgPos.alpha = 1; tgHold.side = -1; tgHold.t = 0;
-      act.t = -9; act.on = false; E.act.style.display = 'none'; toast.t = -9; tear.t = -9; inst.x = inst.y = 0; stDirty = true; bossPrev = '';
+      act.t = -9; act.on = false; act.end = -9; act.wait = game.manual ? -9 : game.rawTime + 1; E.act.style.display = 'none'; toast.t = -9; tear.t = -9; inst.x = inst.y = 0; stDirty = true; bossPrev = '';
       for (const h of haz) { h.t0 = -9; h.t1 = -9; }
       rdLv.fill(0); acsVis = 0; mode.init = false; mode.t = -9;
       cache.clear();
@@ -770,7 +781,7 @@ export default function hudSystem(game) {
     /** Short note in the top right corner (checkpoint saved). */
     toast(en, jp) { E.tsEn.textContent = en; E.tsJp.textContent = jp; toast.t = game.rawTime; },
     /** Staged shots: drop the act title card (it would cover the state being shown). */
-    skipActCard() { act.on = false; show(E.act, false); stDirty = true; },
+    skipActCard() { act.on = false; act.end = -9; show(E.act, false); stDirty = true; },
     /** OPTIONS: overall HUD opacity (0.5..1). */
     setOpacity(v) { if (root) root.style.opacity = v >= 0.999 ? '' : String(Math.max(0.5, Math.min(1, v))); },
     /** OPTIONS: radio subtitles 'off' | 's' | 'm' | 'l' (the speaker tag + visualiser stay). */
@@ -829,6 +840,7 @@ export default function hudSystem(game) {
       const lock = g.lockon;
       const tgt = lock && lock.target && lock.target.alive ? lock.target : null;
       let warnOn = false;
+      const hold = cardHold(now);
 
       // ---- objective
       let objType = null;
@@ -857,6 +869,7 @@ export default function hudSystem(game) {
         const left = L.timeLimit > 0 ? L.timeLimit - L.time : Infinity;
         num(E.clockLim, left < 180 ? L.timeLimit : 0, F.limit);   // the limit only matters near the end
         flag(E.obj, 'flash', now - objFx.t < 0.9 && blink);
+        set(E.obj, 'opacity', hold > 0 ? (1 - Math.round(hold * 20) / 20).toFixed(2) : '');
         flag(E.obj, 'late', L.timeLimit > 0 && L.timeLimit - L.time < 60);
       }
 
@@ -1149,7 +1162,7 @@ export default function hudSystem(game) {
 
       // target readout beside the lock brackets: collision-tested placement + slot hysteresis
       // (layout.js); a slot change fades out, jumps and fades in (never glides over the target)
-      let tgShow = tgtOn, ldOn = false;
+      let tgShow = tgtOn && hold < 1, ldOn = false;
       if (tgtOn) {
         const isHeavy = tgt.type === 'heavy', isBoss = isHeavy || tgt.type === 'boss';
         const tw = (isBoss ? TG.wBoss : TG.w) * U, th = (isBoss ? TG.hBoss : TG.h) * U;
@@ -1204,7 +1217,7 @@ export default function hudSystem(game) {
           }
         }
         tgPos.actor = tgt; tgPos.shown = true;
-        const op = tgPos.alpha >= 1 ? '' : (Math.round(tgPos.alpha * 20) / 20).toFixed(2);
+        const ta = tgPos.alpha * (1 - hold), op = ta >= 1 ? '' : (Math.round(ta * 20) / 20).toFixed(2);
         set(E.target, 'opacity', op);
         set(E.leader, 'opacity', op);
         set(E.target, 'transform', `translate3d(${tgPos.x.toFixed(1)}px,${tgPos.y.toFixed(1)}px,0)`);
@@ -1254,7 +1267,7 @@ export default function hudSystem(game) {
       // ---- act title card: the seam runs across first, the word rises behind it, then all fades
       if (act.on) {
         const age = now - act.t, total = ACT.hold + ACT.out;
-        if (age >= total || (m && !m.logic.active)) { act.on = false; stDirty = true; show(E.act, false); bannerEnd = now; }
+        if (age >= total || (m && !m.logic.active)) { act.on = false; act.end = objFx.t = Math.min(now, act.t + total); stDirty = true; show(E.act, false); bannerEnd = now; }
         else {
           show(E.act, true);
           const kin = clamp01(age / ACT.in), kout = age > ACT.hold ? 1 - (age - ACT.hold) / ACT.out : 1;

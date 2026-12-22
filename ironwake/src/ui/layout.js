@@ -12,12 +12,16 @@ export const UI_SCALE = { w: 1280, h: 720, floor: 0.92, minW: 720, minH: 470 };
 export function uiScale(W, H) {
   return Math.max(Math.min(W / UI_SCALE.w, H / UI_SCALE.h), Math.min(UI_SCALE.floor, W / UI_SCALE.minW, H / UI_SCALE.minH));
 }
-/** Layout class of a window: narrow (portrait, stacked), mid (4:3), wide; `zoom` fits menus into short windows. */
+/** Layout class of a window: narrow (portrait, stacked), mid (4:3), wide; `zoom` fits menus into short windows, menuMid / menuWide = the shape the menus use. */
 export function uiLayout(W, H, out = {}) {
   const U = uiScale(W, H);
   out.U = U; out.w = W / U; out.h = H / U;
   out.narrow = out.w < 1000; out.mid = !out.narrow && out.w < 1250; out.wide = out.w > 1500;
-  out.zoom = out.narrow ? 1 : Math.min(1, out.h / 712);
+  // Menus: the 16:9 page needs 1250 x 712 design px, the 4:3 page 830 of height. A window too short for
+  // the 4:3 page gets the 16:9 one zoomed to fit; its shape class follows from the width after the zoom.
+  out.zoom = out.narrow || (out.mid && out.h >= 830) ? 1 : Math.min(1, out.h / 712, out.w / 1250);
+  const mw = out.w / out.zoom;
+  out.menuMid = !out.narrow && mw < 1249; out.menuWide = !out.narrow && mw > 1500;
   return out;
 }
 

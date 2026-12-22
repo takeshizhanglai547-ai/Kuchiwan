@@ -646,12 +646,12 @@ uniform vec3 uStreakTint; // tint x intensity (0 = off)
 // ellipsoid (world space) selects its own pixels from the depth buffer; they get a small gain and
 // a screen-space rim (a depth silhouette facing the key light / the opposite side).
 uniform vec4 uActA[MAX_ACTORS];   // centre xyz, horizontal radius (0 = unused)
-uniform vec4 uActB[MAX_ACTORS];   // half height, feet y, gain, 1 = airborne unit (seen against sky / haze), -1 = the player's rig
+uniform vec4 uActB[MAX_ACTORS];   // half height, feet y, gain, 1 = airborne unit (seen against sky / haze), < 0 = the player's rig (-rim scale)
 uniform float uActN;
 uniform sampler2D tLum;           // 64x36 log2 luminance grid (eye adaptation) = local background
 uniform vec2 uActC[MAX_ACTORS];   // screen position (uv) of the actor centre
 uniform vec3 uActTint;            // key-light hue at unit luminance
-uniform float uActDown;           // gain against a bright background (silhouette)
+uniform vec3 uActDown;           // gain against a bright background (silhouette)
 uniform vec3 uRim, uRimCool;
 uniform vec4 uRimDir;             // screen direction to the key (unit, aspect-corrected), rim width px at 1 m, min px
 varying vec2 vUv;
@@ -779,12 +779,12 @@ void main() {
         float k = (1.0 - smoothstep(0.72, 1.0, dot(q, q))) * smoothstep(0.1, 0.45, wp.y - uActB[i].y);
         if (k > m) {
           m = k; float ga = uActB[i].z, fly = max(uActB[i].w, 0.0);
-          rimK = uActB[i].w < 0.0 ? 0.42 : 1.0;   // the player's rig: a thin rim accent, not an outline glow
+          rimK = uActB[i].w < 0.0 ? -uActB[i].w : mix(0.45, 1.0, smoothstep(28.0, 70.0, -zc));   // near rigs and the player's own: a thin rim accent, not an outline glow
           // against bright sky / haze the unit goes DARK instead (read around it, not on it)
           if (uHasAE > 0.5 && ga > 1.0) {
             vec2 c = uActC[i]; float ox = max(0.03, 0.75 * A.w / max(-zc * uTan.x, 1.0));
             float bl = 0.5 * (texture2D(tLum, c + vec2(ox, 0.0)).r + texture2D(tLum, c - vec2(ox, 0.0)).r);
-            ga = mix(ga, uActDown * mix(1.0, 0.45, fly), smoothstep(mix(0.26, 0.012, fly), mix(0.55, 0.032, fly), exp2(bl) * uExposure * exp2(texture2D(tAE, vec2(0.5)).r)));
+            ga = mix(ga, mix(mix(max(uActDown.x, 0.55), uActDown.x, smoothstep(20.0, 55.0, -zc)), 0.34, fly), smoothstep(mix(uActDown.y, 0.012, fly), mix(uActDown.z, 0.032, fly), exp2(bl) * uExposure * exp2(texture2D(tAE, vec2(0.5)).r)));
           }
           // the extra light takes the key's hue (sun-lit steel, not white paint)
           g = ga * mix(vec3(1.0), uActTint, clamp((ga - 1.0) * 0.45, 0.0, 0.6));
@@ -795,6 +795,7 @@ void main() {
         // slate stays slate, bone plates never clip and polished rods do not turn into white strips
         float lit = dot(col, vec3(0.2126, 0.7152, 0.0722)) * uExposure * (uHasAE > 0.5 ? exp2(texture2D(tAE, vec2(0.5)).r) : 1.0);
         vec3 gk = mix(g, min(g, vec3(1.0)), smoothstep(0.02, 0.16, lit));
+        gk = mix(gk, max(gk, vec3(1.0)), smoothstep(0.3, 0.9, lit));   // eyes, lamps and nozzle cores of a darkened unit stay hot
         col *= mix(vec3(1.0), gk, m);
         // silhouette test: is the scene behind this pixel's neighbour (toward the light) far away?
         vec2 wpx = uRimDir.xy * clamp(uRimDir.z / -zc, uRimDir.w, uRimDir.w * 3.5) / uRes;
@@ -872,7 +873,7 @@ void main() {
     tStreak: { value: null }, uStreakTint: { value: new THREE.Color(0, 0, 0) },
     uActA: { value: Array.from({ length: MAX_ACTOR_LIGHTS }, () => new THREE.Vector4()) },
     uActB: { value: Array.from({ length: MAX_ACTOR_LIGHTS }, () => new THREE.Vector4()) },
-    uActC: { value: Array.from({ length: MAX_ACTOR_LIGHTS }, () => new THREE.Vector2()) }, tLum: { value: null }, uActDown: { value: 0.75 }, uActTint: { value: new THREE.Color(1, 1, 1) },
+    uActC: { value: Array.from({ length: MAX_ACTOR_LIGHTS }, () => new THREE.Vector2()) }, tLum: { value: null }, uActDown: { value: new THREE.Vector3(0.75, 0.26, 0.55) }, uActTint: { value: new THREE.Color(1, 1, 1) },
     uActN: { value: 0 }, uRim: { value: new THREE.Color(0, 0, 0) }, uRimCool: { value: new THREE.Color(0, 0, 0) },
     uRimDir: { value: new THREE.Vector4(0, 1, 100, 1) },
   }, { MAX_ACTORS: MAX_ACTOR_LIGHTS, AGX_POWER: '1.15', AGX_SAT: '1.22', IW_DUST_G: '0.72' });

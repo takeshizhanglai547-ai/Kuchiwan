@@ -125,6 +125,7 @@ export function installBots() {
           want('move_right', dist <= 110 && strafe < 0);
           tap('quick_boost', 150, dist < 200);
         }
+        if (K.react && g.hazards && g.hazards.meltContact && g.hazards.meltContact(p) > 0.3) hoverT = Math.max(hoverT, 14);   // the EVACUATE cue: hop off
         const burst = K.react ? t % 130 < 105 : K.lag ? t % 100 < 55 : true;
         want('fire_r', seenT >= K.fire && burst && dist < (K.lag ? 240 : 420) && (los || !K.react));
         // hover over obstacles

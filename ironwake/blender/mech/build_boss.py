@@ -1270,8 +1270,8 @@ SET_B = ('pelvis', 'thigh', 'shin', 'foot', 'booster', 'nozzle')
 BAKE_KW = {'edge': 0.035}
 # r3: ORM A 1536 (r2: 1024), basecolor B 1536 (r2: 2048); WebP qualities keep the GLB at r2's ~2.07 MB
 # r4 (enemy modeler): ORM A 1024 / B 768 pays for the +20k tris of panel detail (GLB must not grow)
-TEX_SIZES = {'A': {'basecolor': 2048, 'orm': 1024, 'normal': 2048, 'emissive': 1024},
-             'B': {'basecolor': 1536, 'orm': 768, 'normal': 1024, 'emissive': 1024}}
+TEX_SIZES = {'A': {'basecolor': 2048, 'orm': 1536, 'normal': 2048, 'emissive': 1024},
+             'B': {'basecolor': 2048, 'orm': 1536, 'normal': 1536, 'emissive': 1024}}
 
 
 def set_of(name):
@@ -1353,7 +1353,7 @@ def main():
     R.GLTFPACK_EXTRA = ['-vp', '12', '-vt', '12']
     R.run(NAME, build, add_decals, set_of, scheme='grauwerk', colors=COLORS, seed=13, obj_weight=OBJ_WEIGHT,
           weathering=WEATHER, views=VIEWS, clay=CLAY, tex_sizes=TEX_SIZES, bake_kw=BAKE_KW,
-          tex_quality={'basecolor': 71, 'orm': 64, 'normal': 66, 'decals': 70})
+          tex_quality={'basecolor': 87, 'orm': 76, 'normal': 82, 'emissive': 88, 'decals': 84})
 
 
 if __name__ == '__main__':

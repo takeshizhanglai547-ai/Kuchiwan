@@ -46,6 +46,10 @@ const DUSK = {
   shaftI: 2.4, shaftTint: '#FFB27A', dust: 0.017, volLit: 0.3, volOcc: 1.0,
   // actor separation light (composite): gain on the rig's own pixels + screen-space rim
   actorGain: 3.1, rim: '#FFD0A0', rimI: 0.13, rimCool: '#9CC0E0', rimCoolI: 0.05,
+  // the player's rig: own value (< 1 = held darker than the ground around it) and scale of the rims above
+  actorPlayer: 1.3, playerRim: 0.42,
+  // units in front of a background brighter than actorFlip are held at actorDown: a dark shape in the haze
+  actorDown: 0.75, actorFlip: 0.26,
   wet: 0.0, lightning: 0.0,
   // level of baked-colour 'lit' shaders (smoke, steam): IW_SCENE_LIGHT, 1 = dusk
   sceneLight: '#FFFFFF',
@@ -82,6 +86,7 @@ const STORM = {
   bloomT: 1.25, bloomI: 0.32, streakI: 0.09, streakTint: '#FFC070',
   shaftI: 0.8, shaftTint: '#BFD4E0', dust: 0.012, volLit: 0.3, volOcc: 0.8,
   actorGain: 2.0, rim: '#D6E8F4', rimI: 0.16, rimCool: '#FFB347', rimCoolI: 0.07,
+  actorPlayer: 0.5, playerRim: 1.0, actorDown: 0.24, actorFlip: 0.026,
   wet: 0.75, lightning: 1.0,
   sceneLight: '#C8DCEC',
   sceneLightI: 0.9,
@@ -117,6 +122,7 @@ const NIGHT = {
   bloomT: 1.1, bloomI: 0.36, streakI: 0.11, streakTint: '#DCE8F0',
   shaftI: 1.0, shaftTint: '#9FBCDC', dust: 0.02, volLit: 0.4, volOcc: 0.9,
   actorGain: 1.8, rim: '#A8CCF4', rimI: 0.24, rimCool: '#FF6A48', rimCoolI: 0.06,
+  actorPlayer: 1.5, playerRim: 1.15,
   wet: 0.35, lightning: 0.0,
   sceneLight: '#8FB0D0',
   sceneLightI: 0.16,
@@ -151,7 +157,8 @@ const FURNACE = {
   gain: '#FFD27A', gainAmt: 0.16, hiLift: 0.6, vignette: 0.34, aerial: 0.15,
   bloomT: 1.2, bloomI: 0.34, streakI: 0.09, streakTint: '#FFB870',
   shaftI: 2.4, shaftTint: '#FF7A3A', dust: 0.022, volLit: 0.4, volOcc: 1.0,
-  actorGain: 2.0, rim: '#FFC890', rimI: 0.20, rimCool: '#8CC8DC', rimCoolI: 0.16,
+  actorGain: 2.6, rim: '#FFC890', rimI: 0.20, rimCool: '#8CC8DC', rimCoolI: 0.16,
+  actorPlayer: 0.55, playerRim: 1.0,
   wet: 0.2, lightning: 0.0,
   sceneLight: '#FF8A58',
   sceneLightI: 0.42,

@@ -39,7 +39,8 @@ void main() {
     // light pool: additive radial #FFB04A wash, sharp attack, fast decay (the flash lighting the slab)
     vec2 q = vUv * 2.0 - 1.0;
     float r2 = dot(q, q);
-    float fall = exp(-r2 * 3.2) * (1.0 - smoothstep(0.6, 1.0, r2));
+    float e1 = max(1.0 - r2, 0.0);
+    float fall = e1 * e1 * exp(-r2 * 2.6);                 // reaches zero with zero slope: no visible disc edge
     float k = vDecal.z * pow(1.0 - vDecal.y, 2.0) * smoothstep(0.0, 0.06, vDecal.y + 0.02);
     vec3 pc = vec3(1.0, 0.434, 0.068) * fall * k;
     #ifdef IW_SOFT

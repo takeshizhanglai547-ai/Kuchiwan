@@ -398,7 +398,10 @@ The HUD is an HTML overlay under `#ui > #hud`. The class names listed in the hea
   - Enter confirms and Esc toggles pause. Gamepad (menus up, `core/input.js`): d-pad / left stick emit `look_*` (selection), A confirms, B = `pause` (back / resume), START = pause.
   - **Mouse contract:** the `#menus` container is click-through (`pointer-events: none`); only visible `.menu` screens and buttons catch the mouse, so during play every click reaches the canvas (fire, Pointer Lock re-capture, drag-look). The smoke real-time row asserts it (lock refused → chip, click fires, drag turns the aim, re-click locks).
   - `game.menus.show(name)`, `hideAll()`, `showResults(result)`.
-- Fonts are system fallbacks for now. The benchmark §5 suggests vendoring `@fontsource/*` from npm.
+- Fonts are subset woff2 files in `assets/fonts` (Barlow Condensed, Barlow Semi Condensed numerals, Share Tech Mono, Noto Sans JP). Run `assets/fonts/build_fonts.py` again after adding a Japanese character that no text used before.
+- Window shapes: `layout.js uiLayout` sets the scale (`1rem` = 10 design px, same formula as `html{}` in `ui.css`) and the classes on `#ui`: `ui-narrow` / `ui-mid` / `ui-wide` for the HUD, `mn-mid` / `mn-wide` + `--menu-zoom` for the menus.
+- While the act title card is up, the objective box and the target plate are faded out (`hud.js cardHold`), so the order is shown once.
+- Difficulty: OPTIONS row and briefing button call `game.setDifficulty`; the choice is saved with the options, and `?difficulty=` in the URL wins at boot.
 
 ## 14. Mission (`src/game/mission*.js`)
 

@@ -86,7 +86,7 @@ const LOOK = {
   streak: { threshold: 2.2, intensity: 0.05, tint: '#FFC890' },
   sharpen: 0.55,                  // contrast-adaptive sharpening after the AA (0 = off)
   // actor separation: gain on rigs / enemies + key-side and opposite-side silhouette rims
-  actor: { gain: 1.1, player: 0.4 /* share of the gain the player's rig takes: heavy dark steel */, down: 0.75, near: 0.16, rim: '#FFD0A0', rimI: 0.1, rimCool: '#9CC0E0', rimCoolI: 0.05, width: 0.085 },
+  actor: { gain: 1.1, player: 1.3, playerRim: 0.42 /* the player's rig has its own value (< 1 = darker than its surroundings) and rim scale */, down: 0.75, flip: 0.26 /* value of a unit in front of a background brighter than flip..2.1 flip */, near: 0.16, rim: '#FFD0A0', rimI: 0.1, rimCool: '#9CC0E0', rimCoolI: 0.05, width: 0.085 },
   // gap = share of the source taken from ash-deck gaps (crepuscular rays, r4)
   shafts: { threshold: 0.45, radius: 0.5, length: 0.96, decay: 0.975, intensity: 2.4, tint: '#FFB27A', gap: 0.8 },
   // volumetric sun scattering: lit = boost of sun-lit in-scatter, occ = removal in shadow
@@ -120,6 +120,7 @@ const MOOD_LOOK = [
   ['bloom.threshold', 'bloomT'], ['bloom.intensity', 'bloomI'], ['streak.intensity', 'streakI'], ['streak.tint', 'streakTint'],
   ['shafts.intensity', 'shaftI'], ['shafts.tint', 'shaftTint'], ['volume.dust', 'dust'], ['volume.lit', 'volLit'], ['volume.occ', 'volOcc'],
   ['actor.gain', 'actorGain'], ['actor.rim', 'rim'], ['actor.rimI', 'rimI'], ['actor.rimCool', 'rimCool'], ['actor.rimCoolI', 'rimCoolI'],
+  ['actor.player', 'actorPlayer'], ['actor.down', 'actorDown'], ['actor.flip', 'actorFlip'], ['actor.playerRim', 'playerRim'],
 ];
 
 const SOFT_LAYER = 1;
@@ -491,8 +492,8 @@ export default function pipelineSystem(game) {
       actD[j] = d;
       A[j].set(p.x, p.y + oy, p.z, Math.max((a.radius || 2) * 1.7, h * 0.62));
       const g = (G.gain - 1) * (G.near + (1 - G.near) * THREE.MathUtils.smoothstep(Math.sqrt(d), 18, 45));
-      B[j].set(h * 0.78, a.body && a.body.kind === 'sphere' ? p.y - h * 2 : p.y, 1 + g * (a === game.player ? G.player : 1),
-        a === game.player ? -1 : a.body && a.body.kind === 'sphere' ? 1 : 0);
+      B[j].set(h * 0.78, a.body && a.body.kind === 'sphere' ? p.y - h * 2 : p.y, a === game.player ? G.player : 1 + g,
+        a === game.player ? -G.playerRim : a.body && a.body.kind === 'sphere' ? 1 : 0);
       _c.set(p.x, p.y + oy, p.z).project(cam);
       C[j].set(_c.x * 0.5 + 0.5, _c.y * 0.5 + 0.5);
     }
@@ -670,7 +671,7 @@ export default function pipelineSystem(game) {
       if (game.env && game.env.sun) u.uSunCol.value.copy(game.env.sun.color).multiplyScalar(game.env.sun.intensity);
       u.uCamWorld.value.copy(cam.matrixWorld);
       gatherActors(u, cam);
-      u.uActDown.value = L.actor.down;
+      u.uActDown.value.set(L.actor.down, L.actor.flip, L.actor.flip * 2.1);
       const tc = u.uActTint.value.copy(col(L.actor.rim)), tl = tc.r * 0.2126 + tc.g * 0.7152 + tc.b * 0.0722;
       tc.multiplyScalar(1 / Math.max(tl, 1e-4));
       u.tLum.value = aeTex ? aeLum.texture : null;

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ENCOUNTERS, EncounterDirector, pickSite } from '../src/game/encounters.js';
-import { HAZARD, siteClear, canEscape, exits } from '../src/world/hazards.js';
+import { HAZARD, siteClear, canEscape, exits, onPlate, meltStep } from '../src/world/hazards.js';
 import { LINK } from '../src/enemies/turret.js';
 import { STAGES } from '../src/game/missionLogic.js';
 import { loadArenaPhysics } from './arena_fixture.mjs';
@@ -132,6 +132,19 @@ test('stop() silences the act; start() rewinds everything', () => {
   const d = new EncounterDirector(); d.start('mt_squad'); d.stop();
   d.tick(100); assert.equal(d.poll(), -1);
   d.start('mt_squad'); assert.equal(d.poll(), 0); assert.equal(d.t, 0);
+});
+
+test('open channels: a crossing is free, standing is warned and then burns, the plates are safe', () => {
+  const M = HAZARD.melt, dt = 1 / 60, clock = () => ({ t: 0, bite: 0, say: 0, fx: 0 });
+  const bites = (c, seconds, on = true) => { let n = 0; for (let t = 0; t < seconds; t += dt) if (meltStep(c, on, dt)) n++; return n; };
+  assert.equal(bites(clock(), 5 / 20 + 0.1), 0, 'walking (20 m/s) across the 5 m channel costs nothing');
+  assert.ok(M.grace - M.warnAt >= 0.4, 'the cue leads the first bite by a reaction time');
+  const c = clock(); assert.equal(bites(c, M.grace - 0.05), 0);
+  const perSecond = bites(c, 2) / 2 * M.damage;
+  assert.ok(perSecond > 200 && perSecond < 450, `${perSecond} AP/s`);
+  bites(c, 1, false); assert.equal(c.t, 0, 'the clock runs out after stepping off');
+  for (const [x, z] of [[-20, -36], [40, -36], [80, -36], [13, -10], [13, 28]]) assert.ok(onPlate(x, z) && onPlate(x + 3, z + 3), `${x},${z}`);
+  assert.equal(onPlate(0, -36), false); assert.equal(onPlate(13, 10), false);
 });
 
 test('hazards: long enough warning, rings only on open ground, never under a rig that cannot leave', () => {

@@ -101,7 +101,7 @@ export class SupplyPod {
     for (let i = 0; i < 32 && !found; i++) {
       const a = aim + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.2 + 0.24, d = i % 3 === 0 ? d0 : i % 3 === 1 ? (d0 + d1) / 2 : d1;
       const x = p.pos.x + Math.sin(a) * d, z = p.pos.z + Math.cos(a) * d;
-      if (!pointFree(ph, x, z, 4) || ph.queryBox(x - 2, 4, z - 2, x + 2, SUPPLY.from, z + 2, _c) > 0) continue;
+      if ((g.arena.meltAt && g.arena.meltAt(x, z) > 0) || !pointFree(ph, x, z, 4) || ph.queryBox(x - 2, 4, z - 2, x + 2, SUPPLY.from, z + 2, _c) > 0) continue;
       this.pos.set(x, ph.groundHeight(x, z), z);
       _a.set(p.pos.x, p.pos.y + 7, p.pos.z); _b.set(x, this.pos.y + 3, z);
       found = ph.lineOfSight(_a, _b);

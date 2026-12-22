@@ -42,6 +42,7 @@ the file on the original host).
 
     MuseScore_General SoundFont
     Adaptation for MuseScore_General Copyright (c) 2018-2021 S. Christian Collins
+    Debian packaging Copyright (c) 2018-2021 mirabilos
     MuseScore Drumline (MDL) samples (CC0) by S. Christian Collins and Amir Oosman
     Splendid Grand piano from AKAI S5000 (public domain)
     Marching cymbals: Versilian Community Sample Library (CC0) by Sam Gossner

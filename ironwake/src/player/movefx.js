@@ -35,9 +35,12 @@ const TRAIL_STEP = 0.6, TRAIL_JIT = 0.5;
 // (alpha is the PARAMETER: the streak shader's filament / radial window and the ground soft-fade
 //  take it down to ~0.15-0.25 on screen)
 const TRAIL = { shape: 'puff', count: [1, 1], life: [1.2, 2.0], speed: [4, 8], dirMode: 'dir', cone: 8, size: [2.2, 5.6], sizePow: 1.7, sizeVar: 0.3, stretch: 0.75, color0: DUST, alpha: [0.9, 0], alphaPow: 0.8, fadeIn: 0.03, erode: [0.08, 0.5], drag: 0.55, rise: 0.15, turb: 0.3, lit: true, scaleCount: false };
+// (wave B) the streak alone has the slab's own colour and vanished at dusk: torn, sunlit dust curls lift off
+// behind the feet, knee high, and hang for a second so the path of a boost stays readable
+const CURL = { shape: 'puff', count: [1, 1], life: [0.9, 1.7], speed: [6, 13], dirMode: 'dir', cone: 24, size: [1.3, 6.2], sizePow: 1.9, sizeVar: 0.4, stretch: 0.05, color0: [0.62, 0.55, 0.47], alpha: [0.72, 0], alphaPow: 1.0, fadeIn: 0.05, erode: [0.06, 0.6], drag: 1.7, rise: 2.0, turb: 1.4, wind: 0.6, lit: true, spin: [-0.9, 0.9], jitter: 0.6, variant: [4, 7], scaleCount: false };
 export const MOVE_FX = {
-  mv_trail: [TRAIL, spray(2, 3, 6, 16, 'dir', { cone: 34, life: [0.5, 1.0], size: [1.0, 5.2], stretch: 0.1, alpha: [0.62, 0] }), drops(4, 6, 8, 20, 'dir', { cone: 50 }), swirl(1, 1, 3, 12, 'dir', { cone: 60 })],
-  mv_trail_f: [{ ...TRAIL, alpha: [0.6, 0], color0: DUST_L }, drops(1, 2, 8, 18, 'dir', { cone: 45 })],
+  mv_trail: [TRAIL, CURL, spray(2, 3, 6, 16, 'dir', { cone: 34, life: [0.5, 1.0], size: [1.0, 5.2], stretch: 0.1, alpha: [0.62, 0] }), drops(4, 6, 8, 20, 'dir', { cone: 50 }), swirl(1, 1, 3, 12, 'dir', { cone: 60 })],
+  mv_trail_f: [{ ...TRAIL, alpha: [0.6, 0], color0: DUST_L }, CURL, drops(1, 2, 8, 18, 'dir', { cone: 45 })],
   mv_skid: [
     // braking spray thrown forward-out along the slide: low and streaked (the drag streak itself is mv_trail)
     { shape: 'puff', count: [1, 2], life: [0.6, 1.2], speed: [10, 24], dirMode: 'dir', cone: 26, size: [0.9, 4.8], sizePow: 2.2, stretch: 0.1, color0: DUST, alphaPow: 0.7, alpha: [0.28, 0], fadeIn: 0.06, erode: [0.08, 0.55], drag: 2.8, rise: 0.35, turb: 0.8, lit: true, jitter: 0.8 },

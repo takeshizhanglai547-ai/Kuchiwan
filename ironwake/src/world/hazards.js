@@ -4,7 +4,9 @@
 //                   lights up, fills with molten light for 1.5 s, then a column of slag blows out.
 //   MORTAR ROUNDS   act 2 (`relays`): standing still draws one ranged shell (same ring, red, closing in).
 //                   It never fires at a moving rig, so it is a lesson and not noise.
-// Both hurt EVERY rig in the ring, enemies included: baiting CINDERHOUND onto a ring is a tactic.
+//   OPEN CHANNELS   whenever the slag runs (arena.meltAt): a rig STANDING in the melt is warned at once
+//                   and burns after a short grace. Crossing it at any speed is free, so are the crossing plates.
+// All of it hurts EVERY rig in reach, enemies included: baiting CINDERHOUND onto a ring is a tactic.
 //
 // FAIRNESS (pure helpers below, tests/encounters.test.mjs): a warning lasts >= 1.2 s, the ring is
 // never placed under a rig that cannot leave it (staggered, or boxed in by walls), rings of one burst
@@ -13,7 +15,9 @@
 // API (game.hazards):  setAct(id | null, seconds)  ·  erupt(x, z, {kind, warn}) -> slot | null
 //                      barrage({n, every, spread}) walking mortar fire on the player  ·  ceaseFire()
 //                      eruptions (pool)  ·  activeCount()  ·  clear()
-// Events: 'hazard:warn' / 'hazard:erupt' { pos, radius, kind, seconds } (payloads reused)
+//                      meltContact(actor) seconds of contact with a channel
+// Events: 'hazard:warn' / 'hazard:erupt' { pos, radius, kind 'slag'|'mortar', seconds } (payloads reused);
+//         'hazard:warn' with kind 'melt' while a rig of the player's team stands in a channel
 // Two draw calls (instanced ground rings + instanced columns), no lights of its own (fx pool).
 import * as THREE from 'three';
 import { dealDamage } from '../game/combat.js';
@@ -28,6 +32,11 @@ export const HAZARD = {
   // standing-still trap: movement below `move` m over `time` s
   camp: { time: 3.6, move: 14, cooldown: 7, range: 260 },
   minGap: 2.15,                   // ring centres of one burst, in radii
+  // open channels: seconds of contact before it hurts, one bite of `damage` AP every `every` s (~320 AP/s for
+  // the player), contact drains `cool` x faster than it builds, `warnAt` skips the cue for a quick crossing
+  melt: { grace: 0.6, warnAt: 0.12, rewarn: 1.1, every: 0.28, damage: 90, impact: 30, cool: 2, enemyMul: 0.6, height: 1.5, radius: 4 },
+  // crossing plates over the channels (blender/arena/build_arena.py melt_channel: 8 x 10 m each): x, z, half x, half z
+  plates: [[-20, -36, 4, 5], [40, -36, 4, 5], [80, -36, 4, 5], [13, -10, 5, 4], [13, 28, 5, 4]],
 };
 
 /** Free, open ground for a ring of radius r (nothing on it, nothing hanging low over it)? */
@@ -50,6 +59,27 @@ export function canEscape(physics, rig, r) {
   if (!rig || !rig.alive || rig.staggered) return false;
   if (rig.motor && (rig.motor.disabled || rig.motor.mode === 'stagger')) return false;
   return exits(physics, rig.pos.x, rig.pos.z, r) >= 4;
+}
+
+/** Is this ground point on one of the steel plates that bridge the channels? */
+export function onPlate(x, z) {
+  for (let i = 0; i < HAZARD.plates.length; i++) {
+    const p = HAZARD.plates[i];
+    if (Math.abs(x - p[0]) <= p[2] && Math.abs(z - p[1]) <= p[3]) return true;
+  }
+  return false;
+}
+/** Contact clock of one rig, `on` = standing in the melt. Returns true when a bite of damage is due. */
+export function meltStep(c, on, dt) {
+  const M = HAZARD.melt;
+  if (c.say > 0) c.say -= dt;
+  if (!on) { c.t = Math.max(0, c.t - dt * M.cool); c.bite = 0; return false; }
+  c.t = Math.min(M.grace + 0.4, c.t + dt);
+  if (c.t < M.grace) return false;
+  c.bite -= dt;
+  if (c.bite > 0) return false;
+  c.bite += M.every;
+  return true;
 }
 
 const _cand = [];
@@ -225,6 +255,8 @@ export default function hazardsSystem(game) {
   let campT = 0, campCd = 0;
   const fire = { left: 0, t: 0, every: 0.8, spread: 12 };
   const campPos = new THREE.Vector3();
+  const contact = [];                 // one clock per rig: 0 the player, 1 the rival / siege walker
+  for (let i = 0; i < 2; i++) contact.push({ t: 0, bite: 0, say: 0, fx: 0 });
 
   function makeMesh(geo, vs, fs, name) {
     const u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]);
@@ -318,6 +350,26 @@ export default function hazardsSystem(game) {
     clear() {
       for (const s of slots) { s.state = 'idle'; s.hits.length = 0; s.delay = 0; }
       campT = 0; campCd = 3; timer = 0; fire.left = 0;
+      for (const c of contact) { c.t = 0; c.bite = 0; c.say = 0; c.fx = 0; }
+    },
+    meltContact(a) { return contact[a === game.player ? 0 : 1].t; },
+    /** One rig against the open channels. */
+    _melt(c, a, dt) {
+      const M = HAZARD.melt, A = game.arena;
+      const on = !!a && a.alive && a.pos.y < M.height && !!A && !!A.meltAt && !onPlate(a.pos.x, a.pos.z) && A.meltAt(a.pos.x, a.pos.z) > 0;
+      const bite = meltStep(c, on, dt), mine = a === game.player;
+      if (!on) return;
+      c.fx -= dt;
+      if (c.fx <= 0) { c.fx = 0.09; _p.set(a.pos.x, a.pos.y + 0.3, a.pos.z); _opts.scale = c.t < M.grace ? 0.55 : 0.95; game.fx.spawn('hz_slag_warn', _p, null, _opts); }
+      if (mine && c.t >= M.warnAt && c.say <= 0) {
+        c.say = M.rewarn;
+        _evt.pos.set(a.pos.x, 0.2, a.pos.z); _evt.radius = M.radius; _evt.kind = 'melt'; _evt.seconds = M.rewarn;
+        game.events.emit('hazard:warn', _evt);
+      }
+      if (!bite || (mine && a.staggered)) return;        // a rig that cannot move is not cooked
+      _hit.damage = M.damage * (mine ? 1 : M.enemyMul); _hit.impact = M.impact; _hit.weapon = 'slag';
+      _hit.point.set(a.pos.x, a.pos.y + 0.5, a.pos.z);
+      dealDamage(game, a, _hit);
     },
     /** Called-in mortar fire: `n` rounds, one every `every` s, each near where the player will be. */
     barrage({ n = 4, every = 0.8, spread = 12 } = {}) { fire.left = n; fire.t = 0; fire.every = every; fire.spread = spread; },
@@ -392,6 +444,10 @@ export default function hazardsSystem(game) {
       for (let i = 0; i < N; i++) if (slots[i].state !== 'idle') step(slots[i], dt);
       const p = game.player, m = game.mission;
       if (!act || game.state !== 'playing' || !p || !p.alive || !m || !m.logic.active || !m.live) return;
+      const E = game.enemies;
+      api._melt(contact[0], p, dt);
+      if (E) api._melt(contact[1], act === 'boss' ? E.boss : E.heavy, dt);
+      if (!p.alive || !m.logic.active) return;
       if (fire.left > 0) api._fire(dt, p);
       if (ramp > 0) { ramp -= dt; return; }
       if (act === 'boss') {

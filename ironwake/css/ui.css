@@ -843,28 +843,29 @@ html { font-size: max(min(0.78125vw, 1.388889vh), min(9.2px, 1.388889vw, 2.12766
 .menu-results .menu-hints { left: 7rem; right: 7rem; bottom: 2.6rem; }
 
 /* ================================================================== window shapes */
-/* short windows (landscape, under ~655 px high): the 16:9 page is scaled to fit instead of clipped */
+/* menus use .mn-mid / .mn-wide (the shape AFTER --menu-zoom, layout.js); the HUD uses .ui-mid / .ui-wide.
+   Short windows: the page is scaled to fit instead of clipped. */
 .menus > .menu { zoom: var(--menu-zoom, 1); }
-.ui-wide .scr-head, .ui-wide .menu-hints, .ui-wide .brief-grid, .ui-wide .pause-grid, .ui-wide .menu-pause > .act-strip { left: calc(50% - 62rem); right: calc(50% - 62rem); }
-.ui-wide .menu-briefing .menu-actions, .ui-wide .opt-block, .ui-wide .controls-block { left: calc(50% - 62rem); }
-.ui-wide .opt-help, .ui-wide .tips, .ui-wide .menu-controls .menu-actions { right: calc(50% - 62rem); }
-.ui-wide .title-foot .menu-hints { left: auto; } .ui-wide .menu-pause .controls-block { left: 0; }
+.mn-wide .scr-head, .mn-wide .menu-hints, .mn-wide .brief-grid, .mn-wide .pause-grid, .mn-wide .menu-pause > .act-strip { left: calc(50% - 62rem); right: calc(50% - 62rem); }
+.mn-wide .menu-briefing .menu-actions, .mn-wide .opt-block, .mn-wide .controls-block { left: calc(50% - 62rem); }
+.mn-wide .opt-help, .mn-wide .tips, .mn-wide .menu-controls .menu-actions { right: calc(50% - 62rem); }
+.mn-wide .title-foot .menu-hints { left: auto; } .mn-wide .menu-pause .controls-block { left: 0; }
 
-.ui-mid .scr-head, .ui-mid .menu-hints { left: 3.2rem; right: 3.2rem; }
-.ui-mid .brief-grid { left: 3.2rem; right: 3.2rem; bottom: 12rem; grid-template-columns: 45.8rem 1fr; gap: 2rem; }
-.ui-mid .op-head { display: block; } .ui-mid .op-area { margin-top: 0.5rem; }
-.ui-mid .plan li { grid-template-columns: 2.4rem 1fr 13rem 2.8rem; row-gap: 0.1rem; } .ui-mid .plan .cd { display: none; }
-.ui-mid .plan .no { grid-row: 1 / span 2; } .ui-mid .plan .nm b, .ui-mid .plan .nm em { display: inline; } .ui-mid .plan .nm em { margin-left: 0.6rem; } .ui-mid .plan .ob { grid-column: 2; grid-row: 2; } .ui-mid .plan .fo { grid-column: 3; grid-row: 1 / span 2; } .ui-mid .plan .lvl { grid-column: 4; grid-row: 1 / span 2; }
-.ui-mid .terms { grid-template-columns: repeat(2, auto); gap: 0.4rem 1.4rem; } .ui-mid .loadout { grid-template-columns: repeat(2, auto); }
-.ui-mid .menu-briefing .menu-actions { left: 3.2rem; }
-.ui-mid .logo { height: 10.6rem; } .ui-mid .logo-sub { display: block; } .ui-mid .logo-sub .tagline { display: block; margin-top: 0.8rem; }
-.ui-mid .title-block, .ui-mid .menu-title .menu-actions { left: 4rem; } .ui-mid .title-foot { left: 4rem; right: 4rem; } .ui-mid .menu-title .menu-actions { top: 50rem; }
-.ui-mid .pause-grid, .ui-mid .menu-pause > .act-strip { left: 3.2rem; right: 3.2rem; } .ui-mid .pause-grid { grid-template-columns: 34rem 1fr; gap: 2.4rem; } .ui-mid .menu-pause .menu-btn { width: 34rem; } .ui-mid .controls td, .ui-mid .controls th { padding-right: 0.8rem; }
-.ui-mid .res-top, .ui-mid .menu-results > .act-strip, .ui-mid .res-body, .ui-mid .menu-results .menu-actions { left: 4rem; } .ui-mid .res-body { right: 4rem; }
-.ui-mid .menu-results .menu-btn { width: 29rem; padding-left: 1.2rem; font-size: 1.7rem; } .ui-mid .menu-results .menu-btn:first-child { width: 39rem; } .ui-mid .res-body { grid-template-columns: 66rem 23rem; }
-.ui-mid .opt-block, .ui-mid .controls-block { left: 3.2rem; } .ui-mid .opt-help, .ui-mid .tips, .ui-mid .menu-controls .menu-actions { right: 3.2rem; }
-.ui-mid .opt-block, .ui-mid .menu-btn.opt { width: 62rem; } .ui-mid .menu-btn.opt { grid-template-columns: 18rem 1fr auto; } .ui-mid .opt-help { width: 38rem; }
-.ui-mid .controls-block { width: 62rem; } .ui-mid .menu-controls .tips { width: 38rem; }
+.mn-mid .scr-head, .mn-mid .menu-hints { left: 3.2rem; right: 3.2rem; }
+.mn-mid .brief-grid { left: 3.2rem; right: 3.2rem; bottom: 12rem; grid-template-columns: 45.8rem 1fr; gap: 2rem; }
+.mn-mid .op-head { display: block; } .mn-mid .op-area { margin-top: 0.5rem; }
+.mn-mid .plan li { grid-template-columns: 2.4rem 1fr 13rem 2.8rem; row-gap: 0.1rem; } .mn-mid .plan .cd { display: none; }
+.mn-mid .plan .no { grid-row: 1 / span 2; } .mn-mid .plan .nm b, .mn-mid .plan .nm em { display: inline; } .mn-mid .plan .nm em { margin-left: 0.6rem; } .mn-mid .plan .ob { grid-column: 2; grid-row: 2; } .mn-mid .plan .fo { grid-column: 3; grid-row: 1 / span 2; } .mn-mid .plan .lvl { grid-column: 4; grid-row: 1 / span 2; }
+.mn-mid .terms { grid-template-columns: repeat(2, auto); gap: 0.4rem 1.4rem; } .mn-mid .loadout { grid-template-columns: repeat(2, auto); }
+.mn-mid .menu-briefing .menu-actions { left: 3.2rem; }
+.mn-mid .logo { height: 10.6rem; } .mn-mid .logo-sub { display: block; } .mn-mid .logo-sub .tagline { display: block; margin-top: 0.8rem; }
+.mn-mid .title-block, .mn-mid .menu-title .menu-actions { left: 4rem; } .mn-mid .title-foot { left: 4rem; right: 4rem; } .mn-mid .menu-title .menu-actions { top: 50rem; }
+.mn-mid .pause-grid, .mn-mid .menu-pause > .act-strip { left: 3.2rem; right: 3.2rem; } .mn-mid .pause-grid { grid-template-columns: 34rem 1fr; gap: 2.4rem; } .mn-mid .menu-pause .menu-btn { width: 34rem; } .mn-mid .controls td, .mn-mid .controls th { padding-right: 0.8rem; }
+.mn-mid .res-top, .mn-mid .menu-results > .act-strip, .mn-mid .res-body, .mn-mid .menu-results .menu-actions { left: 4rem; } .mn-mid .res-body { right: 4rem; }
+.mn-mid .menu-results .menu-btn { width: 29rem; padding-left: 1.2rem; font-size: 1.7rem; } .mn-mid .menu-results .menu-btn:first-child { width: 39rem; } .mn-mid .res-body { grid-template-columns: 66rem 23rem; }
+.mn-mid .opt-block, .mn-mid .controls-block { left: 3.2rem; } .mn-mid .opt-help, .mn-mid .tips, .mn-mid .menu-controls .menu-actions { right: 3.2rem; }
+.mn-mid .opt-block, .mn-mid .menu-btn.opt { width: 62rem; } .mn-mid .menu-btn.opt { grid-template-columns: 18rem 1fr auto; } .mn-mid .opt-help { width: 38rem; }
+.mn-mid .controls-block { width: 62rem; } .mn-mid .menu-controls .tips { width: 38rem; }
 
 /* portrait: every screen is one scrolling column */
 .ui-narrow .menu:not(.menu-title) { display: flex; flex-direction: column; gap: 1.6rem; padding: 2.6rem 2.6rem 2rem; box-sizing: border-box; overflow-y: auto; }
@@ -900,4 +901,13 @@ html { font-size: max(min(0.78125vw, 1.388889vh), min(9.2px, 1.388889vw, 2.12766
 .menu .scr-code em { margin-left: 0.6rem; }
 .rank-frame.r-none { height: 13rem; margin-top: 10rem; }
 .ui-narrow .rank-frame.r-none { height: 9rem; margin-top: 0; }
-.ui-wide .menu-results .menu-hints { left: 7rem; right: 7rem; }
+.mn-wide .menu-results .menu-hints { left: 7rem; right: 7rem; }
+
+/* difficulty: briefing button (level on the right of the same line; the row stays left of the loadout), results tag */
+.menu-btn.diff { grid-template-columns: auto auto 1fr; }
+.menu-btn.diff .note { grid-row: 1; grid-column: 3; justify-self: end; font-size: 1.5rem; font-weight: 600; color: var(--caution); }
+.menu-btn.diff .note em, .menu-btn.diff .caret { display: none; }
+.menu-btn.diff.sel .note, .menu-btn.diff:hover .note { color: #14100a; font-weight: 600; }
+.menu-briefing .menu-btn { width: 14.4rem; } .menu-briefing .menu-btn.diff { width: 21.2rem; } .menu-briefing .menu-btn:last-child { width: 9.8rem; grid-template-columns: auto auto; padding-right: 0; }
+.res-diff { margin-left: 0.8rem; padding-left: 1.2rem; border-left: var(--hair) solid var(--line2); color: var(--caution); }
+.scr-code.po-time { white-space: pre; }

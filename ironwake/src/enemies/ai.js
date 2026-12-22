@@ -267,6 +267,9 @@ export const ENEMY_WEAPONS = {
     muzzleFx: 'muzzle', impactFx: 'impact_sparks', impactScale: 0.8, sound: 'enemy_gun',
   },
 };
+// CINDERHOUND's blade: weapons.js boss_blade with less damage (it alone cost the competent bot half its armour);
+// same id, so tells, hit logs and sounds do not change
+ENEMY_WEAPONS.cinder_blade = { ...WEAPONS.boss_blade, damage: 1100 };
 for (const k in ENEMY_WEAPONS) if (!WEAPONS[k]) WEAPONS[k] = ENEMY_WEAPONS[k];
 
 // ------------------------------------------------------------------------------ aiming

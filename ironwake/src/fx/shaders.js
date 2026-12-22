@@ -342,13 +342,17 @@ void main() {
     a *= sv;
   } else if (shape == 4) {                // ring with noisy breakup
     float r = sqrt(r2);
-    float w = 0.07 + 0.12 * erode;
-    float ring = exp(-pow((r - 0.8) / w, 2.0));
+    float w = 0.05 + 0.06 * erode;
+    // a pressure FRONT: crisp leading edge, dust torn into radial streaks behind it (a symmetric
+    // gaussian band read as a flat glowing coin lying on the slab)
     float ang = atan(p.y, p.x);
     float nz = texture2D(tMisc, vec2(ang * 0.159 + variant * 0.13 + sOff.x, r * 0.35 + variant * 0.21)).a * 2.0 - 1.0;
-    ring *= 0.35 + 0.9 * nz;
+    float dr = r - 0.76 - 0.12 * smoothstep(0.3, 0.76, nz);   // the front itself is ragged
+    float ring = dr > 0.0 ? exp(-pow(dr / (w * 0.32), 2.0)) : exp(dr / (w * 1.15));
+    float st = texture2D(tMisc, vec2(ang * 1.273 + variant * 0.31 + sOff.x, r * 0.12 + variant * 0.17)).a * 2.0 - 1.0;
+    ring *= (0.12 + 0.95 * smoothstep(0.32, 0.74, nz)) * (0.35 + 0.9 * smoothstep(0.3, 0.75, st));   // (tMisc.a spans ~0.25..0.8 here)
     rgb *= 1.0 + heat * 2.0 * ring;
-    a *= ring * (1.0 - smoothstep(0.92, 1.0, r)) + (1.0 - smoothstep(0.0, 0.8, r)) * 0.08 * heat;
+    a *= ring * (1.0 - smoothstep(0.92, 1.0, r)) + (1.0 - smoothstep(0.0, 0.8, r)) * 0.03 * heat;
   } else if (shape == 5) {                // debris chunk / casing silhouette
     float sv = texture2D(tMisc, cell(variant, 4.0, 4.0, vUv) * vec2(1.0, 1.0)).b;
     float inside = smoothstep(0.02, 0.07, sv);

@@ -43,7 +43,7 @@ Stage ids are the contract. **Never compare stage NUMBERS for meaning; use `miss
 | `game.retryCheckpoint()` | mission | restarts at the stored act |
 | `game.mission.checkpoint` | mission | `null` or `{stage}` |
 | `game.hazards` (`src/world/hazards.js`) | stage | `setAct(id, seconds)`, `eruptions`: pooled, telegraphed ≥ 1.2 s, damages player AND enemies |
-| event `hazard:warn` / `hazard:erupt` | stage | `{pos, radius}` |
+| event `hazard:warn` / `hazard:erupt` | stage | `{pos, radius, kind, seconds}`; `warn` with kind `melt` = the player's rig stands in an open slag channel |
 | `game.arena.setPower(sector 0-2, on)` | arena | floodlight sector on/off with a flicker; `setSlag(0..1, seconds)` raises the molten-metal glow and flow |
 | enemy type `heavy` | enemies | HV-9 "BULWARK" / バルワーク, manifest id `enemy_heavy` |
 | events `heavy:intro`, `heavy:shield-break`, `heavy:phase` | enemies | `{enemy, phase?}` |

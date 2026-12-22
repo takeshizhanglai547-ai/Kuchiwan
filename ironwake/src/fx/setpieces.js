@@ -95,7 +95,6 @@ export class SetPieces {
     const h = (e && (e.enemy || e.actor)) || this.game.enemies.heavy;
     if (!h) return;
     const r = this.rng, x = h.pos.x, y = h.pos.y, z = h.pos.z;
-    this.cue(0.03, 'fx', 'shockwave', x, y + 0.6, z, 1.7);
     this.cue(0.1, 'arcs', '', x, y + 8, z, 1.2, 13, 16, 0.12);
     this.cue(0.12, 'fx', 'debris', x, y + 12, z, 2);
     this.cue(0.3, 'fx', 'explosion_small', x + r.sym(5), y + 7, z + r.sym(5), 1.8);

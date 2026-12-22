@@ -81,7 +81,7 @@ export const BOSS_MOVE = {
 export const BOSS_MOVE_P2 = { ...BOSS_MOVE, boostSpeed: 80, qbSpeed: 106, qbCooldown: 0.46, abSpeed: 128, turnRate: 11, en: { ...BOSS_MOVE.en, regenRate: 110 } };
 
 // r4: LB = the SM-4 shoulder pods (ai.js cinder_missile: 8 cells fired as two 4-cell salvos, left then right pod)
-export const CINDERHOUND_LOADOUT = { R: 'boss_laser', L: 'boss_blade', LB: 'cinder_missile', RB: 'boss_barrage' };
+export const CINDERHOUND_LOADOUT = { R: 'boss_laser', L: 'cinder_blade', LB: 'cinder_missile', RB: 'boss_barrage' };
 
 export const BOSS_AI = {
   phases: [

@@ -5,7 +5,7 @@
 // Flow:  title --(START)--> briefing --(LAUNCH)--> playing <--(Esc)--> paused
 //        title --(CONTROLS)--> controls --(BACK)--> title
 //        title | pause --(OPTIONS)--> options --(BACK / Esc)--> title | pause
-// OPTIONS: look sensitivity, invert Y, master / music volume, graphics quality. Saved to
+// OPTIONS: difficulty (also a button on the briefing; the live value is game.difficulty), look sensitivity, invert Y, master / music volume, graphics quality. Saved to
 // localStorage (try/catch; ignored in test mode so captures stay deterministic) and applied to
 // CAMERA (player/tuning.js), game.audio.setVolume / setMusicVolume and game.setQuality (post chain,
 // shadows, ash, pixel ratio; a saved level is applied at boot before the pipeline warms up).
@@ -29,6 +29,7 @@ import { fmtClock, voiceLevels } from './hud.js';
 import { stencilSVG, W_ICON } from './glyphs.js';
 import { briefMapLayout, jpWrap } from './layout.js';
 import { CAMERA } from '../player/tuning.js';
+import { DIFFICULTY, DIFFICULTIES, DEFAULT_DIFFICULTY } from '../game/difficulty.js';
 
 // Briefing tactical map (rem): labels in gutters outside the frame, corner furniture inside the
 // AO frame (layout.js; tests/mission.test.mjs proves no label touches a frame line).
@@ -76,10 +77,13 @@ const EMBERS = 16; // title: drifting embers (CSS; frozen in captures)
 
 // ---- options (persisted per browser; see header)
 const OPT_KEY = 'ironwake.options.v1';
-// quality '' = automatic; subs = subtitle mode; shake / hud in percent
-const OPT_DEFAULT = { sens: 1, invert: false, master: 80, music: 100, sfx: 100, voice: 100, subs: 'm', shake: 100, hud: 100, quality: '' };
+// difficulty: what the player last chose; quality '' = automatic; subs = subtitle mode; shake / hud in percent
+const OPT_DEFAULT = { difficulty: DEFAULT_DIFFICULTY, sens: 1, invert: false, master: 80, music: 100, sfx: 100, voice: 100, subs: 'm', shake: 100, hud: 100, quality: '' };
 const pct = (v) => `${Math.round(v)}%`;
 const OPTIONS = [
+  { k: 'difficulty', en: 'DIFFICULTY', jp: '難易度', list: DIFFICULTIES, names: DIFFICULTIES.map((k) => DIFFICULTY[k].label),
+    help: ['EASY: half damage, fewer attackers at once. NORMAL: the intended contract. HARD: heavier hits, tougher armor, more attackers.',
+      'EASYは被ダメージ約半分、同時に攻撃する敵も減少。NORMALは標準。HARDは被ダメージ・敵の装甲・同時攻撃数が増加。'] },
   { k: 'sens', en: 'LOOK SENSITIVITY', jp: '視点感度', min: 0.2, max: 3, step: 0.1, fmt: (v) => v.toFixed(1),
     help: ['Camera turn speed for the mouse and the right stick. 1.0 is the default.', 'マウスと右スティックの視点移動の速さ。標準は1.0。'] },
   { k: 'invert', en: 'INVERT LOOK Y', jp: '上下反転', bool: true,
@@ -96,7 +100,7 @@ const OPTIONS = [
     help: ['Radio subtitles (English + Japanese) and their size. The preview shows the selected size.', '通信字幕（英語・日本語）の表示とサイズ。プレビューに反映されます。'] },
   { k: 'shake', en: 'CAMERA SHAKE', jp: 'カメラの揺れ', min: 0, max: 100, step: 10, fmt: pct,
     help: ['Strength of the camera shake and of the HUD movement (hits, boosts, storm interference).', '被弾・ブースト・着地によるカメラとHUDの揺れ、嵐の干渉演出の強さ。'] },
-  { k: 'hud', en: 'HUD OPACITY', jp: 'HUD透明度', min: 50, max: 100, step: 10, fmt: pct,
+  { k: 'hud', en: 'HUD OPACITY', jp: 'HUD不透明度', min: 50, max: 100, step: 10, fmt: pct,
     help: ['Opacity of the combat HUD. The preview shows the selected opacity.', '戦闘HUDの不透明度。プレビューに反映されます。'] },
   { k: 'quality', en: 'GRAPHICS QUALITY', jp: '画質', list: ['low', 'medium', 'high'], names: ['LOW', 'MEDIUM', 'HIGH'],
     help: ['Lower it if the game stutters. HIGH adds anti-aliasing, ambient occlusion, light shafts and motion blur.', '動作が重い場合は下げてください。HIGHではAA・AO・光条・モーションブラーが有効。'] },
@@ -152,7 +156,7 @@ export default function menusSystem(game) {
   const vizQ = new Int16Array(VIZ_BARS).fill(-1);
   let vizBars = null;
   const retryBtn = { pause: null, results: null };
-  let driftT = 0;
+  let driftT = 0, diffBtn = null;
 
   function btn(scr, parent, en, jp, onClick, primary = false, idx = '') {
     const b = document.createElement('button');
@@ -367,6 +371,8 @@ export default function menusSystem(game) {
       ${hints([['ENTER', 'LAUNCH', '出撃'], ['ESC', 'BACK', '戻る']])}`);
     const ba = b.querySelector('.menu-actions');
     btn('briefing', ba, 'LAUNCH', '出撃', startMission, true, '');
+    diffBtn = btn('briefing', ba, 'DIFFICULTY', '難易度', () => api.adjustOption(OPTIONS.findIndex((d) => d.k === 'difficulty'), 1, true));
+    diffBtn.classList.add('diff');
     btn('briefing', ba, 'BACK', '戻る', () => api.show('title'), false, '');
 
     // ---- pause
@@ -394,7 +400,7 @@ export default function menusSystem(game) {
     const r = screen('results', `
       <div class="menu-grain"></div>
       <div class="res-top">
-        <div class="res-kicker"><span class="bar"></span>OPERATION IRONWAKE, AFTER-ACTION REPORT<em>作戦結果</em></div>
+        <div class="res-kicker"><span class="bar"></span>OPERATION IRONWAKE, AFTER-ACTION REPORT<em>作戦結果</em><span class="res-diff"></span></div>
         <div class="res-head"></div><div class="res-head-jp"></div>
       </div>
       ${actStrip()}
@@ -564,6 +570,7 @@ export default function menusSystem(game) {
     s.querySelector('.rank-label').innerHTML = ok ? 'RANK<em>評価</em>' : 'NO RANK<em>評価なし</em>';
     s.querySelector('.rank-score').textContent = ok ? `SCORE ${result.score} / 100` : 'CONTRACT VOID';
     s.querySelector('.rank-frame').className = `rank-frame r-${ok ? result.rank : 'none'}`;
+    s.querySelector('.res-diff').innerHTML = `${diffCfg().label}<em>${diffCfg().labelJp}</em>`;
     const defs = rowDefs(result);
     rev.rows.forEach((r, i) => {
       const d = defs[i] || null;
@@ -693,9 +700,14 @@ export default function menusSystem(game) {
     if (withQuality && opts.quality) game.setQuality(opts.quality);
   }
   function optValue(d) {
+    if (d.k === 'difficulty') return game.difficulty || opts.difficulty; // ?difficulty= and tests may set it directly
     if (d.k === 'quality') return opts.quality || (game.pipeline && game.pipeline.quality) || game.params.quality || 'high';
     return opts[d.k];
   }
+  const diffCfg = () => DIFFICULTY[game.difficulty] || DIFFICULTY[DEFAULT_DIFFICULTY];
+  /** Apply the chosen difficulty. Never part of applyOptions(): that also runs on every click. */
+  function applyDifficulty() { if (game.setDifficulty) game.setDifficulty(opts.difficulty); refreshDifficulty(); }
+  function refreshDifficulty() { const c = diffCfg(); diffBtn.querySelector('.note').innerHTML = `${c.label}<em>${c.labelJp}</em>`; }
   /** Redraw every option row (value text, meter, segments) and the detail panel. */
   function refreshOptions() {
     const s = screens.options;
@@ -737,6 +749,7 @@ export default function menusSystem(game) {
       opts = loadOptions(g);
       // saved quality only when the URL does not force one (and never in test mode)
       applyOptions(!g.params.test && !new URLSearchParams(location.search).has('quality'));
+      if (!g.params.test && !new URLSearchParams(location.search).has('difficulty')) applyDifficulty(); else refreshDifficulty();
       vizBars = [...screens.briefing.querySelectorAll('.comm .viz i')];
       g.events.on('game:resize', () => { if (current === 'title' || current === 'briefing' || current === 'results') heroCamera(current); }); // framing follows the window shape
       g.events.on('input:action', (e) => api._onAction(e));
@@ -772,6 +785,7 @@ export default function menusSystem(game) {
         game.setState('briefing');
         heroCamera('briefing');
         briefFrames = 0;
+        refreshDifficulty();
         buildMap();
         typeT = game.manual ? 1e6 : 0;
         api._type();
@@ -784,7 +798,7 @@ export default function menusSystem(game) {
           const o = m.logic.objective();
           s.querySelector('.po-title').textContent = o.title || '';
           s.querySelector('.po-jp').textContent = jpWrap(o.jp || '');
-          s.querySelector('.po-time').textContent = `TIME ${clockShort(m.logic.time)}`;
+          s.querySelector('.po-time').textContent = `${diffCfg().label}   TIME ${clockShort(m.logic.time)}`;
           s.querySelector('.po-prog').textContent = o.count > 1 ? `${o.progress} / ${o.count}` : '';
           setStrip(s, m.logic.stage, m.logic.stage);
           offerRetry(retryBtn.pause, canRetry());
@@ -829,6 +843,7 @@ export default function menusSystem(game) {
         opts[d.k] = Number(opts[d.k].toFixed(2));
       }
       applyOptions(d.k === 'quality');
+      if (d.k === 'difficulty') applyDifficulty();
       saveOptions(game, opts);
       refreshOptions();
       game.audio.play('ui_select');
@@ -837,6 +852,7 @@ export default function menusSystem(game) {
       opts = { ...OPT_DEFAULT };
       if (autoQuality && game.params.quality !== autoQuality) game.setQuality(autoQuality);
       applyOptions(false);
+      applyDifficulty();
       saveOptions(game, opts);
       refreshOptions();
     },

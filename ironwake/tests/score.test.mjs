@@ -53,11 +53,11 @@ test('a re-wrapped piece is a valid Ogg stream with the same packets', () => {
 /** A fake AudioContext + a ScorePlayer whose decodes take `rig.delay` virtual seconds. */
 function rigUp() {
   const P = () => ({ value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {}, cancelAndHoldAtTime() {} });
-  const rig = { t: 0, delay: 0.05, waits: [], sounds: [] };
+  const rig = { t: 0, delay: 0.05, waits: [], frozen: false, double: 0 };
   const ctx = {
     get currentTime() { return rig.t; }, decodeAudioData() {},
     createGain: () => ({ gain: P(), connect() {}, disconnect() {} }),
-    createBufferSource: () => { const s = { connect() {}, stop() {}, start(when, off, dur) { s.when = when; s.dur = dur; rig.sounds.push(s); } }; return s; },
+    createBufferSource: () => { const s = { connect() {}, end: Infinity, stop(t = 0) { s.end = Math.min(s.end, t); }, start(when, off, dur) { s.when = when; if (!s.loop) s.end = Math.min(s.end, when + dur); } }; return s; },
   };
   const pl = new ScorePlayer(ctx, {}); clearInterval(pl.timer);
   const L = {};
@@ -72,11 +72,15 @@ function rigUp() {
     let gap = 0, worst = 0;
     for (const end = rig.t + sec; rig.t < end;) {
       rig.t += 0.1; pl.game.rawTime = rig.t;
-      for (const w of rig.waits.splice(0)) if (w.at <= rig.t) w.go(); else rig.waits.push(w);
-      for (let i = 0; i < 12; i++) await null;
-      pl.tick();
-      for (let i = 0; i < 12; i++) await null;
-      const on = pl.voices.some((v) => !v.dead && rig.t < v.stopAt + 0.3 && v.live.some((r) => rig.t >= r.src.when - 1e-6 && rig.t <= r.src.when + r.src.dur + 0.1));
+      if (!rig.frozen) {                                            // frozen = the main thread hangs, only the audio thread runs
+        for (const w of rig.waits.splice(0)) if (w.at <= rig.t) w.go(); else rig.waits.push(w);
+        for (let i = 0; i < 12; i++) await null;
+        pl.tick();
+        for (let i = 0; i < 12; i++) await null;
+      }
+      const sounding = (v) => v.live.filter((r) => rig.t >= r.src.when - 1e-6 && rig.t <= r.src.end).length / Object.keys(v.streams).length;
+      const on = pl.voices.some((v) => !v.dead && rig.t < v.stopAt + 0.3 && sounding(v));
+      if (pl.voices.some((v) => !v.dead && sounding(v) > 1)) { if (++rig.double > 1) assert.fail('guard and piece play together'); } else rig.double = 0;
       gap = on ? 0 : gap + 0.1; worst = Math.max(worst, gap);
     }
     return worst;
@@ -100,9 +104,17 @@ test('no silence: a late cue change, a stalled decoder, the outcome', async () =
   await r.run(20); r.delay = 45;                                    // decoder stalls for 45 s
   assert.ok(await r.run(44) < 0.15, 'stalled decoder'); assert.ok(pl.info().rescues > 0);
   r.delay = 0.05; assert.ok(await r.run(60) < 0.15, 'recovery');
+  r.frozen = true; assert.ok(await r.run(90) < 0.15, 'main thread hangs for 90 s'); r.frozen = false;
+  assert.ok(await r.run(20) < 0.15, 'back again'); assert.ok(pl.cur.guardAt > r.t + 5, 'the guard waits behind the ring again');
   pl.primed.clear(); r.delay = 3; r.emit('mission:failed'); pl.setState('silent');
-  assert.ok(await r.run(8) < 0.15, 'outcome stinger'); assert.ok(pl.sting && pl.sting.name === 'defeat');
-  r.delay = 0.05; pl.setState('aftermath'); assert.ok(await r.run(30) < 0.15, 'results'); assert.equal(pl.cur.name, 'results');
+  assert.ok(await r.run(5) < 0.15, 'outcome stinger'); assert.equal(pl.info().cue, 'defeat'); r.delay = 0.05;
+  await r.run(0.3); r.frozen = true; assert.ok(await r.run(60) < 0.15, 'the results follow by themselves'); r.frozen = false;
+  pl.setState('aftermath'); assert.ok(await r.run(30) < 0.15, 'results'); assert.equal(pl.info().cue, 'results');
+  // a retry before the results have begun: the act opens, the stinger and the results go
+  r.emit('session:start'); r.emit('mission:stage'); pl.setState('combat2'); assert.ok(await r.run(10) < 0.15); assert.equal(pl.cur.name, 'act2');
+  r.emit('mission:failed'); pl.setState('silent'); await r.run(3); assert.equal(pl.info().cue, 'defeat');
+  r.emit('session:start'); r.emit('mission:stage'); pl.setState('combat2'); assert.ok(await r.run(3) < 0.15, 'retry'); assert.equal(pl.info().cue, 'act2');
+  await r.run(3); assert.equal(pl.voices.length, 1);
   pl.dispose();
 });
 

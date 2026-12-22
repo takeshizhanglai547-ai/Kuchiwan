@@ -106,7 +106,7 @@ const FLAME = {
 };
 // Visual posture layer on top of rigmotion.js (mech lane): low-ready arms that snap up to the aim
 // line when their weapon fires, slow idle torso drift, spring lag on the back weapons.
-const HEAT = { idle: 0.5, work: 0.7, over: 7, throbHz: 1.1, cold: new THREE.Color('#FF2408'), hot: new THREE.Color('#FF6A1C') };
+const HEAT = { idle: 0.5, work: 0.7, over: 11, throbHz: 1.1, cold: new THREE.Color('#FF2408'), hot: new THREE.Color('#FF6A1C') };
 const POSTURE = {
   readyHold: 1.4, raiseRate: 24, lowerRate: 2.4,   // s the arm stays raised after a shot; damp rates
   idleYaw: 0.026, idleYawHz: 0.2,                  // torso yaw drift (rad, Hz) while standing
@@ -538,6 +538,7 @@ export class MechRig {
     this.stagger = 0;
     this.time = 0;
     this.eyeBase = this.eyeMats.length ? this.eyeMats[0].emissiveIntensity / (this.eyeMats[0].userData.iwEyeK || 1) : 1;
+    this.eyeBase0 = this.eyeBase || 1;
     this.thrustDir = new THREE.Vector3();
     this.thrustAmount = 0;
   }
@@ -608,7 +609,9 @@ export class MechRig {
 
     // --- heat vents (r5): ember at rest, brighter with thrust, white-orange + slow throb when overheated
     if (this.heatMat) {
-      this.heat = damp(this.heat, mode === 'dead' ? 0 : this.heatT, this.heatT > this.heat ? 1.6 : 3, dt);
+      // the owner's sensor flare (rig.eyeBase raised above its rest level: the rival's limiter release) heats the vents too
+      const want = mode === 'dead' ? 0 : Math.max(this.heatT, Math.min(1, Math.max(0, (this.eyeBase / this.eyeBase0 - 1) / 1.2)));
+      this.heat = damp(this.heat, want, want > this.heat ? 1.6 : 3, dt);
       const h = this.heat, work = Math.min(1, this.thrustAmount) * (1 - h) * HEAT.work;
       _tint.copy(HEAT.cold).lerp(HEAT.hot, h);
       this.heatMat.emissive.copy(_tint);

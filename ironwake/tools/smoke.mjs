@@ -10,7 +10,8 @@
 //   mission     the FOUR ACTS cleared by a godmode AUTO-AIM BOT firing real weapons (falls back to
 //               debug kills only if the bot times out, reported as such) · event order · WIN -> results
 //   checkpoint  fail in act 3 -> RETRY FROM CHECKPOINT -> win with the rank capped at A
-//   hazards     slag eruption: telegraph >= 1.2 s, hurts both teams, never under a pinned rig
+//   hazards     slag eruption: telegraph >= 1.2 s, hurts both teams, never under a pinned rig; open channels
+//               burn a rig that stands in them (cue first), not one that crosses, walks a plate, or outside act 4
 //   fights      the act rules that are easy to break: spotter + mortars, relay barrier, leader's last stand,
 //               BULWARK crash / radiator, CINDERHOUND fissure, difficulty
 //   softlock    ways a mission could get stuck: lost or buried walkers, unreachable guard, act change while
@@ -333,11 +334,20 @@ async function main() {
           H.clear(); P.acs.staggerT = 1; H._burst(P, g.enemies.boss);
           for (const e of H.eruptions) if (e.state === 'warn') worst = Math.min(worst, Math.hypot(e.x - P.pos.x, e.z - P.pos.z) - e.r);
         }
+        // open channels: hits by 'slag' only, the rival is parked out of the way
+        iw.restart(); g.mission.forceStage('boss'); steps(30); iw.godmode(false); g.mission.spawner.reset();
+        let burnt = 0, t0 = 0, first = 0; off.push(g.events.on('actor:hit', (e) => { if (e.target === P && e.hit.weapon === 'slag') { burnt += e.result.damage; first = first || g.time - t0; } }));
+        const stand = (x, z) => { H.clear(); steps(60); iw.teleport([x, 0, z], 0); P.ap = P.apMax; burnt = first = 0; log.length = 0; t0 = g.time; steps(110); const w = log.find((l) => l[2] === 'melt'); return { burnt, first, cue: w ? w[1] - t0 : null }; };
+        const melt = { channel: stand(0, -36), plate: stand(-20, -36), plateNS: stand(13, 28), yard: stand(0, -60) };
+        iw.teleport([0, 0, -44], 0); burnt = 0; iw.press('move_forward'); steps(60); iw.releaseAll(); melt.crossing = burnt; melt.z = P.pos.z;
+        g.mission.forceStage('heavy'); steps(60); melt.act3 = stand(0, -36).burnt;
         off.forEach((f) => f()); H.clear();
-        return { both, tell, duel, worst };
+        return { both, tell, duel, worst, melt };
       });
       record('slag eruption hurts both teams after a >= 1.2 s warning', s.both.player > 0 && s.both.enemy > 0 && s.tell >= 1.2, `player -${s.both.player}, walker -${s.both.enemy}, warning ${s.tell.toFixed(2)} s`);
       record('act 4 ground erupts on its own, never under a pinned rig', s.duel >= 5 && s.worst > 0, `${s.duel} eruptions, nearest ring edge to a staggered player ${s.worst.toFixed(1)} m`);
+      const M = s.melt;
+      record('open slag channel: cue, then it burns a standing rig; crossing, plates and act 3 are safe', M.channel.burnt > 0 && M.channel.cue !== null && M.channel.first - M.channel.cue >= 0.4 && !M.plate.burnt && !M.plateNS.burnt && !M.yard.burnt && !M.crossing && M.z > -30 && !M.act3, JSON.stringify(M));
     }
 
     // ---------------------------------------------------------------- act rules
