@@ -1,0 +1,30 @@
+{
+ "version":1,
+ "spawn":{"x":-52,"z":46,"heading":1.57},
+ "pois":[
+  {"id":"ume_house","name":"鬼塚家","kind":"home","x":-60,"z":42,"heading":1.57,"icon":"home"},
+  {"id":"kiyo_house","name":"キヨの家","kind":"home","x":-112,"z":8,"heading":1.57,"icon":"kiyo"},
+  {"id":"sato_house","name":"佐久間さん宅","kind":"home","x":-22,"z":72,"heading":3.14},
+  {"id":"gondo_house","name":"権堂さん宅","kind":"home","x":70,"z":66,"heading":3.14},
+  {"id":"yoshida_house","name":"吉見さん宅","kind":"home","x":-96,"z":116,"heading":2.2},
+  {"id":"villa","name":"西園寺邸","kind":"villa","x":218,"z":-186,"heading":0},
+  {"id":"koban","name":"八重咲駐在所","kind":"koban","x":40,"z":-20,"heading":-1.57,"icon":"police"},
+  {"id":"store","name":"よろず屋 八重マート","kind":"store","x":62,"z":-54,"heading":0,"icon":"shop"},
+  {"id":"ja","name":"農産物直売所","kind":"market","x":4,"z":-104,"heading":1.57,"icon":"veg"},
+  {"id":"clinic","name":"八重咲診療所","kind":"clinic","x":96,"z":-54,"heading":0,"icon":"hospital"},
+  {"id":"pawn","name":"質屋 まるふく","kind":"pawn","x":44,"z":-96,"heading":-1.57,"icon":"pawn"},
+  {"id":"station","name":"八重咲駅","kind":"station","x":40,"z":250,"heading":3.14,"icon":"train"},
+  {"id":"shrine","name":"八重咲神社","kind":"shrine","x":-262,"z":-196,"heading":0.6,"icon":"shrine"},
+  {"id":"school","name":"旧八重咲分校","kind":"school","x":-206,"z":130,"heading":0.8,"icon":"school"},
+  {"id":"racetrack","name":"八重咲草競馬場","kind":"racetrack","x":325,"z":160,"heading":-1.57,"icon":"horse"},
+  {"id":"bathhouse","name":"銭湯 八重の湯","kind":"bath","x":10,"z":140,"heading":1.57,"icon":"bath"},
+  {"id":"garage","name":"丸山モータース","kind":"garage","x":150,"z":-56,"heading":0,"icon":"garage"},
+  {"id":"gasstand","name":"給油所","kind":"gas","x":70,"z":-140,"heading":0,"icon":"gas"},
+  {"id":"construction","name":"リゾート建設現場","kind":"site","x":-62,"z":-330,"heading":1.57,"icon":"skull"},
+  {"id":"gate_square","name":"ゲートボール場","kind":"square","x":-160,"z":128,"heading":0,"icon":"gate"},
+  {"id":"gomi1","name":"ゴミ集積所","kind":"gomi","x":-34,"z":28,"heading":0},
+  {"id":"gomi2","name":"ゴミ集積所(橋)","kind":"gomi","x":-118,"z":90,"heading":0}
+ ],
+ "river":{"width":15,"level":-1.6,"points":[[-120,-512],[-128,-420],[-150,-300],[-172,-200],[-158,-110],[-150,-30],[-156,50],[-140,110],[-132,200],[-150,300],[-170,400],[-160,512]]},
+ "railway":{"z_note":"単線・東西","points":[[-512,268],[-200,266],[40,262],[200,268],[512,280]]}
+}
