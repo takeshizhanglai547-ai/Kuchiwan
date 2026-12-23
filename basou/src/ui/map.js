@@ -2,7 +2,7 @@
 import { drawIcon } from './icons.js';
 export const WORLD = 1024, HALF = 512;
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
-export const POI_COLOR = { home: '#e9dcc0', police: '#6fa8ff', koban: '#6fa8ff', store: '#ffd166', market: '#9be08a', clinic: '#ff9a8a', pawn: '#e8b0ff', station: '#ffd9a0', shrine: '#ff7a5c', school: '#ffe08a', racetrack: '#d8f08a', bath: '#8fe0e8', garage: '#c9d3dc', gas: '#ffb27a', site: '#ff8b6b', square: '#d8f08a', villa: '#ffffff' };
+export const POI_COLOR = { home: '#e9dcc0', police: '#6fa8ff', koban: '#6fa8ff', store: '#ffd166', market: '#9be08a', clinic: '#ff9a8a', pawn: '#e8b0ff', station: '#ffd9a0', shrine: '#ff7a5c', school: '#ffe08a', racetrack: '#d8f08a', bath: '#8fe0e8', garage: '#c9d3dc', gas: '#ffb27a', site: '#ff8b6b', square: '#d8f08a', villa: '#ffffff', anchor: '#7fc4ff', lookout: '#ffe9a8' };
 const HOUSE = /^(house|villa|koban|store|ja_market|clinic|pawn|station|shrine_hall|school|grandstand|bathhouse|garage|gasstand|shed|warehouse|shop|stall|yagura)/;
 /** 焼く。px = 1mあたりの画素 */
 export function bakeMap(game, px = 2) {
@@ -27,7 +27,16 @@ export function bakeMap(game, px = 2) {
   const inst = D.world?.instances || {}, tree = (id, col, r) => { const L = inst[id]; if (!L) return; c.fillStyle = col; c.beginPath(); for (const p of L) { const x = X(p[0]), z = X(p[2]), rr = r * (p[4] || 1) * px; c.moveTo(x + rr, z); c.arc(x, z, rr, 0, TAU); } c.fill(); };
   c.globalAlpha = 0.6; tree('sugi', '#2c4326', 2); tree('matsu', '#35502c', 2.2); tree('broadleaf_a', '#48692f', 2.6); tree('broadleaf_b', '#54752f', 2.4); tree('take', '#6d8f3b', 1.8); c.globalAlpha = 0.95; tree('sakura', '#d9a3b0', 2.4); tree('persimmon', '#b06a34', 1.8); c.globalAlpha = 1;
   // 川
-  const R = D.pois?.river; if (R) { c.lineCap = 'butt'; c.lineJoin = 'round'; smooth(R.points); c.strokeStyle = '#b8ac8a'; c.lineWidth = (R.width + 7) * px; c.stroke(); smooth(R.points); c.strokeStyle = '#3f7f95'; c.lineWidth = R.width * px; c.stroke(); smooth(R.points); c.strokeStyle = 'rgba(190,226,232,.45)'; c.lineWidth = R.width * 0.35 * px; c.stroke(); }
+  const RV = D.world?.rivers, SE = D.world?.sea;
+  if (SE?.coast?.length) { // 海: 沖ほど濃く、浜は砂の帯、岸に白波
+    const sea = () => { poly(SE.coast); c.lineTo(X(HALF), W); c.lineTo(X(-HALF), W); c.closePath(); }; const gr = c.createLinearGradient(0, X(360), 0, W); gr.addColorStop(0, '#4d97a8'); gr.addColorStop(0.35, '#2f7690'); gr.addColorStop(1, '#1d4c69'); sea(); c.fillStyle = gr; c.fill();
+    c.save(); sea(); c.clip(); c.lineJoin = 'round'; for (const [lw, col] of [[34, 'rgba(120,190,196,.20)'], [18, 'rgba(150,208,208,.26)'], [7, 'rgba(236,246,244,.55)']]) { poly(SE.coast); c.strokeStyle = col; c.lineWidth = lw * px; c.stroke(); } c.restore(); poly(SE.coast); c.strokeStyle = 'rgba(214,196,150,.9)'; c.lineWidth = 2.2 * px; c.stroke();
+    for (const b of SE.breakwater || []) if (b.length > 1) { poly(b); c.lineCap = 'round'; c.strokeStyle = '#4e5355'; c.lineWidth = 6.5 * px; c.stroke(); c.strokeStyle = '#c9c7bd'; c.lineWidth = 4.4 * px; c.stroke(); }
+  }
+  if (RV?.length) { // 川: 幅は実データどおりに変わる
+    const band = (pts, ex, col) => { c.beginPath(); const L = [], Rr = []; for (let i = 0; i < pts.length; i += 2) { const p = pts[i], a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)], dx = b[0] - a[0], dz = b[1] - a[1], l = hyp(dx, dz) || 1, h = Math.max(1.1, p[3]) + ex; L.push([p[0] - dz / l * h, p[1] + dx / l * h]); Rr.push([p[0] + dz / l * h, p[1] - dx / l * h]); } [...L, ...Rr.reverse()].forEach(([x, z], i) => (i ? c.lineTo(X(x), X(z)) : c.moveTo(X(x), X(z)))); c.closePath(); c.fillStyle = col; c.fill(); };
+    for (const r of RV) band(r.pts, 1.6, '#b8ac8a'); for (const r of RV) band(r.pts, 0, '#3f7f95'); for (const r of RV) { c.strokeStyle = 'rgba(235,248,250,.85)'; c.lineWidth = 1.3 * px; for (const f of r.falls || []) { const h = f.heading || 0, w2 = (f.width || 4) / 2; c.beginPath(); c.moveTo(X(f.x - Math.cos(h) * w2), X(f.z + Math.sin(h) * w2)); c.lineTo(X(f.x + Math.cos(h) * w2), X(f.z - Math.sin(h) * w2)); c.stroke(); } }
+  } const R = RV?.length ? null : D.pois?.river; if (R) { c.lineCap = 'butt'; c.lineJoin = 'round'; smooth(R.points); c.strokeStyle = '#b8ac8a'; c.lineWidth = (R.width + 7) * px; c.stroke(); smooth(R.points); c.strokeStyle = '#3f7f95'; c.lineWidth = R.width * px; c.stroke(); smooth(R.points); c.strokeStyle = 'rgba(190,226,232,.45)'; c.lineWidth = R.width * 0.35 * px; c.stroke(); }
   // 競馬場の走路
   const rt = D.pois?.pois?.find((p) => p.id === 'racetrack'); if (rt) { const t = D.world?.racetrack || {}, cx = t.cx ?? rt.x, cz = t.cz ?? rt.z, rx = t.rx ?? 62, rz = t.rz ?? 100, w2 = t.width ?? 14; c.beginPath(); c.ellipse(X(cx), X(cz), rx * px, rz * px, t.ry || 0, 0, TAU); c.fillStyle = '#7ba04a'; c.fill(); c.strokeStyle = '#efe6cf'; c.lineWidth = (w2 + 1.5) * px; c.stroke(); c.strokeStyle = '#b08d5f'; c.lineWidth = w2 * px; c.stroke(); }
   // 線路

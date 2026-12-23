@@ -159,11 +159,11 @@ export default (game) => {
       if (I.pressed('dodge') && api.grounded && api.stamina > 12 && lockT <= 0 && !api.held) { startRoll(mx, my, mag, cy); return; }
       if (I.pressed('taunt') && mag < 0.1) { loco = false; const c = R.pick(['dance', 'taiso', 'cheer', 'wave']); lockT = 0; api.taunting = api.character.oneShot?.(c, {}) || 1.5; game.events.emit('player:taunt', { clip: c, pos: actor.pos }); }
     }
-    let wx = 0, wz = 0, target = 0; const sw = swimming(dt);
+    let wx = 0, wz = 0, target = 0; const sw = swimming(dt); wade(dt);
     if (mag > 0.08) {
       fwdOf(cy, _a); rightOf(cy, _b); wx = _a.x * my + _b.x * mx; wz = _a.z * my + _b.z * mx; const l = Math.hypot(wx, wz) || 1; wx /= l; wz /= l;
       const spr = on && I.down('sprint') && api.stamina > 0 && !api.exhausted && !api.aiming && !busy && mag > 0.5; if (spr) { api.crouching = false; }
-      target = sw ? TUNE.swim * (spr ? 1.5 : 1) : api.crouching ? TUNE.crouch : api.aiming ? TUNE.aim : spr ? TUNE.sprint : mag < 0.6 ? TUNE.slow : TUNE.walk; target *= api.moveSpeedScale * (api.held ? clamp(1.05 - api.held.mass / 120, 0.5, 1) : 1); if (busy) target *= 0.42;
+      target = sw ? TUNE.swim * (spr ? 1.5 : 1) : api.crouching ? TUNE.crouch : api.aiming ? TUNE.aim : spr ? TUNE.sprint : mag < 0.6 ? TUNE.slow : TUNE.walk; target *= (sw ? 1 : 1 - 0.5 * clamp((wadeD - 0.25) / 0.8, 0, 1)) * api.moveSpeedScale * (api.held ? clamp(1.05 - api.held.mass / 120, 0.5, 1) : 1); if (busy) target *= 0.42;
       if (spr) { api.sprinting = true; const k = game.economy?.hasPerk?.('stamina') ? 0.6 : 1; api.stamina = Math.max(0, api.stamina - TUNE.stamDrain * k * dt); if (api.stamina <= 0) { api.exhausted = true; game.ui?.subtitle?.('……ちょっと[[休ませろ]]。', { who: 'ウメ', sec: 1.8, priority: 1 }); } }
     }
     if (api.taunting > 0) { api.taunting -= dt; if (mag > 0.08) { api.taunting = 0; loco = false; } }
@@ -183,13 +183,19 @@ export default (game) => {
     // 乗車案内
     if (on && (api._pt = (api._pt || 0) - dt) < 0) { api._pt = 0.12; const v = game.vehicles?.nearestEnterable?.(actor.pos); const l = v ? (v.driver ? `${v.def.name}を借りる` : v.def.style === 'horse' ? '馬に乗る' : `${v.def.name}に乗る`) : null; if (l !== api._pl) { api._pl = l; api.vehiclePrompt = l; promptShown = !!l; game.ui?.promptVehicle?.(l); } } else if (!on && api.vehiclePrompt) { api.vehiclePrompt = api._pl = null; hidePrompt(); }
   }
-  let swimK = false;
+  let swimK = false, wadeD = 0, wadeT = 0, outT = 0; const drift = { x: 0, z: 0 }, flowV = { x: 0, z: 0 };
+  /** 水の中: 流れに押される・歩みが重い・しぶき・沖の警告 */
+  function wade(dt) {
+    const w = waterAt(game, actor.pos.x, actor.pos.z); wadeD = w == null ? 0 : Math.max(0, w - actor.pos.y); let k = 0; if (wadeD > 0.3) { game.world?.waterFlowAt?.(actor.pos.x, actor.pos.z, flowV); const s = Math.hypot(flowV.x, flowV.z); k = swimK ? 0.85 : clamp((wadeD - 0.35) / 0.7, 0, 1) * clamp(s / 1.2, 0, 1) * 0.55; } drift.x = damp(drift.x, flowV.x * k, 4, dt); drift.z = damp(drift.z, flowV.z * k, 4, dt);
+    const v = Math.hypot(hv.x, hv.z); if (!swimK && wadeD > 0.12 && api.grounded && v > 1 && (wadeT -= dt) < 0) { wadeT = 0.62 / v; _a.copy(actor.pos).setY(w + 0.02); fwdOf(curH, _b); game.fx?.burst?.('spray', _a, { scale: clamp(v / 9, 0.2, 0.9), dir: _b }); }
+    outT -= dt; if (swimK && actor.pos.z > 484 && outT < 0) { outT = 14; game.ui?.subtitle?.(R.pick(['沖はだめだ。[[波に戻される]]。', 'この先は[[海の縄張り]]だ。帰るぞ。']), { who: 'ウメ', sec: 2.6, priority: 2 }); }
+  }
   function swimming(dt) { const w = waterAt(game, actor.pos.x, actor.pos.z); const dep = w == null ? -1 : w - actor.pos.y; const was = swimK; swimK = dep > (was ? 0.85 : 1.05); if (swimK && !was) { fallV = 0; _a.copy(actor.pos).setY(w); game.fx?.burst?.('water', _a, { scale: clamp(-vy / 6, 0.6, 2) }); game.audio?.play?.('splash', { pos: actor.pos }); if (vy < -4) vy *= 0.35; api.crouching = false; } if (swimK) { const tgt = w - 1.12; vy = damp(vy, clamp((tgt - actor.pos.y) * 3.5, -2, 2.4), 5, dt); if (Math.hypot(hv.x, hv.z) > 0.8 && (stepD += dt) > 0.35) { stepD = 0; _a.copy(actor.pos).setY(w); game.fx?.burst?.('water', _a, { scale: 0.3 }); } } api.swimming = swimK; return swimK; }
   function startRoll(mx, my, mag, cy) { api.mode = 'roll'; api.modeT = 0; api.stamina -= 12; if (mag > 0.1) { fwdOf(cy, _a); rightOf(cy, _b); actor.heading = curH = headingOf(_a.x * my + _b.x * mx, _a.z * my + _b.z * mx); } loco = false; api.rollD = clamp(api.character.oneShot?.('roll', { speed: 1.25 }) || 0.7, 0.45, 0.75); game.audio?.play?.('cloth', { pos: actor.pos }); }
   function move(dt, sw) {
     if (api.mode === 'exit' || api.mode === 'getup') { hv.multiplyScalar(Math.exp(-8 * dt)); }
     if (settle > 0) { settle--; vy = 0; syncBody(); return; } if (dt < 1e-5) return; const wasG = api.grounded && vy <= 0; if (!sw) { if (wasG) vy = 0; else vy = Math.max(-45, vy - TUNE.gravity * dt); }
-    _c.set(hv.x * dt, vy * dt, hv.z * dt); ctrl.computeColliderMovement(api.collider, _c, P.R.QueryFilterFlags.EXCLUDE_SENSORS, api.kccGroups); const m = ctrl.computedMovement(); actor.pos.x += m.x; actor.pos.z += m.z; actor.pos.y += wasG && !sw ? Math.max(0, m.y) : m.y; if (vy > 0 && m.y < vy * dt * 0.3) vy = 0;
+    _c.set((hv.x + drift.x) * dt, vy * dt, (hv.z + drift.z) * dt); ctrl.computeColliderMovement(api.collider, _c, P.R.QueryFilterFlags.EXCLUDE_SENSORS, api.kccGroups); const m = ctrl.computedMovement(); actor.pos.x += m.x; actor.pos.z += m.z; actor.pos.y += wasG && !sw ? Math.max(0, m.y) : m.y; if (vy > 0 && m.y < vy * dt * 0.3) vy = 0;
     // 床さがし: 中央の光線＋細い球（縁に立てるように）
     let g = false, slope = 1, fy = -1e9; const up = 0.8, reach = up + (wasG ? 0.45 : 0.02), py = actor.pos.y; if (vy <= 0.05) {
       _b.set(actor.pos.x, py + up, actor.pos.z); const h = P.raycast(_b, DOWN, reach + 0.3, { groups: api.kccGroups, exclude: api.collider }); if (h && h.dist > 0.001) { fy = h.point.y; slope = h.normal.y; if (slope < 0.52) { _d.copy(h.normal).setY(0); } }

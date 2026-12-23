@@ -23,10 +23,10 @@ export function makeNoise(seed = 1) {
   return n2;
 }
 
-/** 513x513, 2m。Rapier heightfield と同じ三角形分割で補間する。 */
+/** 正方格子（world.json の heightmap.size/cell に従う）。Rapier heightfield と同じ三角形分割で補間する。 */
 export class HeightGrid {
-  constructor(size = 513, cell = 2, data = null) { this.n = size; this.cell = cell; this.o = -(size - 1) * cell / 2; this.h = data || new Float32Array(size * size); }
-  static fromU16(u16, min, max, size = 513, cell = 2) { const g = new HeightGrid(size, cell), k = (max - min) / 65535; for (let i = 0; i < u16.length; i++) g.h[i] = min + u16[i] * k; return g; }
+  constructor(size = 1025, cell = 1, data = null) { this.n = size; this.cell = cell; this.o = -(size - 1) * cell / 2; this.h = data || new Float32Array(size * size); }
+  static fromU16(u16, min, max, size = 1025, cell = 1) { const g = new HeightGrid(size, cell), k = (max - min) / 65535; for (let i = 0; i < u16.length; i++) g.h[i] = min + u16[i] * k; return g; }
   at(x, z) {
     const n = this.n, h = this.h; let fx = (x - this.o) / this.cell, fz = (z - this.o) / this.cell;
     fx = clamp(fx, 0, n - 1.0001); fz = clamp(fz, 0, n - 1.0001);
@@ -75,8 +75,8 @@ export function nearestOnLine(pts, x, z) {
 export function inPoly(poly, x, z) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
 
 /** 地表の種類（data/surface.bin, 1024x1024, 1m, 北西原点） */
-export const SURF = { grass: 0, forest: 1, rock: 2, dirt: 3, gravel: 4, asphalt: 5, paddy: 6, field: 7, yard: 8, water: 9, floor: 10, track: 11, ballast: 12, concrete: 13, mud: 14 };
-export const SURF_API = ['grass', 'grass', 'rock', 'dirt', 'gravel', 'asphalt', 'paddy', 'field', 'dirt', 'water', 'floor', 'dirt', 'gravel', 'floor', 'dirt'];
+export const SURF = { grass: 0, forest: 1, rock: 2, dirt: 3, gravel: 4, asphalt: 5, paddy: 6, field: 7, yard: 8, water: 9, floor: 10, track: 11, ballast: 12, concrete: 13, mud: 14, sand: 15, wetrock: 16, pebble: 17 };
+export const SURF_API = ['grass', 'grass', 'rock', 'dirt', 'gravel', 'asphalt', 'paddy', 'field', 'dirt', 'water', 'floor', 'dirt', 'gravel', 'floor', 'dirt', 'dirt', 'rock', 'gravel'];
 
 /** 競馬場トラック中心線: s(0..1) → {x,z,heading}。北回り左回り(反時計回り) */
 export function trackPoint(tr, s, lane = 0) {

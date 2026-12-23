@@ -1,4 +1,4 @@
-from arch import *
+from bfurn import *
 BUILDERS = {}
 def B(id, *tags):
     def d(f): BUILDERS[id] = (f, tags); return f
@@ -17,7 +17,7 @@ def house_a(m):
     m.bx(x0 + .7, x0 + 6.9, .36, .42, z1, z1 + .55, 'wplank'); posts(m, [x0 + .8 + i * 1.5 for i in range(5)], z1 + .48, 0, .37, .09); m.COL(x0 + .7, x0 + 6.9, 0, .42, z1, z1 + .55); m.box(x0 + 3.7, .1, z1 + .85, .9, .2, .4, 'granite', bev=.03)
     downspout(m, x1 + .55, z1 + .72, 2.62, z1 + .06); downspout(m, x0 - .55, z0 - .72, 2.62, z0 - .06); ac_unit(m, x0 + 7.15 - .4, z1 + .75); meter(m, x1 + .0, 1.8, 1.6, PI / 2); lpg(m, x1 + .3, -2.6, PI / 2)
     m.COL(x0, x1, 0, h, z0, z1)
-from furniture import *
+
 @B('house_ume', 'house', 'enterable')
 def house_ume(m):
     X0, X1, Z0, Z1 = -7.28, 7.28, -4.55, 4.55; F = .38; H = 3.05; xd = 2.73; zb = -.95; zi = 3.5; hd = 2.42; m.aodist = 1.8; m.aomin = .34

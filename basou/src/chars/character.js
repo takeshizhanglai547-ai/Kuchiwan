@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { bakeClip, sample, blend, preX, preY, preZ, gait, upperMask } from './pose.js';
 import { Ragdoll } from './ragdoll.js';
-import { humanMaterial } from './material.js';
+import { humanMaterial, partMaterial } from './material.js';
 export const ARCHETYPES = ['ume', 'kiyo', 'jiji', 'baba', 'oyaji', 'okami', 'wakamono', 'musume', 'police', 'riot', 'saionji', 'worker', 'jockey'];
 const ALIAS = { head: 'head', handR: 'hand_r', handL: 'hand_l', hips: 'pelvis', chest: 'spine_03', footL: 'foot_l', footR: 'foot_r' };
 const STYLE = { ume: ['walk_old', 'walk', 'run', 'run_mad'], jiji: ['walk_old', 'walk', 'run'], baba: ['walk_old', 'walk', 'run', 'run_mad'], kiyo: ['walk', 'run', 'run_mad'] }, NORMAL = ['walk', 'run'], CROUCH = ['crouch_walk'];
@@ -28,8 +28,8 @@ function template(game, id) {
     t.inv = an.bones.map((n) => { const i = sk.bones.findIndex((b) => b.name === n); return sk.boneInverses[i]; }); const map = new Map(sk.bones.map((b) => [b.name, b])); t.order = sk.bones.map((b) => an.bones.indexOf(b.name)); t.invAll = sk.boneInverses;
     an.bones.forEach((n, i) => { const b = map.get(n); t.rest[n] = b.getWorldPosition(new V()); t.par[i] = an.bones.indexOf(b.parent?.name); });
     an.bones.forEach((n, i) => t.off.push(t.par[i] < 0 ? t.rest[n].clone() : t.rest[n].clone().sub(t.rest[an.bones[t.par[i]]])));
-    for (let i = 0; i < (ex.variants || 1); i++) t.mats.push(humanMaterial(await g.parser.getDependency('material', i)));
-    for (const o of t.meshes) if (o.name === 'LENS') { o.material.userData.shared = true; o.material.depthWrite = false; o.material.opacity = 0.05; o.material.envMapIntensity = 0.3; o.material.specularIntensity = 0.5; }
+    for (let i = 0; i < (ex.variants || 1); i++) t.mats.push(humanMaterial(await g.parser.getDependency('material', i), game));
+    for (const o of t.meshes) o.frustumCulled = true;
     const R = t.rest; t.leg = R.thigh_l.y - R.foot_l.y; t.up = R.pelvis.y - R.thigh_l.y; t.k = t.leg / an.leg;
     t.hinge = {}; for (const s of 'lr') { const e = (a, b, c, p) => { const d = R[c].clone().sub(R[a]).normalize(); const o = p || R[b].clone().sub(R[a]).addScaledVector(d, -R[b].clone().sub(R[a]).dot(d)); return d.cross(o).normalize().negate(); }; t.hinge['la_' + s] = e('upperarm_' + s, 'lowerarm_' + s, 'hand_' + s); t.hinge['ca_' + s] = e('thigh_' + s, 'calf_' + s, 'foot_' + s, new V(0, 0, 1)); }
     // 握りこぶしの指（自転車のハンドルを握る形）と、手ごとの握りの基準: +Y=小指→人差し指側（棒の先）, +Z=指の向き（銃口）
@@ -59,8 +59,8 @@ export class Character {
     this.tpl = t; const an = t.an, nb = an.bones.length, hero = t.ex.hero, s = this.seed; this.index = {}; an.bones.forEach((n, i) => { this.index[n] = i; }); this.rest = t.rest; this.hinge = t.hinge; this.scale = hero ? 1 : 0.965 + hash(s + 1) * 0.07; this.inner.scale.setScalar(this.scale); this.height = (t.ex.height || 1.6) * this.scale; this.gripBasis.copy(t.grip); this.gripPos.copy(t.gripPos);
     this.bones = an.bones.map((n, i) => { const b = new THREE.Bone(); b.name = n; b.position.copy(t.off[i]); return b; }); this.bones.forEach((b, i) => (t.par[i] < 0 ? this.inner : this.bones[t.par[i]]).add(b)); this.skel = new THREE.Skeleton(t.order.map((i) => this.bones[i]), t.invAll);
     const vi = this.variant == null ? (hero ? 0 : Math.floor(hash(s + 2) * t.mats.length)) : ((this.variant % t.mats.length) + t.mats.length) % t.mats.length; this.variant = vi; this.meshes = {}; this.inner.updateMatrixWorld(true);
-    for (const o of t.meshes) { const m = new THREE.SkinnedMesh(o.geometry, o.name === 'LENS' ? o.material : t.mats[vi]); m.name = o.name; if (o.morphTargetDictionary) { m.morphTargetDictionary = o.morphTargetDictionary; m.morphTargetInfluences = o.morphTargetInfluences.map(() => 0); } m.bind(this.skel, o.bindMatrix); m.boundingSphere = new THREE.Sphere(new V(0, this.height * 0.5, 0), this.height * 0.85); m.castShadow = o.name !== 'LENS'; m.receiveShadow = o.name !== 'LENS'; this.inner.add(m); this.meshes[o.name] = m; }
-    const h = this.meshes.LOD0; this.morph = h?.morphTargetDictionary || {}; if (h?.morphTargetInfluences && this.morph.id1 != null) h.morphTargetInfluences[this.morph.id1] = hash(s + 3);
+    for (const o of t.meshes) { const m = new THREE.SkinnedMesh(o.geometry, partMaterial(t, o, vi, this.game)); m.name = o.name; if (o.morphTargetDictionary) { m.morphTargetDictionary = o.morphTargetDictionary; m.morphTargetInfluences = o.morphTargetInfluences.map(() => 0); } m.bind(this.skel, o.bindMatrix); m.boundingSphere = new THREE.Sphere(new V(0, this.height * 0.5, 0), this.height * 0.85); m.castShadow = o.name !== 'LENS'; m.receiveShadow = o.name !== 'LENS'; this.inner.add(m); this.meshes[o.name] = m; }
+    const h = this.meshes.HEAD || this.meshes.LOD0; this.morph = h?.morphTargetDictionary || {}; if (h?.morphTargetInfluences && this.morph.id1 != null) h.morphTargetInfluences[this.morph.id1] = hash(s + 3);
     const S = nb * 4 + 3; this.P = new Float32Array(S); this.F = new Float32Array(S); this.A = new Float32Array(S); this.B = new Float32Array(S); this.W = new Float32Array(S); this.clips = an.clips; this.nodes = this._nodes(STYLE[this.id] || NORMAL); this.cnodes = this._nodes(CROUCH); this.stoop = t.ex.stoop || 0; this.sway = 0.92 + hash(s + 4) * 0.16;
     for (const h_ of this.held) this._sock(h_[0]).add(h_[1]); this.loaded = true; this.setLOD(this.lod); if (this.base.want) { const w = this.base.want; this.base.want = null; this.play(w[0], w[1]); } this.fadeT = this.fadeD; this.update(0);
   }
@@ -93,7 +93,7 @@ export class Character {
   bone(alias) { return this.loaded ? this._sock(alias) : this.root; }
   setExpression(name, w = 1) { this.expr[name] = w; }
   setTalking(b) { this.talking = !!b; }
-  setLOD(l) { this.lod = l; const m = this.meshes; if (!m) return; const hi = l === 0 || !m.LOD1; if (m.LOD0) m.LOD0.visible = hi; if (m.LOD1) m.LOD1.visible = !hi; if (m.LENS) m.LENS.visible = hi; }
+  setLOD(l) { this.lod = l; const m = this.meshes; if (!m) return; const hi = l === 0 || !m.LOD1; for (const k of ['LOD0', 'HEAD', 'HAIR']) if (m[k]) m[k].visible = hi; if (m.LOD1) m.LOD1.visible = !hi; if (m.LENS) m.LENS.visible = hi; }
 
   /** 骨の現在の世界姿勢 */
   world(name, p, q) { const b = this.bones[this.index[name]]; b.updateWorldMatrix(true, false); b.matrixWorld.decompose(p, q, _u); }
@@ -187,7 +187,7 @@ export class Character {
   }
   _carry() { const g = this.sock.carry; this.inner.updateWorldMatrix(true, true); this.bones[this.index.middle_01_r].getWorldPosition(_v); this.bones[this.index.middle_01_l].getWorldPosition(_w); _v.add(_w).multiplyScalar(0.5); this.inner.worldToLocal(_v); g.position.copy(_v); }
   _face(dt) {
-    const m = this.meshes.LOD0, I = m?.morphTargetInfluences, D = this.morph; if (!I || !m.visible) return; let jaw = 0; this.blinkT -= dt; let bl = 0; if (this.blinkT < 0.16) { bl = Math.sin(clamp(1 - this.blinkT / 0.16, 0, 1) * Math.PI); if (this.blinkT <= 0) this.blinkT = 1.6 + hash(this.seed + ((this.t * 60) | 0)) * 4.2; }
+    const m = this.meshes.HEAD || this.meshes.LOD0, I = m?.morphTargetInfluences, D = this.morph; if (!I || !m.visible) return; let jaw = 0; this.blinkT -= dt; let bl = 0; if (this.blinkT < 0.16) { bl = Math.sin(clamp(1 - this.blinkT / 0.16, 0, 1) * Math.PI); if (this.blinkT <= 0) this.blinkT = 1.6 + hash(this.seed + ((this.t * 60) | 0)) * 4.2; }
     this.talkW = damp(this.talkW, this.talking ? 1 : 0, 14, dt); if (this.talkW > 0.01) { const t = this.t; jaw = this.talkW * clamp(0.34 + 0.42 * Math.sin(t * 17 + this.seed) * Math.sin(t * 6.3 + 1) + 0.22 * Math.sin(t * 29), 0, 0.85); }
     for (const n in D) { if (n === 'id1') continue; const w = this.exprW[n] = damp(this.exprW[n] || 0, this.expr[n] ?? (n === 'smile' ? MOOD[this.id] || 0 : 0), 10, dt); I[D[n]] = n === 'smile' ? w * 0.62 : n === 'jaw' ? Math.max(w, jaw) * 0.8 : n === 'blink' ? Math.max(w, bl) : w; }
     if (this.expr.surprise && D.surprise == null && D.jaw != null) I[D.jaw] = Math.max(I[D.jaw], this.expr.surprise * 0.6);

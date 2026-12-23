@@ -1,6 +1,7 @@
 // 描画パイプライン。game.renderSys: 影(3段) → 反射 → 本描画(HDR+MSAA) → AO → ブルーム → トーン
 import * as THREE from 'three';
 import { TONE } from './atmos.js';
+import { WATER_LAYER } from './aqua.js';
 const TIERS = {
   low: { px: 1.0, maxPx: 1.25, msaa: 0, post: false, ao: false, refl: 0, sh: [1024, 1024, 512], ext: [12, 46, 170], every: [1, 3, 90] },
   medium: { px: 1, maxPx: 1.25, msaa: 2, post: true, ao: true, refl: 320, reflEvery: 2, sh: [1024, 1024, 1024], ext: [14, 55, 210], every: [1, 2, 60] },
@@ -26,9 +27,10 @@ precision highp float; varying vec2 vUv; uniform sampler2D tA; uniform vec2 uP; 
 const UP_FS = /* glsl */`
 precision highp float; varying vec2 vUv; uniform sampler2D tA, tB; uniform vec2 uP; void main(){ vec3 s = vec3( 0. ); vec2 p = uP; s += texture2D( tA, vUv + vec2( -p.x * 2., 0. ) ).rgb + texture2D( tA, vUv + vec2( p.x * 2., 0. ) ).rgb + texture2D( tA, vUv + vec2( 0., p.y * 2. ) ).rgb + texture2D( tA, vUv + vec2( 0., -p.y * 2. ) ).rgb; s += 2. * ( texture2D( tA, vUv + p ).rgb + texture2D( tA, vUv - p ).rgb + texture2D( tA, vUv + vec2( p.x, -p.y ) ).rgb + texture2D( tA, vUv + vec2( -p.x, p.y ) ).rgb ); gl_FragColor = vec4( s / 12. * .85 + texture2D( tB, vUv ).rgb, 1. ); }`;
 const OUT_FS = /* glsl */`
-precision highp float; varying vec2 vUv; uniform sampler2D tC, tAO, tB; uniform float uEx, uAO, uBloom, uRain, uSat; uniform vec2 uPx; ${TONE}
+precision highp float; varying vec2 vUv; uniform sampler2D tC, tAO, tB; uniform float uEx, uAO, uBloom, uRain, uSat; uniform vec2 uPx, uNF, uProj; uniform sampler2D tD; uniform vec4 uUW; uniform vec3 uUWc; uniform float uT; ${TONE}
 void main(){
-  vec3 c = texture2D( tC, vUv ).rgb * uEx; if ( uAO > 0. ) { float a = texture2D( tAO, vUv ).r; float l = dot( c, vec3( .3, .6, .1 ) ); a = mix( a, 1., smoothstep( .8, 3., l ) ); c *= mix( vec3( 1. ), mix( vec3( .05, .055, .06 ), vec3( 1. ), a ), uAO ); }
+  vec2 V = vUv; if ( uUW.x > .5 ) V += vec2( sin( vUv.y * 22. + uT * 1.9 ), cos( vUv.x * 17. + uT * 1.5 ) ) * .0022;
+  vec3 c = texture2D( tC, V ).rgb; if ( uUW.x > .5 ) { float d = texture2D( tD, V ).r, z = uNF.x * uNF.y / ( uNF.y - d * ( uNF.y - uNF.x ) ); vec2 r = ( V * 2. - 1. ) * uProj; float l = min( z * sqrt( 1. + dot( r, r ) ), 80. ); vec3 T = exp( - uUW.yzw * l ); c = c * T + uUWc * ( 1. - T ) * ( 1. + .5 * V.y ); } c *= uEx; if ( uAO > 0. ) { float a = texture2D( tAO, vUv ).r; float l = dot( c, vec3( .3, .6, .1 ) ); a = mix( a, 1., smoothstep( .8, 3., l ) ); c *= mix( vec3( 1. ), mix( vec3( .05, .055, .06 ), vec3( 1. ), a ), uAO ); }
   c += texture2D( tB, vUv ).rgb * uBloom; c = bsTone( c );
   vec3 g = pow( c, vec3( 1. / 2.2 ) ); g = mix( g, g * g * ( 3. - 2. * g ), .12 ); float l = dot( g, vec3( .3, .59, .11 ) ); g = mix( vec3( l ), g, uSat ); g += mix( vec3( -.004, .002, .010 ), vec3( .010, .004, -.006 ), l ) ;
   vec2 q = vUv - .5; g *= 1. - dot( q, q ) * .28; float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ); g += ( n - .5 ) / 255.; gl_FragColor = vec4( clamp( g, 0., 1. ), 1. );
@@ -47,7 +49,7 @@ export default (game) => {
       qs = new THREE.Scene(); qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; qs.add(quad);
       M.ao = mk(AO_FS, { tDepth: { value: null }, uRes: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 1000 } }); M.bl = mk(BL_FS, { tA: { value: null }, uD: { value: new THREE.Vector2() } });
       M.dn = mk(DN_FS, { tA: { value: null }, uP: { value: new THREE.Vector2() }, uThr: { value: 0 }, uEx: { value: 1 } }); M.up = mk(UP_FS, { tA: { value: null }, tB: { value: null }, uP: { value: new THREE.Vector2() } });
-      M.out = mk(OUT_FS, { tC: { value: null }, tAO: { value: null }, tB: { value: null }, uEx: { value: 1 }, uAO: { value: 1 }, uBloom: { value: 0.05 }, uRain: { value: 0 }, uSat: { value: 1.06 }, uPx: { value: new THREE.Vector2() } });
+      M.out = mk(OUT_FS, { tC: { value: null }, tAO: { value: null }, tB: { value: null }, uEx: { value: 1 }, uAO: { value: 1 }, uBloom: { value: 0.05 }, uRain: { value: 0 }, uSat: { value: 1.06 }, uPx: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector2() }, tD: { value: null }, uUW: { value: new THREE.Vector4() }, uUWc: { value: new THREE.Vector3() }, uT: { value: 0 } });
       rcam = new THREE.PerspectiveCamera(); rcam.layers.set(2); S.setTier(game.settings.quality); S.resize(innerWidth, innerHeight);
     },
     setTier(q) {
@@ -73,6 +75,7 @@ export default (game) => {
       }
       S.fullShadow = full;
     },
+    _under(c) { const p = c.position, w = game.world, y = w?.waterHeightAt?.(p.x, p.z); if (y == null || p.y > y - 0.03) return null; const k = w.waterKindAt?.(p.x, p.z); return k === 'river' || k === 'sea' || k === 'pool' ? (k === 'sea' ? 'sea' : 'river') : null; },
     _reflect() {
       S.reflOK = false; const lv = game.world?.reflectLevel?.(game.camera.position); if (lv == null || !refl) return; S.reflOK = true; if (fn % (T.reflEvery || 1) && S.reflLevel === lv) return; S.reflLevel = lv; const c = game.camera, y = c.position.y; if (y < lv + 0.05) { S.reflOK = false; return; }
       rcam.fov = c.fov; rcam.aspect = c.aspect; rcam.near = c.near; rcam.far = c.far; rcam.updateProjectionMatrix(); c.updateMatrixWorld();
@@ -89,13 +92,17 @@ export default (game) => {
       if (game.settings.quality !== tier) { S.setTier(game.settings.quality); S.resize(w0, h0); } S._auto(real); fn++;
       const cam = game.camera, sky = game.sky; cam.updateMatrixWorld(); S._shadows(real); game.world?.preRender?.(cam, S.fullShadow, fn);
       const ind = game.world?.isIndoors?.(cam.position) ? 1 : 0; indoor += (ind - indoor) * Math.min(1, real * 3); if (fn < 3 || camLast.distanceToSquared(cam.position) > 400) indoor = ind; camLast.copy(cam.position); const day = sky?.daylight ?? 1; exposure = (sky?.exposure ?? 0.4) * (1 + indoor * 1.05 * day);
-      R.toneMappingExposure = exposure; R.shadowMap.autoUpdate = true; S._reflect(); game.world?.postReflect?.();
-      if (!T.post) { R.setRenderTarget(null); R.render(game.scene, cam); return; }
-      R.setRenderTarget(hdr); R.clear(); R.render(game.scene, cam); const calls = R.info.render.calls, tris = R.info.render.triangles;
+      if (fn === 1 || fn % 240 === 0) game.scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); }); // 反射と水面の描画でも同じ灯りを使う
+      R.toneMappingExposure = exposure; R.shadowMap.autoUpdate = true; S._reflect(); const aq = game.world?.water?.aqua; S.under = S._under(cam); if (aq) { aq.U.tScr.value = T.post ? hdr.texture : null; aq.U.tDep.value = T.post ? hdr.depthTexture : null; if (hdr) aq.U.uRes.value.set(hdr.width, hdr.height); }
+      game.world?.postReflect?.();
+      if (!T.post) { cam.layers.enable(WATER_LAYER); R.setRenderTarget(null); R.render(game.scene, cam); return; }
+      R.setRenderTarget(hdr); R.clear(); cam.layers.disable(WATER_LAYER); R.render(game.scene, cam); let calls = R.info.render.calls, tris = R.info.render.triangles;
+      // 2回目: 水面としぶき。1回目の色と深度（解決済みテクスチャ）を読みながら同じ多重標本バッファへ重ねる
+      { const lay = cam.layers.mask, ac = R.autoClear, mu = game.scene.matrixWorldAutoUpdate; cam.layers.set(WATER_LAYER); R.autoClear = false; game.scene.matrixWorldAutoUpdate = false; R.render(game.scene, cam); cam.layers.mask = lay; R.autoClear = ac; game.scene.matrixWorldAutoUpdate = mu; calls += R.info.render.calls; tris += R.info.render.triangles; }
       if (ao) { const u = M.ao.uniforms; u.tDepth.value = hdr.depthTexture; u.uRes.value.set(ao.width, ao.height); const ty = Math.tan(cam.fov * Math.PI / 360); u.uProj.value.set(ty * cam.aspect, ty); u.uNear.value = cam.near; u.uFar.value = cam.far; pass(M.ao, ao); M.bl.uniforms.tA.value = ao.texture; M.bl.uniforms.uD.value.set(1 / ao.width, 0); pass(M.bl, ao2); M.bl.uniforms.tA.value = ao2.texture; M.bl.uniforms.uD.value.set(0, 1 / ao.height); pass(M.bl, ao); }
       let src = hdr.texture, sw = hdr.width, sh = hdr.height; for (let i = 0; i < mips.length; i++) { M.dn.uniforms.tA.value = src; M.dn.uniforms.uP.value.set(1 / sw, 1 / sh); M.dn.uniforms.uThr.value = i ? 0 : 0.95; M.dn.uniforms.uEx.value = exposure; pass(M.dn, mips[i]); src = mips[i].texture; sw = mips[i].width; sh = mips[i].height; }
       if (!S.ups) S.ups = []; for (let i = mips.length - 2; i >= 0; i--) { const up = mips[i + 1]; let t = S.ups[i]; if (!t || t.width !== mips[i].width || t.height !== mips[i].height) { t?.dispose(); t = S.ups[i] = mips[i].clone(); } M.up.uniforms.tA.value = i === mips.length - 2 ? up.texture : S.ups[i + 1].texture; M.up.uniforms.tB.value = mips[i].texture; M.up.uniforms.uP.value.set(1 / up.width, 1 / up.height); pass(M.up, t); }
-      const u = M.out.uniforms; u.tC.value = hdr.texture; u.tAO.value = ao?.texture || null; u.uAO.value = ao ? 0.85 : 0; u.tB.value = S.ups[0].texture; u.uEx.value = exposure; u.uBloom.value = 0.055 + 0.05 * (sky?.night || 0); u.uSat.value = 1.06; pass(M.out, null); R.info.render.calls = calls; R.info.render.triangles = tris;
+      const u = M.out.uniforms; u.tC.value = hdr.texture; u.tAO.value = ao?.texture || null; u.uAO.value = ao ? 0.85 : 0; u.tB.value = S.ups[0].texture; u.uEx.value = exposure; u.uBloom.value = 0.055 + 0.05 * (sky?.night || 0); u.uSat.value = 1.06; { const w = S.under, ty = Math.tan(cam.fov * Math.PI / 360); u.tD.value = hdr.depthTexture; u.uNF.value.set(cam.near, cam.far); u.uProj.value.set(ty * cam.aspect, ty); u.uT.value = game.time.t % 1000; const sea = w === 'sea'; if (w) { u.uUW.value.set(1, sea ? 0.30 : 0.75, sea ? 0.085 : 0.27, sea ? 0.075 : 0.36); const k = (sky?.daylight ?? 1) * (0.35 + 0.65 * (sky?.lightIntensity ?? 1)) + 0.004; u.uUWc.value.set((sea ? 0.10 : 0.16) * k, (sea ? 0.62 : 0.52) * k, (sea ? 0.78 : 0.36) * k); } else u.uUW.value.x = 0; } pass(M.out, null); R.info.render.calls = calls; R.info.render.triangles = tris;
     },
   };
   return S;

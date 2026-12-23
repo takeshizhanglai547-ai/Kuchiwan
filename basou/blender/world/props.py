@@ -213,3 +213,16 @@ simple('tv', tv, (.92, .56, .2), 'loot'); simple('zabuton', zabuton, None, 'inte
 def _(m): kotatsu(m); mikan(m, .1, .435, -.1); m.COLc(0, .21, 0, 1.3, .43, 1.3)
 @B('chochin', 'festival')
 def chochin(m): m.lathe([(.05, 0), (.13, .03), (.165, .10), (.175, .19), (.165, .28), (.13, .35), (.05, .38)], 0, -.42, 0, 14, 'paint', cell='chochin_a'); [m.lathe([(0, y - .0), (.06, y), (.06, y + .03), (0, y + .03)], 0, 0, 0, 10, 'rubber') for y in (-.44, -.05)]; m.tube([(0, -.02, 0), (0, .0, 0)], .008, 4, 'rubber'); m.EMP('LIGHT_glow', 0, -.23, 0)
+# ---- 第2期の新ID(1周目の寸法確保。後で差し替え)
+def _bx(id, w, h, d, band, c=None, y=0, tags=('harbor',)): 
+    def f(m): m.box(0, y + h / 2, 0, w, h, d, band, c=c, bev=.04); m.COLc(0, y + h / 2, 0, w, h, d)
+    BUILDERS[id] = (f, tags)
+_bx('boat_small', 1.5, .7, 5.6, 'whitewood', y=-.2); _bx('tetrapod', 2.4, 2.2, 2.4, 'concrete'); _bx('buoy', .9, 2.4, .9, 'paint', (.9, .5, .1), y=-.6); _bx('net_pile', 2.2, .7, 1.8, 'paint', (.15, .35, .3)); _bx('fish_rack', 2.4, 1.5, 1.0, 'whitewood'); _bx('ice_box', 1.1, .75, .7, 'paint', (.3, .5, .75)); _bx('bollard', .5, .45, .4, 'rust'); _bx('lifebuoy', .8, 1.5, .25, 'paint', (.9, .3, .1)); _bx('driftwood', 2.6, .45, .7, 'whitewood'); _bx('seaweed_rack', 4, 1.6, 1.0, 'whitewood'); _bx('weir_block', 2.0, .9, 1.2, 'concrete')
+@B('boat_fishing', 'harbor')
+def boat_fishing(m):
+    """漁船 全長9.5m。原点=喫水線"""
+    m.box(0, .3, 0, 2.6, 1.7, 9.5, 'paint', bev=.2); m.box(0, 1.9, -1.2, 1.7, 1.9, 2.2, 'paint', bev=.08); m.tube([(0, 1.1, -3), (0, 4.0, -3)], .05); m.COLc(0, .3, 0, 2.6, 1.7, 9.2); m.COLc(0, 1.9, -1.2, 1.7, 1.9, 2.2)
+@B('pier', 'harbor')
+def pier(m):
+    """桟橋4m(X方向)。原点=水面、床の上面 y=+1.0"""
+    m.box(0, .93, 0, 4, .14, 2.2, 'whitewood'); [m.tube([(x, -3.5, z), (x, 1.0, z)], .11, 8, 'beam') for x in (-1.4, 1.4) for z in (-.9, .9)]; m.COLc(0, .9, 0, 4, .2, 2.2)

@@ -30,7 +30,7 @@ export default (game) => {
     init() {
       game.audio = api; rng = game.rng?.stream('audio') || rngFor('audio');
       // 起動中に重い波形を先に作る（遊び始めの引っかかり防止）
-      if (!game.params.test) { for (const id of ['crowd', 'cheer', 'train', 'eng_kei', 'eng_sedan', 'eng_combine', 'eng_diesel', 'river', 'frogs']) render(id, 0, rngFor); warmList = Object.keys(SFX).flatMap((id) => Array.from({ length: SFX[id].n }, (_, v) => [id, v])); }
+      if (!game.params.test) { for (const id of ['crowd', 'cheer', 'train', 'eng_kei', 'eng_sedan', 'eng_combine', 'eng_diesel', 'river', 'rapids', 'falls', 'waves', 'frogs']) render(id, 0, rngFor); warmList = Object.keys(SFX).flatMap((id) => Array.from({ length: SFX[id].n }, (_, v) => [id, v])); }
       const go = () => { api.unlock(); if (ctx?.state === 'running') for (const e of GEST) removeEventListener(e, go, true); }; const GEST = ['pointerup', 'touchend', 'mousedown', 'keydown', 'click'];
       if (!game.params.test) for (const e of GEST) addEventListener(e, go, { capture: true, passive: true });
       document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) { voice?.stop(); ctx.suspend(); } else ctx.resume(); });
@@ -146,12 +146,20 @@ export default (game) => {
   function ambience() {
     want2.clear(); const p = game.player?.actor?.pos || L, sky = game.sky, h = sky?.hour ?? 10, w = sky?.weather || 'clear', ind = game.world?.isIndoors?.(p) ? 0.35 : 1, up = clamp((L.y - (p.y || 0)) / 60, 0, 1), rain = w === 'rain' ? 1 : 0, day = clamp(Math.min(h - 6, 18.4 - h) / 1.5, 0, 1), night = clamp(h > 12 ? (h - 18.3) / 1.2 : (4.8 - h) / 1, 0, 1);
     setLoop('rain', rain * (ind < 1 ? 0.45 : 1)); setLoop('wind', (0.18 + up * 0.8 + (game.player?.vehicle ? 0 : 0.05)) * ind); setLoop('cicada', day * (1 - rain) * 0.5 * ind * (0.7 + 0.3 * Math.sin(game.time.t * 0.13)));
-    const wet = paddyNear(p); setLoop('frogs', Math.max(night, rain * 0.35) * (0.25 + 0.75 * wet) * ind); setLoop('crickets', night * (1 - rain) * 0.7 * ind); const rv = riverNear(p); if (rv) setLoop('river', clamp(1.4 - rv.d / 75, 0, 1) * ind);
+    const wet = paddyNear(p); setLoop('frogs', Math.max(night, rain * 0.35) * (0.25 + 0.75 * wet) * ind); setLoop('crickets', night * (1 - rain) * 0.7 * ind); if (!waterAmb(p, ind)) { const rv = riverNear(p); if (rv) setLoop('river', clamp(1.4 - rv.d / 75, 0, 1) * ind); }
     const v = game.player?.vehicle; if (v) setLoop('wind_rush', clamp(Math.abs(v.speed) / 32 - 0.18, 0, 1) ** 1.2); else setLoop('wind_rush', clamp((-(game.player?.actor?.vel?.y || 0) - 6) / 18, 0, 0.9));
     if (hyp(p.x - 325, p.z - 160) < 130 && h > 9 && h < 17.5) setLoop('crowd', clamp(1.3 - hyp(p.x - 325, p.z - 160) / 110, 0, 1) * 0.8);
     for (const [id, [vol, pos]] of want2) { const l = loops.get(id); if (!l || l.dead) loops.set(id, play(id, { vol, loop: true, pos, fade: 0.8 })); else l.set({ vol, t: 0.5 }); } for (const [id, l] of loops) if (!want2.has(id)) { l.stop(1.2); loops.delete(id); }
     // ときどき鳴く
     if (game.state === 'play' || game.state === 'title' || game.state === 'cutscene') { api._crit = (api._crit ?? 3) - 0.25; if (api._crit <= 0) { api._crit = rng.range(2.5, 8); if (ind === 1 && !rain) { const a = rng.next() * 6.28, d = rng.range(14, 38), q = { x: p.x + Math.sin(a) * d, y: (p.y || 0) + rng.range(4, 9), z: p.z + Math.cos(a) * d }; const id = h > 4.4 && h < 6.2 ? rng.pick(['rooster', 'bird_b', 'bird_b']) : h > 16.6 && h < 19 ? rng.pick(['higurashi', 'higurashi', 'crow']) : day > 0.3 ? rng.pick(['bird_a', 'bird_b', 'bird_b', 'cicada_min', 'crow', 'cow']) : null; if (id) play(id, { pos: q }); } } }
+  }
+  // 水の音: せせらぎ・瀬と落ち込み・大滝・波。流れの場(water.bin)の各点から距離と激しさで決める
+  let wsrc = null; const wpos = { rapids: { x: 0, y: 0, z: 0 }, falls: { x: 0, y: 0, z: 0 } };
+  function waterAmb(p, ind) {
+    const hy = game.world?.water?.hydro; if (!hy) return false; if (!wsrc) { wsrc = { calm: [], fast: [], fall: [], coast: game.data.world.sea?.coast || [] }; for (const r of hy.rivers) { const m = r.nn >> 1; for (let i = 0; i < r.ns; i += 5) { const k = i * r.nn + m; let t = 0; for (let j = 0; j < r.nn; j++) t = Math.max(t, r.foam[i * r.nn + j] * r.turb[i * r.nn + j] / 65025); (t > 0.35 ? wsrc.fast : wsrc.calm).push([r.x[k], r.y[k], r.z[k], t > 0.35 ? t : 0.5]); } for (const f of r.falls) (f.h > 6 ? wsrc.fall : wsrc.fast).push([f.x, f.bottom, f.z, Math.min(1, 0.4 + f.h * 0.14)]); } }
+    const best = (list, ref, out) => { let b = 0; for (const q of list) { const d = Math.sqrt((q[0] - p.x) ** 2 + (q[2] - p.z) ** 2 + (q[1] - (p.y || 0)) ** 2), v = q[3] / (1 + (d / ref) ** 2); if (v > b) { b = v; if (out) { out.x = q[0]; out.y = q[1]; out.z = q[2]; } } } return b; };
+    setLoop('river', clamp(best(wsrc.calm, 15) * 1.7, 0, 0.8) * ind); setLoop('rapids', clamp(best(wsrc.fast, 17, wpos.rapids) * 1.5, 0, 1) * ind); setLoop('falls', clamp(best(wsrc.fall, 42, wpos.falls) * 1.3, 0, 1) * ind);
+    let cd = 1e9; for (const q of wsrc.coast) { const d = (q[0] - p.x) ** 2 + (q[1] - p.z) ** 2; if (d < cd) cd = d; } setLoop('waves', clamp(1.25 / (1 + (Math.sqrt(cd) / 62) ** 2) - 0.05, 0, 1) * ind); return true;
   }
   function riverNear(p) { const R = game.data.pois?.river?.points; if (!R) return null; let bd = 1e9; for (let i = 0; i < R.length - 1; i++) { const [ax, az] = R[i], [bx, bz] = R[i + 1], dx = bx - ax, dz = bz - az, t = clamp(((p.x - ax) * dx + (p.z - az) * dz) / (dx * dx + dz * dz), 0, 1), d = hyp(p.x - ax - dx * t, p.z - az - dz * t); if (d < bd) bd = d; } return { d: bd }; }
   let padC = 0; function paddyNear(p) { let n = 0; for (let k = 0; k < 6; k++) { const a = k * 1.05; if (game.world?.surfaceAt?.(p.x + Math.sin(a) * 22, p.z + Math.cos(a) * 22) === 'paddy') n++; } padC += (Math.min(1, n / 2) - padC) * 0.3; return padC; }

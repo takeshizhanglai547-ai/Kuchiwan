@@ -1,147 +1,284 @@
-"""葉アトラス leaf.png(2048², 4×4) と樹皮 bark.png(1024×512, 縦列)"""
+"""葉・草・花のカードアトラス leaf_base.png(2048², RGBA) / leaf_n.png(法線) と、樹皮 bark_base.png / bark_n.png。
+CC0の写真の葉(docs/CREDITS_CC0.md)を1枚ずつ切り出し、小枝に立体的に付けて真上から Cycles で焼く。針葉・花穂は形から作る。
+  python leaf.py cell [名前,…]  → OUT/cell_*.png を焼く    python leaf.py pack → アトラスに詰める    python leaf.py bark"""
+import sys, os, math, json, numpy as np
 from common import *
 from PIL import Image, ImageDraw, ImageFilter
-import math
-SZ = 1024; R = np.random.default_rng(7)       # セル作画解像度(最終512)
-CELLS = ['broad_a', 'broad_b', 'sakura', 'kaki', 'sugi', 'matsu', 'take', 'hedge', 'grass', 'rice', 'susuki', 'cosmos', 'higan', 'cabbage', 'daikon', 'wall']
-RECT = {n: ((i % 4) / 4, (i // 4) / 4, .25, .25) for i, n in enumerate(CELLS)}      # x,y(上から),w,h
-BARK = {'sugi': (0, .25), 'broad': (.25, .25), 'sakura': (.5, .125), 'take': (.625, .125), 'rock': (.75, .25)}
-def jit(c, k): z = 1 + R.normal(0, k); w = R.normal(0, k * .32); return tuple(int(max(0, min(255, v * z * (1 + h)))) for v, h in zip(c, (w, 0, -w)))
-class Cv:
-    def __init__(s): s.im = Image.new('RGBA', (SZ, SZ), (0, 0, 0, 0)); s.d = ImageDraw.Draw(s.im)
-    def leaf(s, x, y, a, l, w, c, fold=.25, tip=1.6, vein=True):
-        """葉1枚: 基部(x,y)から角度a。左右で明暗を変えて折れを表現"""
-        dx, dy = math.cos(a), math.sin(a); nx, ny = -dy, dx; n = 9; L = []; Q = []; M = []; bend = R.normal(0, .12)
-        for i in range(n + 1): t = i / n; ww = w * math.sin(math.pi * t ** .8) ** .9 * (1 - t * .25); o = bend * l * t * t; cx, cy = x + dx * l * t + nx * o, y + dy * l * t + ny * o; M.append((cx, cy)); L.append((cx + nx * ww, cy + ny * ww)); Q.append((cx - nx * ww, cy - ny * ww))
-        sh = 1 + fold * (-ny); s2 = 1 + fold * ny; f = lambda k: tuple(int(min(255, v * k)) for v in c) + (255,)
-        s.d.polygon(L + M[::-1], fill=f(sh)); s.d.polygon(Q + M[::-1], fill=f(s2))
-        if vein: s.d.line(M, fill=f(1.28), width=max(1, int(w * .09)))
-    def stem(s, P, w0, w1, c):
-        for i in range(len(P) - 1): t = i / (len(P) - 1); w = w0 + (w1 - w0) * t; s.d.line([P[i], P[i + 1]], fill=(*c, 255), width=max(1, int(w))); s.d.ellipse([P[i + 1][0] - w / 2, P[i + 1][1] - w / 2, P[i + 1][0] + w / 2, P[i + 1][1] + w / 2], fill=(*c, 255))
-def curve(x, y, a, l, b, n=8):
-    P = [(x, y)]
-    for i in range(n): a += b / n; x += math.cos(a) * l / n; y += math.sin(a) * l / n; P.append((x, y))
-    return P, a
-def cluster(cv, cols, ll, lw, n, twig=(92, 74, 52), rad=.46, droop=0, dark=.55):
-    """枝先の葉塊(中央から放射)。奥の暗い葉→手前の明るい葉"""
-    c = SZ / 2
-    for k in range(9): P, _ = curve(c, c, k * .7 + R.normal(0, .2), SZ * rad * .8, R.normal(0, .5)); cv.stem(P, 12, 3, twig)
+PHD = os.environ.get('BASOU_CC0', '/tmp/claude-0/s/591176821164/scratchpad/cc0/ph'); SRC = os.environ.get('BASOU_LEAFSRC', '/tmp/claude-0/s/591176821164/scratchpad/A3/leafsrc'); SZ = 2048
+# 名前: (x, y, w, h) px。512角=枝先、縦長=草
+CELL = {}
+for i, n in enumerate(['broad_a', 'broad_b', 'momiji', 'kaki', 'sakura', 'sugi', 'hinoki', 'matsu', 'take', 'hedge', 'shrub']): CELL[n] = ((i % 4) * 512, (i // 4) * 512, 512, 512)
+for i, n in enumerate(['cabbage', 'daikon']): CELL[n] = (1536 + i * 256, 1024, 256, 512)
+for i, n in enumerate(['fern', 'reed', 'susuki', 'rice', 'cosmos', 'higan']): CELL[n] = (i * 256, 1536, 256, 512)
+for i, n in enumerate(['wild_a', 'wild_b', 'grass_a', 'grass_b']): CELL[n] = (1536 + (i % 2) * 256, 1536 + (i // 2) * 256, 256, 256)
+RECT = {k: tuple(v / SZ for v in r) for k, r in CELL.items()}
+BARKS = ['sugi', 'matsu', 'keyaki', 'sakura', 'kaki', 'take', 'dead', 'hinoki']   # 縦列。vは繰り返せる
+BARK = {n: (i / 8, 1 / 8) for i, n in enumerate(BARKS)}
+# ---- 葉の切り出し: 名前: (画像, 付け根xy, 先端xy, 幅/長さ)
+LV = {
+ 'ser1': ('shrub_01__Diffuse', (.59, .385), (.565, .0), .66), 'ser2': ('shrub_01__Diffuse', (.36, .775), (.335, .405), .74), 'ser3': ('shrub_01__Diffuse', (.815, .74), (.855, .385), .62), 'ser4': ('shrub_01__Diffuse', (.822, .335), (.785, .12), .64), 'serY': ('shrub_01__Diffuse', (.155, .905), (.13, .585), .72),
+ 'ov1': ('tree_small_02__leaves_diff', (.19, .215), (.02, .27), .50), 'ov2': ('tree_small_02__leaves_diff', (.665, .225), (.55, .165), .62), 'ov3': ('tree_small_02__leaves_diff', (.42, .455), (.235, .455), .52), 'ov4': ('tree_small_02__leaves_diff', (.445, .92), (.285, .945), .54), 'ov5': ('tree_small_02__leaves_diff', (.70, .285), (.83, .18), .55), 'ov6': ('tree_small_02__leaves_diff', (.425, .81), (.265, .805), .52),
+ 'el1': ('island_tree_01__leaves_diff', (.095, .405), (.085, .015), .34), 'el2': ('island_tree_01__leaves_diff', (.275, .395), (.265, .02), .46), 'el3': ('island_tree_01__leaves_diff', (.595, .365), (.595, .045), .44), 'el4': ('island_tree_01__leaves_diff', (.315, .995), (.275, .575), .33), 'el5': ('island_tree_01__leaves_diff', (.755, .415), (.705, .015), .34), 'el6': ('island_tree_01__leaves_diff', (.09, .97), (.075, .625), .48),
+ 'lan1': ('shrub_02__Diffuse', (.575, .845), (.563, .315), .19), 'lan2': ('shrub_02__Diffuse', (.775, .825), (.685, .405), .17), 'lan3': ('shrub_02__Diffuse', (.93, .82), (.825, .37), .16), 'lan4': ('shrub_02__Diffuse', (.265, .85), (.235, .295), .235),
+ 'dock1': ('weed_plant_02__Diffuse', (.655, .625), (.145, .71), .50), 'dock2': ('weed_plant_02__Diffuse', (.90, .88), (.34, .955), .36), 'dockY': ('weed_plant_02__Diffuse', (.122, .14), (.135, .58), .50),
+ 'pin1': ('flower_gazania__Diffuse', (.03, .59), (.545, .375), .36), 'pin2': ('flower_gazania__Diffuse', (.74, .665), (.28, .615), .33), 'dan1': ('dandelion_01__Diffuse', (.14, .925), (.095, .215), .20), 'dan2': ('dandelion_01__Diffuse', (.95, .945), (.305, .90), .27), 'dan3': ('dandelion_01__Diffuse', (.50, .765), (.965, .80), .30),
+ 'fern1': ('fern_02__Diffuse', (.165, .95), (.18, .105), .17), 'fern2': ('fern_02__Diffuse', (.40, .77), (.373, .02), .20), 'fern3': ('fern_02__Diffuse', (.79, .90), (.775, .10), .17), 'fern4': ('fern_02__Diffuse', (.57, .97), (.57, .505), .27),
+ 'gr1': ('grass_medium_02__Diffuse', (.045, .965), (.17, .015), .13), 'gr2': ('grass_medium_02__Diffuse', (.15, .80), (.30, .16), .26), 'gr3': ('grass_medium_02__Diffuse', (.37, .725), (.375, .225), .16), 'gr4': ('grass_medium_02__Diffuse', (.69, .895), (.70, .165), .10), 'gr5': ('grass_medium_02__Diffuse', (.95, .995), (.935, .10), .10), 'grD': ('grass_medium_02__dry_diff', (.95, .995), (.935, .10), .10), 'grD2': ('grass_medium_02__dry_diff', (.37, .725), (.375, .225), .16),
+ 'petP': ('flower_gazania__Diffuse', (.17, .036), (.02, .042), .26), 'petO': ('flower_ursinia__Diffuse', (.29, .80), (.29, .65), .26),
+ 'sor1': ('shrub_sorrel_01__Diffuse', (.645, .565), (.62, .425), .74), 'sor2': ('shrub_sorrel_01__Diffuse', (.61, .60), (.465, .60), .72), 'sor3': ('shrub_sorrel_01__Diffuse', (.665, .625), (.79, .70), .62),
+ 'dFl': ('dandelion_01__Diffuse', (.685, .25), (.685, .015), .95), 'dFl2': ('dandelion_01__Diffuse', (.905, .24), (.905, .015), .85), 'uFl': ('flower_ursinia__Diffuse', (.625, .49), (.625, .22), 1.12), 'seed1': ('grass_medium_01__dry_diff', (.86, .20), (.865, .015), .42), 'seed2': ('grass_medium_01__dry_diff', (.945, .26), (.945, .01), .30),
+}
+_c = {}
+def im_(n):
+    if n not in _c:
+        a = np.asarray(Image.open(f'{SRC}/{n}.jpg').convert('RGB')).astype('f4'); al = n.replace('dry_diff', 'Alpha').replace('leaves_diff', 'leaves_alpha').replace('Diffuse', 'Alpha'); m = np.asarray(Image.open(f'{SRC}/{al}.jpg').convert('L').resize(a.shape[1::-1])).astype('f4'); _c[n] = np.dstack([a, m])
+    return _c[n]
+def cut(name, w=256, h=512):
+    """葉1枚を 付け根=下中央、先端=上中央 に正規化。孤立した切れ端は落とす"""
+    from scipy import ndimage as nd
+    f, b, t, k = LV[name]; A = im_(f); S = A.shape[0]; b, t = np.array(b) * S, np.array(t) * S; d = t - b; L = np.hypot(*d); d /= L; s = np.array([-d[1], d[0]]); W = k * L * 1.06
+    v, u = np.mgrid[0:h, 0:w]; v = 1.02 - (v + .5) / h * 1.04; u = (u + .5) / w - .5; P = b[:, None, None] + d[:, None, None] * L * v + s[:, None, None] * W * u
+    o = np.stack([nd.map_coordinates(A[..., i], [P[1], P[0]], order=1, mode='constant') for i in range(4)], -1); m = o[..., 3] > 110
+    l, n = nd.label(nd.binary_opening(m, structure=np.hypot(*np.mgrid[-13:14, -13:14]) <= 13.2) if name.startswith('ov') else nd.binary_opening(m, iterations=2) if not name.startswith(('fern', 'seed', 'gr', 'dFl')) else m)
+    if n > 1 and not name.startswith(('seed', 'fern', 'dFl')): z = nd.sum(np.ones_like(l), l, range(1, n + 1)); q = nd.binary_dilation(l == 1 + int(np.argmax(z)), iterations=3 if not name.startswith('ov') else 2); o[..., 3] *= q
+    return bleed(o)
+def bleed(o, th=100):
+    from scipy import ndimage as nd
+    m = o[..., 3] > th
+    if m.any(): i = nd.distance_transform_edt(~m, return_distances=False, return_indices=True); o[..., :3] = o[..., :3][i[0], i[1]]
+    return o
+def lum(o, tint, sat=1.0, gain=1.0, keep=.75):
+    """写真の濃淡を残して色味だけ寄せる"""
+    g = o[..., :3].mean(-1, keepdims=True); m = max(1, g[o[..., 3] > 100].mean() if (o[..., 3] > 100).any() else 1); t = np.array(tint, 'f4'); c = o[..., :3] / m * 0 + (g / m) ** keep * t; o[..., :3] = np.clip((c * sat + o[..., :3] * (1 - sat)) * gain, 0, 255); return o
+def maple(w=512, h=512):
+    """モミジ葉: 7裂・重鋸歯。表面の濃淡は写真の葉から"""
+    S = 4; I = Image.new('L', (w * 2, h * 2)); D = ImageDraw.Draw(I); C = np.array([w, h * 1.42]); V = Image.new('L', (w * 2, h * 2)); DV = ImageDraw.Draw(V); lob = [(-2.35, .42), (-1.55, .70), (-.80, .92), (0, 1.0), (.80, .92), (1.55, .70), (2.35, .42)]; R_ = h * 1.30
     pts = []
-    for i in range(n): q = R.uniform(0, 6.283); r = SZ * rad * (R.uniform(0, 1) ** .55) * (.82 + .18 * math.sin(q * 5 + 1)); pts.append((r, q))
-    R.shuffle(pts)
-    for i, (r, q) in enumerate(pts):
-        t = i / n; x, y = c + math.cos(q) * r * .86, c + math.sin(q) * r * .86; a = q + R.normal(0, .8); a += droop * math.sin(math.pi / 2 - a) * .5; k = dark + (1.12 - dark) * t ** .8; k *= 1 - .12 * (y - c) / c; col_ = jit(cols[R.integers(len(cols))], .08); cv.leaf(x - math.cos(a) * ll * .5, y - math.sin(a) * ll * .5, a, ll * R.uniform(.75, 1.15), lw * R.uniform(.8, 1.1), tuple(int(v * k) for v in col_))
-def spray(cv, cols, ll, lw, tw, per, twig=(88, 74, 56), rad=.47, dark=.5, droop=.25):
-    """枝先の茂み: 小枝tw本に葉をper枚ずつ。奥は暗く、房ごとに明度が違う"""
-    c = SZ / 2; S = []
-    for k in range(tw): q = k * 2.399 + R.normal(0, .3); r = SZ * rad * R.uniform(.25, 1) ** .6; S.append((k / tw, q, r))
-    for t, q, r in S:
-        o = R.uniform(-.25, .22); bx, by = c + math.cos(q) * r * o, c + math.sin(q) * r * o; P, e = curve(bx, by, q + R.normal(0, .5), r * (.98 - o), R.normal(droop * math.cos(q), .3), 8); k0 = dark + (1.06 - dark) * t ** .9; k0 *= R.uniform(.86, 1.12); cv.stem(P, 6, 2, tuple(int(v * k0) for v in twig))
-        for j in range(per): u = R.uniform(.15, 1.05); b = min(7.99, u * 8); i = int(b); x = P[i][0] + (P[i + 1][0] - P[i][0]) * (b - i); y = P[i][1] + (P[i + 1][1] - P[i][1]) * (b - i); s_ = 1 if j % 2 else -1; a = e + s_ * R.uniform(.3, 1.2) + R.normal(0, .25); L = ll * R.uniform(.7, 1.2); k = k0 * R.uniform(.82, 1.12) * (1 - .10 * (y - c) / c); g = jit(cols[R.integers(len(cols))], .07); cv.leaf(x + R.normal(0, ll * .35), y + R.normal(0, ll * .35), a, L, lw * R.uniform(.8, 1.15), tuple(int(v * k) for v in g), .18, vein=ll > 60)
-def make(name):
-    cv = Cv(); c = SZ / 2; d = cv.d
-    if name == 'broad_a': spray(cv, [(80, 98, 56), (90, 108, 62), (70, 88, 52), (104, 114, 70), (86, 96, 58)], 50, 14, 46, 26)
-    if name == 'broad_b': spray(cv, [(104, 122, 68), (114, 130, 72), (94, 114, 64), (126, 134, 80), (112, 116, 70)], 54, 15, 42, 24)
-    if name == 'sakura': spray(cv, [(94, 108, 60), (104, 116, 64), (86, 102, 58), (112, 122, 68), (100, 114, 62), (128, 112, 64)], 60, 17, 38, 21, (84, 64, 56), droop=.5)
-    if name == 'kaki': spray(cv, [(94, 110, 58), (106, 118, 62), (84, 102, 54), (98, 112, 60), (130, 114, 60)], 84, 27, 30, 13)
-    if name == 'hedge': spray(cv, [(76, 98, 54), (86, 108, 60), (68, 88, 50), (100, 118, 68), (90, 98, 60)], 36, 11, 56, 30, rad=.52)
-    if name == 'wall':     # 生垣の面: すき間なく葉で埋めたタイル
-        d.rectangle([0, 0, SZ, SZ], fill=(44, 54, 34, 255)); cs = [(76, 98, 54), (86, 108, 60), (68, 88, 50), (100, 118, 68), (90, 98, 60), (104, 104, 66)]
-        for i in range(5200):
-            t = i / 5200; x, y = R.uniform(0, SZ), R.uniform(0, SZ); cl = .5 + .5 * math.sin(x / SZ * 12.566 + 1.3 * math.sin(y / SZ * 12.566)) * math.sin(y / SZ * 18.85 + 1); k = (.62 + .52 * t ** .8) * (.84 + .24 * cl); g = tuple(int(v * k) for v in jit(cs[R.integers(6)], .08)); a = R.uniform(0, 6.283); L = 34 * R.uniform(.75, 1.2)
-            for ox in (0, SZ if x < 60 else -SZ if x > SZ - 60 else 0): cv.leaf(x + ox, y, a, L, 10.5, g, .22, vein=False)
-    if name == 'sugi':     # 杉の枝: 主軸(上辺)から房が垂れ、先は反って丸い
-        cs = [(66, 88, 56), (74, 97, 60), (58, 80, 52), (86, 102, 62), (100, 94, 60)]
-        for layer in range(4):
-            kk = (.55, .74, .92, 1.1)[layer]
-            for k in range((20, 19, 17, 13)[layer]):
-                x0 = SZ * R.uniform(.05, .95); w = 1 - abs(x0 / SZ - .5) * 1.1; y0 = SZ * R.uniform(.02, .16 + .22 * (layer > 1)); P, _ = curve(x0, y0, math.pi / 2 + (x0 / SZ - .5) * -.7, SZ * R.uniform(.34, .72) * (.45 + .55 * w), R.normal(0, .5), 16); k1 = kk * R.uniform(.88, 1.12); cv.stem(P, 12, 5, tuple(int(v * k1) for v in (62, 66, 40)))
-                for i, (x, y) in enumerate(P):
-                    for s in (1, -1, .5, -.5, 0):
-                        a = math.pi / 2 + s * R.uniform(.5, 1.15); L = R.uniform(40, 84) * (1.2 - i / 22); g = jit(cs[R.integers(5)] if R.random() < .85 else cs[3], .08); q, _ = curve(x, y, a, L, -s * 1.1, 4); cv.stem(q, 9, 4, tuple(int(v * k1 * (.9 + .02 * i)) for v in g))
-    if name == 'matsu':
-        for layer in range(3):
-            for k in range(16):
-                q = R.uniform(0, 6.28); r = SZ * .34 * R.uniform(0, 1) ** .5; x, y = c + math.cos(q) * r, c + math.sin(q) * r * .8; kk = (.5, .78, 1.08)[layer]; d.line([(c, c + 60), (x, y)], fill=(78, 58, 42, 255), width=7) if layer == 0 else None
-                for i in range(64): a = R.uniform(0, 6.283); L = R.uniform(80, 128); g = jit(((58, 74, 48), (68, 84, 52), (84, 94, 58))[R.integers(3)], .08); e = (x + math.cos(a) * L, y + math.sin(a) * L * .9 - 14); d.line([(x, y), e], fill=(*(int(v * kk) for v in g), 255), width=5)
-    if name == 'take':
-        for layer in range(3):
-            for k in range(9):
-                P, _ = curve(SZ * R.uniform(.1, .5), SZ * R.uniform(.05, .5), R.uniform(-.2, .8), SZ * R.uniform(.35, .6), R.uniform(.2, .9), 9); kk = (.55, .82, 1.1)[layer]; cv.stem(P, 6, 3, (110, 116, 58))
-                for x, y in P[1:]:
-                    for s in range(3): a = R.uniform(.2, 2.6); cv.leaf(x, y, a, R.uniform(95, 165), R.uniform(9, 14), tuple(int(v * kk) for v in jit(((104, 116, 64), (118, 128, 70), (90, 104, 58), (142, 134, 82))[R.integers(4)], .07)), .18)
-    def blades(n, cols, w, h, lean, heads=None, spread=.34):
-        for i in range(n):
-            t = i / n; x = c + R.normal(0, SZ * .07); a = -math.pi / 2 + R.normal(0, lean); L = SZ * R.uniform(.55, 1) * h; P, e = curve(x, SZ * .995, a, L, R.normal(0, .5) + (a + math.pi / 2) * 1.2, 12); g = jit(cols[R.integers(len(cols))], .08); k = .55 + .55 * t
-            for j in range(12): u = j / 12; ww = w * (1 - u ** 2.2) + 1.5; kk = k * (.55 + .6 * u); d.line([P[j], P[j + 1]], fill=(*(int(min(255, v * kk)) for v in g), 255), width=max(2, int(ww)))
-            if heads: heads(P, e, i, k)
-    if name == 'grass': blades(70, [(96, 112, 58), (110, 122, 62), (130, 132, 74), (160, 148, 94)], 15, .92, .34)
-    if name == 'rice':
-        def h(P, e, i, k):
-            if i % 3 == 0:
-                Q, _ = curve(*P[-3], e, SZ * .24, 1.5 if math.cos(e) >= 0 else -1.5, 14)
-                for x, y in Q[2:]: cv.leaf(x, y, e + R.normal(.9, .5), 24, 8, jit((196, 176, 84), .08), .2, vein=False)
-        blades(62, [(122, 146, 52), (138, 158, 58), (150, 160, 66)], 12, .8, .26, h)
-    if name == 'susuki':
-        blades(40, [(112, 128, 62), (134, 140, 74), (158, 146, 90)], 10, .7, .4)
-        for i in range(9):
-            P, e = curve(c + R.normal(0, 40), SZ * .99, -math.pi / 2 + R.normal(0, .2), SZ * R.uniform(.68, .8), R.normal(0, .35), 12); cv.stem(P, 6, 4, (170, 156, 100)); sg = 1 if math.cos(e) >= 0 else -1
-            for k in range(9):
-                Q, _ = curve(*P[-1], e + sg * (k - 3) * .07, SZ * .2, sg * .9, 10)
-                for x, y in Q:
-                    for _i in range(3): a = R.uniform(0, 6.28); d.line([(x, y), (x + math.cos(a) * 15, y + math.sin(a) * 15)], fill=(*jit((214, 200, 172), .05), 255), width=3)
-    if name == 'cosmos':
-        for i in range(26):
-            P, e = curve(c + R.normal(0, 90), SZ * .99, -math.pi / 2 + R.normal(0, .3), SZ * R.uniform(.4, .78), R.normal(0, .4), 10); cv.stem(P, 6, 4, jit((82, 116, 54), .1))
-            for x, y in P[1:-1]:
-                for _i in range(5): a = R.uniform(-2.8, -.3); d.line([(x, y), (x + math.cos(a) * 60, y + math.sin(a) * 60)], fill=(*jit((84, 118, 56), .12), 255), width=4)
-            x, y = P[-1]; col_ = [(226, 120, 164), (238, 178, 206), (246, 236, 240), (188, 48, 104)][i % 4]; q = R.uniform(.55, 1)
-            for k in range(8): cv.leaf(x, y, k * math.pi / 4, 62, 19, jit(col_, .04), .08, vein=False)
-            d.ellipse([x - 13, y - 13, x + 13, y + 13], fill=(226, 178, 48, 255))
-    if name == 'higan':
-        for i in range(11):
-            P, e = curve(c + R.normal(0, 100), SZ * .99, -math.pi / 2 + R.normal(0, .2), SZ * R.uniform(.5, .74), R.normal(0, .2), 8); cv.stem(P, 11, 9, jit((104, 134, 66), .06)); x, y = P[-1]
-            for k in range(26): a = -math.pi / 2 + (k / 25 - .5) * 4.4 + R.normal(0, .1); sg = 1 if math.cos(a) > 0 else -1; Q, _ = curve(x, y, a, R.uniform(64, 128), -sg * 2.2 if k % 2 else sg * -.9, 7); cv.stem(Q, 11 if k % 2 else 4, 3, jit((204, 36, 30) if k % 2 else (232, 84, 66), .06))
-    if name == 'cabbage':
-        P = [(c + math.cos(q) * SZ * (.44 + .025 * math.sin(q * 9) + .015 * math.sin(q * 17)), c + math.sin(q) * SZ * (.46 + .02 * math.sin(q * 11))) for q in np.linspace(0, 6.283, 90)]; d.polygon(P, fill=(104, 130, 88, 255)); d.line(P, fill=(136, 156, 114, 255), width=12); d.line([(c, SZ * .97), (c, SZ * .12)], fill=(170, 184, 148, 255), width=26)
+    for i, (a, r) in enumerate(lob):
+        tip = np.array([math.sin(a), -math.cos(a)]); s = np.array([-tip[1], tip[0]]); L = r * R_; n = 16; hw = L * .165; l, q = [], []
+        for j in range(n + 1): t = j / n; e = hw * math.sin(min(1, t * 1.15 + .12) * PI_) ** .8 * (1 - t * .25) * (1 + .13 * (1 if j % 2 else -1)); e = max(e, 1); l.append(C + tip * L * t - s * e); q.append(C + tip * L * t + s * e)
+        q[-1] = l[-1] = C + tip * L; D.polygon([tuple(p) for p in l + q[::-1]], fill=255); DV.line([tuple(C), tuple(C + tip * L * .96)], fill=200, width=5); 
+        for j in range(3, 14, 2): p = C + tip * L * j / n; [DV.line([tuple(p), tuple(p + (tip * .8 + s * z) * hw * .9)], fill=100, width=3) for z in (1, -1)]
+    D.line([tuple(C), (w, h * 2)], fill=255, width=9); a = np.asarray(I.resize((w, h), Image.LANCZOS)).astype('f4'); v = np.asarray(V.filter(ImageFilter.GaussianBlur(1.5)).resize((w, h), Image.LANCZOS)).astype('f4') / 255
+    t = cut('ser2', w, h)[..., :3]; g = t.mean(-1); g = g / g.mean(); g = np.asarray(Image.fromarray(np.uint8(np.clip(g * 128, 0, 255))).resize((w, h))).astype('f4') / 128; c = np.array([112, 142, 52.])[None, None] * (.8 + .2 * g[..., None]) * (1 + .5 * v[..., None]); return np.dstack([np.clip(c, 0, 255), a])
+def cabbage_(w=256, h=512):
+    """キャベツ外葉: 青みの葉に白い太い葉脈、縁は波打つ"""
+    x, y = np.meshgrid((np.arange(w) + .5) / w * 2 - 1, 1 - (np.arange(h) + .5) / h); th = np.arctan2(x, y - .02); r = np.hypot(x * .5, y - .5) * 2; e = .93 + .035 * np.sin(np.arctan2(x, y - .5) * 11) + .02 * np.sin(np.arctan2(x, y - .5) * 23 + 1); wd = np.sqrt(np.clip(1 - ((y - .56) / .44) ** 2, 0, 1)) * e * (1); wd = np.where(y < .2, np.maximum(wd, .16), wd); a = smooth(.03, -.01, np.abs(x) - wd * .96) * (y > .01) * (y < .985)
+    ve = np.exp(-(np.abs(x) / (.075 * (1.05 - y))) ** 2); 
+    for i in range(7): 
+        for s in (1, -1): y0 = .10 + i * .11; k = y0 + np.abs(x) * (.62 - .03 * i) + .05 * np.sin(np.abs(x) * 5 + i); ve = np.maximum(ve, np.exp(-((y - k) / (.012 + .010 * (1 - np.abs(x)))) ** 2) * (x * s > 0) * smooth(1.0, .5, np.abs(x)) * .85)
+    fn = np.abs(noise(h, w, 22, 40, 3) - .5); fv = smooth(.03, 0, fn) * .28; n = noise(h, w, 5, 8, 4); c = mix(mix(col(86, 122, 84), col(128, 158, 112), n), col(196, 212, 176), np.clip(ve * .9 + fv, 0, 1)); c = mix(c, col(150, 172, 120), smooth(.75, 1, r) * .35); return np.dstack([c * 255, a * 255])
+PI_ = math.pi
+# ---- 小さな3D場面
+class Scene:
+    def __init__(s, seed): s.B = {}; s.r = np.random.default_rng(seed)
+    def add(s, tex, P, U, F, C): s.B.setdefault(tex, []).append((np.asarray(P, 'f4'), np.asarray(U, 'f4'), np.asarray(F), np.broadcast_to(np.asarray(C, 'f4'), (len(P), 3))))
+    def leaf(s, tex, o, d, n, L, k=None, fold=.25, curl=.25, c=(1, 1, 1), seg=5, twist=0):
+        """付け根o・先端方向d・面の向きn・長さL。中肋で谷折り、先端は垂れる"""
+        o, d, n = np.array(o, float), unit(d), np.array(n, float); w = np.cross(d, n); w = unit(w if np.linalg.norm(w) > 1e-3 else np.cross(d, [.3, .1, 1])); n = np.cross(w, d); W = L * (LV[tex][3] if k is None and tex in LV else (k or .5)) * 1.06; P = []; U = []; F = []
+        for i in range(seg + 1):
+            t = i / seg; a = curl * t * t; q = o + d * L * (t - .25 * a * a) - n * L * a * .5; ww = w * math.cos(twist * t) + n * math.sin(twist * t); nn = np.cross(ww, d)
+            for j, x in enumerate((-.5, 0, .5)): P.append(q + ww * W * x + nn * abs(x) * W * fold); U.append((.5 + x, (t * 1.0 + .0192) / 1.04))
+        for i in range(seg):
+            for j in (0, 1): a = i * 3 + j; F.append((a, a + 1, a + 4, a + 3))
+        s.add(tex, P, U, F, c)
+    def stick(s, P, r0, r1, c, n=5, tex='_plain'):
+        P = np.asarray(P, float); m = len(P); V = []; F = []; up = np.array([.12, .33, .94])
+        for i in range(m):
+            t = unit(P[min(i + 1, m - 1)] - P[max(i - 1, 0)]); a = unit(np.cross(up, t)); b = np.cross(t, a); r = r0 + (r1 - r0) * i / (m - 1)
+            for k in range(n): q = 2 * PI_ * k / n; V.append(P[i] + (a * math.cos(q) + b * math.sin(q)) * r)
+        for i in range(m - 1):
+            for k in range(n): F.append((i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k))
+        s.add(tex, V, np.zeros((len(V), 2)), F, c)
+    def needle(s, o, d, L, w, c, c2=None):
+        o, d = np.array(o, float), unit(d); a = unit(np.cross(d, s.r.normal(0, 1, 3))) * w / 2; P = [o - a, o + a, o + d * L * .7 + a * .7, o + d * L, o + d * L * .7 - a * .7]; C = np.array([c, c, c2 or c, c2 or c, c2 or c]); s.add('_plain', P, np.zeros((5, 2)), [(0, 1, 2, 3), (0, 3, 4, 4)], C)
+def unit(v): v = np.asarray(v, float); return v / (np.linalg.norm(v) + 1e-12)
+def curve(o, d, L, n=6, bend=(0, 0, 0), wob=0, r=None):
+    P = [np.array(o, float)]; d = unit(d)
+    for i in range(n): d = unit(d + np.array(bend) / n + (r.normal(0, wob, 3) if r is not None and wob else 0)); P.append(P[-1] + d * L / n)
+    return np.array(P)
+WOOD = (.20, .14, .09)
+def jit(r, k=.1, warm=0): v = 1 + r.normal(0, k); return (v * (1 + warm * r.random()), v, v * (1 - .3 * warm * r.random()))
+def rnd_n(r, k=.45): return unit(np.array([0, .12, 1]) + r.normal(0, k, 3))
+def spray(s, leaves, L, step, sub=5, spread=.75, sublen=.8, cj=.12, warm=.0, tint=(1, 1, 1), droop=.25, tipk=1.0, k=None, base=-1.0, wood=WOOD):
+    """互生の葉をつけた小枝"""
+    r = s.r; M = curve((0, base, -.1), (0, 1, .05), .86 - base, 10, (.12, 0, .1), .06, r); s.stick(M, .017, .006, wood); T = [(M, .30)]
+    for i in range(sub):
+        t = .10 + .74 * i / max(1, sub - 1); p = M[int(t * 10)]; sg = 1 if i % 2 else -1; a = spread * (1.12 - .45 * t) + r.normal(0, .08); l = sublen * (1 - .42 * abs(t - .38)) * r.uniform(.88, 1.1); B = curve(p, (sg * math.sin(a), math.cos(a), r.uniform(-.12, .25)), l, 7, (0, .15, -.1), .06, r); s.stick(B, .010, .004, wood); T.append((B, .06))
+        if l > .55: 
+            for q in (.42, .7): p2 = B[int(q * 7)]; sg2 = 1 if r.random() < .5 else -1; a2 = math.atan2(*(B[-1] - B[0])[:2]) + sg2 * r.uniform(.5, .8); B2 = curve(p2, (math.sin(a2), math.cos(a2), r.uniform(-.2, .3)), l * r.uniform(.32, .5), 4, (0, 0, -.1), .05, r); s.stick(B2, .006, .003, wood); T.append((B2, .05))
+    for B, t0 in T:
+        l = np.linalg.norm(np.diff(B, axis=0), axis=1).sum(); n = max(2, int(l * (1 - t0) / step))
+        for i in range(n + 1):
+            t = t0 + (1 - t0) * i / n; f = t * (len(B) - 1); j = min(int(f), len(B) - 2); p = B[j] + (B[j + 1] - B[j]) * (f - j); d = unit(B[j + 1] - B[j]); sd = np.array([d[1], -d[0], 0]) * (1 if i % 2 else -1); a = 0 if i == n else r.uniform(.75, 1.1); nn = rnd_n(r); dd = d * math.cos(a) + sd * math.sin(a) + np.array([0, -droop * r.random(), r.uniform(-.3, .25)]); z = L * r.uniform(.72, 1.1) * (tipk if i == n else 1); q = jit(r, cj, warm); s.leaf(leaves[int(r.integers(len(leaves)))], p, dd, nn, z, k=k, fold=r.uniform(.1, .35), curl=r.uniform(0, .6), c=[q[m] * tint[m] for m in range(3)])
+def c_broad_a(s): spray(s, ['ser1', 'ser2', 'ser3', 'ser4', 'ser1', 'ser2'], .27, .095, 7, .85, .86, .10, .12, (.52, .60, .42))
+def c_broad_b(s): spray(s, ['el1', 'el2', 'el3', 'el4', 'el6'], .33, .10, 6, .9, .85, .12, .10, (.80, .92, .75), .3)
+def c_kaki(s): spray(s, ['el2', 'el3', 'el6', 'el2'], .44, .15, 5, .95, .8, .12, .25, (1.0, 1.05, .85), .45, k=.55)
+def c_momiji(s):
+    r = s.r; M = curve((0, -1, 0), (0, 1, 0), 1.6, 8, (0, 0, .1), .08, r); s.stick(M, .014, .005, (.25, .12, .08)); T = [M]
+    for i in range(9): t = .15 + .72 * i / 8; p = M[int(t * 8)]; sg = 1 if i % 2 else -1; a = r.uniform(.7, 1.1); B = curve(p, (sg * math.sin(a), math.cos(a), r.uniform(-.1, .1)), r.uniform(.5, .85) * (1.1 - .4 * t), 5, (0, -.1, 0), .07, r); s.stick(B, .007, .003, (.25, .12, .08)); T.append(B)
+    for B in T:
+        for i in range(1, len(B)):
+            for k in (1, -1):
+                d = unit(B[i] - B[i - 1]); a = k * r.uniform(.5, 1.2); dd = np.array([d[0] * math.cos(a) + d[1] * math.sin(a), d[1] * math.cos(a) - d[0] * math.sin(a), 0]) + np.array([0, -.35, r.uniform(-.1, .2)]); z = r.uniform(.24, .36); h = r.random(); c = (1.0, .95, .8) if h < .72 else (1.35, .92, .6) if h < .9 else (1.7, .68, .5); v = 1 + r.normal(0, .1); s.leaf('_maple', B[i], dd, rnd_n(r, .3), z, k=.94, fold=.06, curl=r.uniform(.1, .6), c=[x * v * .8 for x in c])
+def c_hedge(s):
+    r = s.r
+    for i in range(420): z = r.uniform(-.7, .2); p = np.array([*r.uniform(-1.0, 1.0, 2), z]); a = r.uniform(0, 2 * PI_); q = (.55 + .45 * (z + .7) / .9) * (1 + r.normal(0, .1)); y = r.random() < .16; d = np.array([math.cos(a), math.sin(a) * .8 + .25, r.uniform(-.1, .5)]); L_ = r.uniform(.17, .25); p = np.clip(p, -.97 + L_ * .0, .97) - d * L_ * .5; s.leaf(['ov1', 'ov3', 'ov4', 'ov6', 'el3'][int(r.integers(5))], p * [.93, .93, 1], d, rnd_n(r, .55), L_, fold=.2, curl=.3, c=(q * (1.15 if y else .72), q * (1.15 if y else .85), q * (.5 if y else .55)))
+def c_shrub(s): spray(s, ['ov1', 'ov2', 'ov3', 'ov4', 'ov5', 'ov6'], .22, .075, 8, .9, .85, .12, .1, (.92, 1.0, .72), .1)
+def c_sakura(s):
+    r = s.r; M = curve((0, -1, 0), (0, 1, 0), 1.72, 9, (0, 0, .1), .07, r); s.stick(M, .019, .007, (.13, .08, .07)); T = [M[2:]]
+    for i in range(8): t = .05 + .8 * i / 7; p = M[int(t * 9)]; sg = 1 if i % 2 else -1; a = r.uniform(.6, 1.0); B = curve(p, (sg * math.sin(a), math.cos(a), r.uniform(-.1, .2)), r.uniform(.6, .95) * (1.1 - .45 * t), 6, (0, .1, 0), .07, r); s.stick(B, .010, .004, (.13, .08, .07)); T.append(B[1:])
+    for B in T:
+        for q in B:
+            for _ in range(r.integers(5, 8)):
+                v = unit(r.normal(0, 1, 3) + np.array([0, .1, .55])); o = q + v * r.uniform(.05, .13); s.stick([q, (q + o) / 2 + [0, .01, 0], o], .0035, .0025, (.35, .30, .12), 3); f = unit(v + np.array([0, -.15, .5]) + r.normal(0, .25, 3)); a = unit(np.cross(f, [.3, .9, .2])); b = np.cross(f, a); c0 = r.uniform(.94, 1.06); z = r.uniform(.072, .09); pk = r.uniform(.86, .97)
+                for k in range(5): an = k * 2 * PI_ / 5 + _; d = a * math.cos(an) + b * math.sin(an); s.leaf('_petal', o + d * .006, d + f * .28, f, z, k=.92, fold=.12, curl=-.15, c=(1.02 * c0, pk * c0, (pk + .035) * c0), seg=3)
+                for k in range(6): an = k * 1.05; s.needle(o, f + (a * math.cos(an) + b * math.sin(an)) * .5, .032, .004, (.75, .35, .30), (.9, .75, .3))
+        if r.random() < .5: s.leaf('ser4', B[-1], B[-1] - B[-2], rnd_n(r), .16, c=(.95, .55, .35))
+def cord(s, P, r0, c0, c1, L, step, w, lay=.55, fl=1.0):
+    """針葉が螺旋に密生したひも状の小枝(杉)"""
+    r = s.r; P = np.asarray(P); s.stick(P, r0 * .45, r0 * .25, tuple(v * .5 for v in c0), 4); l = np.linalg.norm(np.diff(P, axis=0), axis=1).sum(); n = int(l / step); m = len(P) - 1
+    for i in range(n):
+        t = i / n; f = t * m; j = min(int(f), m - 1); p = P[j] + (P[j + 1] - P[j]) * (f - j); d = unit(P[j + 1] - P[j]); a = unit(np.cross(d, [.2, .3, .93])); b = np.cross(d, a); q = i * 2.4; o = a * math.cos(q) + b * math.sin(q) * fl; k = (1 - .45 * t) * r.uniform(.85, 1.15); v = 1 + r.normal(0, .10); cc = [(c0[z] + (c1[z] - c0[z]) * t ** 1.5) * v for z in range(3)]; s.needle(p + o * r0 * .3, d * (1 - lay * .5) + o * lay, L * k, w, [x * .8 for x in cc], cc)
+def c_sugi(s):
+    r = s.r; M = curve((0, -1, -.05), (0, 1, 0), 1.5, 8, (0, 0, .05), .06, r); s.stick(M, .02, .008, (.24, .15, .08)); g0, g1 = (.055, .085, .028), (.115, .155, .045)
+    for i in range(34):
+        t = i / 34; p = M[min(8, int(t * 8.6))] + (M[min(8, int(t * 8.6) + 1)] - M[min(8, int(t * 8.6))]) * ((t * 8.6) % 1); sg = 1 if i % 2 else -1; a = r.uniform(.45, 1.0) * (1.15 - .75 * t); l = (.40 + .52 * math.sin(PI_ * min(1, t * .9 + .28))) * r.uniform(.75, 1.05); B = curve(p, (sg * math.sin(a), math.cos(a), r.uniform(-.35, .45)), l, 6, (0, .30, .0), .10, r); w = r.uniform(.85, 1.15); cord(s, B, .020, [x * w for x in g0], [x * w for x in g1], .052, .0072, .011)
+        for q in (.30, .5, .68): b0 = B[int(q * 6)]; sg2 = r.choice([1, -1]); d = unit(B[-1] - B[0]); a2 = sg2 * r.uniform(.4, .75); dd = np.array([d[0] * math.cos(a2) + d[1] * math.sin(a2), d[1] * math.cos(a2) - d[0] * math.sin(a2), r.uniform(-.3, .4)]); cord(s, curve(b0, dd, l * r.uniform(.3, .48), 4, (0, .2, 0), .08, r), .017, [x * w for x in g0], [x * w for x in g1], .046, .0078, .010)
+def c_hinoki(s):
+    r = s.r; g0, g1 = (.05, .085, .035), (.12, .175, .055)
+    def fan(p, d, l, lv, z):
+        P = curve(p, (*d, z), l, 5, (r.normal(0, .1), r.normal(-.05, .1), 0), .03, r); q = 1 + r.normal(0, .08); cord(s, P, .010, [v * q for v in g0], [v * q for v in g1], .024, .0085, .014, .45, .3)
+        if lv:
+            n = 7 if lv == 2 else 6
+            for i in range(n): t = .12 + .8 * i / n; j = min(4, int(t * 5)); sg = 1 if i % 2 else -1; a = sg * r.uniform(.55, .75); d1 = unit(P[j + 1] - P[j])[:2]; dd = (d1[0] * math.cos(a) + d1[1] * math.sin(a), d1[1] * math.cos(a) - d1[0] * math.sin(a)); fan(P[j] + (P[j + 1] - P[j]) * (t * 5 - j), dd, l * (.62 if lv == 2 else .5) * (1.05 - .6 * t), lv - 1, r.uniform(-.1, .12))
+    M = curve((0, -1, -.1), (0, 1, 0), 1.35, 8, (0, -.0, .05), .04, r); s.stick(M, .018, .007, (.28, .16, .09))
+    for i in range(12): t = i / 11; p = M[min(8, int(t * 8))]; sg = 1 if i % 2 else -1; a = sg * (1.05 - .8 * t) if i < 11 else 0; fan(p, (math.sin(a), math.cos(a)), r.uniform(.62, .8) * (1.02 - .2 * t), 2, r.uniform(-.25, .25))
+def c_matsu(s):
+    r = s.r; bk = (.26, .17, .11); M = curve((0, -1, -.1), (0, 1, .05), 1.25, 7, (0, 0, .1), .08, r); s.stick(M, .030, .014, bk); T = [(M[-1], M[-1] - M[-2])]
+    for i in range(8): t = .12 + .78 * i / 7; p = M[min(6, int(t * 7))]; sg = 1 if i % 2 else -1; a = r.uniform(.75, 1.15) * (1.1 - .3 * t); l = r.uniform(.42, .68) * (1.1 - .3 * t); B = curve(p, (sg * math.sin(a), math.cos(a), r.uniform(-.2, .35)), l, 5, (0, .35, .1), .08, r); s.stick(B, .015, .010, bk); T.append((B[-1], B[-1] - B[-2])); T.append((B[3], B[3] - B[2])) if l > .5 else None
+    for p, d in T:
+        d = unit(d); a = unit(np.cross(d, [.1, .2, .97])); b = np.cross(d, a); s.stick([p, p + d * .09], .012, .006, (.42, .30, .16), 5); w = r.uniform(.85, 1.15)
+        for i in range(120):
+            t = r.random(); q = r.uniform(0, 2 * PI_); o = a * math.cos(q) + b * math.sin(q); e = p - d * .10 * (1 - t) + d * .05 * t; k = r.uniform(.25, 1.05) * (1.1 - .45 * t); v = w * r.uniform(.75, 1.2); y = r.random() < .04; c = (.075 * v, .115 * v, .045 * v) if not y else (.22, .16, .06)
+            for z in (0, 1): s.needle(e, d + o * k + r.normal(0, .05, 3), r.uniform(.24, .34), .0095, c, tuple(x * 1.35 for x in c))
+def c_take(s):
+    r = s.r; M = curve((0, -1, 0), (0, 1, 0), 1.45, 8, (.1, -.1, .1), .06, r); s.stick(M, .012, .005, (.32, .38, .14)); T = [M]
+    for i in range(9): t = .08 + .82 * i / 8; p = M[min(7, int(t * 8))]; sg = 1 if i % 2 else -1; a = r.uniform(.55, 1.05); B = curve(p, (sg * math.sin(a), math.cos(a), r.uniform(-.2, .3)), r.uniform(.45, .8) * (1.1 - .3 * t), 6, (0, -.35, .05), .07, r); s.stick(B, .006, .003, (.32, .38, .14), 4); T.append(B)
+    for B in T:
+        for i in range(2, len(B)):
+            for k in range(3 if i < len(B) - 1 else 5): d = unit(B[i] - B[i - 1]); a = r.uniform(-1.0, 1.0); dd = np.array([d[0] * math.cos(a) + d[1] * math.sin(a), d[1] * math.cos(a) - d[0] * math.sin(a), 0]) + np.array([0, -.45, r.uniform(-.2, .35)]); v = 1 + r.normal(0, .12); y = r.random() < .07; s.leaf(['_bam1', '_bam2', '_bam3'][int(r.integers(3))], B[i], dd, rnd_n(r, .5), r.uniform(.28, .46), k=.135, fold=.25, curl=r.uniform(.1, .7), c=(1.5 * v, 1.2 * v, .8) if y else (v, v, v))
+# ---- 草花(縦長: x±.5, y±1) 地際 y=-1
+def blades(s, n, tex, L, W, spread, lean, c, curl=(.2, 1.0), x0=.10, y0=-1.0, zr=.3):
+    r = s.r
+    for i in range(n): a = r.normal(0, lean); x = r.uniform(-x0, x0) + a * .05; v = 1 + r.normal(0, .12); q = c[int(r.integers(len(c)))]; l = L * r.uniform(.55, 1.05); z = r.uniform(-zr, zr); s.leaf(tex[int(r.integers(len(tex)))], (x, y0 - .02, z), (math.sin(a), math.cos(a), r.normal(0, .25)), unit(np.array([-math.sin(a) * .8 + r.normal(0, .7), .35, 1.0])), l, k=W / l, fold=.18, curl=r.uniform(*curl) * (1 if r.random() < .8 else -.4), c=[q[m] * v for m in range(3)], seg=8, twist=r.normal(0, .5))
+def plume(s, p, d, L, w, c0, c1, n=260, droop=.6, k=1.0):
+    """穂: 細い小花柄を多数"""
+    r = s.r; A = curve(p, d, L, 8, (0, -.25 * droop, 0), .02, r)
+    for i in range(n): t = r.random() ** .8; f = t * 7.99; j = int(f); q = A[j] + (A[j + 1] - A[j]) * (f - j); dd = unit(A[j + 1] - A[j]); o = unit(np.array([r.normal(0, 1), r.normal(0, .2), r.normal(0, 1)])); v = r.uniform(.75, 1.2); c = [(c0[m] + (c1[m] - c0[m]) * r.random()) * v for m in range(3)]; h = w * (1 - .55 * t) * r.uniform(.5, 1.1); e = q + dd * h * 1.6 + o * h; s.needle(q, e - q, np.linalg.norm(e - q), .0055 * k, c); 
+    s.stick(A, .006, .002, c0, 4)
+def c_fern(s):
+    for i, (n, x) in enumerate((('fern1', -.25), ('fern2', .25))): s.leaf(n, (x, -1, 0), (0, 1, 0), (0, 0, 1), 1.98, k=.245, fold=0, curl=0, c=(.95, 1.05, .85), seg=2)
+G1, G2, DR = (.62, .80, .38), (.85, .95, .50), (1.0, .82, .55)
+def c_reed(s):
+    r = s.r
+    for i in range(6):
+        x = -.24 + i * .1 + r.normal(0, .015); h = r.uniform(1.35, 1.72); S = curve((x, -1, r.uniform(-.2, .2)), (r.normal(0, .06), 1, 0), h, 8, (0, 0, 0), .012, r); s.stick(S, .011, .006, (.42, .44, .20)); 
+        for k in range(1, 8): sg = 1 if (k + i) % 2 else -1; s.leaf(['gr3', 'gr5', 'gr4'][k % 3], S[k], (sg * .6, .8, r.uniform(-.3, .4)), (-sg * .3, .3, 1), r.uniform(.36, .58), k=.062, fold=.15, curl=r.uniform(.5, 1.3), c=(.66, .82, .42) if r.random() < .8 else (1.0, .85, .5), seg=6)
+        if i in (0, 2, 3, 5): plume(s, S[-1], (r.normal(0, .15), 1, 0), .30, .05, (.30, .20, .13), (.46, .34, .22), 190, 1.3)
+def c_susuki(s):
+    r = s.r; blades(s, 62, ['gr1', 'gr4', 'gr5', 'gr2'], 1.35, .034, 0, .42, [(.62, .74, .36), (.75, .82, .42), (1.0, .85, .5)], (.5, 1.5), .10)
+    for i in range(7): x = r.uniform(-.07, .07); a = r.normal(0, .17); S = curve((x, -1, 0), (math.sin(a), math.cos(a), 0), r.uniform(1.3, 1.55), 8, (a * .5, 0, 0), .01, r); s.stick(S, .006, .004, (.52, .46, .24)); [plume(s, S[-1] - (S[-1] - S[-2]) * .4 * q, (math.sin(a * 2 + e), math.cos(a * 2 + e), 0), r.uniform(.30, .38), .028, (.62, .54, .42), (.90, .84, .74), 80, 1.6) for q, e in ((0, 0), (.3, .18), (.4, -.2), (.7, .3), (.8, -.32))]
+def c_rice(s):
+    r = s.r; blades(s, 70, ['gr3', 'gr4', 'gr5'], 1.75, .032, 0, .17, [(.72, .95, .34), (.85, 1.02, .40), (1.05, 1.0, .5)], (.1, .7), .12)
+    for i in range(13): a = r.normal(0, .15); S = curve((r.uniform(-.1, .1), -1, r.uniform(-.1, .2)), (math.sin(a), 1, 0), r.uniform(1.25, 1.5), 7, (0, 0, 0), .01, r); s.stick(S, .006, .004, (.40, .50, .16)); sg = 1 if a > 0 else -1; A = curve(S[-1], (sg * .35, .9, .1), .42, 9, (sg * .9, -2.4, .1), .02, r); s.stick(A, .004, .002, (.5, .5, .2), 4); [s.needle(A[int(min(8, t * 9))] + r.normal(0, .012, 3), (r.normal(0, .5), -.6, .4), .040, .017, *(((.62, .55, .20), (.72, .62, .26)) if r.random() < .8 else ((.45, .55, .18), (.5, .6, .2)))) for t in r.uniform(.12, 1, 70)]
+def flower(s, o, f, R_, n, tex, c, k, cen=None, cr=.2, curl=.1, cup=.12, seg=3, jitc=.05):
+    r = s.r; f = unit(f); a = unit(np.cross(f, [.31, .9, .2])); b = np.cross(f, a); a0 = r.random() * 6
+    for i in range(n): q = a0 + i * 2 * PI_ / n; d = a * math.cos(q) + b * math.sin(q); v = 1 + r.normal(0, jitc); s.leaf(tex, np.array(o) + d * R_ * cr * .4, d + f * cup, f, R_, k=k, fold=.08, curl=curl, c=[x * v for x in c], seg=seg)
+    if cen: 
+        V = [np.array(o) + f * R_ * .03] + [np.array(o) + f * R_ * .015 + (a * math.cos(q) + b * math.sin(q)) * R_ * cr * 1.05 for q in np.arange(10) * PI_ / 5]; s.add('_plain', V, np.zeros((11, 2)), [(0, 1 + i, 1 + (i + 1) % 10, 1 + (i + 1) % 10) for i in range(10)], tuple(x * .7 for x in cen))
+        for i in range(70): q, h = r.uniform(0, 6.28), math.sqrt(r.random()); e = np.array(o) + (a * math.cos(q) + b * math.sin(q)) * h * R_ * cr + f * R_ * (.10 - .06 * h * h); s.needle(e, f + r.normal(0, .3, 3), R_ * .10, R_ * .05, tuple(x * r.uniform(.8, 1.15) for x in cen))
+def c_cosmos(s):
+    r = s.r; cs = [(.95, .50, .72), (1.0, .93, .97), (.80, .22, .48), (.98, .66, .82), (1.0, .95, .98), (.9, .42, .66)]
+    for i in range(9):
+        x = r.uniform(-.13, .13); a = r.normal(0, .16) + x * .9; h = r.uniform(.95, 1.72); S = curve((x, -1, r.uniform(-.2, .2)), (math.sin(a), math.cos(a), 0), h, 9, (0, 0, .1), .035, r); s.stick(S, .007, .004, (.22, .32, .12))
+        for k in range(1, 8):
+            for g in (1, -1):    # 羽状の糸葉
+                B = curve(S[k], (g * .8, .6, r.uniform(-.2, .4)), .22 * (1.1 - k * .08), 5, (0, .3, 0), .1, r); s.stick(B, .004, .002, (.22, .34, .12), 3)
+                for j in range(1, 6): [s.needle(B[j], (g * .4 + z * .6, .8, r.uniform(-.2, .3)), .085, .006, (.20, .34, .11)) for z in (1, -1)]
+        if i < 7: flower(s, S[-1], (r.normal(0, .4), .55, 1), r.uniform(.105, .14), 8, '_petal2', cs[i % 6], .62, (.85, .62, .10), .22, .05)
+def c_higan(s):
+    r = s.r; RD, RD2 = (.62, .025, .03), (.80, .06, .05)
+    for i, (x, h) in enumerate(((-.17, 1.38), (.12, 1.55), (.0, 1.1))):
+        S = curve((x * .5, -1, .1 * i), (x * .35, 1, 0), h, 6, (0, 0, 0), .01, r); s.stick(S, .013, .010, (.30, .42, .14)); o = S[-1]
         for k in range(7):
-            for s in (1, -1): Q, _ = curve(c, SZ * (.9 - k * .11), -math.pi / 2 + s * .75, SZ * (.36 - .02 * k), s * .5, 8); cv.stem(Q, 13, 4, (152, 170, 130)); [cv.stem(curve(*Q[j], -math.pi / 2 + s * (1.4 if j % 2 else .1), SZ * .11, 0, 4)[0], 5, 2, (138, 158, 116)) for j in range(2, 8)]
-    if name == 'daikon':
-        N = 13 if name == 'daikon' else 9
-        for i in range(N):
-            a = -math.pi / 2 + (i / (N - 1) - .5) * 2.0 + R.normal(0, .06); L = SZ * R.uniform(.7, .92); P, e = curve(c, SZ * .99, a, L, (a + math.pi / 2) * .9, 14); cv.stem(P, 16, 6, (150, 176, 96)); k0 = .7 + .4 * R.uniform()
-            for j in range(4, 15):
-                for s in (1, -1): x, y = P[j]; w = 34 + 20 * (j / 14) if name == 'daikon' else 54; cv.leaf(x, y, a + (a + math.pi / 2) * .9 * j / 14 + s * (1.15 if j < 14 else .3), 78 + j * 4, w * .62, tuple(int(v * k0) for v in jit(((70, 92, 50), (82, 104, 56))[j % 2] if name == 'daikon' else ((70, 104, 44), (84, 118, 50))[j % 2], .06)), .22)
-    if name == 'wall': cv.im.putalpha(255)
-    im = cv.im.resize((512, 512), Image.LANCZOS); a = np.asarray(im).astype(float); al = a[..., 3:] / 255; rgb = a[..., :3]
-    n = noise(512, 512, 40, 40, hash(name) % 999 if False else CELLS.index(name) + 40)[..., None]; rgb = rgb * (.88 + .24 * n)
-    # 縁の色を外へ滲ませる
-    w = al.copy(); acc = rgb * w
-    out = rgb.copy(); flag = al < .5
-    for r in (2, 5, 12, 40):
-        def f(z):
-            for ax in (0, 1):
-                q = np.concatenate([np.repeat(z.take([0], ax), r + 1, ax), z, np.repeat(z.take([-1], ax), r, ax)], ax).cumsum(ax); n = z.shape[ax]; z = (q.take(range(2 * r + 1, 2 * r + 1 + n), ax) - q.take(range(n), ax)) / (2 * r + 1)
-            return z
-        W = f(w); A = f(acc);  fill = flag & (W > 1e-3); out = np.where(fill, A / np.maximum(W, 1e-3), out); flag = flag & ~fill
-    al = np.clip((al - .5) * 1.7 + .55, 0, 1); 
-    if name != 'wall': al[:3] = al[-3:] = 0; al[:, :3] = al[:, -3:] = 0
-    if name in ('grass', 'rice', 'susuki', 'cosmos', 'higan', 'daikon'): al[-3:] = al[-4:-3]
-    return np.concatenate([np.clip(out, 0, 255), al * 255], -1).astype('u1')
+            q = k * 2 * PI_ / 7; d = unit((math.cos(q), .42, math.sin(q))); b = o + d * .05; s.stick([o, b], .006, .006, (.35, .3, .1), 3)
+            for j in range(6): v = r.uniform(.8, 1.15); e = unit(d + r.normal(0, .42, 3)); P = curve(b, e, .20, 7, tuple(-e * 2.1 + np.array([0, .8, 0])), .03, r); up = unit(np.cross(P[-1] - P[0], [.2, .1, 1])); w = [.004, .010, .012, .012, .011, .010, .008, .004]; V = np.array([P[m] + z * up * w[m] for m in range(8) for z in (-1, 1)]); s.add('_plain', V, np.zeros((16, 2)), [(m * 2, m * 2 + 1, m * 2 + 3, m * 2 + 2) for m in range(7)], [c * v for c in (RD if j % 2 else RD2)])
+            for j in range(6): e = unit(d + np.array([0, .3, 0]) + r.normal(0, .16, 3)); P = curve(b, e, .31, 6, (0, .75, 0), .02, r); s.stick(P, .0032, .0024, RD2, 3); s.needle(P[-1], (1, 0, 0), .02, .010, (.55, .15, .1))
+def c_wild_a(s):
+    r = s.r
+    for i in range(17): a = r.uniform(-1.35, 1.35); v = r.uniform(.75, 1.1); s.leaf(['dan1', 'dan2', 'dan3'][i % 3], (a * .06, -.97, r.uniform(-.1, .1)), (math.sin(a), math.cos(a) * .85, .35), (-.3 * a, .5, .8), r.uniform(.8, 1.15), curl=r.uniform(.3, .9), c=(.85 * v, 1.0 * v, .65 * v))
+    for x, y, z in ((-.52, .32, .30), (.10, .70, .33), (.55, .15, .30), (-.12, .05, .26), (.62, .72, .2)): S = curve((x * .15, -.95, .2), (x - x * .15, y + .95, 0), math.hypot(x * .85, y + .95), 5); s.stick(S, .018, .014, (.45, .32, .16)); s.leaf(['dFl', 'dFl2'][int(x > 0)], S[-1] + np.array([0, -z * .5, .15]), (0, 1, .05), (0, .1, 1), z, k=.95, fold=0, curl=0, c=(1.05, 1.0, .7), seg=2)
+def c_wild_b(s):
+    r = s.r; blades(s, 26, ['lan2', 'lan3', 'gr3'], 1.0, .10, 0, .55, [(.7, .85, .42), (.6, .75, .36)], (.3, 1), .25)
+    for i in range(11): x = r.uniform(-.3, .3); a = x * .9 + r.normal(0, .12); S = curve((x * .5, -1, 0), (math.sin(a), math.cos(a), 0), r.uniform(1.0, 1.72), 7, (0, 0, 0), .04, r); s.stick(S, .012, .007, (.30, .38, .16)); [s.leaf('lan1', S[k], ((1 if k % 2 else -1) * .8, .6, .2), (0, .3, 1), .28, c=(.7, .85, .42)) for k in range(1, 6)]; flower(s, S[-1] + [0, 0, .1], (r.normal(0, .35), .4, 1), .135, 15, '_petal', (1.0, .99, 1.0), .24, (.90, .68, .08), .42, .02, .05)
+def c_grass_a(s): blades(s, 95, ['gr1', 'gr3', 'gr4', 'gr5', 'gr2'], 1.7, .066, 0, .42, [(.58, .76, .32), (.72, .88, .40), (.50, .68, .28)], (.2, 1.2), .42)
+def c_grass_b(s):
+    blades(s, 70, ['gr1', 'gr3', 'gr4', 'gr5'], 1.45, .062, 0, .5, [(.66, .80, .36), (1.05, .90, .55), (1.2, 1.0, .68)], (.3, 1.4), .42); r = s.r
+    for i in range(9): a = r.normal(0, .28); S = curve((r.uniform(-.3, .3), -1, 0), (math.sin(a), 1, 0), r.uniform(1.2, 1.55), 6, (a, 0, 0), .02, r); s.stick(S, .010, .007, (.60, .50, .26)); plume(s, S[-1], S[-1] - S[-2], .36, .05, (.50, .42, .24), (.72, .62, .40), 90, .8, 2)
+def c_cabbage(s): s.leaf('_cab', (0, -1, 0), (0, 1, 0), (0, 0, 1), 1.98, k=.485, fold=0, curl=0, seg=2)
+def c_daikon(s):
+    r = s.r
+    for i in range(1): s.leaf('pin1', (0, -1, 0), (0, 1, 0), (0, 0, 1), 1.96, k=.46, fold=0, curl=0, c=(1.0, 1.45, .75), seg=2)
+def tex_(n):
+    if n == '_maple': return maple()
+    if n == '_cab': return cabbage_()
+    if n == '_petal': o = cut('sor1'); g = o[..., :3].mean(-1, keepdims=True); g = g / np.median(g[o[..., 3] > 100]); o[..., :3] = np.clip(np.array([250, 232, 238.]) * np.clip(g, .75, 1.08), 0, 255); o[..., 3] *= (np.arange(512)[:, None] < 440); return bleed(o)
+    if n == '_petal2': o = cut('sor2'); g = o[..., :3].mean(-1, keepdims=True); g = g / np.median(g[o[..., 3] > 100]); o[..., :3] = np.clip(np.array([252, 250, 252.]) * np.clip(g, .72, 1.05), 0, 255); return bleed(o)
+    if n[:4] == '_bam': return lum(cut({'1': 'lan1', '2': 'lan2', '3': 'lan3'}[n[4]]), (112, 142, 52), .9, 1.0, .5)
+    return cut(n)
+def bake(name, res=1.75, spp=40):
+    import bpy
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; S = Scene(sum(map(ord, name)) * 31); globals()['c_' + name](S); x, y, w, h = CELL[name]; asp = w / h; mats = []
+    for tex, L in S.B.items():
+        k = 0; P = []; U = []; F = []; C = []
+        for p, u, f, c in L: P.append(p); U.append(u); C.append(c); F += [tuple(dict.fromkeys(int(i) + k for i in q)) for q in f]; k += len(p)
+        P, U, C = np.concatenate(P), np.concatenate(U), np.concatenate(C); me = bpy.data.meshes.new(tex); me.from_pydata(P.tolist(), [], F); li = np.zeros(len(me.loops), 'i4'); me.loops.foreach_get('vertex_index', li); ul = me.uv_layers.new(name='U'); ul.data.foreach_set('uv', U[li].ravel()); ca = me.color_attributes.new('C', 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', np.c_[C, np.ones(len(C))].astype('f4').ravel()); me.polygons.foreach_set('use_smooth', np.ones(len(F), bool)); ob = bpy.data.objects.new(tex, me); sc.collection.objects.link(ob)
+        m = bpy.data.materials.new(tex); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new; lk = nt.links.new; vc = N('ShaderNodeVertexColor'); vc.layer_name = 'C'; out = N('ShaderNodeOutputMaterial'); tr = N('ShaderNodeBsdfTransparent'); mx = N('ShaderNodeMixShader'); df = N('ShaderNodeBsdfDiffuse'); tl = N('ShaderNodeBsdfTranslucent'); ad = N('ShaderNodeMixShader'); ad.inputs[0].default_value = .25; lk(df.outputs[0], ad.inputs[1]); lk(tl.outputs[0], ad.inputs[2]); mc = N('ShaderNodeMix'); mc.data_type = 'RGBA'; mc.blend_type = 'MULTIPLY'; mc.inputs[0].default_value = 1; lk(vc.outputs[0], mc.inputs[7]); mc.inputs[6].default_value = (1, 1, 1, 1)
+        if tex != '_plain':
+            a = np.clip(tex_(tex), 0, 255).astype('u1'); fn = OUT + f'/lt_{tex}.png'; Image.fromarray(a).save(fn); t = N('ShaderNodeTexImage'); t.image = bpy.data.images.load(fn); t.image.alpha_mode = 'CHANNEL_PACKED'; t.extension = 'CLIP'; lk(t.outputs[0], mc.inputs[6]); lk(t.outputs[1], mx.inputs[0])
+        else: mx.inputs[0].default_value = 1
+        for q in (df, tl): lk(mc.outputs[2], q.inputs[0])
+        g = N('ShaderNodeNewGeometry'); vm = N('ShaderNodeVectorMath'); vm.operation = 'MULTIPLY_ADD'; vm.inputs[1].default_value = (.5, .5, .5); vm.inputs[2].default_value = (.5, .5, .5); lk(g.outputs['Normal'], vm.inputs[0]); em = N('ShaderNodeEmission'); lk(vm.outputs[0], em.inputs[0]); lk(tr.outputs[0], mx.inputs[1]); lk(ad.outputs[0], mx.inputs[2]); lk(mx.outputs[0], out.inputs[0]); me.materials.append(m); mats.append((nt, mx, em, ad))
+    cam = bpy.data.cameras.new('c'); cam.type = 'ORTHO'; cam.ortho_scale = 2.0; co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); co.location = (0, 0, 10); sc.camera = co; W = bpy.data.worlds.new('w'); sc.world = W; W.use_nodes = True; W.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1); W.node_tree.nodes['Background'].inputs[1].default_value = 1.0
+    sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.device = 'CPU'; cy.samples = spp; cy.use_denoising = False; cy.max_bounces = 3; cy.diffuse_bounces = 2; cy.transmission_bounces = 2; cy.transparent_max_bounces = 24; cy.use_adaptive_sampling = True; cy.adaptive_threshold = .05; sc.render.film_transparent = True; sc.view_settings.view_transform = 'Standard'; sc.render.resolution_x = int(w * res); sc.render.resolution_y = int(h * res); sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'; sc.render.threads_mode = 'FIXED'; sc.render.threads = 2
+    sc.render.filepath = OUT + f'/cell_{name}.png'; bpy.ops.render.render(write_still=True)
+    for nt, mx, em, ad in mats: nt.links.new(em.outputs[0], mx.inputs[2])
+    cy.samples = 10; sc.view_settings.view_transform = 'Raw'; sc.render.filepath = OUT + f'/cell_{name}_n.png'; bpy.ops.render.render(write_still=True); print(name, sum(len(p[0]) for l in S.B.values() for p in l), flush=True)
+GAIN = dict(sugi=1.18, hinoki=1.12, matsu=1.15, broad_a=1.05, broad_b=1.1, kaki=1.15)
+def pack():
+    A = np.zeros((SZ, SZ, 4), 'f4'); N = np.zeros((SZ, SZ, 3), 'f4'); N[...] = (128, 128, 255)
+    for n, (x, y, w, h) in CELL.items():
+        f = OUT + f'/cell_{n}.png'
+        if not os.path.exists(f): continue
+        p = 3 if w > 256 else 2; a = np.asarray(Image.open(f).convert('RGBA')).astype('f4'); m = np.asarray(Image.open(OUT + f'/cell_{n}_n.png').convert('RGB')).astype('f4'); al = a[..., 3:] / 255
+        def rs(z): return np.stack([np.asarray(Image.fromarray(z[..., i]).resize((w - 2 * p, h - 2 * p), Image.LANCZOS)) for i in range(z.shape[-1])], -1)
+        al2 = np.clip(rs(al), 0, 1); c = rs(bleed(np.dstack([a[..., :3], a[..., 3]]), 60)[..., :3]); nn = rs(bleed(np.dstack([m, a[..., 3]]), 60)[..., :3]); 
+        if n not in ('fern', 'cabbage', 'daikon', 'higan'): pass
+        c = c * GAIN.get(n, 1); L = c.mean(-1); mk = al2[..., 0] > .5; o = np.dstack([c, al2 * 255]); o = np.pad(o, ((p, p), (p, p), (0, 0)), 'edge'); o[:p, :, 3] = o[-p:, :, 3] = 0; o[:, :p, 3] = o[:, -p:, 3] = 0; A[y:y + h, x:x + w] = o; N[y:y + h, x:x + w] = np.pad(nn, ((p, p), (p, p), (0, 0)), 'edge'); print(n, 'cover', round(float(mk.mean()), 2), 'mean', np.round(c[mk].mean(0)) if mk.any() else None)
+    A[..., 3] = np.clip((A[..., 3] - 20) * 1.09, 0, 255); Image.fromarray(np.clip(A, 0, 255).astype('u1')).save(OUT + '/leaf_base.png'); Image.fromarray(np.clip(N, 0, 255).astype('u1')).save(OUT + '/leaf_n.png')
 def bark():
-    H, W = 512, 1024; im = np.zeros((H, W, 3))
-    def put(k, f): x, w = BARK[k]; x0, x1 = int(x * W), int((x + w) * W); im[:, x0:x1] = f(H, x1 - x0)
-    def sugi(h, w): a = noise(h, w, 26, 3, 1); b = noise(h, w, 9, 2, 2); c = noise(h, w, 60, 8, 3); g = smooth(.38, .5, a); return mul(mix(col(58, 38, 28), mix(col(118, 82, 60), col(146, 116, 92), b), g), .72 + .5 * c)
-    def broad(h, w): a = noise(h, w, 16, 7, 4); r = 1 - np.abs(a - .5) * 6; c = noise(h, w, 50, 40, 5); m = smooth(.56, .68, noise(h, w, 5, 4, 6)); return mix(mul(mix(col(108, 98, 84), col(48, 42, 36), smooth(.1, .9, r)), .7 + .6 * c), col(92, 104, 66), m * .55)
-    def sak(h, w): a = noise(h, w, 3, 46, 7); c = noise(h, w, 30, 30, 8); return mix(mul(mix(col(92, 72, 64), col(120, 98, 88), c), .75 + .5 * c), col(156, 132, 116), smooth(.6, .68, a) * .8)
-    def take(h, w):
-        c = noise(h, w, 30, 2, 9); b = noise(h, w, 5, 4, 10); y = np.arange(h)[:, None] / h; i = mul(mix(col(98, 124, 58), col(142, 152, 82), b), .8 + .4 * c)
-        for yy in (.0, .5, 1.0): d = np.abs(y - yy); i = mix(i, np.broadcast_to(col(206, 206, 172), i.shape), np.broadcast_to(np.exp(-(d / .012) ** 2) * .85, (h, w))); i = mul(i, np.broadcast_to(1 - .4 * np.exp(-((y - yy - .008) / .005) ** 2), (h, w)))
-        return i
-    def rock(h, w): a = noise(h, w, 5, 9, 11); c = noise(h, w, 40, 40, 12, 1.1); r = 1 - np.abs(noise(h, w, 6, 6, 13) - .5) * 14; m = smooth(.55, .66, noise(h, w, 4, 6, 14)); i = mul(mix(col(126, 122, 114), col(168, 162, 150), a), .62 + .72 * c); i = mix(i, col(64, 60, 56), smooth(.5, 1, r) * .6); return mix(i, col(92, 102, 62), m * .6)
-    for k, f in dict(sugi=sugi, broad=broad, sakura=sak, take=take, rock=rock).items(): put(k, f)
-    Image.fromarray((np.clip(im, 0, 1) * 255).astype('u1')).save(OUT + '/bark.png')
+    """樹皮8列 2048×1024。横は鏡、縦は繰り返し"""
+    A = np.zeros((1024, 2048, 3), 'f4'); N = A.copy(); src = dict(sugi='japanese_cedar_bark', matsu='pine_bark', keyaki='japanese_zelkova_bark', sakura='sakura_bark', kaki='jolcham_oak_bark_01', dead='metasequoia_bark', hinoki='japanese_cedar_bark'); adj = dict(sugi=((1.0, .88, .78), .95), hinoki=((1.12, .86, .70), 1.05), matsu=((1.05, .92, .82), 1.0), keyaki=((1, 1, .98), 1.0), sakura=((.95, .88, .86), .9), kaki=((.92, .92, .92), .9), dead=((1.05, 1.02, .98), 1.35))
+    for i, n in enumerate(BARKS):
+        if n == 'take':     # 竹の稈: 節・白い粉
+            x, y = np.meshgrid(np.arange(256) / 256, np.arange(1024) / 1024); ny = (y * 3) % 1; nd_ = np.exp(-((ny - .5) / .012) ** 2); wh = np.exp(-(np.clip(ny - .512, 0, 1) / .03) ** 2) * (ny > .512); g = noise(1024, 256, 60, 3, 5); c = mix(mix(col(92, 118, 52), col(128, 146, 72), noise(1024, 256, 3, 3, 6)), col(150, 150, 96), smooth(.6, .8, g) * .35); c = mix(c, col(206, 210, 190), wh * .6); c = mix(c, col(74, 72, 44), nd_ * .75); c = mix(c, col(110, 104, 70), smooth(.68, .8, noise(1024, 256, 12, 16, 8)) * .3); A[:, i * 256:(i + 1) * 256] = c * 255; hh = nd_ * 3; dy = np.gradient(hh, axis=0); N[:, i * 256:(i + 1) * 256] = np.dstack([np.full_like(dy, 128), 128 + np.clip(dy * 60, -90, 90), np.full_like(dy, 240)]); continue
+        f = src[n]; im = Image.open(f'{PHD}/{f}/{f}_diff_1k.jpg').convert('RGB'); nm = Image.open(f'{PHD}/{f}/{f}_nor_gl_1k.jpg').convert('RGB'); ox = 512 if n == 'hinoki' else 120; bx = (ox, 0, ox + 512, 1024); a = np.asarray(im.crop(bx).resize((256, 1024), Image.LANCZOS)).astype('f4'); t, g = adj[n]; m = a.mean(); a = (a / m) * np.clip(m, 78, 120) * np.array(t) * g; k = dict(sugi=.62, hinoki=.70, matsu=.42, dead=.45, keyaki=.8).get(n, 1); a = a * k + a.mean(-1, keepdims=True) * (1 - k); A[:, i * 256:(i + 1) * 256] = a; N[:, i * 256:(i + 1) * 256] = np.asarray(nm.crop(bx).resize((256, 1024), Image.LANCZOS))
+    Image.fromarray(np.clip(A, 0, 255).astype('u1')).save(OUT + '/bark_base.png'); Image.fromarray(np.clip(N, 0, 255).astype('u1')).save(OUT + '/bark_n.png')
 if __name__ == '__main__':
-    A = np.zeros((2048, 2048, 4), 'u1')
-    for i, n in enumerate(CELLS): A[(i // 4) * 512:(i // 4 + 1) * 512, (i % 4) * 512:(i % 4 + 1) * 512] = make(n)
-    Image.fromarray(A).save(OUT + '/leaf.png'); bark(); print('leaf ok')
+    a = sys.argv[1:] or ['cell', 'pack', 'bark']
+    if a[0] == 'cell':
+        for n in (a[1].split(',') if len(a) > 1 else CELL): bake(n)
+        a = a[2:] if len(a) > 2 else (['pack', 'bark'] if len(a) == 1 and len(sys.argv) == 1 else [])
+    if 'pack' in a: pack()
+    if 'bark' in a: bark()

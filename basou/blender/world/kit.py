@@ -8,6 +8,14 @@ from common import *
 PI = math.pi
 TL = trim.LAY; PER = trim.PER; TW = 2048
 DL, _ = detail.pack()
+CELLW = [2048, detail.SIZEH]
+ARCH = [False]
+def use_arch():
+    """建物用: 帯と細部アトラスを写真ベースの専用シートへ切り替える"""
+    import arch_tex, bdet
+    TL.clear(); TL.update(arch_tex.LAY); DL.clear(); DL.update(bdet.pack()[0]); CELLW[:] = [bdet.W, bdet.SIZEH]; ARCH[0] = True
+    MATDEF['M_detail'] = dict(base='bdet_base.png', rough=.74); MATDEF['M_window'] = dict(base='bdet_base.png', rough=.6); MATDEF['M_glass'] = dict(color=(.72, .80, .82), rough=.06, opacity=.22)
+    for k in ('arch', 'arch2'): MATDEF['M_' + k] = dict(base=k + '_base.png', normal=k + '_normal.png', orm=k + '_orm.png')
 def srgb(c): return tuple((v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4) for v in c)
 def hexc(h): h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 WHITE = (1, 1, 1)
@@ -48,7 +56,7 @@ class Model:
         s.cur.faces.append((P, [tuple(u) for u in uvs], mat, smooth, tuple(s.tint) if c is None else (tuple(c) if np.ndim(c) == 1 else [tuple(q) for q in c]), normals))
     def gid(s): s.cur.gid += 1; return s.cur.gid
     # -- トリムシート面
-    def poly(s, pts, band, u=None, c=None, s0=None, t0=None, smooth=0, mat='M_trim', sub=None):
+    def poly(s, pts, band, u=None, c=None, s0=None, t0=None, smooth=0, mat=None, sub=None, off=None):
         """平面多角形(外から見て反時計回り)を帯へ投影。帯高/周期を超える分は分割。u=木目/横方向"""
         P = np.array([V(p) for p in pts]); n = np.zeros(3)
         for i in range(len(P)): n += np.cross(P[i] - P[0], P[(i + 1) % len(P)] - P[0])
@@ -57,11 +65,13 @@ class Model:
         if u is None:
             e = [P[(i + 1) % len(P)] - P[i] for i in range(len(P))]; u = max(e, key=np.linalg.norm)
             if abs(n[1]) < .8 and band not in ('beam', 'whitewood', 'galva', 'paint', 'rubber', 'rust'): u = np.cross([0, 1, 0], n)
-        u = V(u); u = unit(u - n * np.dot(u, n)); v = np.cross(n, u); b = TL[band]; H = b['m']
+        u = V(u); u = unit(u - n * np.dot(u, n)); v = np.cross(n, u); b = TL[band]; H = b['m']; mat = mat or b.get('mat', 'M_trim'); TW = b.get('W', 2048)
         O = V(0, 0, 0); S = (P - O) @ u; T = (P - O) @ v; te = T.max() - T.min()
-        if s0 is not None: S = S - S.min() + s0
+        if off is not None: S = S + off[0]; T = T + off[1]
+        elif s0 is not None: S = S - S.min() + s0
         elif band in ('beam', 'whitewood', 'galva', 'paint', 'rubber', 'rust', 'granite'): S = S - S.min() + s.rng.integers(0, 32) * PER / 32
-        if t0 is not None: T = T - T.min() + t0
+        if off is not None: pass
+        elif t0 is not None: T = T - T.min() + t0
         elif te <= H + 1e-6 and band not in ('cblock', 'shitami', 'tile', 'kawara', 'slate', 'siding'): T = T - T.min() + s.rng.integers(0, 5) / 4 * max(0, H - te)
         elif band in ('kawara',): T = T - T.min()
         pl = [(P[i], S[i], T[i]) for i in range(len(P))]
@@ -90,10 +100,10 @@ class Model:
     def quad(s, a, b, c_, d, band, **k): s.poly([a, b, c_, d], band, **k)
     def cellq(s, a, b, c_, d, cell, mat='M_detail', c=None, sub=(0, 0, 1, 1), smooth=0):
         """アトラスのセルを四角に貼る a=左下 b=右下 c=右上 d=左上。sub=セル内(u0,v0,u1,v1;v下0)"""
-        x, y, w, h = DL[cell]; u0, v0, u1, v1 = sub; X = lambda u: (x + .5 + (w - 1) * u) / 2048; Y = lambda v: 1 - (y + .5 + (h - 1) * (1 - v)) / detail.SIZEH
+        x, y, w, h = DL[cell]; u0, v0, u1, v1 = sub; X = lambda u: (x + .5 + (w - 1) * u) / CELLW[0]; Y = lambda v: 1 - (y + .5 + (h - 1) * (1 - v)) / CELLW[1]
         s.face([a, b, c_, d], [(X(u0), Y(v0)), (X(u1), Y(v0)), (X(u1), Y(v1)), (X(u0), Y(v1))], mat, smooth, c)
     def cellpoly(s, pts, cell, uvs, mat='M_detail', c=None, smooth=0):
-        x, y, w, h = DL[cell]; s.face(pts, [((x + .5 + (w - 1) * u) / 2048, 1 - (y + .5 + (h - 1) * (1 - v)) / detail.SIZEH) for u, v in uvs], mat, smooth, c)
+        x, y, w, h = DL[cell]; s.face(pts, [((x + .5 + (w - 1) * u) / CELLW[0], 1 - (y + .5 + (h - 1) * (1 - v)) / CELLW[1]) for u, v in uvs], mat, smooth, c)
     def plain(s, pts, mat, c=None, smooth=0): s.face(pts, [(0, 0)] * len(pts), mat, smooth, c)
     # -- 立体
     def box(s, cx, cy, cz, w, h, d, band='beam', c=None, skip='', mat=None, ry=0, rx=0, rz=0, cells=None, grain=None, bev=0):
@@ -144,12 +154,12 @@ class Model:
             if cell: s.cellpoly(q, cell, ([(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, 1), (i / n, 1)] if len(q) == 4 else [(i / n, 0), ((i + 1) / n, 0), ((i + .5) / n, 1)]), c=c, smooth=g)
             elif mat: s.plain(q, mat, c if c2 is None else ([c, c, c2, c2][:len(q)]), g)
             else:
-                b = TL[band]; ln = max(np.linalg.norm(V(B[i]) - V(A[i])), 1e-4); du = ln / PER; per = min(L[-1], b['m']); 
+                b = TL[band]; TW = b.get('W', 2048); ln = max(np.linalg.norm(V(B[i]) - V(A[i])), 1e-4); du = ln / PER; per = min(L[-1], b['m']); 
                 v = lambda t: 1 - (b['y'] + b['h'] * (1 - t)) / TW
                 a0, a1 = L[i] / L[-1] * per / b['m'], L[i + 1] / L[-1] * per / b['m']; du = min(du, .999); u0_ = (u0 % 1) * (1 - du)
                 uv = [(u0_, v(a0)), (u0_, v(a1)), (u0_ + du, v(a1)), (u0_ + du, v(a0))]
                 if len(q) == 3: uv = uv[:3]
-                s.face(q, uv, 'M_trim', g, c)
+                s.face(q, uv, b.get('mat', 'M_trim'), g, c)
     def cap(s, A, band=None, mat=None, c=None, cell=None, flip=False):
         A = [V(a) for a in A]; A = A[::-1] if flip else A
         if cell:
@@ -277,6 +287,7 @@ def ao_at(t, p, n, dist, cache):
 def mesh_from(M, p, name, tree, aomin):
     verts = []; idx = {}; faces = []; uvs = []; cols = []; mats = []; sm = []; nrm = []; hasn = False; cache = {}
     for P, U, mat, g, c, N in p.faces:
+        noao = mat[-1] == '!'; mat = mat.rstrip('!')
         P = [q for q in P]; n = np.zeros(3)
         for i in range(1, len(P) - 1): n += np.cross(P[i] - P[0], P[i + 1] - P[0])
         ln = np.linalg.norm(n)
@@ -295,7 +306,7 @@ def mesh_from(M, p, name, tree, aomin):
         faces.append(ids); mats.append(mat); sm.append(bool(g)); uvs += [(min(1, max(0, u)), min(1, max(0, v))) for u, v in U]
         for i, q in enumerate(P):
             cc = c[i] if isinstance(c, list) else c; a = 1
-            if tree is not None and mat not in ('M_glass', 'M_carglass'): a = aomin + (1 - aomin) * ao_at(tree, q * .985 + ct * .015, n, M.aodist, cache) ** 1.15; a = round(a * 22) / 22
+            if tree is not None and not noao and mat not in ('M_glass', 'M_carglass'): a = aomin + (1 - aomin) * ao_at(tree, q * .985 + ct * .015, n, M.aodist, cache) ** 1.15; a = round(a * (32 if ARCH[0] else 22)) / (32 if ARCH[0] else 22)
             cols.append((*(v * a for v in srgb(cc)), 1))
         if N is not None: hasn = True; nrm += [bl(q) for q in N]
         else: nrm += [Vector((0, 0, 0))] * len(P)
@@ -351,5 +362,5 @@ def emit(M, colln):
     return dict(**({'tint': M.tintc} if getattr(M, 'tintc', None) else {}), size=[r(v) for v in hi - lo], min=[r(v) for v in lo], max=[r(v) for v in hi], cols=len(M.cols) + len(M.colm), tris=tris, lod1=ltris, tags=M.tags, boxes=[[r(v) for v in c] for c in M.cols], nodes=[p.name for p in M.parts if p.name != 'MESH' and (p.faces or p.extras.get('empty'))] + [e[0] for e in M.empties])
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); global _colmesh; _colmesh = None
-def export(path):
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_extras=True, export_apply=False, export_animations=False, export_image_format='AUTO', export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_materials='EXPORT', export_cameras=False, export_lights=False, export_normals=True, export_tangents=False)
+def export(path, images=True):
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_extras=True, export_apply=False, export_animations=False, export_image_format='AUTO' if images else 'NONE', export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_materials='EXPORT', export_cameras=False, export_lights=False, export_normals=True, export_tangents=False)

@@ -25,6 +25,8 @@ export const MANIFEST = {
   // --- W 世界
   heightmap: { url: 'data/heightmap.bin', type: 'binary' },
   surface: { url: 'data/surface.bin', type: 'binary' },
+  water: { url: 'data/water.bin', type: 'binary' }, // W2 流れの場(tools/gen_water.mjs)
+  outer: { url: 'data/outer.bin', type: 'binary' },
   tex_ground_col: { url: 'assets/tex/ground_col.webp', type: 'texture', lo: 'assets/lo/ground_col.webp', loMax: 2048 },
   tex_ground_nrm: { url: 'assets/tex/ground_nrm.webp', type: 'texture', lo: 'assets/lo/ground_nrm.webp', loMax: 2048 },
   // --- U フォント等

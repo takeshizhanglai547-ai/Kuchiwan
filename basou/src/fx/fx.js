@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { makeAtlas, makeDecalAtlas, CELL as C } from './atlas.js';
 import { clamp, damp, heightAt } from '../player/util.js';
+import { createWaterFx } from './waterfx.js';
 const V = THREE.Vector3; const _a = new V(), _b = new V(), _c = new V(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), Z = new V(0, 0, 1);
 // n個数 c:コマ life[s] s0→s1 大きさ v初速 up上向き sp散り g重力 d抵抗 a不透明 add加算率 st伸び b:跳ねて転がる col:[r,g,b](linear, 1超=発光) fi:立ち上がり
 const K = {
@@ -21,6 +22,9 @@ const K = {
   mud: [{ n: 7, c: [14], life: [0.5, 1], s0: 0.06, s1: 0.06, v: 2.6, up: 3.4, sp: 0.2, g: 10, d: 0.3, a: 1, col: [0.14, 0.095, 0.055] }, { n: 4, c: [7], life: [0.35, 0.7], s0: 0.2, s1: 0.55, v: 1.6, up: 2.6, sp: 0.25, g: 9, d: 0.5, a: 0.75, col: [0.22, 0.16, 0.1] }],
   soup: [{ n: 16, c: [7], life: [0.4, 0.8], s0: 0.12, s1: 0.3, v: 3.4, up: 2.4, sp: 0.1, g: 10, d: 0.5, a: 0.85, col: [0.5, 0.29, 0.11] }, { n: 5, c: [13], life: [1, 2.2], s0: 0.04, s1: 0.04, v: 2.6, up: 2.8, sp: 0.1, g: 10, d: 0.3, a: 1, b: 1, col: [0.9, 0.87, 0.76] }, { n: 4, c: [4], life: [1, 2.2], s0: 0.05, s1: 0.05, v: 2.4, up: 2.6, sp: 0.1, g: 8, d: 0.6, a: 1, b: 1, col: [0.03, 0.1, 0.05] }],
   leaf: [{ n: 9, c: [4], life: [1.4, 3], s0: 0.075, s1: 0.075, v: 2.2, up: 2, sp: 0.3, g: 1.6, d: 1.9, a: 1, b: 1, sw: 1, col: [0.12, 0.26, 0.06] }],
+  spray: [{ n: 7, c: [7], life: [0.35, 0.8], s0: 0.16, s1: 0.42, v: 1.3, up: 2.3, sp: 0.3, g: 9, d: 0.5, a: 0.75, col: [1.1, 1.18, 1.22] }, { n: 2, c: [0, 1], life: [0.5, 1.0], s0: 0.35, s1: 1.2, v: 0.7, up: 0.9, sp: 0.35, g: 2, d: 1.4, a: 0.20, col: [1.0, 1.06, 1.1] }],
+  mist: [{ n: 1, c: [0, 1], life: [2.2, 4.2], s0: 0.9, s1: 3.4, v: 0.7, up: 0.7, sp: 0.5, g: -0.06, d: 0.7, a: 0.10, col: [0.95, 1.0, 1.04] }],
+  surf: [{ n: 16, c: [7], life: [0.6, 1.35], s0: 0.30, s1: 0.85, v: 2.1, up: 5.4, sp: 0.9, g: 9.2, d: 0.3, a: 0.9, col: [1.15, 1.22, 1.26] }, { n: 6, c: [0, 1], life: [0.8, 1.7], s0: 0.8, s1: 2.8, v: 1.2, up: 2.6, sp: 0.8, g: 3, d: 1.1, a: 0.34, col: [1.05, 1.1, 1.14] }],
   rice: [{ n: 14, c: [12], life: [1.2, 2.4], s0: 0.22, s1: 0.22, v: 2.4, up: 3.6, sp: 0.6, g: 3.6, d: 1.3, a: 1, b: 1, sw: 1, col: [0.62, 0.47, 0.17] }, { n: 3, c: [0, 1], life: [0.6, 1.3], s0: 0.4, s1: 1.7, v: 0.8, up: 1, sp: 0.5, g: 0, d: 1.6, a: 0.22, col: [0.68, 0.56, 0.32] }],
   wood: [{ n: 13, c: [8], life: [1.2, 2.6], s0: 0.15, s1: 0.15, v: 3.6, up: 3, sp: 0.35, g: 9.5, d: 0.35, a: 1, b: 1, col: [0.36, 0.23, 0.12] }, { n: 4, c: [0, 1], life: [0.5, 1.1], s0: 0.3, s1: 1.4, v: 0.9, up: 0.5, sp: 0.3, g: 0, d: 2, a: 0.3, col: [0.5, 0.42, 0.33] }],
   glass: [{ n: 22, c: [6], life: [0.9, 2.2], s0: 0.055, s1: 0.055, v: 3.4, up: 1.8, sp: 0.35, g: 10, d: 0.25, a: 0.8, add: 0.25, b: 1, col: [0.85, 1.05, 1.05] }],
@@ -71,7 +75,7 @@ export default (game) => {
     trail(obj, { kind = 'smoke', rate = 0.04, sec = 3, scale = 0.5 } = {}) { const t = { obj, kind, rate, left: sec, acc: 0, scale }; trails.push(t); return () => { t.left = 0; }; }, trailEnd() {},
     init() {
       game.fx = api; const tex = makeAtlas(rng, low ? 64 : 128); geo = new THREE.InstancedBufferGeometry(); const q = new THREE.PlaneGeometry(1, 1); geo.index = q.index; geo.setAttribute('position', q.attributes.position); const N = MAX + SPR; B = {}; for (const [k, n] of [['iPos', 3], ['iDat', 4], ['iCol', 4], ['iVel', 3]]) { B[k] = new THREE.InstancedBufferAttribute(new Float32Array(N * n), n); B[k].setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, B[k]); } geo.instanceCount = 0;
-      mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: tex }, uAmb: { value: new THREE.Color(1, 1, 1) } }, transparent: true, depthWrite: false, fog: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }); mat.uniforms.map.value = tex; mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 50; mesh.name = 'fx_particles'; mesh.userData.fx = true; game.scene.add(mesh);
+      mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: tex }, uAmb: { value: new THREE.Color(1, 1, 1) } }, transparent: true, depthWrite: false, fog: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }); mat.uniforms.map.value = tex; mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 50; mesh.name = 'fx_particles'; mesh.layers.set(1); /* 水面より後に重ねる */ mesh.userData.fx = true; game.scene.add(mesh);
       const dt = makeDecalAtlas(rng, low ? 64 : 128), dg = new THREE.PlaneGeometry(1, 1), dm = new THREE.MeshStandardMaterial({ map: dt, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.9 }); const off = new THREE.InstancedBufferAttribute(new Float32Array(DN * 2), 2); dg.setAttribute('dOff', off); dm.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 dOff; varying float vFade;').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv=vec2((uv.x+dOff.x)*.25,uv.y); vFade=dOff.y;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade;').replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a*=vFade;'); }; decM = new THREE.InstancedMesh(dg, dm, DN); decM.frustumCulled = false; decM.receiveShadow = true; decM.renderOrder = 3; decM.name = 'fx_decals'; decM.count = 0; decM.off = off; game.scene.add(decM);
       const sg = new THREE.BufferGeometry(), pos = new Float32Array(SK * 12), col = new Float32Array(SK * 16), nor = new Float32Array(SK * 12), ix = new Uint32Array(SK * 6); for (let i = 0; i < SK; i++) { ix.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6); for (let j = 0; j < 4; j++) nor[i * 12 + j * 3 + 1] = 1; } sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); sg.setAttribute('color', new THREE.BufferAttribute(col, 4)); sg.setIndex(new THREE.BufferAttribute(ix, 1)); sk = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); sk.frustumCulled = false; sk.renderOrder = 2; sk.name = 'fx_skids'; sk.receiveShadow = true; game.scene.add(sk);
       if (!low) { flash = new THREE.PointLight(0xffa050, 0, 38, 1.6); game.scene.add(flash); }
@@ -91,7 +95,7 @@ export default (game) => {
       }
     }
   }
-  const CO = new THREE.Color();
+  const CO = new THREE.Color(), waterFx = createWaterFx(game, burst);
   /** 1フレームだけのスプライト */
   function sprite(cell, x, y, z, size, rot, r, g, b, a, add = 1) { if (spr.n >= SPR) return; const o = spr.n++ * 10; const d = spr.d; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = size; d[o + 4] = rot; d[o + 5] = cell; d[o + 6] = add; d[o + 7] = r; d[o + 8] = g; d[o + 9] = b; spr.al ||= new Float32Array(SPR); spr.al[spr.n - 1] = a; }
   function glow(pos, size, r, g, b, a = 1) { sprite(C.glow, pos.x, pos.y, pos.z, size, 0, r * 2.6, g * 2.6, b * 2.6, a, 1); }
@@ -105,6 +109,7 @@ export default (game) => {
   }
   function skidEnd(key, w) { const s = skL.get(key + w); if (s) s.on = false; }
   function update(dt) {
+    waterFx(dt);
     let n = 0; for (let i = 0; i < MAX; i++) {
       if (!p.on[i]) continue; p.t[i] += dt; if (p.t[i] >= p.L[i]) { p.on[i] = 0; continue; } n++; if (p.t[i] < 0) continue; const f = Math.max(0, 1 - p.d[i] * dt); p.vx[i] *= f; p.vz[i] *= f; p.vy[i] = p.vy[i] * (p.g[i] > 5 ? 1 - (1 - f) * 0.4 : f) - p.g[i] * dt; if (p.sw[i]) { const s = Math.sin(p.t[i] * 5 + i); p.vx[i] += s * dt * 1.6; p.vz[i] += Math.cos(p.t[i] * 4 + i) * dt * 1.6; } p.x[i] += p.vx[i] * dt; p.y[i] += p.vy[i] * dt; p.z[i] += p.vz[i] * dt; p.r[i] += p.w[i] * dt; if (p.b[i] && p.y[i] < p.gy[i]) { p.y[i] = p.gy[i]; if (p.vy[i] < 0) p.vy[i] *= -0.28; p.vx[i] *= 0.55; p.vz[i] *= 0.55; p.w[i] *= 0.4; }
     } live = n;

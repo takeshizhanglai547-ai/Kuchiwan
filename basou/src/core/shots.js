@@ -31,6 +31,15 @@ export const SHOTS = {
   w_in_ume: { hour: 10, cam: [[-55.6, 3.9, 45], [-64, 3.0, 40], 68], steps: 2 },
   w_in_store: { hour: 14, cam: [[63, 4.7, -50.6], [60, 4.0, -58], 68], steps: 2 },
   w_in_villa: { hour: 14, cam: [[218, 14, -181], [222, 13.2, -191], 68], steps: 2 },
+  // --- W2 水
+  river_upper: { hour: 10, cam: [[-139, 8.5, -398], [-138, 5, -378], 60], steps: 40 },
+  river_rapids: { hour: 10, cam: [[-151, 1.5, -30], [-150.5, -0.8, -45], 60], steps: 40 },
+  river_mouth: { hour: 9, cam: [[-150, 14, 330], [-150, -3, 410], 60], steps: 40 },
+  waterfall: { hour: 11, cam: [[-213, 17, -314], [-227, 17, -318], 60], steps: 90 },
+  beach: { hour: 15, cam: [[-40, -0.6, 386], [-60, -3, 412], 60], steps: 60 },
+  cape: { hour: 10, cam: [[-340, 6, 440], [-385, -1, 450], 60], steps: 60 },
+  harbor: { hour: 10, cam: [[66, 5, 358], [120, -2, 380], 60], steps: 40 },
+  sea_dusk: { hour: 18, cam: [[-60, 0.5, 384], [-140, -1, 480], 60], steps: 40 },
   // --- M 任務・遊び
   m_opening: { steps: 60, setup: (g) => { g.events.emit('game:new', {}); } },
   m_intro: { steps: 20, setup: (g) => { g.missions.start('m01', { force: true }); } },
