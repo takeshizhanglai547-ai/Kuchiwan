@@ -1,0 +1,81 @@
+{
+ "tris": 87784,
+ "parts": 38,
+ "colliders": 0,
+ "decals": 0,
+ "texel_density_px_per_m": 74.8,
+ "res": 2048,
+ "timings_s": {
+  "model": 3.4,
+  "bake.total": 0.3,
+  "composite": 14.2,
+  "export.glb": 1.5,
+  "export.gltfpack": 0.2,
+  "export.fbx": 0.3
+ },
+ "elapsed_s": 99.9,
+ "glb_bytes": 2819188,
+ "glb_breakdown": {
+  "bytes": 2819188,
+  "images": {
+   "mech_caracal_decals": 122162,
+   "mech_caracal_B_f_emissive": 10728,
+   "mech_caracal_B_f_normal": 182720,
+   "mech_caracal_B_f_orm": 227900,
+   "mech_caracal_B_f_basecolor": 279136,
+   "mech_caracal_A_f_emissive": 4790,
+   "mech_caracal_A_f_normal": 310638,
+   "mech_caracal_A_f_orm": 256342,
+   "mech_caracal_A_f_basecolor": 359784
+  },
+  "image_bytes": 1754200,
+  "geometry_bytes": 1064988
+ },
+ "missing_nodes": [],
+ "fbx": "/home/user/Kuchiwan/ironwake/assets/ue5/SM_mech_caracal.fbx",
+ "previews": [],
+ "parts_tris": {
+  "pelvis_geo": 4223,
+  "torso_geo": 13806,
+  "head_geo": 2553,
+  "eye_geo": 288,
+  "eye_slit_geo": 48,
+  "booster_back_geo": 7627,
+  "weapon_R_geo": 4566,
+  "weapon_L_geo": 3531,
+  "shoulder_L_geo": 2914,
+  "shoulder_R_geo": 2364,
+  "booster_L_geo": 152,
+  "thigh_L_geo": 2939,
+  "shin_L_geo": 5348,
+  "foot_L_geo": 2571,
+  "toe_L_geo": 824,
+  "forearm_L_geo": 1401,
+  "hand_L_geo": 649,
+  "arm_L_geo": 5190,
+  "booster_R_geo": 152,
+  "thigh_R_geo": 2695,
+  "shin_R_geo": 5347,
+  "foot_R_geo": 2571,
+  "toe_R_geo": 824,
+  "forearm_R_geo": 1448,
+  "hand_R_geo": 652,
+  "arm_R_geo": 4612
+ },
+ "texture_sets": {
+  "A": {
+   "texel_px_per_m": 74.8,
+   "coverage": 0.584,
+   "overlap": 0.0,
+   "tris": 44022
+  },
+  "B": {
+   "texel_px_per_m": 82.5,
+   "coverage": 0.571,
+   "overlap": 0.0,
+   "tris": 40367
+  }
+ },
+ "cards": 31,
+ "total_s": 99.9
+}
