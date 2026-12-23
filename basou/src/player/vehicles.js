@@ -192,7 +192,7 @@ class Vehicle {
   _breaks(dt) {
     const W = this.game.world; if (!W?.breakAt) return; const sp = Math.abs(this.speed), pl = this.def.plough || 0; if (sp < (pl ? 0.6 : 3.2)) return; if ((this.brT = (this.brT || 0) - dt) > 0) return; this.brT = 0.05; const [w, , l] = this.def.dims; fwdOf(this.heading, _a);
     _b.copy(this.cur.p).addScaledVector(_a, Math.sign(this.speed) * (l / 2 + 0.1 + sp * 0.05)); _b.y += 0.7; const f = (sp + pl * 4) * clamp(Math.sqrt(this.def.mass / 300), 0.4, 5); W.breakAt(_b, w / 2 + 0.25, f, this.driver);
-    if (this.def.harvest && this.driver) { const n = W.harvestAt?.(_b.x, _b.z, this.def.harvest * 0.55, this.driver); const s = surfaceAt(this.game, _b.x, _b.z); if (n || s === 'paddy' || s === 'field') { _b.y -= 0.3; this.game.fx?.burst?.('rice', _b, { scale: 0.8, dir: _a }); } }
+    if (this.def.harvest && this.driver) { const n = W.harvestAt?.(_b.x, _b.z, this.def.harvest * 0.55, this.driver); if (n && (this.driver === this.game.player || this.driver.kind === 'player' || this.driver === this.game.player?.actor)) { this.riceM2 = (this.riceM2 || 0) + n; if (this.riceM2 >= 60) { this.riceM2 -= 60; this.game.economy?.add?.(300, '稲刈りの手間賃'); } } const s = surfaceAt(this.game, _b.x, _b.z); if (n || s === 'paddy' || s === 'field') { _b.y -= 0.3; this.game.fx?.burst?.('rice', _b, { scale: 0.8, dir: _a }); } }
   }
   _fx(dt) {
     const g = this.game, fx = g.fx; if (!fx) return; const sp = Math.abs(this.speed); if ((this.near = this.actor.pos.distanceToSquared(g.camera.position) < 120 * 120) === false) return; this.fxT = (this.fxT || 0) + dt; const tick = this.fxT > 0.045; if (tick) this.fxT = 0;

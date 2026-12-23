@@ -37,6 +37,7 @@ export default (game) => {
     beforeReflect(on) { if (Wt?.mesh) Wt.mesh.visible = !on; },
     trackPoint: (s, lane = 0) => trackPoint(game.data.world.racetrack, s, lane), get racetrack() { return game.data.world?.racetrack; },
     isIndoors: (p) => !!(p && I?.isIndoors(p)), interiorAt: (p) => I?.isIndoors(p) || null,
+    harvestAt: (x, z, r, by) => S.veg?.harvestAt?.(x, z, r, by) ?? 0,
     breakAt: (p, r, f, by) => I?.breakAt(p, r, f, by) ?? 0, addDynamicProp: (id, o) => I?.addDynamicProp(id, o) ?? null,
     update(dt) { I?.update(dt); L?.update?.(dt); },
     spawnPointNear(x, z, minR = 20, maxR = 80) { rsp ||= game.rng.stream('spawnpt'); near.length = 0; for (const p of S._side || []) { const d = Math.hypot(p.x - x, p.z - z); if (d >= minR && d <= maxR) near.push(p); } return near.length ? near[Math.floor(rsp.next() * near.length) % near.length] : null; },

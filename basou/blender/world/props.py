@@ -38,13 +38,13 @@ def post(m):
 def gomi_net(m):
     W, D = 2.6, 1.1; m.box(0, .05, 0, W + .3, .1, D + .2, 'concrete'); m.box(0, .55, -D / 2 - .02, W + .3, .9, .12, 'cblock'); [m.box(s * (W / 2 + .09), .55, 0, .12, .9, D, 'cblock') for s in (1, -1)]; sign(m, 'sg_gomi', 0, 1.45, -D / 2 - .02, .9, .62, back=True); [m.box(s * .3, 1.1, -D / 2 - .05, .05, .8, .03, 'galva') for s in (1, -1)]
     r = m.rng; 
-    for i in range(7): bag(m, -1.0 + (i % 4) * .62 + (.3 if i > 3 else 0), .1 + (.28 if i > 3 else 0), r.uniform(-.2, .2), r.uniform(.24, .3), [(.88, .9, .9), (.88, .9, .9), (.75, .86, .78)][i % 3], r.uniform(0, 6))
-    N, K = 10, 6; g = m.gid(); h = lambda i, k: .13 + .92 * math.sin(PI * min(1, max(0, i / (N - 1)))) ** .5 * (1 - (k / (K - 1)) ** 3 * .95) * (.9 + .14 * math.sin(i * 2.1 + k)); P = [[(-W / 2 + W * i / (N - 1), h(i, k), -D / 2 + .06 + (D - .04) * k / (K - 1)) for i in range(N)] for k in range(K)]    # 青ネット(細線)
+    for i in range(5): bag(m, -1.0 + (i % 4) * .62 + (.3 if i > 3 else 0), .1 + (.28 if i > 3 else 0), r.uniform(-.2, .2), r.uniform(.24, .3), [(.88, .9, .9), (.88, .9, .9), (.75, .86, .78)][i % 3], r.uniform(0, 6), n=7)
+    N, K = 8, 5; g = m.gid(); h = lambda i, k: .13 + .92 * math.sin(PI * min(1, max(0, i / (N - 1)))) ** .5 * (1 - (k / (K - 1)) ** 3 * .95) * (.9 + .14 * math.sin(i * 2.1 + k)); P = [[(-W / 2 + W * i / (N - 1), h(i, k), -D / 2 + .06 + (D - .04) * k / (K - 1)) for i in range(N)] for k in range(K)]    # 青ネット(細線)
     for k in range(K): m.tube([V(p) + V(0, .02, 0) for p in P[k]], .006, 3, 'paint', c=(.12, .3, .62), caps=False)
     for i in range(N): m.tube([V(P[k][i]) + V(0, .02, 0) for k in range(K)], .006, 3, 'paint', c=(.12, .3, .62), caps=False)
     m.COLc(0, .5, -D / 2 - .02, W + .3, 1, .12); m.COLc(0, .3, 0, W, .5, D - .2); [m.COLc(s * (W / 2 + .09), .5, 0, .12, 1, D) for s in (1, -1)]; L(m, (0, .55, -D / 2, W + .3, .9, .12, 'cblock'), (0, .3, 0, W, .5, D - .1, 'paint', (.5, .6, .75)))
-def bag(m, x, y, z, r, c, a=0):
-    with m.at(x, y, z, a): m.lathe([(r * .55, 0), (r * .98, r * .3), (r, r * .75), (r * .72, r * 1.2), (r * .22, r * 1.42), (r * .10, r * 1.52), (r * .26, r * 1.78), (r * .1, r * 1.72)], n=9, band='paint', c=c, a0=.3); m.lathe([(r * .15, 0), (r * .15, r * .1)], 0, r * 1.46, 0, 6, 'paint', c=(.8, .3, .2)) if False else None
+def bag(m, x, y, z, r, c, a=0, n=9):
+    with m.at(x, y, z, a): m.lathe([(r * .55, 0), (r * .98, r * .3), (r, r * .75), (r * .72, r * 1.2), (r * .22, r * 1.42), (r * .10, r * 1.52), (r * .26, r * 1.78), (r * .1, r * 1.72)], n=n, band='paint', c=c, a0=.3); m.lathe([(r * .15, 0), (r * .15, r * .1)], 0, r * 1.46, 0, 6, 'paint', c=(.8, .3, .2)) if False else None
 @B('gomi_bag', 'throw')
 def gomi_bag(m): bag(m, 0, 0, 0, .27, (.88, .9, .9)); m.COLc(0, .2, 0, .5, .42, .5)
 @B('jizo', 'stone')

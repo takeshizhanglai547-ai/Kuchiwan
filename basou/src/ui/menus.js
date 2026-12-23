@@ -23,7 +23,7 @@ export class Menus {
     this.tl = ui.nav.push({ el: e, focus: sv ? '[data-a=cont]' : '[data-a=new]', cancel() {} }); ui.root.classList.add('intitle');
   }
   async begin(cont) {
-    const g = this.g, ui = this.ui; if (this.starting) return; this.starting = true; await ui.fade(1, 0.6); ui.nav.pop(this.tl); this.tl = null; ui.root.classList.remove('intitle', 'inmenu'); g.camera.fov = 60; g.camera.updateProjectionMatrix(); if (this.played) g.systems.reset(); this.played = true; let ok = false; if (cont) { try { ok = await (g.save?.load?.() ?? false); } catch (e) { console.warn('[ui] load', e); } } g.setState('play'); if (!ok) { g.save?.newGame?.(); g.events.emit('game:new', {}); } g.cam?.snap?.(); await ui.fade(0, 0.9); this.starting = false; if (!ok && !g.missions?.active) ui.help(g.isTouch ? '左半分で[[歩く]]。右半分で[[見回す]]。橙の印へ行くと用事が始まる。' : '[[WASD]]で歩く、マウスで見回す。橙の印へ行くと用事が始まる。[[Esc]]で操作指南。', 9);
+    const g = this.g, ui = this.ui; if (this.starting) return; this.starting = true; await ui.fade(1, 0.6); ui.nav.pop(this.tl); this.tl = null; ui.root.classList.remove('intitle', 'inmenu'); g.camera.fov = 60; g.camera.updateProjectionMatrix(); if (this.played) g.systems.reset(); this.played = true; let ok = false; if (cont) { try { ok = await (g.save?.load?.() ?? false); } catch (e) { console.warn('[ui] load', e); } } g.setState('play'); if (!ok) { g.save?.newGame?.(); g.events.emit('game:new', {}); } g.cam?.snap?.(); await ui.fade(0, 0.9); this.starting = false; if (!ok && !g.missions?.active && !g.missions?.opening) ui.help(g.isTouch ? '左半分で[[歩く]]。右半分で[[見回す]]。橙の印へ行くと用事が始まる。' : '[[WASD]]で歩く、マウスで見回す。橙の印へ行くと用事が始まる。[[Esc]]で操作指南。', 9);
   }
   // ---- 小休止
   pause(tab = 'missions', fromTitle = false) {

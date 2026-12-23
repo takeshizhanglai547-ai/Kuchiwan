@@ -8,7 +8,7 @@ export const SHOTS = {
   station: { hour: 14, cam: [[60, 6, 215], [40, 2, 252], 60], steps: 2 },
   shrine: { hour: 16.5, cam: [[-236, 8, -160], [-262, 8, -196], 60], steps: 2 },
   racetrack: { hour: 13, cam: [[215, 14, 165], [320, 0, 160], 60], steps: 2 },
-  villa: { hour: 11, cam: [[214, 10, -140], [218, 3, -186], 60], steps: 2 },
+  villa: { hour: 11, cam: [[211, 14.6, -136], [218.5, 13.4, -186], 60], steps: 2 },
   dusk: { hour: 18.2, cam: [[0, 7, 20], [80, 6, -60], 60], steps: 2 },
   night: { hour: 21, cam: [[25, 5, 0], [50, 3, -50], 60], steps: 2 },
   rain: { hour: 12, weather: 'rain', cam: [[25, 5, 20], [45, 3, -50], 60], steps: 60 },

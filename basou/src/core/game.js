@@ -58,7 +58,9 @@ export class Game {
     this.systems.onInit = (name, i, n) => progress(0.2 + 0.8 * i / n, INIT_MSG[name]);
     await this.systems.loadAll(wrapped);
     this.resize(); addEventListener('resize', () => this.resize());
+    this.physics.step(STEP);   // 起動直後のレイ/形状クエリが空にならないよう一度だけ進める
     this.systems.reset();
+    this.physics.step(STEP);
     if (this.state === 'boot') this.setState(this.params.skip || !this.ui?.showTitle ? 'play' : 'title');
     if (this.state === 'title') this.ui.showTitle();
     if (this.params.test) installTestApi(this);

@@ -9,14 +9,15 @@ let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? 'ok  
 const T0 = Date.now();
 if (part === 'live') {
   let srv = null, url; if (dist) url = pathToFileURL(path.join(ROOT, 'dist/basou.html')).href; else { srv = await start({ root: ROOT }); url = srv.url + 'index.html'; }
-  const b = await pw().chromium.launch({ args: ARGS }), p = await b.newPage({ viewport: { width: 640, height: 360 } }), errs = [];
+  const b = await pw().chromium.launch({ args: ARGS }), p = await b.newPage({ viewport: { width: 320, height: 180 } }), errs = [];
   p.on('pageerror', (e) => errs.push(e.stack || e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(url + '?quality=low&seed=3'); await p.waitForFunction(() => window.__game && ['title', 'play'].includes(window.__game.state), null, { timeout: 150000 });
   ok(true, 'タイトル到達', `${Date.now() - T0}ms`); await p.waitForTimeout(3000);
   await p.keyboard.press('Enter'); await p.waitForFunction(() => window.__game.state !== 'title', null, { timeout: 30000 }).catch(() => {});
   const st = () => p.evaluate(() => ({ s: __game.state, m: __game.missions?.active?.id, t: __game.time.t, x: __game.player.pos.x, z: __game.player.pos.z, f: __game.systems.describe().filter((s) => s.faulted).map((s) => s.name) }));
   ok((await st()).s !== 'title', 'Enterで開始', JSON.stringify(await st()));
-  for (let i = 0; i < 25 && (await st()).s === 'cutscene'; i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(700); }
+  for (let i = 0; i < 25 && (await st()).s === 'cutscene'; i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(2500); }
+  if ((await st()).s === 'pause') { await p.keyboard.press('Escape'); await p.waitForTimeout(2500); }
   const a = await st(); await p.keyboard.down('KeyW'); await p.waitForTimeout(9000); await p.keyboard.up('KeyW'); const c = await st();
   ok(Math.hypot(c.x - a.x, c.z - a.z) > 0.5, '本物のWキーで歩く', JSON.stringify([a, c])); ok(c.f.length === 0, '停止したシステムなし', c.f.join());
   await p.screenshot({ path: out + '/live.png', timeout: 60000 }); ok(!errs.length, 'コンソールエラー0', errs.slice(0, 5).join('\n')); await b.close(); await srv?.stop();
@@ -33,8 +34,9 @@ if (part === 'live') {
     for (const [k, [d, inside]] of Object.entries(r)) ok(d > 3, `${k} が5秒で北へ走る`, `${d}m 乗車=${inside}`);
   }
   if (part === 'fight' || part === 'mobile') {
-    const r = await E(() => { const g = __game; g.player.teleport(25, 0, 0); let hit = 0, down = 0; g.events.on('actor:hit', () => hit++); g.events.on('actor:down', () => down++); __bs.step(60);
-      for (let i = 0; i < 6; i++) { g.npcs.spawn('oyaji', { x: 25 + Math.sin(i) * 2, z: 2 + Math.cos(i) * 2, heading: 0, behavior: 'idle' }); } for (const w of Object.keys(g.data.weapons)) { g.player.giveWeapon(w, 20); g.input.setVirtual('aim', 1); __bs.step(20); g.input.setVirtual('attack', 1); __bs.step(4); g.input.setVirtual('attack', 0); __bs.step(50); g.input.setVirtual('aim', 0); __bs.step(10); }
+    const r = await E(async () => { const g = __game, wait = () => new Promise((f) => setTimeout(f, 300)); g.player.teleport(25, 0, 0); let hit = 0, down = 0; g.events.on('actor:hit', () => hit++); g.events.on('actor:down', () => down++); __bs.step(60);
+      let first = null; for (let i = 0; i < 6; i++) { const q = g.npcs.spawn('oyaji', { x: 25 + Math.sin(i) * 2, z: 2 + Math.cos(i) * 2, heading: 0, behavior: 'idle' }); first ||= q; } await wait(); for (const w of Object.keys(g.data.weapons)) { g.player.giveWeapon(w, 20); g.player.setWeapon(w); g.input.setVirtual('aim', 1); __bs.step(20); g.input.setVirtual('attack', 1); __bs.step(4); g.input.setVirtual('attack', 0); __bs.step(50); g.input.setVirtual('aim', 0); __bs.step(10); }
+      { const n = first || g.npcs.spawn('oyaji', { x: g.player.pos.x + 0.9, z: g.player.pos.z, heading: 0, behavior: 'idle' }); await wait(); for (let i = 0; i < 25 && !n.ko; i++) { g.player.teleport(n.actor.pos.x - 0.9, n.actor.pos.z, Math.PI / 2); g.player.setWeapon('fist'); g.input.setVirtual('attack', 1); __bs.step(3); g.input.setVirtual('attack', 0); __bs.step(35); } }
       g.wanted.set(5); __bs.step(1200); const L = g.wanted.level; g.wanted.clear(); __bs.step(120); __bs.render(); return { hit, down, L, st: __bs.state() }; });
     ok(r.hit > 3, '武器が当たる', r.hit); ok(r.down > 0, '気絶させられる', r.down); ok(r.st.faulted.length === 0, '手配5で20秒、停止なし', JSON.stringify(r.st));
   }

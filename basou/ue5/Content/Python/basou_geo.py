@@ -397,7 +397,7 @@ class Village:
             k = p.count()
             for j, (sx, sy) in enumerate(sec):
                 x, _, z = P(u + sx * hw * e * jit, v)
-                yy = self.at(x, z) if abs(sx) == 1 else max(self.at(x, z), y0)
+                yy = self.at(x, z)
                 q = sec[min(len(sec) - 1, j + 1)]
                 r = sec[max(0, j - 1)]
                 t = P(u + 1, v)
@@ -445,7 +445,7 @@ class Village:
                     u = .5 + (r + .5) + (U - 1.0 - n) / 2
                     for i in range(int((V - 1.6) / sp)):
                         x, z = P(u + (rng.random() - .5) * .06, .8 + (i + .5) * sp)
-                        out.setdefault(m, []).append([x, max(self.at(x, z), y) + .15, z, rng.random() * 6.28, .85 + rng.random() * .3])
+                        out.setdefault(m, []).append([x, self.at(x, z) + .15, z, rng.random() * 6.28, .85 + rng.random() * .3])
         return out
 
     def grass_instances(self, step=3.2):

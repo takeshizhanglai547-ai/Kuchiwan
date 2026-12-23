@@ -73,7 +73,7 @@ class SpeciesSet {
     const tex = () => { const t = new THREE.DataTexture(new Float32Array(this.B * 3 * cap * 4), this.B * 3, cap, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
     this.tex = tex(); const U = { uBones: { value: this.tex }, uFur: { value: fur }, uFreq: { value: c.freq }, uFurLen: { value: c.fur }, uComb: { value: c.comb || 0 } };
     this.mesh = new THREE.InstancedMesh(mk([0]), patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: c.bird ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.9 }), U), cap);
-    this.mesh.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U, { depth: true }); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.name = 'beast_' + name; this.mesh.count = 0;
+    this.mesh.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U, { depth: true }); this.mesh.receiveShadow = true; this.mesh.castShadow = game.settings.quality !== 'low' || !(c.bird || c.fur === undefined); this.mesh.frustumCulled = false; this.mesh.name = 'beast_' + name; this.mesh.count = 0;
     for (let i = 0; i < cap; i++) this.mesh.setColorAt(i, _col.set('#ffffff'));
     if (c.shells && game.settings.quality !== 'low') {
       this.ftex = tex(); const U2 = { ...U, uBones: { value: this.ftex } }; this.fur = new THREE.InstancedMesh(mk(Array.from({ length: c.shells }, (_, i) => (i + 1) / c.shells)), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), U2, { shell: true }), 3);
