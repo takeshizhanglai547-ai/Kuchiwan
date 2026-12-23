@@ -26,7 +26,7 @@ export class Game {
       volume: 0.8, music: 0.6, voice: true, invertY: false, sensitivity: 1, shake: 1, subtitles: true };
     this.events = new EventBus();
     this.rng = new Rng(this.params.seed);
-    this.assets = new Assets();
+    this.assets = new Assets(undefined, this.settings.quality);
     this.data = {};
     this.time = { t: 0, frame: 0, real: 0, fps: 60 };
     this.timeScale = 1;

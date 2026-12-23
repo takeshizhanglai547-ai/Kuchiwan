@@ -34,9 +34,10 @@ function dataUriToArrayBuffer(uri) {
 }
 
 export class Assets {
-  constructor(manifest = MANIFEST) {
+  constructor(manifest = MANIFEST, quality = 'high') {
     this.manifest = {};
-    for (const id in manifest) this.manifest[id] = { ...manifest[id] };
+    // 画質「軽い」では、manifest に lo があればテクスチャを小さくした版を読む
+    for (const id in manifest) { this.manifest[id] = { ...manifest[id] }; if (quality === 'low' && manifest[id].lo) this.manifest[id].url = manifest[id].lo; }
     // Dev override: ?asset.<id>=<url> adds/replaces a manifest entry at runtime, so artists
     // can preview a GLB without editing the manifest, e.g.
     //   index.html?asset.mech_player=assets/mech/wip.glb

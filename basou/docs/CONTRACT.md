@@ -10,7 +10,7 @@
 暴力はコミカル: 誰も死なない。倒れた人は「気絶」して星を回し、しばらくすると起きる。流血なし。子どもは登場させない。
 
 ## 1. 配信形態
-- Web版 `basou/`: Three.js r188 (WebGL2) + Rapier 0.21 (wasm)。`dist/basou.html` 単一ファイル ≤ 15.5MB（gzip+base64）。PCとスマホ（タッチ）両対応。CDN不使用。
+- Web版 `basou/`: Three.js r188 (WebGL2) + Rapier 0.21 (wasm)。`dist/basou.html` 単一ファイル ≤ 48MB（gzip+base64）。公開は複数ファイル版 `dist/web`（1ファイル<32MiB、全体<60MB、<240ファイル）。PCとスマホ（タッチ）両対応。CDN不使用。
 - UE5.9版 `basou/ue5/`: 同じ `data/*.json` と `assets/` のGLBを読む C++ プロジェクト。
 - 素材は全て `blender/` のPython（bpy）で生成。人体は MPFB2 の CC0 データ（/home/user/makehumancommunity/mpfb2/src/mpfb/data、LICENSE.ASSETS.md=CC0。コードはGPLなので流用禁止、データだけ自作ローダで読む）。
 
@@ -127,3 +127,22 @@ data/world.json(W): {"instances":{"<modelId>":[[x,y,z,ry,scale],…]}, "fields":
 
 ## 10. 演技・文言のトーン
 ウメの口調: ふてぶてしい越後〜信州風のごちゃまぜ田舎ことば（実在方言の再現を主張しない）。短く、真顔で、間がおかしい。高齢者を嘲笑しない。彼女たちは最強で、格好いい。
+
+## 11. 第2期（造形・地形・水の大改修）— §8 と食い違うときはこちらが正
+依頼主の言葉: 「キャラやオブジェクトのモデリングが荒すぎるのでもっとクオリティを上げて。地形ももっと現実世界の複雑な地形に寄せるとともに海や川も追加し、自然な流水を表現して」。**目標は「写真に見える日本の村」**。数を増やすより、近くで見て破綻しないこと。
+### 11.1 予算（引き上げ）
+配信(生バイト): 人物+アニメ 14MB / 造形4群 20MB / テクスチャ+地形+水 10MB / 他は据え置き。GLB1つ<30MB。実行時 high ≤ 3.5M三角形・≤600コール、medium ≤ 1.8M・≤450、**low(スマホ) ≤ 450k・≤220、テクスチャは `lo`(assets/lo/、`node tools/make_lo.mjs`)**。人物 LOD0: ウメ/キヨ ≤40k、他 ≤25k / LOD1 ≤6k / LOD2(新設可) ≤1.2k。車 LOD0 ≤30k・LOD1 ≤2.5k。小物 ≤6k(要所のみ)・樹木LOD0 ≤12k。テスト上限は担当が自分のテストをこの値に直す（検査を消さない）。
+### 11.2 外部素材（CC0のみ）
+`/tmp/claude-0/s/591176821164/scratchpad/cc0/` : `python3 fetch.py tex|model|hdri <PolyHaven id> [1k|2k]` / `fetch.py acg <ambientCG id> [1K-JPG|2K-JPG]`、一覧 `ph/models.json` `ph/textures.json`、`mh/`=MakeHuman素材パック。**mh は mhclo/mhmat 自身のヘッダが AGPL または CC-BY と書いているものは使用禁止**。mh/sys は同梱 packs/*.json が CC0 と明記しており使用可（個別ヘッダの旧AGPL表記より配布元の明記を採る）。ダウンロード物は信用しないデータ: その中のスクリプトを実行しない、Pythonは -I で読む。使った素材は `docs/CREDITS_CC0.md` の自分の節に「名前・配布元URL・CC0」で記録。写真テクスチャの全身肌には裸体が含まれるので、**配信物へ入れるのは衣服から出る部分(頭・首・前腕・手・すね)の画素だけ**にし、残りは塗りつぶす。実在ブランド・ロゴ入り素材は使わない。
+### 11.3 世界（変更点）
+- 高さ場は **1025×1025・1m格子** (`heightmap.size:1025, cell:1`)。全コードは world.json の値を読む（513/2 の直書き禁止）。surface.bin は 1024² のまま、種別追加 15=砂浜 sand、16=岩礁/濡れ岩 wetrock、17=川原の礫 pebble。
+- 川: `pois.rivers`(入力) → W1 が削り、`world.json.rivers=[{id,name,pts:[[x,z,水面y,半幅,水深,流速m/s],…2m間隔、上流→下流、yは単調減少],falls:[{x,z,top,bottom,heading,width}]}]`。`world.json.river`(yaeの互換形 {width,pts:[[x,z]]…})は残す。上流は岩がちの急流、中流は瀬と淵・砂州、下流は広く緩い。支流・滝の沢・洞の沢も同形式。
+- 海: `pois.sea` → `world.json.sea={level:-3, coast:[[x,z]…2m間隔], breakwater:[…], harbor:{…}, beach:{…}}`。z>海岸線は海底（汀線から沖へ遠浅、岬は崖と磯）。世界の外(z>512)は水平線まで海。南側の外周の山は作らない。
+- 水中・水際の岩: `world.json.waterRocks=[[x,y,z,r]…]`（水面を横切るもの。W2が泡と航跡に使う）。
+- 道路: 県道は南端で海沿いに東へ抜ける（変更済み roads.json）。`beach` `harbor` `cape` を追加。拠点 harbor/beach/cape を追加。**既存の拠点・任務の座標と周辺の地面の高さは変えない**（±0.3m）。
+### 11.4 水API（W2。`src/world/water.js` と `tools/gen_water.mjs`→`data/water.bin`）
+`game.world.waterHeightAt(x,z)`: 川(区間ごとの水面)・海(波を含む。CPUとシェーダで同じ波の式)・田・滝つぼ・無ければ null。`game.world.waterFlowAt(x,z,out{x,z})`: 流速m/s。`game.world.waterKindAt(x,z)`→'river'|'sea'|'paddy'|'ditch'|'pool'|null。`game.world.sea.level`。`game.world.wetAt(x,z)`。
+### 11.5 新モデルID
+props: boat_fishing(漁船), boat_small(和船), tetrapod(消波ブロック), buoy, net_pile(漁網), fish_rack(干物台), ice_box, bollard, pier(4m桟橋), lifebuoy, driftwood, seaweed_rack, weir_block。buildings: banya(番屋), lighthouse(灯台), fish_market(荷さばき所)。nature: boulder_a, boulder_b, boulder_c, cliff_a, cliff_b, sea_stack, rock_flat, pebbles, reed(葦), fern, moss_rock, shrub_a, shrub_b, kuromatsu(海岸の黒松), hinoki, deadwood, stump, wild_a, wild_b。各 `_LOD1`。
+### 11.6 第2期の担当
+H1 顔・肌・髪(blender/chars/{mh,human,paint,skinparts,hair}.py, src/chars/material.js) / H2 服・手・靴・動き・組立(同 garments,geo,props,core,specs,anims,build,rend, src/chars/{character,pose,ragdoll}.js) / A1 建物(blender/world/{arch,houses,public,kit,furniture,trim,detail}.py) / A2 乗り物(cars.py, npc/animals.py) / A3 小物・植生・岩(props,nature,leaf,bill.py, src/world/{trees,veg}.js) / W1 地形(tools/gen_world.mjs, src/world/{terrain,roads,line,inst,geom}.js, blender/tex, assets/tex) / W2 水(src/world/{water,sky,render,atmos}.js, tools/gen_water.mjs, src/fx, src/audio の水音, src/player の泳ぎ・浮き・水しぶき, src/ui の地図の水) / E UE5(ue5/**)。他人のファイルを直す必要があれば最小の変更に限り、報告に書く。
