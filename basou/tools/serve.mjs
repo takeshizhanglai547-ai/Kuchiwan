@@ -22,7 +22,7 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon',
 };
 
-export function start({ port = 0, root = ROOT_DEFAULT, host = '127.0.0.1', quiet = true } = {}) {
+export function start({ port = 0, root = ROOT_DEFAULT, host = '127.0.0.1', quiet = true, headers = {} } = {}) {
   const server = http.createServer((req, res) => {
     try {
       const url = new URL(req.url, 'http://x');
@@ -38,7 +38,7 @@ export function start({ port = 0, root = ROOT_DEFAULT, host = '127.0.0.1', quiet
         res.writeHead(200, {
           'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
           'Content-Length': st.size,
-          'Cache-Control': 'no-store',
+          'Cache-Control': 'no-store', ...headers,
         });
         fs.createReadStream(file).pipe(res);
       });

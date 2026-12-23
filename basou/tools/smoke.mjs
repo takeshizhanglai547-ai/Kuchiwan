@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 統合の自動プレイテスト。独立した部分に分割し並列実行できる: node tools/smoke.mjs --part boot|drive|fight|live|mobile [--dist]
+// 統合の自動プレイテスト。独立した部分に分割し並列実行できる: node tools/smoke.mjs --part boot|drive|fight|live|mobile [--dist] [--web]
 // live は test=1 を使わず、実際のrequestAnimationFrameと本物のキー入力で遊ぶ。
 import path from 'node:path'; import fs from 'node:fs'; import { pathToFileURL } from 'node:url';
 import { open, pw, ARGS, ROOT } from './shoot.mjs'; import { start } from './serve.mjs';
@@ -8,7 +8,7 @@ const part = arg('part') || 'boot', dist = process.argv.includes('--dist'), out 
 let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', m, x); };
 const T0 = Date.now();
 if (part === 'live') {
-  let srv = null, url; if (dist) url = pathToFileURL(path.join(ROOT, 'dist/basou.html')).href; else { srv = await start({ root: ROOT }); url = srv.url + 'index.html'; }
+  let srv = null, url; if (dist) url = pathToFileURL(path.join(ROOT, 'dist/basou.html')).href; else { const web = process.argv.includes('--web'); srv = await start({ root: web ? path.join(ROOT, 'dist/web') : ROOT, headers: web ? { 'Content-Security-Policy': "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:" } : {} }); url = srv.url + 'index.html'; }
   const b = await pw().chromium.launch({ args: ARGS }), p = await b.newPage({ viewport: { width: 320, height: 180 } }), errs = [];
   p.on('pageerror', (e) => errs.push(e.stack || e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(url + '?quality=low&seed=3'); await p.waitForFunction(() => window.__game && ['title', 'play'].includes(window.__game.state), null, { timeout: 150000 });
