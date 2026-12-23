@@ -77,7 +77,14 @@ function cache(p,index){
  if(!store(next))return;
  return item?item.name+' を入手！':'武器コンプリート！ ＋400 ¢';
 }
-const api=G.camp={key:KEY,rank,temper,cache,price:level=>prices[level],players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
+// Credit quiz coins directly. The clear receipt tracks field earnings only.
+function quizReward(){
+ if(busy||G._arena||G.sceneName!=='play')return 0;
+ const s=load(),next=copy(s);
+ next.coins=integer(s.coins+30);
+ return store(next)?next.coins-s.coins:0;
+}
+const api=G.camp={key:KEY,quizReward,rank,temper,cache,price:level=>prices[level],players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
  beginRun(){runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)+'-'+(++nonce);},
  creditAtClear(){if(!G.scenes.play?.cleared)return false;if(!runId)this.beginRun();const s=load(),earned=integer(G.game?.coins),credited=s.receipt.run===runId?s.receipt.credited:0,delta=Math.max(0,earned-credited);if(!delta)return true;const next=copy(s);next.coins=integer(next.coins+delta);next.receipt={run:runId,credited:earned};return store(next);},
  apply(p){const s=load(),id=s.equipped[(p.coopSlot===1?1:0)+':'+p.type];if(id&&(s.weapons[p.type]||[]).includes(id)){const row=catalog(p).find(r=>r.id===id);if(row)G.published.native(p).equipStock(id,true);}G.equipmentVisual?.sync(p);G.wardrobeVisual?.sync(p);},

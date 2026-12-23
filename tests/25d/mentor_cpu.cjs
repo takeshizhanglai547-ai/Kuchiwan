@@ -31,17 +31,24 @@ function play(kind,score){
   else options.find(b=>b.textContent.slice(2)!==q.answer).click();
   assert.equal(box['data-mark'],i<score?'win':i===3?'':'retry');
   assert.deepEqual(sounds,i<score?['ok','ok']:i===3?[]:['cancel']);
-  assert(journal.done);assert(box.children.some(b=>b.className==='explain'&&b.textContent===q.note));
+  assert(journal.done);assert(box.children.some(b=>b.className==='explain'&&b.children.slice(1).filter(c=>c.className!=='source').map(c=>c.textContent).join('')===q.note));
   faces.add(box.children[3].children[0].style.backgroundPosition);
   box.children.at(-1).click();assert.equal(closed,i===4,'five per event');
  }
 }
+const {fixture}=require('./camp_state_cpu.cjs');
+const g=fixture('inu',{coins:0});G.camp=g.camp;
+g.G.game.coins=67;
 let carry=0;
 for(let i=0;i<80;i++){
  events.stageStart();assert.equal(book.percent(G.player),carry);
  play('intro',i%6);assert.equal(book.percent(G.player),carry+4*(i%6),'partial boost');
+ if(!i){g.camp.beginRun();g.camp.creditAtClear();}
  const total=(5-i%6);play('clear',total);carry=total*2;
+ g.camp.creditAtClear();assert.equal(g.camp.wallet(),67+150*(i+1));
  events.stageClear();assert.equal(book.percent(G.player),0);
 }
+assert.equal(book.bank.filter(q=>q.kind==='reading').length,40);
+for(const q of book.bank){assert.equal(new Set([q.answer,q.b,q.c]).size,3,q.question);assert(!JSON.stringify(q).includes('undefined'),q.question);}
 assert.equal(seen.size,800);assert.equal(faces.size,6);
 console.log('PASS all 800 prompts and explanations, 160 five-question events, six expressions and partial buffs');

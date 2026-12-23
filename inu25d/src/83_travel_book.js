@@ -96,7 +96,24 @@ function draw(){
  }
  const topic=previous=order.shift();
  let deck=decks.get(topic);
- if(!deck?.length){deck=shuffle(bank.filter(q=>q.topic===topic));decks.set(topic,deck);}
+ if(!deck?.length){
+  deck=shuffle(bank.filter(q=>q.topic===topic));
+  if(topic==='国語'){
+   const readings=deck.filter(q=>q.kind==='reading'),rest=deck.filter(q=>q.kind!=='reading');
+   // Space passages through the deck, including a passage in the first quiz.
+   deck=[];
+   while(readings.length){
+    const group=rest.splice(0,4);
+    group.splice(readings.length===1?4:Math.floor(Math.random()*5),0,readings.pop());
+    deck.push(...group);
+   }
+   deck.push(...rest);
+   const first=deck.findIndex(q=>q.kind==='reading'&&q.question.split('\n').length===3);
+   if(deck[deck.length-1].values[1]==='入試のことば'&&first>=0)
+    [deck[first],deck[deck.length-1]]=[deck[deck.length-1],deck[first]];
+  }
+  decks.set(topic,deck);
+ }
  const q=deck.pop();return {...q,choices:shuffle([q.answer,q.b,q.c])};
 }
 const owners=new Set();
@@ -138,7 +155,7 @@ const css=`
 .travel-page .talk{position:relative;flex:1;background:white;border:1.5px solid #d6b17c;border-radius:16px;padding:9px 11px;font-size:15px}
 .travel-page .talk:before{content:'';position:absolute;left:-6px;top:46%;width:10px;height:10px;transform:rotate(45deg);background:white;border-left:1.5px solid #d6b17c;border-bottom:1.5px solid #d6b17c}
 .travel-page .talk b{display:block;color:#945229;font-size:12px}
-.travel-page h3{font:800 clamp(16px,4.6vw,20px)/1.45 sans-serif;text-align:left;margin:12px 0;color:#32261e}
+.travel-page h3{white-space:pre-line;font:800 clamp(16px,4.6vw,20px)/1.45 sans-serif;text-align:left;margin:12px 0;color:#32261e}
 .travel-page .guide{border:1px solid #c0d9c7;background:linear-gradient(#dfefdf66 1px,transparent 1px),linear-gradient(90deg,#dfefdf66 1px,transparent 1px),#f2faf3;background-size:15px 15px;border-radius:12px;padding:8px;margin:10px 0}
 .travel-page .guide svg{display:block;width:100%;height:68px}
 .lesson-flow{display:flex;align-items:center;justify-content:center;gap:5px;color:#174d46;font-size:14px;text-align:center}
@@ -147,6 +164,14 @@ const css=`
 .inu-story .travel-page button{display:block;width:100%;font:bold 16px/1.4 sans-serif;color:#3f2b20;background:#fff;border:1px solid #b99065;border-radius:11px;margin:8px 0;padding:11px;text-align:left;white-space:normal;min-height:44px}
 .inu-story .travel-page button.continue{background:#19574e;color:white;text-align:center;margin-bottom:4px}
 .inu-story .travel-page button.peek{background:transparent;color:#725338;box-shadow:none;border:1px dashed #b89465;font-size:14px}
+.travel-page .reading{white-space:pre-line;background:#fffdf7;border-left:4px solid #b66b34;font:600 16px/1.65 sans-serif;padding:8px 11px;border-radius:4px 12px 12px 4px;overflow-wrap:anywhere}
+.travel-page .reading::first-line{color:#8b461f;font-weight:900}
+.travel-page .explain{counter-reset:point;margin:9px 0;padding:11px 12px;background:white;border:1px solid #d6cab3;border-radius:13px;color:#343038;font:600 16px/1.62 sans-serif}
+.travel-page .explain b{display:block;font-size:14px;color:#186258}
+.travel-page .explain p{position:relative;padding-left:27px;margin:6px 0;overflow-wrap:anywhere}
+.travel-page .explain p::before{counter-increment:point;content:counter(point);position:absolute;left:0;top:3px;width:20px;line-height:20px;background:#16695e;text-align:center;color:white;border-radius:50%;font-size:13px}
+.travel-page .source{display:block;color:#665241;font-size:12px;margin:6px 0}
+.travel-page .payout{color:#704411;background:#ffe391;padding:6px 9px;border-radius:10px;margin:6px 0;text-align:center;font-size:14px}
 .travel-page .answer-key{color:#155b52;font-weight:800;margin:10px 0 4px}
 .travel-page .miss{color:#9b3e26;font-size:14px}
 .travel-page .prize{text-align:center;color:#754414;border-radius:9px;padding:6px;background:#ffeac0;font-size:14px}
@@ -160,6 +185,7 @@ const tips={
  社会:['地名や人物、手がかりになる言葉を探すのじゃ。','知っていることを結びつけてみようぞ。']
 };
 const hints={
+ reading:'決め手になる一文を探すのじゃ。空欄は前後をつないで読んでみよう。',
  region:'まずは地方をしぼろう。地名と地形が手がかりじゃ。',
  history:'年表は左ほど昔じゃ。時代を分けて考えよう。',
  kanji:'二つの字を声に出して読んでみるのじゃ。',
@@ -216,18 +242,26 @@ function show(panel,e,stage){
   }
   const line=skip?'わしと一緒に考え方を見てみよう。':hit?(score===5?'五問ぜんぶ正解じゃ！ お見事じゃのう！':['その通りじゃ！','よく気づいたのう！','お見事、さすがじゃ！'][i%3]):['惜しかったのう。ここがコツじゃ。','間違いは成長のもとじゃぞ。'][i%2];
   el('span',talk,review?line:(hints[q.kind]||tips[q.topic][i%2]));
-  el('h3',box,q.question);
+  el('h3',box,q.question,q.kind==='reading'?'reading':'');
   if(review){
    if(!hit&&!skip)el('div',box,'選んだ答え　'+results[i].choice,'miss');
    el('div',box,'✓ 正解　'+q.answer,'answer-key');
   }
   el('div',box,'','guide').innerHTML=G.lessonDrawing(q,review);
-  if(review)el('div',box,q.note,'explain');
+  if(review){
+   const note=el('section',box,'','explain');
+   el('b',note,({国語:'読み解くヒント',算数:'解き方',理科:'観察と考え方',社会:'覚えるつながり'})[q.topic]);
+   for(const part of q.note.match(/[^。]+。?/g)||[])el('p',note,part);
+   if(q.kind==='reading')el('small',note,q.values[0],'source');
+   const paid=results.reduce((sum,r)=>sum+(r.coins||0),0);
+   const reward=results[i].coins;
+   el('div',box,(hit?(reward?'＋'+reward+' ¢　':'加算なし・保存状態を確認　'):'')+'今回の5問で '+paid+' ¢','payout');
+  }
   buttons=review?[]:q.choices.map((v,j)=>{
    const b=el('button',box,(j+1)+'　'+v,'choice');b.type='button';b.onclick=()=>answer(j);return b;
   });
   const amount=score*(clear?2:4);
-  el('div',box,(clear?'次のステージ':'このステージ')+'　'+(review?'攻撃力 ＋'+(clear?amount:bonus)+'％':'1問正解で攻撃力 ＋'+(clear?2:4)+'％'),'prize');
+  el('div',box,(clear?'次のステージ':'このステージ')+'　'+(review?'攻撃力 ＋'+(clear?amount:bonus)+'％':'1問で30 ¢ ＆ 攻撃力 ＋'+(clear?2:4)+'％'),'prize');
   next=el('button',box,review?(last?(clear?'旅の記録を閉じる':'出発する'):'次の問題へ'):'答えと解説を見る','continue'+(review?'':' peek'));
   next.type='button';next.onclick=()=>G.story.skip();
   (buttons[0]||next).focus({preventScroll:true});box.scrollTop=0;
@@ -240,7 +274,10 @@ function show(panel,e,stage){
    G.audio?.sfx?.(hit?'ok':'cancel',{pitch:hit?1.07:.76,vol:.82});
    if(hit)G.audio?.sfx?.('ok',{pitch:1.6,delay:.16,vol:.56});
   }
-  if(hit)award(clear,++score);
+  if(hit){
+   award(clear,++score);
+   results[results.length-1].coins=G.camp?.quizReward?.()||0;
+  }
   render();
  }
  function begin(){q=draw();review=false;render();}

@@ -55,7 +55,9 @@ window.G.lessonSociety=add=>{
   return b?[a,b]:[list[(i+1)%list.length][k],list[(i+3)%list.length][k]];
  }
  for(const [i,[place,hint,feature,clue,region]] of places.entries()){
-  add('社会','この特徴に合う都道府県は？　'+hint+'。',place,...pair(places,i,0,region),place+'は'+region+'地方。'+feature+'も関係するよ。',[i?region+'地方':'日本の北部','どの都道府県？'],[region,place,feature],'region',[region,i]);
+  const [near,far]=pair(places,i,0,region),wrong=places.find(r=>r[0]===near);
+  add('社会','地域調査のメモ「'+hint+'」。この地域と、「'+clue+'」に合う地名の組は？',place+'・'+feature,place+'・'+wrong[2],far+'・'+feature,
+   'メモに合うのは'+region+'地方の'+place+'。'+feature+'は、'+clue+'だよ。'+wrong[2]+'は'+near+'と組み合わせて覚えよう。',[region+'地方','特徴と地名'],[region,place,feature],'region',[region,i]);
   add('社会',clue+'。この地名は？',feature,...pair(places,i,2,region),place+'にゆかりのある'+feature+'だよ。'+clue+'として覚えよう。',[region+'地方',place,'地名？'],[place,feature],'region',[region,i]);
  }
  const history=`
@@ -96,7 +98,8 @@ window.G.lessonSociety=add=>{
 `.trim().split('\n').map(l=>l.split(' '));
  for(const [i,[person,hint,year]] of history.entries()){
   const a=history[(i+1)%34],b=history[(i+32)%34],before=history[(i+33)%34],after=history[(i+2)%34];
-  add('社会',hint+'。この人物は？',person,a[0],b[0],year+'年の出来事だよ。「'+person+'」と「'+hint+'」を結びつけよう。',['日本史',year+'年','人物？'],[year+'年',person]);
+  add('社会','「'+hint+'」に当てはまる人物と年の組み合わせは？',person+'・'+year+'年',person+'・'+a[2]+'年',b[0]+'・'+year+'年',
+   year+'年に「'+hint+'」のは'+person+'。'+a[2]+'年の出来事は「'+a[1]+'」で、人物は'+a[0]+'だよ。',['日本史','人物と年代'],[person,year+'年']);
   if(i<6)continue;
   const trio=[before,history[i],after].sort((x,y)=>+x[2]-y[2]);
   const seq=trio.map(t=>t[1]);

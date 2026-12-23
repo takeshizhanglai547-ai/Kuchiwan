@@ -15550,7 +15550,7 @@ function collect(e, p){
   const k = PICK[e.type] || {};
   let value = 0;
   if(k.heal){ const before = p.hp; p.hp = Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp*k.heal)); value = p.hp - before;if(p.published)G.published.native(p).player.hp=p.hp; }
-  if(k.coins && G.game){ value = k.coins*3; G.game.coins += value; }
+  if(k.coins && G.game){ value = k.coins*2; G.game.coins += value; }
   if(k.sp){ if(p.published){const r=G.published.native(p).player;r.dim=Math.min(r.dimMax,r.dim+k.sp);p.dim=r.dim;p.sp=r.dim;}else p.sp = Math.min(3, (p.sp||0) + k.sp); value = k.sp; }
   G.bus.emit('pickup', { ent:p, kind:e.type, x:e.x, y:e.y+0.3, z:e.z, value });
   e.removeMe = true;
@@ -51522,9 +51522,83 @@ G.lessonJapanese=add=>{
  for(const [i,[head,tail,meaning,story]] of idioms.entries()){
   const word=head+tail,others=idioms.filter(a=>a[0]!==head&&a[2]!==meaning&&!(meaning.includes('忘れ')&&a[2].includes('忘れ')));
   const a=others[(i+5)%others.length],b=others[(i+13)%others.length];
-  add('国語','「'+word+'」に最も近い意味は？',meaning,a[2],b[2],story+'。こんなときに「'+word+'」を使うよ。',['慣用句',word,'意味は？'],[word,meaning]);
+  if(i>=40)add('国語','「'+word+'」に最も近い意味は？',meaning,a[2],b[2],story+'。こんなときに「'+word+'」を使うよ。',['慣用句',word,'意味は？'],[word,meaning]);
   add('国語',story+'。この場面を表す「□'+tail+'」の□に入る漢字は？',head,a[0],b[0]===a[0]?'雲':b[0],'「'+word+'」は、'+meaning+'という意味だよ。',['場面','□'+tail],[word,meaning]);
  }
+// K: 建国中学校 2026 国語 pp.1–2,6–7,11. F: 福岡女学院中学校 2026 1月 国語 pp.4–5.
+ const sources={K:'建国中学校',F:'福岡女学院中学校'};
+ function practice(title,body,rows){
+  let filled=body;
+  for(const row of rows.trim().split('\n')){
+   const [ref,ask,ans,b,c,clue,reason]=row.split('|');
+   const source='出題形式の参考　2026年度 '+sources[ref[0]]+' 国語 '+ref.slice(1)+'（練習用に再構成）';
+   const question='【'+title+'】'+(body?'\n'+filled+'\n':'')+ask;
+   if(body.includes('【　】')&&ask.includes('【　】'))filled=body.replace('【　】',ans);
+   add('国語',question,ans,b,c,clue+'。'+reason+'。',['文脈を確認','根拠を探す'],[clue,ans],'reading',[source,title]);
+  }
+ }
+ practice('一枚の写真','遠足の写真は何百枚もあるのに、川の音は思い出せない。ところが、何を撮るか迷った末に一枚だけ撮った古い橋を見ると、足の裏に板の冷たさまで【　】よみがえる。一枚の写真が、記憶をたぐる糸口になった。',`
+K二 問1|【　】に入る、記憶の鮮明さを表す言葉は？|ありありと|しみじみと|おずおずと|板の冷たさまで思い出す|はっきりと感じる様子を表す。「しみじみ」は深く心に感じる様子
+K二 問5|「糸口」とは、ここではどんな意味？|一つの記録から別の記憶を引き出すきっかけ|記録の内容が正しいか確かめる証拠|橋の写真を時刻順に並べる手がかり|写真に温度は写らない|見える橋から見えない感覚まで思い出したので、記憶を呼び戻すきっかけだね
+K二 問6|最もよく筆者の考えをまとめた文は？|心を向けて残した一枚が体験を呼び戻すことがある|記憶を正確にするには撮る枚数を増やすとよい|写真は目に見えるものしか思い出させない|何百枚と一枚の対比|数の多さより撮るときの意識に注目。いつも一枚がよいとまでは言っていない
+`);
+ practice('窓辺の客','庭に来た鳥は、わたしの用意した止まり木を素通りし、古いほうきにとまった。「失礼なお客さんだね」と口では言った。【　】、翌朝、ほうきを片づけようとした孫を、わたしはあわてて引き止めた。',`
+K三 問2|【　】に最も合う接続語は？|ところが|したがって|そのうえ|言葉と行動が逆|不満なら片づけるはず。予想と反対の行動へつなぐ逆接を選ぶよ
+K三 問4|孫を引き止めた理由として最も自然なのは？|また鳥が来るのを楽しみにしていた|止まり木に鳥を移すつもりだった|ほうきが汚れるのを心配した|鳥が選んだのはほうき|ほうきを残せば同じ場所に来てもらえる。行動から本心を読もう
+K三 問4|この場面から分かる「わたし」の人柄は？|期待が外れてもおもしろさを見いだす|決めた通りにならないと気が済まない|人に注意を受けるとすぐ考えを変える|あえてほうきを残した|自分の用意した物にこだわらず、鳥が選んだ場所を大切にした
+`);
+ practice('二つの時計','野外の花は、日が短くなると咲き始める。同じ種類を温室で育て、夜中に短い時間だけ光を当てると、花が咲かなかった。昼の長さは同じだ。【　】、開花の鍵は、暗い時間が途切れずに続くことらしい。',`
+F二 問1|実験の結果から推論へ進む【　】に何を入れる？|このことから|それにもかかわらず|たとえば|観察の後に「らしい」|結果を根拠に考えを導く順接。後ろは例の追加ではないよ
+F二 問3|夜中に光を当てたねらいは？|連続する暗さを断つとどうなるか調べる|温室の昼の長さだけを短くする|花が好む光の色を決める|昼の長さは同じ|変えたのは夜に光を入れたかどうか。光の色は比べていない
+F二 問5|本文の考えを確かめるのに最も役立つ比較は？|温室内で夜の照明の有無だけを変える|温室の植物と別の種類の野草を比べる|昼も夜も温度と光を同時に変える|条件を一つだけ変える|元の実験では温室と野外の違いもある。同じ温室で比べればその影響を減らせる
+`);
+ practice('白い地図','地図係の私は、聞いた話だけで崖の向こうに道を描いた。翌朝、案内役はそこを消した。「白い所があると不安でしょう」と言う私に、彼は「白いから、足を止められる」と答えた。私は消しゴムを自分のポケットに入れた。',`
+F一 問7|「白いから、足を止められる」の意味は？|未確認だと分かれば慎重に行動できる|何も描かなければ安全な道になる|明るい紙は目立つので休憩場所に向く|白い所は未確認の場所|白さは情報の不足を知らせる印。危険を消すわけではない
+K三 問1|「そこ」が指すのは？|聞いた話で描いた道の部分|崖の手前にある案内所|案内役が確かめた道の部分|「消した」の目的語を探す|消しゴムで消せるのは紙に描いた線。前の文の動作に戻ろう
+F一 問9|消しゴムをしまう結末が暗示する変化は？|自分でも根拠の薄い線を消そうと思った|案内役がもう地図を直せないようにした|空白の全てを早く埋めたくなった|消す道具を自分で持つ|案内役の言葉を受け、確かめていない情報を残す危うさに気づいたと読める
+`);
+ practice('音の手紙','海辺で育った兄から届いた録音には、長い波の音しかなかった。母は二度聞くと、笑って棚の箱を開けた。幼い兄が拾った貝が並んでいた。それを見て、私はようやく、無言の手紙にも返事ができると思った。',`
+K一 問6|「それ」が直接指すものは？|箱に並ぶ昔の貝|兄が今暮らす海辺|母が聞き直した録音|「見て」に合うもの|直前に目に入ったのは貝。録音は耳で聞くものだね
+K二 問5|「無言の手紙」とは何をたとえた表現？|共通の思い出を伝える波の録音|母が箱にしまっていた手紙|貝に文字を刻んだ兄の作品|兄が送ったのは音だけ|言葉がなくても思い出は伝わった。心を伝える働きが手紙と同じだよ
+K二 問7|同じ仕組みを使う返事として最もふさわしいのは？|昔一緒に集めた貝が触れ合う音を送る|海辺の波の高さを数字で送る|機械の使い方を書いて送る|音が記憶を結び付ける|思い出のある物の音なら、兄にも共通の体験が伝わる
+`);
+ practice('小さな図書室','本を探しやすくするために分類札を作った。やがて札が増え、札の読み方を説明する札まで必要になった。しまいには本を探す時間より、札を読む時間の方が長い。そこで係は札の数を半分にした。',`
+K二 問3|札を減らす直前の状態を四字熟語で表すと？|主客転倒|試行錯誤|一挙両得|目的と手段が逆転|本を見つけるための札が、かえって本探しを邪魔している
+K二 問2|係が最後に取った行動の目的は？|説明を読む負担を軽くして本探しを助ける|分類の必要がないことを証明する|本を少なくして棚を整理する|「半分」にしたのは札|分類は残しつつ、時間がかかる原因を減らした
+F二 問1|最後の「そこで」を置き換えるなら？|この状況を改めようと|その一例として|それとは反対の意見として|問題の後に対策が続く|直前の事態を受けて行動に移る関係を示す
+`);
+ practice('石の道しるべ','海岸の石は丸い。波にもまれて角が取れるためだ。【　】、丸い石を一つ見ただけで、そこが昔の海岸だったとは決められない。川を流されても石は丸くなる。だから周囲の地層や化石も合わせて調べる。',`
+F二 問1|【　】に入る、前の内容を認めつつ限定する言葉は？|ただし|したがって|言い換えると|理由の説明から注意へ|波で丸くなることを認めた上で、逆の推論には条件があると続けている
+F二 問4|「そこ」はどの場所？|丸い石を見つけた場所|波が今も打ち寄せる場所|化石の保管場所|発見と判断を分ける|石を見た場所がかつて海だったかは、まだ判断できない
+F二 問3|化石まで調べるのはなぜ？|同じ形になる原因が複数あるから|化石は必ず海でできるから|石の角が取れる速さが分かるから|海でも川でも丸くなる|形だけでは原因を絞れない。別の証拠と組み合わせる必要がある
+`);
+ practice('リレーのあと','ぼくの落としたバトンで、組は最後になった。アンカーのユウが走り寄る。ぼくは両手を背中に隠した。ユウは息を切らしながら「もう一度、ここから」と言って、ぼくの横で受け取る姿勢をとった。ぼくの手が、ゆっくり前に出た。',`
+F一 問7|初めに手を隠した心情として最も適切なのは？|失敗を責められそうで向き合いにくい|相手を驚かせようと期待している|もう走らなくてよいと安心している|失敗の直後に仲間が来る|両手を隠すのは失敗を意識して身を縮めている様子だよ
+F一 問9|手の動きを初めと終わりに描いた効果は？|ためらいから再挑戦へ心が動く様子を示す|バトンを運ぶ速さの変化を示す|二人の腕の長さを比べる|背中から前へ|同じ手の位置を対照させて、気持ちの変化を動きで見せている
+K三 問4|ユウの人物像を最もよく表すのは？|行動で仲間がやり直す機会を作る人|結果に関わらず練習を避ける人|人の失敗は自分で全て引き受ける人|受け取る姿勢をとった|代わりに走るのではなく、二人で受け渡しをやり直そうとしている
+`);
+ practice('雨の庭','雨の直後、石だたみには水たまりができ、落ち葉の下はしっとりしていた。夕方、石は乾いた。【　】、落ち葉の下はまだ湿っていた。庭全体の水分を知りたいなら、足もと一か所を調べるだけでは足りない。',`
+F二 問1|夕方の二か所を比べる【　】に入るのは？|一方|つまり|たとえば|同じ時刻に異なる状態|同じ内容の言い換えではなく、二つの場所を対比している
+F二 問5|雨の直後と夕方の両方に当てはまる記録は？|落ち葉の下には水分があった|石には水たまりが残っていた|庭のどこも乾いていた|二つの時刻を照合|「しっとり」と「まだ湿っていた」はどちらも水分がある状態
+K二 問6|この文章で観察から導いた結論は？|全体を知るには異なる場所の記録が要る|夕方だけ調べれば庭全体が分かる|落ち葉を除けば庭の湿り方は同じになる|最後の一文に注目|一か所では足りないという結論を、二か所の違いが支えている
+`);
+ practice('橋の名','橋を造ったのは祖父だった。ところが村人は、毎朝そこを掃く祖母の名で橋を呼ぶ。理由を聞かれた祖父は「わしは一度しか造らなかった。あの人は毎日、渡れる橋にしている」と言って、胸を張った。',`
+F一 問7|祖父が胸を張った理由は？|祖母が橋を守り続けたことを誇りに思うから|自分だけで作った橋を自慢したいから|橋が新しく造り直されたから|褒めているのは誰か|祖父が強調するのは祖母の毎日の働き。村人が付けた名を喜んでいる
+K二 問5|「毎日、渡れる橋にしている」の意味は？|手入れによって橋の役目を保つ|毎日別の場所に橋を架ける|橋の設計を毎日やり直す|毎朝掃いている|橋そのものを造ることと、使える状態を保つことを対比した表現だね
+F一 問9|祖父のせりふで対照的に使われた言葉の組は？|一度と毎日|村人と理由|橋と名|回数に着目|完成までの仕事と完成後の仕事を、時間の違いでくっきり示している
+`);
+ practice('入試のことば','',`
+K一 問3|忠告を聞き流す人に「【　】の耳に念仏」。動物は？|馬|猿|鹿|耳に届いても通じない|ありがたい言葉を聞かせても効果のないこと。猿を使うのは「猿も木から落ちる」
+K一 問3|「【　】の威を借る狐」で、権力を持つ側の動物は？|虎|竜|馬|借りるのは狐|虎の力を自分の力のように見せる狐から、他人の力でいばる意味になった
+K一 問3|最後の一筆で絵が生き生きした。「画【　】点睛」に入る漢字は？|竜|蛇|虎|睛はひとみ|竜の目にひとみを入れることから、物事を完成させる最後の大切な仕上げを表す
+K一 問3|「【　】を追う者は山を見ず」。利益に夢中で周囲が見えない人をたとえる動物は？|鹿|馬|猿|獲物と周りの山|鹿だけに気を取られて山全体が見えない姿を、目先の利益に夢中になる人に重ねる
+K一 問2|「偶然」と意味が反対になる「【　】然」は？|必然|自然|当然|偶然はたまたま起こること|必然はそうなるほかないこと。当然は道理にかなうことをいう
+K一 問2|「集合」と反対の意味で、集まった人々が別れて帰ることを表すのは？|解散|拡散|散策|集合の反対|集まりを終えて別れるのが解散。広く散らばる拡散とは区別しよう
+K一 問2|責任などを問いただす意味の「【　】及」は？|追及|普及|波及|責任を問い詰める|責任は追及する。広く行き渡るのが普及、影響が周囲に広がるのが波及
+K一 問1|通学路の安全をホショウする。漢字で書くと？|保障|保証|補償|安全を守る|権利や安全を守るのは保障。確かだと請け合うのは保証、損害を埋めるのは補償
+K一 問1|「小豆を洗う」の「小豆」は何と読む？|あずき|こまめ|しょうとう|食べ物の名前|二字をまとめて「あずき」と読む。こまめは面倒がらずによく動く様子だよ
+K三 問3|「目には目を、歯には歯を」が表す、仕返しの程度は？|受けた被害と同じ程度|被害の倍以上|何も返さない|目に対して目、歯に対して歯|受けたものに応じて同じ程度で返すこと。際限なく報復を大きくする意味ではない
+`);
  const words=rows(`
 承認 しょうにん しょうじん じょうにん 計画を認める 証人 商人
 関心 かんしん かんじん けんしん 科学に興味を持つ 感心 歓心
@@ -51594,8 +51668,8 @@ window.G.lessonMath=add=>{
   ask('持っていた金額の5分の2を使い、さらに'+m+'円使うと'+5*m+'円残った。初めの所持金は？',10*m,6*m,15*m,'円','最後に使った分を戻すと'+6*m+'円。これは元の3/5だから、5/3倍しよう。',['使った 2/5','残りから−'+m+'円'],[6*m+'円','÷3×5',10*m+'円'],'fraction',[5,2]);
   ask('12％の食塩水'+m*5+'gを蒸発させて15％にする。水を何g減らす？',m,4*m,2*m,'g','食塩は'+6*n+'gのまま。15％のときの全体は'+6*n+'÷0.15＝'+4*m+'gだよ。',[m*5+'g・12％','水を減らす','15％'],[5*m+'g','−'+4*m+'g',m+'g'],'bar',[5,4]);
   ask('兄と弟の所持金は5対3。兄が弟に'+m+'円渡すと同額になる。初めの合計は？',8*m,4*m,16*m,'円','渡すと差は渡した額の2倍減る。比の差2が'+2*m+'円なので、合計の比8は'+8*m+'円。',['兄 5','弟 3'],['差 2＝'+2*m+'円','合計 8'],'bar',[5,3]);
-  ask('犬と鳥は合わせて'+4*n+'匹、足は'+10*n+'本。鳥は何羽？',3*n,2*n,n,'羽','全部犬とすると足は'+16*n+'本。鳥に替えると2本減るので、差の'+6*n+'本を2で割ろう。',[4*n+'匹','足'+10*n+'本'],['全て犬 '+16*n+'本','差÷2',3*n+'羽']);
-  ask('池を一周する道に'+n+'m間隔で木が'+(4*n)+'本ある。同じ池に'+r+'m間隔で植え直すと、何本減る？',r,r-1,r+1,'本','一周は'+4*n*n+'m。円形では間の数と本数が同じ。間隔が2倍なので、本数は半分になるよ。',['一周'+4*n+'区間',n+'mずつ'],[4*n*n+'m','÷'+r,r+'本'],'trees',[4*n]);
+  ask('犬と鳥が合わせて'+4*n+'匹いる。犬を2匹増やし、鳥を2羽減らすと足は合計'+(10*n+4)+'本になる。初めの鳥は何羽？',3*n,3*n-2,n,'羽','犬2匹の足は8本、鳥2羽は4本。増えた4本を引くと元は'+10*n+'本。全部犬とした場合の'+16*n+'本との差を2で割ろう。',['全部で'+4*n,'入れ替え'],['足の差 '+6*n,'÷2',3*n+'羽']);
+  ask('池を一周する道に'+n+'m間隔で木が'+4*n+'本ある。今の木をすべて残して、各区間を同じ長さに3等分するように植え足す。新しい木は何本必要？',8*n,12*n,8*n-2,'本','円形なので区間は木と同じ'+4*n+'個。3等分するには一区間に新しく2本ずつ必要だよ。',['一周 '+4*n+'本','各区間を3等分'],[4*n+'区間','×2',8*n+'本'],'trees',[4*n]);
   ask('家から分速'+(50+i*5)+'mで出発。'+n+'分後に分速'+(75+i*5)+'mの自転車が同じ道を追う。自転車で何分走ると追いつく？',(50+i*5)*n/25,n,(50+i*5)*n/25+n,'分','先に進んだ距離は'+(50+i*5)*n+'m。毎分25mずつ距離が縮まるよ。',['先発＋'+n+'分','追う人'],[(50+i*5)*n+'m','÷25',(50+i*5)*n/25+'分'],'chase');
   ask('長さの異なる橋を同じ速さの列車が渡る。'+60*n+'mの橋で'+4*n+'秒、'+100*n+'mの橋で'+6*n+'秒かかった。列車の長さは？',20*n,40*n,60*n,'m','橋の差'+40*n+'mを'+2*n+'秒で進むので秒速20m。短い橋を渡る距離'+80*n+'mから橋の長さを引くよ。',['短い橋 '+4*n+'秒','長い橋 '+6*n+'秒'],['秒速20m',80*n+'−'+60*n],'bar',[4*n,6*n]);
   ask('一周'+120*n+'mの池を、兄は分速70mで進む。弟が'+2*n+'分後に同じ地点から逆向きに分速50mで出発。弟の出発後、最初に出会うのは何秒後？',50*n,60*n,70*n,'秒','兄の先行距離は'+140*n+'m。一周を引くと'+20*n+'m先。残り'+100*n+'mを毎秒2mずつ縮めるよ。',['兄は一周以上','弟が出発'],[100*n+'m','毎秒2m',50*n+'秒']);
@@ -51613,7 +51687,7 @@ window.G.lessonMath=add=>{
   ask('犬'+n+'匹と猫3匹から3匹を選ぶ。犬と猫が少なくとも1匹ずついる選び方は？',3*n*(n+1)/2,3*n*(n-1)/2,3*n*n,'通り','犬2匹なら'+n*(n-1)/2+'組に猫3通り。猫2匹なら3組に犬'+n+'通り。両方を足すよ。',['犬2＋猫1','犬1＋猫2'],[3*n*(n-1)/2+'通り','＋'+3*n+'通り']);
   ask('テスト4回の平均は'+(70+i)+'点。次の2回で6回の平均を'+(73+i)+'点にしたい。6回目が5回目より6点高いとき、5回目は何点？',76+i,79+i,82+i,'点','残り2回の合計は'+(158+2*i)+'点。差の6点を引いて2で割ると低い方の点だよ。',['4回分','あと2回'],[(158+2*i)+'−6','÷2',76+i+'点']);
   ask('今、子は'+n+'歳、親は'+(n+30)+'歳。親の年齢が子の3倍になるのは何年後？',15-n,15,30-n,'年後','年の差30歳は変わらない。親が3倍なら差は子の2倍。子が15歳になるまであと何年かな。',['子 '+n+'歳','差30歳'],['子15歳','親45歳'],'bar',[1,3]);
-  ask('規則正しく'+n+'、'+(n+4)+'、'+(n+8)+'、…と続く。第'+(n+9)+'項はいくつ？',n+4*(n+8),n+4*(n+9),n+4*(n+7),'','初めの数から4ずつ増えるよ。足す回数は順番より1少ないので'+(n+8)+'回。',[n,n+4,n+8],[n,'＋4×'+(n+8),n+4*(n+8)],'series',[n]);
+  ask('初めが'+n+'で、次から4ずつ増える数列。第'+(n+1)+'項から第'+(n+5)+'項までの5個の和は？',5*(5*n+8),5*(5*n+12),5*(5*n+4),'','真ん中は第'+(n+3)+'項。初めの数に4を'+(n+2)+'回足すと'+(5*n+8)+'。両端の平均もこの数なので、5倍すればよいよ。',[n,n+4,n+8],['中央 '+(5*n+8),'×5',5*(5*n+8)],'series',[n]);
  }
 };
 })();
@@ -51670,8 +51744,9 @@ window.G.lessonScience=add=>{
 `.trim().split('\n').map(l=>l.split(' '));
  for(const [i,[name,desc,evidence]] of facts.entries()){
   const a=facts[(i+1)%facts.length],b=facts[(i+facts.length-1)%facts.length];
-  add('理科',desc+'。当てはまるのは？',name,a[0],b[0],name+'の特徴は「'+evidence+'」だよ。',['観察','名前は？'],[name,evidence]);
-  add('理科','「'+name+'」について正しい説明を選ぼう。',evidence,a[2],b[2],name+'は'+desc+'。ほかの二つは'+a[0]+'と'+b[0]+'の説明だよ。',[name,'特徴は？'],[name,desc]);
+  add('理科','観察ノートの①と②に対応する用語を順に選ぼう。\n① '+desc+'　② '+a[1],name+' → '+a[0],a[0]+' → '+name,name+' → '+b[0],
+   '①は'+name+'。「'+evidence+'」がポイント。②は'+a[0]+'。「'+a[2]+'」と結びつけよう。',['①を特定','②も確認'],[name,a[0]]);
+  add('理科','「'+name+'」について正しい説明を選ぼう。',evidence,a[2],b[2],name+'は'+desc+'。「'+a[2]+'」は'+a[0]+'、「'+b[2]+'」は'+b[0]+'の説明だよ。',[name,'特徴は？'],[name,desc]);
  }
  for(let i=1;i<=8;i++){
   const n=i+2,m=10*n;
@@ -51687,7 +51762,7 @@ window.G.lessonScience=add=>{
   ask('同じ時刻に高さ1mの棒の影は2m、塔の影は'+2*n+'m。水平な地面での塔の高さは？',n,2*n,4*n,'m','同じ太陽の高さなら高さと影の比は1対2。影の半分が塔の高さだよ。',['棒1m','影2m','影'+2*n+'m'],['高さ'+n+'m','影'+2*n+'m'],'shade');
   ask('星は同じ時刻に見ると1日約1度ずつ西へずれる。'+5*n+'日後、同じ星が同じ位置に来るのは何分早い？',20*n,5*n,10*n,'分','星は1時間で約15度動くので1度は約4分。'+5*n+'日×4分＝'+20*n+'分だよ。',['1日で約1°',5*n+'日後'],[5*n+'°','× 4分',20*n+'分'],'stars');
   ask('標高が100m上がるごとに気温が0.6度下がるとする。標高200mで24度なら、標高'+(200+500*i)+'mでの気温は？',24-3*i,24-i,24+3*i,'度','標高差は'+500*i+'m。0.6×'+5*i+'＝'+3*i+'度下がるよ。',['200mで24℃',200+500*i+'m'],['24℃','−'+3*i+'℃',24-3*i+'℃']);
-  ask('ある金属のかたまりは体積5cm³で重さ40g。同じ金属で重さ'+8*m+'gなら体積は？',m,2*m,8*m,'cm³','1cm³は40÷5＝8g。重さを8で割ると体積になるよ。',['5cm³＝40g',8*m+'g'],['1cm³＝8g',m+'cm³']);
+  ask('体積5cm³で40gの金属を使った部品がある。外側の体積は'+(m+5)+'cm³で、重さは'+8*m+'g。内部の空洞は何cm³？ 空気の重さは無視する。',5,m,m+5,'cm³','金属1cm³の重さは40÷5＝8g。金属だけの体積は'+8*m+'÷8＝'+m+'cm³。外側の体積から引いた残りが空洞だよ。',['外側 '+(m+5)+'cm³','金属＋空洞'],[m+5+'−'+m,'5cm³']);
   ask('滑車の重さや摩擦を無視する。動滑車1個で荷物を'+n+'cm持ち上げる。引くひもの長さは？',2*n,n,4*n,'cm','動滑車を支える2本のひもがそれぞれ'+n+'cm短くなるよ。合わせて'+2*n+'cm。',['支えるひも2本','上昇'+n+'cm'],[n+'cm','＋'+n+'cm',2*n+'cm'],'pulley');
   ask('容器と水が合計200g。食塩を'+m+'g溶かし、水だけを'+5*i+'g蒸発させた。容器を含む重さは？',200+m-5*i,200+m,200-5*i,'g','溶けた食塩の重さも入れるよ。200＋'+m+'－'+5*i+'＝'+(200+m-5*i)+'g。',['200g','塩＋'+m+'g','水−'+5*i+'g'],[200+m+'g','蒸発後',200+m-5*i+'g']);
  }
@@ -51753,7 +51828,9 @@ window.G.lessonSociety=add=>{
   return b?[a,b]:[list[(i+1)%list.length][k],list[(i+3)%list.length][k]];
  }
  for(const [i,[place,hint,feature,clue,region]] of places.entries()){
-  add('社会','この特徴に合う都道府県は？　'+hint+'。',place,...pair(places,i,0,region),place+'は'+region+'地方。'+feature+'も関係するよ。',[i?region+'地方':'日本の北部','どの都道府県？'],[region,place,feature],'region',[region,i]);
+  const [near,far]=pair(places,i,0,region),wrong=places.find(r=>r[0]===near);
+  add('社会','地域調査のメモ「'+hint+'」。この地域と、「'+clue+'」に合う地名の組は？',place+'・'+feature,place+'・'+wrong[2],far+'・'+feature,
+   'メモに合うのは'+region+'地方の'+place+'。'+feature+'は、'+clue+'だよ。'+wrong[2]+'は'+near+'と組み合わせて覚えよう。',[region+'地方','特徴と地名'],[region,place,feature],'region',[region,i]);
   add('社会',clue+'。この地名は？',feature,...pair(places,i,2,region),place+'にゆかりのある'+feature+'だよ。'+clue+'として覚えよう。',[region+'地方',place,'地名？'],[place,feature],'region',[region,i]);
  }
  const history=`
@@ -51794,7 +51871,8 @@ window.G.lessonSociety=add=>{
 `.trim().split('\n').map(l=>l.split(' '));
  for(const [i,[person,hint,year]] of history.entries()){
   const a=history[(i+1)%34],b=history[(i+32)%34],before=history[(i+33)%34],after=history[(i+2)%34];
-  add('社会',hint+'。この人物は？',person,a[0],b[0],year+'年の出来事だよ。「'+person+'」と「'+hint+'」を結びつけよう。',['日本史',year+'年','人物？'],[year+'年',person]);
+  add('社会','「'+hint+'」に当てはまる人物と年の組み合わせは？',person+'・'+year+'年',person+'・'+a[2]+'年',b[0]+'・'+year+'年',
+   year+'年に「'+hint+'」のは'+person+'。'+a[2]+'年の出来事は「'+a[1]+'」で、人物は'+a[0]+'だよ。',['日本史','人物と年代'],[person,year+'年']);
   if(i<6)continue;
   const trio=[before,history[i],after].sort((x,y)=>+x[2]-y[2]);
   const seq=trio.map(t=>t[1]);
@@ -51942,9 +52020,11 @@ function drawing(q,done){
   case 'trees':{
    art='<ellipse cx="150" cy="34" rx="87" ry="24" fill="#b6dfec"/>';
    for(let i=0;i<v[0];i++){
-    const a=i*2*Math.PI/v[0];art+=circle(150+87*Math.cos(a),34+24*Math.sin(a),3.6,done&&i%2?hot:stroke);
+    const a=i*2*Math.PI/v[0];art+=circle(150+87*Math.cos(a),34+24*Math.sin(a),2.7,stroke);
    }
-   art+=text(150,39,done?'１本おき':'池');break;
+   if(done){
+    art+=line(104,32,196,32)+circle(104,32,5,stroke)+circle(196,32,5,stroke)+circle(135,32,4,hot)+circle(165,32,4,hot)+text(150,51,'各区間に2本');
+   }else art+=text(150,39,'池');break;
   }
   case 'multiples':{
    for(let n=1;n<=12;n++){
@@ -52086,7 +52166,24 @@ function draw(){
  }
  const topic=previous=order.shift();
  let deck=decks.get(topic);
- if(!deck?.length){deck=shuffle(bank.filter(q=>q.topic===topic));decks.set(topic,deck);}
+ if(!deck?.length){
+  deck=shuffle(bank.filter(q=>q.topic===topic));
+  if(topic==='国語'){
+   const readings=deck.filter(q=>q.kind==='reading'),rest=deck.filter(q=>q.kind!=='reading');
+   // Space passages through the deck, including a passage in the first quiz.
+   deck=[];
+   while(readings.length){
+    const group=rest.splice(0,4);
+    group.splice(readings.length===1?4:Math.floor(Math.random()*5),0,readings.pop());
+    deck.push(...group);
+   }
+   deck.push(...rest);
+   const first=deck.findIndex(q=>q.kind==='reading'&&q.question.split('\n').length===3);
+   if(deck[deck.length-1].values[1]==='入試のことば'&&first>=0)
+    [deck[first],deck[deck.length-1]]=[deck[deck.length-1],deck[first]];
+  }
+  decks.set(topic,deck);
+ }
  const q=deck.pop();return {...q,choices:shuffle([q.answer,q.b,q.c])};
 }
 const owners=new Set();
@@ -52128,7 +52225,7 @@ const css=`
 .travel-page .talk{position:relative;flex:1;background:white;border:1.5px solid #d6b17c;border-radius:16px;padding:9px 11px;font-size:15px}
 .travel-page .talk:before{content:'';position:absolute;left:-6px;top:46%;width:10px;height:10px;transform:rotate(45deg);background:white;border-left:1.5px solid #d6b17c;border-bottom:1.5px solid #d6b17c}
 .travel-page .talk b{display:block;color:#945229;font-size:12px}
-.travel-page h3{font:800 clamp(16px,4.6vw,20px)/1.45 sans-serif;text-align:left;margin:12px 0;color:#32261e}
+.travel-page h3{white-space:pre-line;font:800 clamp(16px,4.6vw,20px)/1.45 sans-serif;text-align:left;margin:12px 0;color:#32261e}
 .travel-page .guide{border:1px solid #c0d9c7;background:linear-gradient(#dfefdf66 1px,transparent 1px),linear-gradient(90deg,#dfefdf66 1px,transparent 1px),#f2faf3;background-size:15px 15px;border-radius:12px;padding:8px;margin:10px 0}
 .travel-page .guide svg{display:block;width:100%;height:68px}
 .lesson-flow{display:flex;align-items:center;justify-content:center;gap:5px;color:#174d46;font-size:14px;text-align:center}
@@ -52137,6 +52234,14 @@ const css=`
 .inu-story .travel-page button{display:block;width:100%;font:bold 16px/1.4 sans-serif;color:#3f2b20;background:#fff;border:1px solid #b99065;border-radius:11px;margin:8px 0;padding:11px;text-align:left;white-space:normal;min-height:44px}
 .inu-story .travel-page button.continue{background:#19574e;color:white;text-align:center;margin-bottom:4px}
 .inu-story .travel-page button.peek{background:transparent;color:#725338;box-shadow:none;border:1px dashed #b89465;font-size:14px}
+.travel-page .reading{white-space:pre-line;background:#fffdf7;border-left:4px solid #b66b34;font:600 16px/1.65 sans-serif;padding:8px 11px;border-radius:4px 12px 12px 4px;overflow-wrap:anywhere}
+.travel-page .reading::first-line{color:#8b461f;font-weight:900}
+.travel-page .explain{counter-reset:point;margin:9px 0;padding:11px 12px;background:white;border:1px solid #d6cab3;border-radius:13px;color:#343038;font:600 16px/1.62 sans-serif}
+.travel-page .explain b{display:block;font-size:14px;color:#186258}
+.travel-page .explain p{position:relative;padding-left:27px;margin:6px 0;overflow-wrap:anywhere}
+.travel-page .explain p::before{counter-increment:point;content:counter(point);position:absolute;left:0;top:3px;width:20px;line-height:20px;background:#16695e;text-align:center;color:white;border-radius:50%;font-size:13px}
+.travel-page .source{display:block;color:#665241;font-size:12px;margin:6px 0}
+.travel-page .payout{color:#704411;background:#ffe391;padding:6px 9px;border-radius:10px;margin:6px 0;text-align:center;font-size:14px}
 .travel-page .answer-key{color:#155b52;font-weight:800;margin:10px 0 4px}
 .travel-page .miss{color:#9b3e26;font-size:14px}
 .travel-page .prize{text-align:center;color:#754414;border-radius:9px;padding:6px;background:#ffeac0;font-size:14px}
@@ -52150,6 +52255,7 @@ const tips={
  社会:['地名や人物、手がかりになる言葉を探すのじゃ。','知っていることを結びつけてみようぞ。']
 };
 const hints={
+ reading:'決め手になる一文を探すのじゃ。空欄は前後をつないで読んでみよう。',
  region:'まずは地方をしぼろう。地名と地形が手がかりじゃ。',
  history:'年表は左ほど昔じゃ。時代を分けて考えよう。',
  kanji:'二つの字を声に出して読んでみるのじゃ。',
@@ -52206,18 +52312,26 @@ function show(panel,e,stage){
   }
   const line=skip?'わしと一緒に考え方を見てみよう。':hit?(score===5?'五問ぜんぶ正解じゃ！ お見事じゃのう！':['その通りじゃ！','よく気づいたのう！','お見事、さすがじゃ！'][i%3]):['惜しかったのう。ここがコツじゃ。','間違いは成長のもとじゃぞ。'][i%2];
   el('span',talk,review?line:(hints[q.kind]||tips[q.topic][i%2]));
-  el('h3',box,q.question);
+  el('h3',box,q.question,q.kind==='reading'?'reading':'');
   if(review){
    if(!hit&&!skip)el('div',box,'選んだ答え　'+results[i].choice,'miss');
    el('div',box,'✓ 正解　'+q.answer,'answer-key');
   }
   el('div',box,'','guide').innerHTML=G.lessonDrawing(q,review);
-  if(review)el('div',box,q.note,'explain');
+  if(review){
+   const note=el('section',box,'','explain');
+   el('b',note,({国語:'読み解くヒント',算数:'解き方',理科:'観察と考え方',社会:'覚えるつながり'})[q.topic]);
+   for(const part of q.note.match(/[^。]+。?/g)||[])el('p',note,part);
+   if(q.kind==='reading')el('small',note,q.values[0],'source');
+   const paid=results.reduce((sum,r)=>sum+(r.coins||0),0);
+   const reward=results[i].coins;
+   el('div',box,(hit?(reward?'＋'+reward+' ¢　':'加算なし・保存状態を確認　'):'')+'今回の5問で '+paid+' ¢','payout');
+  }
   buttons=review?[]:q.choices.map((v,j)=>{
    const b=el('button',box,(j+1)+'　'+v,'choice');b.type='button';b.onclick=()=>answer(j);return b;
   });
   const amount=score*(clear?2:4);
-  el('div',box,(clear?'次のステージ':'このステージ')+'　'+(review?'攻撃力 ＋'+(clear?amount:bonus)+'％':'1問正解で攻撃力 ＋'+(clear?2:4)+'％'),'prize');
+  el('div',box,(clear?'次のステージ':'このステージ')+'　'+(review?'攻撃力 ＋'+(clear?amount:bonus)+'％':'1問で30 ¢ ＆ 攻撃力 ＋'+(clear?2:4)+'％'),'prize');
   next=el('button',box,review?(last?(clear?'旅の記録を閉じる':'出発する'):'次の問題へ'):'答えと解説を見る','continue'+(review?'':' peek'));
   next.type='button';next.onclick=()=>G.story.skip();
   (buttons[0]||next).focus({preventScroll:true});box.scrollTop=0;
@@ -52230,7 +52344,10 @@ function show(panel,e,stage){
    G.audio?.sfx?.(hit?'ok':'cancel',{pitch:hit?1.07:.76,vol:.82});
    if(hit)G.audio?.sfx?.('ok',{pitch:1.6,delay:.16,vol:.56});
   }
-  if(hit)award(clear,++score);
+  if(hit){
+   award(clear,++score);
+   results[results.length-1].coins=G.camp?.quizReward?.()||0;
+  }
   render();
  }
  function begin(){q=draw();review=false;render();}
@@ -52330,7 +52447,14 @@ function cache(p,index){
  if(!store(next))return;
  return item?item.name+' を入手！':'武器コンプリート！ ＋400 ¢';
 }
-const api=G.camp={key:KEY,rank,temper,cache,price:level=>prices[level],players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
+// Credit quiz coins directly. The clear receipt tracks field earnings only.
+function quizReward(){
+ if(busy||G._arena||G.sceneName!=='play')return 0;
+ const s=load(),next=copy(s);
+ next.coins=integer(s.coins+30);
+ return store(next)?next.coins-s.coins:0;
+}
+const api=G.camp={key:KEY,quizReward,rank,temper,cache,price:level=>prices[level],players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
  beginRun(){runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)+'-'+(++nonce);},
  creditAtClear(){if(!G.scenes.play?.cleared)return false;if(!runId)this.beginRun();const s=load(),earned=integer(G.game?.coins),credited=s.receipt.run===runId?s.receipt.credited:0,delta=Math.max(0,earned-credited);if(!delta)return true;const next=copy(s);next.coins=integer(next.coins+delta);next.receipt={run:runId,credited:earned};return store(next);},
  apply(p){const s=load(),id=s.equipped[(p.coopSlot===1?1:0)+':'+p.type];if(id&&(s.weapons[p.type]||[]).includes(id)){const row=catalog(p).find(r=>r.id===id);if(row)G.published.native(p).equipStock(id,true);}G.equipmentVisual?.sync(p);G.wardrobeVisual?.sync(p);},
@@ -54473,7 +54597,7 @@ const play = G.scenes.play = {
     const earned=game.coins-this.startCoins;
     const armoryBudget=(G.camp?.players?.()||[]).reduce((sum,hero)=>
       sum+Math.max(0,...G.camp.catalog(hero).filter(w=>w.owner===hero.type&&!w.owned).map(w=>w.cost)),0);
-    const clearReward=Math.max(80+idx*15,armoryBudget-earned);
+    const clearReward=Math.max(45+idx*8,Math.ceil(armoryBudget*.5)-earned);
     game.coins+=clearReward;
     G.bus.emit('stageClear', { index:idx, stars, time:Math.round(game.stageTime/60), coins:earned+clearReward });
     G.camp?.creditAtClear();

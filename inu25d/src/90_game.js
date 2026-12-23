@@ -359,7 +359,7 @@ const play = G.scenes.play = {
     const earned=game.coins-this.startCoins;
     const armoryBudget=(G.camp?.players?.()||[]).reduce((sum,hero)=>
       sum+Math.max(0,...G.camp.catalog(hero).filter(w=>w.owner===hero.type&&!w.owned).map(w=>w.cost)),0);
-    const clearReward=Math.max(80+idx*15,armoryBudget-earned);
+    const clearReward=Math.max(45+idx*8,Math.ceil(armoryBudget*.5)-earned);
     game.coins+=clearReward;
     G.bus.emit('stageClear', { index:idx, stars, time:Math.round(game.stageTime/60), coins:earned+clearReward });
     G.camp?.creditAtClear();

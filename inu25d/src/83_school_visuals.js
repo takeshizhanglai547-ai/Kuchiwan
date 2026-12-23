@@ -114,9 +114,11 @@ function drawing(q,done){
   case 'trees':{
    art='<ellipse cx="150" cy="34" rx="87" ry="24" fill="#b6dfec"/>';
    for(let i=0;i<v[0];i++){
-    const a=i*2*Math.PI/v[0];art+=circle(150+87*Math.cos(a),34+24*Math.sin(a),3.6,done&&i%2?hot:stroke);
+    const a=i*2*Math.PI/v[0];art+=circle(150+87*Math.cos(a),34+24*Math.sin(a),2.7,stroke);
    }
-   art+=text(150,39,done?'１本おき':'池');break;
+   if(done){
+    art+=line(104,32,196,32)+circle(104,32,5,stroke)+circle(196,32,5,stroke)+circle(135,32,4,hot)+circle(165,32,4,hot)+text(150,51,'各区間に2本');
+   }else art+=text(150,39,'池');break;
   }
   case 'multiples':{
    for(let n=1;n<=12;n++){
