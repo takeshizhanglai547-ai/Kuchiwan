@@ -125,7 +125,7 @@ def mesh(parts, lod, morphnames):
     for p in parts:
         t = p.lt[lod]
         if len(t) == 0: continue
-        u, inv = np.unique(t, return_inverse=True); T.append(inv.reshape(-1, 3) + off); off += len(u); V.append(p.V[u] - (p.N[u] * p.inset[u][:, None] * (1 if lod else .55) if hasattr(p, 'inset') else 0)); N.append(p.N[u]); U.append(p.auv[u]); w = p.W[u]; o = np.argsort(-w, 1)[:, :4]; w4 = np.take_along_axis(w, o, 1); w4[w4 < .02] = 0; w4 /= w4.sum(1, keepdims=True); o[w4 == 0] = 0; J.append(o); W.append(w4)
+        u, inv = np.unique(t, return_inverse=True); T.append(inv.reshape(-1, 3) + off); off += len(u); V.append(p.V[u] - (p.N[u] * p.inset[u][:, None] * (1 if lod or getattr(p, 'full', False) else .55) if hasattr(p, 'inset') else 0)); N.append(p.N[u]); U.append(p.auv[u]); w = p.W[u]; o = np.argsort(-w, 1)[:, :4]; w4 = np.take_along_axis(w, o, 1); w4[w4 < .02] = 0; w4 /= w4.sum(1, keepdims=True); o[w4 == 0] = 0; J.append(o); W.append(w4)
         for m in morphnames: MO[m].append(p.mo[m][u] if m in p.mo else np.zeros((len(u), 3)))
     c = np.concatenate; return dict(v=c(V), n=c(N), uv=c(U), j=c(J), w=c(W), t=c(T), mo={m: c(a) for m, a in MO.items()})
 

@@ -64,10 +64,10 @@ export default (game) => {
     _shadows(real) {
       const sky = game.sky, cam = game.camera; if (!sky?.sunColor) return; dirT += real; const jumped = sky.jumped; sky.jumped = false;
       if (jumped || dirT > 0.6 || shadowDir.dot(sky.lightDir) < 0.999) { shadowDir.copy(sky.lightDir); dirT = 0; }
-      lights[0].color.copy(sky.sunColor); lights[0].intensity = sky.lightIntensity; cam.getWorldDirection(_a); _a.y = 0; _a.normalize(); const on = sky.lightIntensity > 0.004; let full = false;
+      lights[0].color.copy(sky.sunColor); lights[0].intensity = sky.lightIntensity; cam.getWorldDirection(_a); _a.y = 0; _a.normalize(); const on = sky.lightIntensity > 0.004; let full = false; const hold = tier === 'low' && !jumped && last[0].x < 1e8 && (fn % T.every[1] === 1 || fn % T.every[2] === 2); // 低画質は1フレームに影1枚まで
       for (let i = 0; i < 3; i++) {
         const l = lights[i], e = T.ext[i], tx = e * 2 / T.sh[i]; _b.copy(cam.position).addScaledVector(_a, e * [0.72, 0.6, 0.5][i]); const p = game.player?.pos; if (i === 0 && p && _c.copy(p).sub(cam.position).lengthSq() < 144) _b.copy(p).addScaledVector(_a, 3.5); if (game.world?.heightAt) _b.y = i === 0 && p ? _b.y : game.world.heightAt(_b.x, _b.z);
-        const every = T.every[i], moved = last[i].distanceTo(_b); const due = jumped || last[i].x > 1e8 || (i === 0 ? true : i === 1 ? fn % every === 1 : (fn % every === 2 && (moved > 6 || dirT < 0.1)) || moved > e * 0.22); if (!due || !on) continue;
+        const every = T.every[i], moved = last[i].distanceTo(_b); const due = jumped || last[i].x > 1e8 || (i === 0 ? !hold : i === 1 ? fn % every === 1 : (fn % every === 2 && (moved > 6 || dirT < 0.1)) || moved > e * 0.22); if (!due || !on) continue;
         // 光源空間のテクセルに吸着
         _m.lookAt(shadowDir, _c.set(0, 0, 0), l.up); const q = _b.applyMatrix4(_m.clone().invert()); q.x = Math.round(q.x / tx) * tx; q.y = Math.round(q.y / tx) * tx; q.applyMatrix4(_m); last[i].copy(_b); l.target.position.copy(q); l.position.copy(q).addScaledVector(shadowDir, 420); l.target.updateMatrixWorld(); l.updateMatrixWorld(); l.shadow.needsUpdate = true; if (i === 2) full = true;
       }

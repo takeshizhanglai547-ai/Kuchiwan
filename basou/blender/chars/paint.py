@@ -112,7 +112,7 @@ def eye(x, S):
     if A > .8: ic = mix(ic, C('#8f8a86'), .4 * np.exp(-((r - .97) / .07) ** 2))
     c = mix(c, ic, ss(1.06, .96, r)); c *= (1 - .55 * ss(.35, 1.4, u[:, 1]))[:, None]; hl = ss(.17, .10, np.hypot(u[:, 0] - .28, u[:, 1] - .32)); c = mix(c, [1, 1, 1], hl * .85)
     return dict(col=c, rough=.12 + .1 * ss(1, 1.2, r), skin=0)
-def teeth(x, S): v = noise(np.stack([x.P[:, 0] * 520, x.P[:, 1] * 30], 1), 1, 2); c = C('#d8cdb4') * (1 + .06 * v)[:, None] * (np.clip(x.ao, .25, 1)[:, None] * .6 + .35); return dict(col=c, rough=.28)
+def teeth(x, S): v = noise(np.stack([x.P[:, 0] * 520, x.P[:, 1] * 30], 1), 1, 2); c = C('#d8cdb4') * (1 + .06 * v)[:, None] * (np.clip(x.ao, 0, 1)[:, None] * .1 + .85); return dict(col=c, rough=.42)
 
 def _pol(P, c, ax):
     """極 ax まわりの方位角αと極角β"""
@@ -139,7 +139,7 @@ def cards(x, S):
     return dict(col=c, rough=.55, skin=0, alpha=al.astype(float), h=st * 2e-4)
 
 # ---- 布
-def fold_shade(x, k=1.): return (np.clip(x.ao, .15, 1) ** (.75 * k))[:, None]
+def fold_shade(x, k=1.): return (np.clip(x.ao, np.where(x.a['t'] > .8, .62, .15) if x.part.name == 'pants' else .15, 1) ** (.75 * k))[:, None]
 def stitch(x, d=.008, w=.0012, pitch=.004):
     e = getattr(x, 'ed', np.full(x.n, 1.)); return np.exp(-((e - d) / w) ** 2)
 def weave(x, s=1.): return (noise(x.uv, (900, 160), 1) + noise(x.uv, (160, 900), 2)) * .5 * s

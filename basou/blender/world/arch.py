@@ -74,7 +74,7 @@ def slope(m, O, u, up, L, xl, xr, band='kawara', c=None, over=.7, eave=True, raf
         lift = .016 if band == 'kawara' else .012; bd = TL[band]; nr = 1; rh = bd['m']; N = max(1, round(L / rh))
         nt = 30 if band == 'kawara' else 18
         for i in range(N):
-            a0, a1 = L * i / N, L * (i + 1) / N; k = i % nr; sh = ((i * 7 + (i // 3) * 11) % nt) * PER / nt; w_ = (1.0, .96, 1.03, .98, 1.02)[(i * 3 + i // 5) % 5]; cr = tuple(v * w_ for v in c); cd = tuple(v * .62 for v in c)
+            a0, a1 = L * i / N, L * (i + 1) / N; k = i % nr; sh = ((i * 7 + (i // 3) * 11) % nt) * PER / nt; w_ = (1.0, .96, 1.03, .98, 1.02)[(i * 3 + i // 5) % 5]; cr = tuple(v * w_ for v in c); cd = tuple(v * .26 for v in c)
             for q, tr in (([P(xl(a0), a0, lift), P(xr(a0), a0, lift), P(xr(a1), a1, 0), P(xl(a1), a1, 0)], (k * rh, rh)), ([P(xl(a0), a0, 0), P(xr(a0), a0, 0), P(xr(a0), a0, lift), P(xl(a0), a0, lift)], (k * rh, .02))):
                 if xr(a0) - xl(a0) < .02: continue
                 _strip(m, q, band, u, tr, cd if tr[1] == .02 else cr, 0, sh)

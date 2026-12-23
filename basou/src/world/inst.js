@@ -18,7 +18,7 @@ export async function createInstances(game, D, W, matHook) {
   const mats = new Map(), U = { uTm: { value: 0 }, uNight: { value: 0 }, uLamp: { value: 0 }, tNz: D.uni.tNz };
   const material = (group, name, src) => {
     const key = name === 'M_fallback' ? name : group + '|' + name; if (mats.has(key)) return mats.get(key); const m = src ? src.clone() : new THREE.MeshStandardMaterial({ roughness: 0.85 }); m.name = name; m.vertexColors = true; m.envMapIntensity = 1; const leaf = /leaf|bill/.test(name), win = /window/.test(name), lamp = /lamp/.test(name), glass = /glass/.test(name);
-    if (glass) { m.transparent = true; m.depthWrite = false; m.roughness = 0.05; m.metalness = 0; } if (win) m.roughness = 0.14; if (leaf) { m.alphaTest = 0.42; m.transparent = false; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; m.roughness = 0.8; }
+    if (glass) { m.transparent = true; m.depthWrite = false; m.roughness = 0.05; m.metalness = 0; } if (win) m.roughness = 0.14; if (leaf) { m.alphaTest = 0.42; m.transparent = false; m.depthWrite = true; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; m.roughness = 0.8; }
     patch(m, (s) => { Object.assign(s.uniforms, U); s.vertexShader = (leaf ? 'uniform float uTm; uniform sampler2D tNz;\n' + WIND : '') + (win ? 'varying vec3 vWp;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         ${leaf ? `vec3 oo = vec3( 0. );
         #ifdef USE_BATCHING

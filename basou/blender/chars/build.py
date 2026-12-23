@@ -19,8 +19,8 @@ def build(name, res=None, prev=True, save=True, q=None):
         if 'blink' in p.mo: p.mo['blink'] = p.mo['blink'] * d.get('blink', .8)
     tp = [p for p in ps if p.name in ('top', 'apron', 'vest')]
     for p in ps:   # 下に隠れる服は少し引っ込める（遠景LODの突き抜け防止）
-        if p.name in ('pants', 'inner') and tp: hem = min(q.V[q.at['sa'] < -.5, 1].min() for q in tp); sk = hem < H.J['thigh_l'][1] - .12; p.inset = (.05 if sk else .022) * PT.ss(hem + .0, hem + .06, p.V[:, 1]) * (.6 if p.name == 'inner' else 1)
-        if p.name == 'top' and len(tp) > 1: q = [z for z in tp if z is not p][0]; m = PT.ss(q.at['sa'].max() + .02, q.at['sa'].max() - .06, p.at['sa']); lo, hi = q.V[:, 1].min(), q.V[q.at['sa'] < -.5, 1].max(); p.inset = .014 * m * PT.ss(lo, lo + .05, p.V[:, 1]) * np.maximum(PT.ss(hi, hi - .08, p.V[:, 1]), p.at['sa'] > -.3)
+        if p.name in ('pants', 'inner') and tp: hem = min(q.V[q.at['sa'] < -.5, 1].min() for q in tp); sk = hem < H.J['thigh_l'][1] - .12; p.full = sk; p.inset = (.05 if sk else .022) * PT.ss(hem + .0, hem + .06, p.V[:, 1]) * (.6 if p.name == 'inner' else 1)
+        if p.name == 'top' and len(tp) > 1: q = [z for z in tp if z is not p][0]; m = PT.ss(q.at['sa'].max() + .02, q.at['sa'].max() - .06, p.at['sa']); lo, hi = q.V[:, 1].min(), q.V[q.at['sa'] < -.5, 1].max(); p.full = True; p.inset = .014 * m * np.where(p.at['sa'] > -.3, 1, .5) * PT.ss(lo, lo + .05, p.V[:, 1]) * np.maximum(PT.ss(hi, hi - .08, p.V[:, 1]), p.at['sa'] > -.3)
     def drop(p, hide):   # 完全に隠れる面を消す（突き抜け・無駄ポリゴン・無駄テクセルの防止）
         t = p.t[~hide[p.t].all(1)]; u = np.zeros(len(p.V)); u[t.ravel()] = 1; hu = p.M2 @ u > .999; p.t = t; p.ht = p.ht[hu[p.ht].all(1)]; p.used = u > 0
     for p in ps:
@@ -30,7 +30,7 @@ def build(name, res=None, prev=True, save=True, q=None):
     for p in ps:   # 袖の中の手首は細く
         if p.name == 'hands' and sl:
             for s in 'lr':
-                w, e = H.J['hand_' + s], H.J['lowerarm_' + s]; ax = (e - w) / np.linalg.norm(e - w); t = (p.V - w) @ ax; m = (p.V[:, 0] > 0) == (s == 'l'); k = PT.ss(-.004, .022, t) * m; c = w + np.outer(t, ax); p.V = p.V + (c - p.V) * (.38 * k)[:, None]
+                w, e = H.J['hand_' + s], H.J['lowerarm_' + s]; ax = (e - w) / np.linalg.norm(e - w); t = (p.V - w) @ ax; m = (p.V[:, 0] > 0) == (s == 'l'); k = PT.ss(-.004, .022, t) * m; c = w + np.outer(t, ax); p.V = p.V + (c - p.V) * (.38 * k)[:, None]; t = (p.hV - w) @ ax; k = PT.ss(-.02, .012, t) * ((p.hV[:, 0] > 0) == (s == 'l')); c = w + np.outer(t, ax); p.hV = p.hV + (c - p.hV) * (.5 * k)[:, None]
     sh = [p for p in ps if p.name in ('shoes', 'boots')]; dy = -min(p.V[p.t].min(axis=(0, 1))[1] for p in sh) if sh else 0; print(name, 'sole dy %.3f' % dy, 'hem %.3f' % (min([p.V[p.t][..., 1].min() for p in ps if p.name == 'pants'] or [9]) + dy))
     for p in ps:
         p.V = p.V + [0, dy, 0]

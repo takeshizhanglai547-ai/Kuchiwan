@@ -42,8 +42,8 @@ def head(H, S, lod, chest=5.05):
     def key(V, ff, at): st['k'], st['uv'] = head_uv_sub(H, f, ff, used); return st['k']
     p = Part('head', H.V, f, H.W, PT.skin, lod, key=key, uv=lambda f2, src, V, at: (st['uv'], np.zeros(len(src), int)), cc=True, attr=dict(Pb=H.Pb, lips=lips, lid=lid), morphs=H.morphs, density=S.get('facedens', 1.15), imp=im)
     nb = np.zeros(len(p.V), bool); bb = np.unique(geo.boundary(p.f)); nb[bb] = p.at['Pb'][bb, 1] < 6.2; p.lock = nb
-    fm, um = H.island('mouth'); q = Part('mouth', H.V, fm, H.W, PT.skin, (int(lod[0] * .035), 0), attr=dict(Pb=H.Pb, mouth=np.ones(n)), morphs=H.morphs, density=.12, lod0only=True); nk = fh[(H.Pb[fh].mean(1)[:, 1] < 6.1)]; fc = np.concatenate([ft[m], nk]); Vc = H.V.copy(); u = np.unique(nk); u = np.setdiff1d(u, np.unique(ft)); from_n = __import__('prev').normals(H.V, __import__('prev').tri(fh)); Vc[u] -= from_n[u] * (.0005 + .0045 * np.clip((H.Pb[u, 1] - 5.75) / .3, 0, 1))[:, None]
-    c_ = Part('chest', Vc, fc, H.W, PT.skin, (int(lod[0] * .06), int(lod[1] * .06)), cc=True, attr=dict(Pb=H.Pb), density=.3 * S.get('chestdens', 1)); return [p, q, c_]
+    fm, um = H.island('mouth'); q = Part('mouth', H.V, fm, H.W, PT.skin, (int(lod[0] * .035), 0), attr=dict(Pb=H.Pb, mouth=np.ones(n)), morphs=H.morphs, density=.12, lod0only=True); nk = fh[(H.Pb[fh].mean(1)[:, 1] < 6.1)]; fc = np.concatenate([ft[m], nk]); Vc = H.V.copy(); u = np.unique(nk); u = np.setdiff1d(u, np.unique(ft)); from_n = __import__('prev').normals(H.V, __import__('prev').tri(fh)); Vc[u] -= from_n[u] * (.0003 + .0030 * np.clip((H.Pb[u, 1] - 5.75) / .3, 0, 1))[:, None]
+    c_ = Part('chest', Vc, fc, H.W, PT.skin, (int(lod[0] * .11), int(lod[1] * .10)), cc=True, attr=dict(Pb=H.Pb), density=.3 * S.get('chestdens', 1)); return [p, q, c_]
 
 def upperlid(H):
     """まぶた縁の頂点: 眼球表面に近い皮膚頂点"""
