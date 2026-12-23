@@ -13,8 +13,8 @@ import soundfile as sf
 from engine import HERE, PRE, WORK, encode, opus_decode
 
 # kbit/s per stem: about 105 kbit/s for the full mix, split so that the calm bed stays clean on its own (budget: 13 MB)
-KBPS = dict(title=dict(add=104), briefing=dict(add=96), act1=dict(base=44, add=62), act2=dict(base=46, add=60), act3=dict(base=44, add=62),
-            act4=dict(base=42, add=64), boss2=dict(add=108), victory=dict(add=104), defeat=dict(add=96), results=dict(add=88))
+KBPS = dict(title=dict(add=92), briefing=dict(add=80), act1=dict(base=38, add=46, lead=54), act2=dict(base=42, add=44, lead=50), act3=dict(base=40, add=46, lead=52),
+            act4=dict(base=38, add=48, lead=56), boss2=dict(add=104), victory=dict(add=104), defeat=dict(add=96), results=dict(add=80))
 ALL = ['title', 'briefing', 'act1', 'act2', 'act3', 'act4', 'boss2', 'victory', 'defeat', 'results']
 
 
@@ -26,8 +26,8 @@ def main():
         t0 = time.time()
         if '--encode' in sys.argv:
             r = lambda k: sf.read(f'{WORK}/{n}_{k}.wav', dtype='float32')[0].T
-            full = r('full'); two = len(T[n]['files']) > 1; b = r('calm') if two else None
-            encode(n, dict(base=b, add=full - b) if two else dict(add=full), KBPS[n], T[n]['loop'])
+            full = r('full'); three = len(T[n]['files']) > 2; b, d = (r('calm'), r('drive')) if three else (None, None)
+            encode(n, dict(base=b, add=d - b, lead=full - d) if three else dict(add=full), KBPS[n], T[n]['loop'])
             dec = sum(opus_decode(os.path.join(HERE, f)) for f in T[n]['files'].values())
             T[n]['truePeakDb'] = round(float(dsp.todb(dsp.true_peak(dec))), 2); json.dump(T, open(table, 'w'), indent=1)
             print(n, 'encoded, true peak', T[n]['truePeakDb']); continue

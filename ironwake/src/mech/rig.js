@@ -58,6 +58,7 @@
 //   rig.dispose()
 import * as THREE from 'three';
 import { buildPlaceholderMech } from './placeholder.js';
+import { litShader } from '../world/worldstate.js';
 import { RigMotion } from './rigmotion.js'; // procedural animation (movement designer)
 import { createFlameMaterial } from '../fx/flame.js'; // nozzle plume shader (VFX lane)
 
@@ -236,6 +237,7 @@ function nanSafe(material) {
         .replace('#include <lights_physical_fragment>', `roughnessFactor = max( roughnessFactor, ${f3(RIG_SHADE.paintRoughMin)} * ( 1.0 - metalnessFactor ) );\n#include <lights_physical_fragment>`);
     }
     shader.fragmentShader = fs;
+    litShader(shader);        // molten metal, floodlights and the siege walker's searchlight fall on the plates
   };
   material.customProgramCacheKey = () => (material.transparent ? 'iw-rigshade' : 'iw-rigshade-detail');
   material.needsUpdate = true;

@@ -92,7 +92,7 @@ export const BOSS_AI = {
       dodge: { cannon: 0.8, missile: 0.8, blade: 0.75, rifle: 0.55 }, dodgeCd: 0.9, enReserve: 24,
       gap: [0.45, 1.1], rifleChain: [1, 3],
       weights: { rifle: 4.2, missiles: 2.4, blade: 2.2, charge: 2.2, barrage: 0, flank: 0, plunge: 0 },
-      cd: { missiles: 6.5, blade: 5, charge: 8, barrage: 99, flank: 99, plunge: 99, fissure: 99 },
+      cd: { missiles: 6.5, blade: 7.5, charge: 8, barrage: 99, flank: 99, plunge: 99, fissure: 99 },
       chargeMin: 75, abBlade: 0.55, radialK: 1.2, rangeQB: 35, dead: 0.25, salvo2: 0.55,
     },
     { // P2 — limiter released: aggressive, close, air-mobile (new: barrage, QB flank, plunge, AB->blade)
@@ -110,6 +110,9 @@ export const BOSS_AI = {
   // Big attacks sit in the fair 0.4-0.6 s window; the rifle burst is a small, fast tell.
   // r2: big attacks 0.5-0.8 s (critic: mean 0.29 s was too tight), each with an audible ramp
   tell: { rifle: 0.22, missiles: 0.7, barrage: 0.7, blade: 0.55, charge: 0.8, flank: 0, cover: 0, plunge: 0.6, abBlade: 0.5, fissure: 0.8 },
+  // the first `n` blades of a duel are drawn slower; in phase 1 at least `gapP1` s lie between two blades,
+  // whatever leads into them (lunge or assault boost). Damage per phase: ai.js cinder_blade / cinder_blade_p2
+  bladeLesson: { n: 2, tell: 0.7, gapP1: 7 },
   // rising warning ticks during a big tell (sound id, pitch from -> to, volume from -> to, every s)
   tellRamp: { id: 'lock', pitch: [0.85, 1.7], volume: [0.25, 0.7], every: 0.14 },
   combo: { missiles: 0.8, barrage: 0.8, blade: 0.5, flank: 0.4 },   // P2: chance the attack flows into a rifle burst
@@ -281,7 +284,9 @@ export class Boss extends Enemy {
     this._apSeen = this.ap;
     this._resetBrain();
     this.log = newLog();
-    this._hitTimes.fill(-99);
+    this._hitTimes.fill(-99); this._hitIdx = 0; this._glowT = 0; this._rampT = 0; this._noLosT = 0; this._abTellT = 0;
+    this.coverPt.set(0, 0, 0);
+    this._bladeN = 0; this._bladeAt = -99; this._bladeDef('cinder_blade');
     this.moveFx.register();
     // the rig persists across sessions: reset its animation springs / flame levels (determinism)
     const rig = this.rig;
@@ -378,7 +383,7 @@ export class Boss extends Enemy {
     this.game.fx.spawn('explosion_small', _v, null, 1.6);
     this.game.fx.spawn('arc_spark', _v, null, 2.5);
     this.game.audio.play('explosion_small', { pos: _v });
-    this.game.slowmo(0.3, 1.4);
+    this.game.slowmo(0.3, 1.15);
     this.game.cam.shake(0.5);
     this.deathStage = 1;
     this.log.killedAt = this.game.time;
@@ -589,6 +594,11 @@ export class Boss extends Enemy {
   }
 
   // ------------------------------------------------------------------ attack choice
+  _bladeDef(id) { this.loadout.slots.L.def = WEAPONS[id]; }
+  /** May a blade start now (phase 1 leaves room between two of them)? */
+  _bladeOk() { return this.phase > 0 || this.game.time - this._bladeAt >= BOSS_AI.bladeLesson.gapP1; }
+  /** Tell of the coming blade: the first ones are drawn slower. */
+  _bladeTell(kind) { const B = BOSS_AI.bladeLesson, t = BOSS_AI.tell[kind]; return this._bladeN < B.n ? Math.max(B.tell, t) : t; }
   _pickAttack(dist, los) {
     const P = BOSS_AI.phases[this.phase], W = P.weights, m = this.motor, L = this.loadout.slots;
     let total = 0;
@@ -600,7 +610,7 @@ export class Boss extends Enemy {
         case 'rifle': if (!los || dist > 400) x = 0; break;
         case 'missiles': if (dist < 45 || dist > 320 || !L.LB.ready) x = 0; else if (!los) x *= 1.6; break;
         case 'barrage': if (dist < 40 || dist > 300 || !L.RB.ready || m.en.frac < 0.45) x = 0; break;
-        case 'blade': if (dist > BOSS_AI.bladeRange || !L.L.ready || !los) x = 0; else x *= dist < 35 ? 2.2 : 1.2; break;
+        case 'blade': if (!this._bladeOk() || dist > BOSS_AI.bladeRange || !L.L.ready || !los) x = 0; else x *= dist < 35 ? 2.2 : 1.2; break;
         case 'charge': if (dist < (this._fromCover ? 70 : P.chargeMin) || m.en.frac < 0.4 || !los) x = 0; else x *= (dist > 220 ? 3 : 1) * (this._fromCover ? 3 : 1); break;
         case 'flank': if (dist > 130 || m.en.frac < 0.55 || !los) x = 0; break;
         case 'plunge': if (dist < 40 || dist > 170 || m.en.frac < 0.45 || !L.L.ready || !los) x = 0; break;
@@ -769,7 +779,7 @@ export class Boss extends Enemy {
     if (this.transT > 0.9 && this.transT - dt <= 0.9) this._eyeFlare(VENT.eyePx2);
     if (this.transT >= BOSS_AI.transitionT) {
       this.phase = 1;
-      m.cfg = BOSS_MOVE_P2;
+      m.cfg = BOSS_MOVE_P2; this._bladeDef('cinder_blade_p2');
       this.setState('fight');
       this.gapT = 0.2;
       this.cd.charge = 0; this.cd.barrage = 0;
@@ -979,14 +989,14 @@ export class Boss extends Enemy {
   _runAttack(dt, dist, los) {
     const S = BOSS_AI, P = S.phases[this.phase], m = this.motor, it = this.intent, trig = this.triggers, L = this.loadout.slots;
     this.atkT += dt;
-    const tell = S.tell[this.atk];
+    const tell = this.atk === 'blade' ? this._bladeTell('blade') : S.tell[this.atk];
     // big tells: the glint pulses and grows until the release (readable for the whole window)
     const pulsing = (this.atkStage === 'tell' && this.atk !== 'rifle' && TELL_NODE[this.atk] && tell > 0) || this.atkStage === 'abBladeTell';
     if (pulsing) {
       this._pulseT = (this._pulseT || 0) - dt;
       if (this._pulseT <= 0) {
         this._pulseT = 0.075;
-        const k = this.atkStage === 'abBladeTell' ? Math.min(1, this._abTellT / S.tell.abBlade) : Math.min(1, this.atkT / tell);
+        const k = this.atkStage === 'abBladeTell' ? Math.min(1, this._abTellT / this._bladeTell('abBlade')) : Math.min(1, this.atkT / tell);
         const node = this.atkStage === 'abBladeTell' ? 'L' : TELL_NODE[this.atk];
         this._glint(node, true, 0.45 + 0.5 * k);
         if (this.atk === 'barrage') this._glint('LB', true, 0.45 + 0.5 * k);
@@ -994,7 +1004,7 @@ export class Boss extends Enemy {
       // audible ramp: warning ticks rising in pitch / level until the release
       this._rampT -= dt;
       if (this._rampT <= 0) {
-        const R = S.tellRamp, k = this.atkStage === 'abBladeTell' ? Math.min(1, this._abTellT / S.tell.abBlade) : Math.min(1, this.atkT / tell);
+        const R = S.tellRamp, k = this.atkStage === 'abBladeTell' ? Math.min(1, this._abTellT / this._bladeTell('abBlade')) : Math.min(1, this.atkT / tell);
         this._rampT = R.every;
         _rampOpts.pos = this.pos; _rampOpts.pitch = R.pitch[0] + (R.pitch[1] - R.pitch[0]) * k; _rampOpts.volume = R.volume[0] + (R.volume[1] - R.volume[0]) * k;
         this.game.audio.play(R.id, _rampOpts);
@@ -1076,6 +1086,7 @@ export class Boss extends Enemy {
           it.move.multiplyScalar(0.15);
           if (this._plunging && m.grounded) { this._plunging = false; this._slam(); }
           if (this.atkT >= S.postBlade) {
+            this._bladeAt = this.game.time; this._bladeN++;
             this.cd.blade = P.cd.blade; this._endAttack();
             if (this.rng.chance(0.6)) { this._dodgeDir('blade', _w); this._qb(_w.x, _w.z, 'escape'); }
           }
@@ -1098,13 +1109,13 @@ export class Boss extends Enemy {
           if (this.atkStage === 'exec' && L.R.ready && los && Math.abs(wrapAngle(it.aimYaw - m.yaw)) < 0.35) trig.R = true;
           // AB -> blade: the slash gets its own 0.4 s tell, started while still closing in
           const tellDist = S.abBladeRange + m.speedH * S.tell.abBlade * 0.6;
-          if (this.atkStage === 'exec' && dist < tellDist && L.L.ready && this.rng.chance(P.abBlade)) {
+          if (this.atkStage === 'exec' && dist < tellDist && L.L.ready && this._bladeOk() && this.rng.chance(P.abBlade)) {
             this.atkStage = 'abBladeTell'; this._abTellT = 0;
             this.log.attacks.ab_blade++; this._countPhase('ab_blade');
             this._tell('abBlade'); this._event('ab_blade');
           } else if (this.atkStage === 'abBladeTell') {
             this._abTellT += dt;
-            if (this._abTellT >= S.tell.abBlade) {
+            if (this._abTellT >= this._bladeTell('abBlade')) {
               this.atk = 'blade'; this.atkStage = 'exec'; this.atkT = S.tell.blade; this.log.attacks.blade++;
               trig.L = true; this.cd.charge = P.cd.charge; this._released('abBlade');
             }

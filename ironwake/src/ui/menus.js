@@ -3,7 +3,8 @@
 // .menu-pause, .menu-results).
 //
 // Flow:  title --(START)--> briefing --(LAUNCH)--> playing <--(Esc)--> paused
-//        title --(CONTROLS)--> controls --(BACK)--> title
+//        title | briefing --(CONTROLS)--> controls --(BACK)--> title | briefing
+//        pause | results --(RESTART / TITLE while a run is at stake)--> confirm --> back | go
 //        title | pause --(OPTIONS)--> options --(BACK / Esc)--> title | pause
 // OPTIONS: difficulty (also a button on the briefing; the live value is game.difficulty), look sensitivity, invert Y, master / music volume, graphics quality. Saved to
 // localStorage (try/catch; ignored in test mode so captures stay deterministic) and applied to
@@ -28,6 +29,7 @@ import { renderTacMap, createTacMapJob, tacMapCanvas, mapProject, mapNorthAngle 
 import { fmtClock, voiceLevels } from './hud.js';
 import { stencilSVG, W_ICON } from './glyphs.js';
 import { briefMapLayout, jpWrap } from './layout.js';
+import { bi, defaultLang, LANGS, actJp, orderJp, DIFF_JP, tipFor, mouseIcon } from './text.js';
 import { CAMERA } from '../player/tuning.js';
 import { DIFFICULTY, DIFFICULTIES, DEFAULT_DIFFICULTY } from '../game/difficulty.js';
 
@@ -37,18 +39,18 @@ const ML = briefMapLayout(44);
 const remBox = (r) => `left:${r[0].toFixed(3)}rem;top:${r[1].toFixed(3)}rem;width:${(r[2] - r[0]).toFixed(3)}rem;height:${(r[3] - r[1]).toFixed(3)}rem`;
 
 const CONTROLS = [
-  // [keyboard / mouse, gamepad, JP, EN]
+  // [keyboard / mouse (markup when it holds a mouse icon), gamepad, JP, EN]
   ['W A S D', 'L STICK', '移動', 'Move'],
-  ['MOUSE', 'R STICK', '照準', 'Aim'],
-  ['LMB', 'RT', '右腕武器 ライフル', 'R-arm rifle'],
-  ['RMB', 'LT', '左腕武器 パルスブレード', 'L-arm pulse blade'],
+  [`${mouseIcon(-1)}${bi('MOUSE', 'マウス')}`, 'R STICK', '照準', 'Aim'],
+  [`${mouseIcon(0)}${bi('LEFT CLICK', '左クリック')}`, 'RT', '右腕武器 ライフル', 'R-arm rifle'],
+  [`${mouseIcon(2)}${bi('RIGHT CLICK', '右クリック')}`, 'LT', '左腕武器 パルスブレード', 'L-arm pulse blade'],
   ['Q', 'LB', '左背武器 ミサイル', 'L-back missiles'],
   ['E', 'RB', '右背武器 キャノン', 'R-back cannon'],
   ['SHIFT', 'B', 'クイックブースト', 'Quick boost'],
   ['SPACE', 'A', 'ジャンプ / ホバー（長押し）', 'Jump / hover (hold)'],
   ['F', 'L3', 'アサルトブースト', 'Assault boost'],
   ['C', 'SELECT', 'ブースト切替', 'Boost on / off'],
-  ['TAB / MMB', 'Y', 'ロック対象切替', 'Switch lock target'],
+  [`<kbd>TAB</kbd>${mouseIcon(1)}${bi('WHEEL CLICK', 'ホイール押し')}`, 'Y', 'ロック対象切替', 'Switch lock target'],
   ['V', 'R3', 'ターゲットアシスト', 'Target assist'],
   ['R', 'X', '修復キット', 'Repair kit'],
   ['ESC', 'START', 'ポーズ', 'Pause'],
@@ -60,30 +62,34 @@ const INTEL_EN = jpWrap('LEDGER here. Grauwerk Consolidated Security still holds
   'feed the port\'s defense grid. Break the squad, cut the relays, and deal with whatever answers the alarm. ' +
   'Intercepts mention a rival rig on standby. Payment on completion, WAKE-01.');
 const INTEL_JP = jpWrap('こちらレジャー。ハルヴァルド深層鋳造港・第7埠頭は依然グラウヴェルク統合保安部の管理下にある。' +
-  '鉱石ヤードにはPK-2ピケット部隊と無人機ナット。奥の岸壁にある中継ジェネレーター三基が港の防衛網を支えている。' +
-  '警備部隊を撃破し、中継を断ち、警報に応じて現れるものを片付けろ。敵リグの待機情報もある。以上だ、ウェイク01。');
+  '鉱石ヤードにはPK-2ピケット部隊と小型無人機「グナット」。奥の岸壁にある中継機三基が港の防衛網を支えている。' +
+  'ピケット部隊を撃破し、中継機を断ち、警報に応じて現れるものを片付けろ。敵リグの待機情報もある。以上だ、ウェイク01。');
 
 /** Briefing plan, one row per act (by def.id): conditions, opposition, threat level 1-4. */
 const PLAN = {
-  mt_squad: { cond: ['DUSK', '夕凪'], foe: ['PK-2 PICKET ×5', 'ピケット'], lvl: 1 },
-  relays: { cond: ['ASH STORM', '灰嵐'], foe: ['RELAY ×3, GNAT DRONES', '中継、無人機ナット'], lvl: 2 },
-  heavy: { cond: ['GRID DOWN', '停電'], foe: ['SIEGE WALKER HV-9', '攻城機（推定）'], lvl: 3 },
-  boss: { cond: ['FURNACE TAP', '出銑'], foe: ['RIVAL RIG GC-X1', '敵リグ（推定）'], lvl: 4 },
+  mt_squad: { cond: ['DUSK', '夕凪'], foe: ['PK-2 PICKET ×5', 'ピケット ×5'], lvl: 1 },
+  relays: { cond: ['ASH STORM', '灰嵐'], foe: ['RELAY ×3, GNAT DRONES', '中継機 ×3、グナット'], lvl: 2 },
+  heavy: { cond: ['GRID DOWN', '停電'], foe: ['SIEGE WALKER HV-9', '攻城機 HV-9'], lvl: 3 },
+  boss: { cond: ['FURNACE OPEN', '高炉開放'], foe: ['RIVAL RIG GC-X1', '敵リグ GC-X1'], lvl: 4 },
 };
 /** Results: kill breakdown in act order (missionLogic kills keys). */
-const KILL_ROWS = [['mt', 'PICKET'], ['drone', 'GNAT'], ['turret', 'RELAY'], ['heavy', 'BULWARK'], ['boss', 'RIG']];
+const KILL_ROWS = [['mt', 'PICKET', 'ピケット'], ['drone', 'GNAT', 'グナット'], ['turret', 'RELAY', '中継機'], ['heavy', 'BULWARK', 'バルワーク'], ['boss', 'RIG', '敵リグ']];
 const clockShort = (t) => fmtClock(t).slice(0, 5);
 const EMBERS = 16; // title: drifting embers (CSS; frozen in captures)
 
 // ---- options (persisted per browser; see header)
 const OPT_KEY = 'ironwake.options.v1';
 // difficulty: what the player last chose; quality '' = automatic; subs = subtitle mode; shake / hud in percent
-const OPT_DEFAULT = { difficulty: DEFAULT_DIFFICULTY, sens: 1, invert: false, master: 80, music: 100, sfx: 100, voice: 100, subs: 'm', shake: 100, hud: 100, quality: '' };
+const OPT_DEFAULT = { difficulty: DEFAULT_DIFFICULTY, sens: 1, invert: false, master: 80, music: 100, sfx: 100, voice: 100, subs: 'm', shake: 100, hud: 100, quality: '', lang: 'both', prompts: true };
 const pct = (v) => `${Math.round(v)}%`;
 const OPTIONS = [
-  { k: 'difficulty', en: 'DIFFICULTY', jp: '難易度', list: DIFFICULTIES, names: DIFFICULTIES.map((k) => DIFFICULTY[k].label),
-    help: ['EASY: half damage, fewer attackers at once. NORMAL: the intended contract. HARD: heavier hits, tougher armor, more attackers.',
-      'EASYは被ダメージ約半分、同時に攻撃する敵も減少。NORMALは標準。HARDは被ダメージ・敵の装甲・同時攻撃数が増加。'] },
+  { k: 'difficulty', en: 'DIFFICULTY', jp: '難易度', list: DIFFICULTIES, names: DIFFICULTIES.map((k) => bi(DIFFICULTY[k].label, DIFF_JP[k])),
+    help: ['EASY: half damage, fewer attackers at once. NORMAL: the standard experience. HARD: heavier hits, tougher armor, more attackers.',
+      'イージーは被ダメージが約半分で、同時に攻撃してくる敵も減る。ノーマルは標準。ハードは被ダメージ・敵の装甲・同時攻撃数が増える。'] },
+  { k: 'lang', en: 'LANGUAGE', jp: '言語', list: LANGS, names: ['日本語', 'ENGLISH', '日 + EN'],
+    help: ['Language of the menus, the HUD and the subtitles. The radio voice is English.', 'メニュー・戦闘画面・字幕の言語。通信の音声は英語です。'] },
+  { k: 'prompts', en: 'PLAY PROMPTS', jp: '操作ガイド', bool: true,
+    help: ['Short button prompts during your first sortie. Turn them off and on again to see them once more.', '初回の出撃中に操作を短く案内する。一度OFFにしてからONに戻すと、最初から表示し直します。'] },
   { k: 'sens', en: 'LOOK SENSITIVITY', jp: '視点感度', min: 0.2, max: 3, step: 0.1, fmt: (v) => v.toFixed(1),
     help: ['Camera turn speed for the mouse and the right stick. 1.0 is the default.', 'マウスと右スティックの視点移動の速さ。標準は1.0。'] },
   { k: 'invert', en: 'INVERT LOOK Y', jp: '上下反転', bool: true,
@@ -96,14 +102,14 @@ const OPTIONS = [
     help: ['Weapons, boosters, impacts and the foundry, relative to the master volume.', '武器・ブースター・着弾・環境音の音量。'] },
   { k: 'voice', en: 'VOICE VOLUME', jp: '音声音量', min: 0, max: 100, step: 10, fmt: (v) => String(Math.round(v)),
     help: ['Handler LEDGER\'s radio voice, relative to the master volume.', 'オペレーター「レジャー」の通信音声の音量。'] },
-  { k: 'subs', en: 'SUBTITLES', jp: '字幕', list: ['off', 's', 'm', 'l'], names: ['OFF', 'S', 'M', 'L'],
-    help: ['Radio subtitles (English + Japanese) and their size. The preview shows the selected size.', '通信字幕（英語・日本語）の表示とサイズ。プレビューに反映されます。'] },
+  { k: 'subs', en: 'SUBTITLES', jp: '字幕', list: ['off', 's', 'm', 'l'], names: ['OFF', bi('S', '小'), bi('M', '中'), bi('L', '大')],
+    help: ['Radio subtitles and their size. The preview shows the selected size.', '通信字幕の表示とサイズ。プレビューに反映されます。'] },
   { k: 'shake', en: 'CAMERA SHAKE', jp: 'カメラの揺れ', min: 0, max: 100, step: 10, fmt: pct,
     help: ['Strength of the camera shake and of the HUD movement (hits, boosts, storm interference).', '被弾・ブースト・着地によるカメラとHUDの揺れ、嵐の干渉演出の強さ。'] },
   { k: 'hud', en: 'HUD OPACITY', jp: 'HUD不透明度', min: 50, max: 100, step: 10, fmt: pct,
     help: ['Opacity of the combat HUD. The preview shows the selected opacity.', '戦闘HUDの不透明度。プレビューに反映されます。'] },
-  { k: 'quality', en: 'GRAPHICS QUALITY', jp: '画質', list: ['low', 'medium', 'high'], names: ['LOW', 'MEDIUM', 'HIGH'],
-    help: ['Lower it if the game stutters. HIGH adds anti-aliasing, ambient occlusion, light shafts and motion blur.', '動作が重い場合は下げてください。HIGHではAA・AO・光条・モーションブラーが有効。'] },
+  { k: 'quality', en: 'GRAPHICS QUALITY', jp: '画質', list: ['low', 'medium', 'high'], names: [bi('LOW', '低'), bi('MEDIUM', '中'), bi('HIGH', '高')],
+    help: ['Lower it if the game stutters. HIGH adds anti-aliasing, ambient occlusion, light shafts and motion blur.', '動作が重い場合は下げてください。「高」では輪郭の補正・陰影・光の筋・残像の表現が加わります。'] },
 ];
 const OPT_BY_KEY = Object.fromEntries(OPTIONS.map((d) => [d.k, d]));
 function loadOptions(game) {
@@ -128,7 +134,7 @@ function saveOptions(game, o) {
   try { window.localStorage.setItem(OPT_KEY, JSON.stringify(o)); } catch (e) { /* storage blocked */ }
 }
 
-const ROW_MENUS = new Set(['briefing', 'results']); // buttons side by side: left / right work too
+const ROW_MENUS = new Set(['briefing', 'results', 'confirm']); // buttons side by side: left / right work too
 const VIZ_BARS = 40; // briefing voice visualiser bars
 
 const REVEAL = { head: 0.15, row0: 0.55, rowGap: 0.22, total: 2.25, rank: 2.75, actions: 3.3, count: 0.45 };
@@ -156,7 +162,10 @@ export default function menusSystem(game) {
   const vizQ = new Int16Array(VIZ_BARS).fill(-1);
   let vizBars = null;
   const retryBtn = { pause: null, results: null };
-  let driftT = 0, diffBtn = null;
+  let driftT = 0, ctlFrom = 'title', askFrom = '', askYes = null;
+  const diffBtns = [];
+  let langOn = '';
+  const loss = { act: '', n: 0 };       // losses in a row in the same act: the results screen then offers a lower difficulty
 
   function btn(scr, parent, en, jp, onClick, primary = false, idx = '') {
     const b = document.createElement('button');
@@ -197,9 +206,9 @@ export default function menusSystem(game) {
     b.hidden = !on;
     if (!on) return;
     const d = STAGES[game.mission.checkpoint.stage];
-    b.querySelector('.note').innerHTML = `ACT ${game.mission.checkpoint.stage + 1} ${d.act}<em>${d.actJp}</em>`;
+    b.querySelector('.note').innerHTML = `ACT ${game.mission.checkpoint.stage + 1} ${d.act}<em class="act-jp">${actJp(d)}</em>`;
   }
-  const actStrip = (cls = '') => `<div class="act-strip ${cls}">${STAGES.map((d, i) => `<div><i></i><b>ACT ${i + 1}</b><span>${d.act}</span><em>${d.actJp}</em></div>`).join('')}</div>`;
+  const actStrip = (cls = '') => `<div class="act-strip ${cls}">${STAGES.map((d, i) => `<div><i></i><b>ACT ${i + 1}</b><span>${d.act}</span><em class="act-jp">${actJp(d)}</em></div>`).join('')}</div>`;
   /** done = finished acts, on = act in progress (-1 none), bad = the act was lost. */
   function setStrip(root_, done, on, bad = false) {
     [...root_.querySelectorAll('.act-strip > div')].forEach((e, i) => { e.className = i < done ? 'done' : i === on ? (bad ? 'lost' : 'on') : ''; });
@@ -216,12 +225,63 @@ export default function menusSystem(game) {
   }
 
   function controlsTable() {
-    return `<table class="controls"><thead><tr><th>KEYBOARD / MOUSE</th><th>PAD</th><th colspan="2">ACTION <em>操作</em></th></tr></thead><tbody>${CONTROLS.map(([k, pad, jp, en]) =>
-      `<tr><td class="key"><kbd>${k}</kbd></td><td class="pad">${pad}</td><td class="en">${en}</td><td class="jp">${jp}</td></tr>`).join('')}</tbody></table>`;
+    return `<table class="controls"><thead><tr><th>${bi('KEYBOARD / MOUSE', 'キーボード / マウス')}</th><th>${bi('PAD', 'パッド')}</th><th colspan="2">${bi('ACTION', '操作')}</th></tr></thead><tbody>${CONTROLS.map(([k, pad, jp, en]) =>
+      `<tr><td class="key">${k.includes('<') ? k : `<kbd>${k}</kbd>`}</td><td class="pad">${pad}</td><td class="en">${en}</td><td class="jp">${jp}</td></tr>`).join('')}</tbody></table>`;
   }
-  const hints = (items) => `<div class="menu-hints">${items.map(([k, en, jp]) => `<span><kbd>${k}</kbd>${en}<em>${jp}</em></span>`).join('')}</div>`;
+  const PAD_HINT = { ENTER: 'A', ESC: 'B', '↑↓': 'D-PAD', '← →': 'D-PAD' };   // shown once a gamepad was used last (#ui.ui-pad)
+  const hints = (items) => `<div class="menu-hints">${items.map(([k, en, jp]) => `<span><kbd class="kb">${k}</kbd><kbd class="pd">${PAD_HINT[k] || k}</kbd>${en}<em>${jp}</em></span>`).join('')}</div>`;
 
+  const NOTES = [
+    ['AP', 'Armor. At zero the rig is lost.', '機体の耐久値。0になると撃破される。'],
+    ['EN', 'Boost energy. Quick boosts drain it; at zero it locks until it recovers.', 'ブースト用エネルギー。使い切ると回復するまで使えない。'],
+    [bi('STAGGER', '体勢'), "Fill an enemy's gauge to stagger it, then hit hard with the blade or cannon.", '敵の体勢ゲージを溜めると体勢が崩れる。その隙にブレードやキャノンで大打撃を。'],
+    [bi('LOCK', 'ロック'), 'Keep targets inside the frame: their corner ticks turn amber as missiles lock (up to 4).', '敵を照準枠に捉え続けると角の表示が琥珀色に変わり、ミサイルがロックする（最大4）。'],
+    [bi('GROUND', '地面'), 'If the floor glows or a ring fills, leave it. Amber arc: danger. Blue arrow: safe ground.', '床が光る、または円が満ち始めたら離れろ。琥珀色の弧は危険の方向、青い矢印は安全な方向。'],
+  ];
+  const notesHtml = () => `<div class="tips"><div class="sub-head">${bi('FIELD NOTES', '戦い方の基本')}</div><ul>${NOTES.map(([k, en, jp]) => `<li><b>${k}</b><span class="x-en">${en}</span><em class="x-jp">${jp}</em></li>`).join('')}</ul></div>`;
+
+  /** "EN<em>JP</em>" anywhere in the static pages -> two halves the language classes can show or hide. */
+  function splitLang(r) {
+    for (const e of [...r.querySelectorAll('em:not(.x-jp):not(.act-jp)')]) {
+      e.classList.add('x-jp');
+      const q = e.previousSibling;
+      if (!q) continue;
+      if (q.nodeType === 3 && q.textContent.trim()) { const w = document.createElement('span'); w.className = 'x-en'; q.replaceWith(w); w.appendChild(q); }
+      else if (q.nodeType === 1 && (q.tagName === 'SPAN' || q.tagName === 'B')) q.classList.add('x-en');
+    }
+  }
+
+  /** Something would be lost: ask first (CANCEL is preselected). */
+  function ask(en, jp, yes) {
+    const s = screens.confirm;
+    askFrom = current; askYes = yes;
+    s.querySelector('.cf-en').textContent = en; s.querySelector('.cf-jp').textContent = jpWrap(jp);
+    s.style.display = '';
+    current = 'confirm'; enter(s, true);
+    sel.confirm = -1; select('confirm', 0, false);
+  }
+  function answer(ok) {
+    if (current !== 'confirm') return;
+    const f = askYes;
+    screens.confirm.style.display = 'none';
+    current = askFrom; askYes = null;
+    if (ok && f) f();
+  }
+  /** Is there a run worth protecting? (30 s played, or a checkpoint to lose; never after a win) */
+  function atRisk() {
+    const m = game.mission;
+    return !!m && m.status !== 'complete' && (canRetry() || (m.status === 'active' && m.logic.time > 30));
+  }
+  const askRestart = () => (atRisk() ? ask('Your progress and checkpoint will be lost. Start again from ACT 1?', '進行状況とチェックポイントは失われます。最初から再出撃しますか？', startMission) : startMission());
+  const askTitle = () => (atRisk() ? ask('Your progress and checkpoint will be lost. Return to the title?', '進行状況とチェックポイントは失われます。タイトルへ戻りますか？', () => api.toTitle()) : api.toTitle());
+
+  /** After two losses in the same act: one line that offers the next lower difficulty. */
+  function easier() {
+    const k = DIFFICULTIES[Math.max(0, DIFFICULTIES.indexOf(game.difficulty) - 1)];
+    return bi(`Stuck here? Set DIFFICULTY to ${DIFFICULTY[k].label}: the checkpoint stays.`, jpWrap(`突破できないときは、下の「難易度」を${DIFF_JP[k]}に下げられる。チェックポイントは残る。`));
+  }
   function startMission() {
+    loss.act = ''; loss.n = 0;
     sortieT = 0; // fade in from black over the sortie (live play only; see frame())
     game.startSession();
     // Pointer lock must be requested inside the user gesture.
@@ -251,19 +311,19 @@ export default function menusSystem(game) {
     const t = screen('title', `
       <div class="title-glow"></div><div class="title-embers">${em}</div>
       <div class="menu-grain"></div>
-      <div class="title-status"><span class="dot"></span><b>LEDGER UPLINK</b><em>回線確立</em><span class="sep"></span>CONTRACT 07</div>
+      <div class="title-status"><span class="dot"></span><b>LEDGER UPLINK</b><em>回線確立</em><span class="sep"></span>CONTRACT 07<em>契約 07</em></div>
       <div class="title-block">
         <div class="kicker">HALVARD DEEP FOUNDRY, PIER 7<em>ハルヴァルド深層鋳造港 第7埠頭</em></div>
         <div class="logo">${stencilSVG('IRONWAKE', { cls: 'logo-svg', title: 'IRONWAKE', seam: 63, wake: 420, id: 'lg' })}</div>
-        <div class="logo-sub"><span class="jp">アイアンウェイク</span><span class="tagline">ONE RIG. ONE PIER. NO EXTRACTION UNTIL THE WORK IS DONE.</span></div>
+        <div class="logo-sub"><span class="jp">アイアンウェイク</span><span class="tagline x-en">ONE RIG. ONE PIER. NO EXTRACTION UNTIL THE WORK IS DONE.</span><span class="tagline only-ja">一機、一つの埠頭。仕事が終わるまで、迎えは来ない。</span></div>
       </div>
       <div class="menu-actions"></div>
-      <div class="title-foot"><div>WAKE-01<span>INDEPENDENT CONTRACTOR</span><em>独立傭兵</em></div>
+      <div class="title-foot"><div>WAKE-01 <span>INDEPENDENT CONTRACTOR</span><em> 独立傭兵</em></div>
         ${hints([['↑↓', 'SELECT', '選択'], ['ENTER', 'CONFIRM', '決定']])}</div>`);
     const ta = t.querySelector('.menu-actions');
-    btn('title', ta, 'START MISSION', '出撃準備', () => api.show('briefing'), true);
+    btn('title', ta, 'START MISSION', 'ミッション開始', () => api.show('briefing'), true);
     btn('title', ta, 'OPTIONS', '設定', () => api.openOptions('title'), false);
-    btn('title', ta, 'CONTROLS', '操作説明', () => api.show('controls'), false);
+    btn('title', ta, 'CONTROLS', '操作説明', () => api.openControls('title'), false);
 
     // ---- options (title and pause)
     const o = screen('options', `
@@ -276,10 +336,10 @@ export default function menusSystem(game) {
           <div class="pv-hud"><div class="pv-num">8,400</div>
             <div class="pv-row"><span class="lbl">AP</span><i class="pv-bar"><b style="transform:scaleX(0.84)"></b></i></div>
             <div class="pv-row"><span class="lbl">EN</span><i class="pv-bar en"><b style="transform:scaleX(0.62)"></b></i></div>
-            <div class="pv-wpn"><span>R-ARM</span><b>17</b><small>539</small></div></div>
+            <div class="pv-wpn"><span>${bi('R-ARM', '右腕')}</span><b>17</b><small>539</small></div></div>
           <div class="pv-radio"><div class="pv-who"><i></i>LEDGER<em>レジャー</em></div>
             <div class="pv-en">Relays are down. Something heavy just lit up the far quay.</div>
-            <div class="pv-jp">中継の停止を確認。奥の岸壁で大型の反応だ。</div></div>
+            <div class="pv-jp">中継機の停止を確認。奥の岸壁で大型の反応だ。</div></div>
         </div>
       </div>
       ${hints([['← →', 'ADJUST', '変更'], ['↑↓', 'SELECT', '選択'], ['ESC', 'BACK', '戻る']])}`);
@@ -311,33 +371,27 @@ export default function menusSystem(game) {
       <div class="scr-head"><span class="bar"></span>CONTROLS<em>操作説明</em></div>
       <div class="controls-block">${controlsTable()}
         <div class="controls-note">Gamepad: standard mapping (Xbox layout shown).<em>ゲームパッド対応（標準配置）。</em></div></div>
-      <div class="tips"><div class="sub-head">FIELD NOTES<em>基本</em></div><ul>
-        <li><b>AP</b><span>Armor. At zero the rig is lost.</span><em>機体の耐久値。0で撃破される。</em></li>
-        <li><b>EN</b><span>Boost energy. Quick boosts drain it; at zero it locks until it recovers.</span><em>ブースト用エネルギー。枯渇すると回復まで使用不可。</em></li>
-        <li><b>STAGGER</b><span>Fill an enemy's gauge to stagger it, then hit hard with the blade or cannon.</span><em>姿勢ゲージを溜めて体勢を崩し、ブレードやキャノンで大打撃を。</em></li>
-        <li><b>LOCK</b><span>Keep targets inside the frame: their corner ticks turn amber as missiles lock (up to 4).</span><em>照準枠に捉え続けると角の表示が琥珀色に変わり、ミサイルがロック（最大4）。</em></li>
-        <li><b>GROUND</b><span>If the floor glows or a ring fills, leave it. The amber arc points at the danger.</span><em>床が光る、または円が満ち始めたら離れろ。琥珀色の弧が危険の方向を示す。</em></li>
-      </ul></div>
+      ${notesHtml()}
       <div class="menu-actions"></div>
       ${hints([['ESC', 'BACK', '戻る'], ['ENTER', 'CONFIRM', '決定']])}`);
-    btn('controls', c.querySelector('.menu-actions'), 'BACK', '戻る', () => api.show('title'), true, '');
+    btn('controls', c.querySelector('.menu-actions'), 'BACK', '戻る', () => api.closeControls(), true, '');
 
     // ---- briefing
     const plan = STAGES.map((d, i) => {
       const P = PLAN[d.id] || { cond: ['', ''], foe: ['', ''], lvl: 1 };
-      return `<li class="a-${d.id}"><span class="no">${i + 1}</span><div class="nm"><b>${d.act}</b><em>${d.actJp}</em></div>` +
-        `<div class="ob"><span>${esc(d.objective)}</span><span class="plan-jp">${jpWrap(d.objectiveJp)}</span></div>` +
+      return `<li class="a-${d.id}"><span class="no">${i + 1}</span><div class="nm"><b>${d.act}</b><em class="act-jp">${actJp(d)}</em></div>` +
+        `<div class="ob"><span class="x-en">${esc(d.objective)}</span><span class="plan-jp x-jp">${jpWrap(orderJp(d))}</span></div>` +
         `<div class="cd"><span>${P.cond[0]}</span><em>${P.cond[1]}</em></div>` +
         `<div class="fo"><span>${P.foe[0]}</span><em>${P.foe[1]}</em></div><span class="lvl">${'<b></b>'.repeat(P.lvl)}${'<b class="off"></b>'.repeat(4 - P.lvl)}</span></li>`;
     }).join('');
-    const kit = [['LB', 'L-BACK', 'ML-6 HAILSTORM'], ['L', 'L-ARM', 'PB-7 EMBERLINE'], ['R', 'R-ARM', 'RF-24 BRASSWORK'], ['RB', 'R-BACK', 'HC-90 SLEDGE']]
-      .map(([k, sl, n]) => `<div><svg viewBox="0 0 64 24"><path fill-rule="evenodd" d="${W_ICON[k]}"></path></svg><span><b>${sl}</b>${n}</span></div>`).join('');
+    const kit = [['LB', 'L-BACK', '左背', 'ML-6 HAILSTORM', 'ミサイル'], ['L', 'L-ARM', '左腕', 'PB-7 EMBERLINE', 'パルスブレード'], ['R', 'R-ARM', '右腕', 'RF-24 BRASSWORK', 'ライフル'], ['RB', 'R-BACK', '右背', 'HC-90 SLEDGE', 'キャノン']]
+      .map(([k, sl, slJp, n, nJp]) => `<div><svg viewBox="0 0 64 24"><path fill-rule="evenodd" d="${W_ICON[k]}"></path></svg><span class="kit"><b><span class="x-en">${sl}</span><span class="only-ja">${slJp}</span></b><span class="x-en">${n}</span><span class="only-ja">${nJp}</span></span></div>`).join('');
     const b = screen('briefing', `
       <div class="menu-grain"></div>
-      <div class="scr-head"><span class="bar"></span>MISSION BRIEFING<em>作戦概要</em><span class="scr-code">CONTRACT 07</span></div>
+      <div class="scr-head"><span class="bar"></span>MISSION BRIEFING<em>作戦概要</em><span class="scr-code">CONTRACT 07<em>契約 07</em></span></div>
       <div class="brief-grid">
         <div class="brief-map">
-          <div class="map-head"><span>TACTICAL MAP</span><em>戦域図</em><span class="map-code">PIER 7, 500 × 500 m</span></div>
+          <div class="map-head"><span>TACTICAL MAP</span><em>戦域図</em><span class="map-code"><span class="x-en">PIER 7, </span><span class="only-ja">第7埠頭 </span>500 × 500 m</span></div>
           <div class="map-wrap" style="width:${ML.M}rem;height:${ML.M}rem;margin:${ML.G}rem 0 0 ${ML.G}rem">
             <div class="map-view"><div class="map-img"></div><div class="map-wait">ACQUIRING SURVEY IMAGE<em>戦域図 取得中</em></div><div class="map-grid"></div><div class="map-sweep"></div><div class="map-marks"></div>
               <div class="map-north" style="${remBox(ML.north)}"><i></i><span>N</span></div>
@@ -347,23 +401,23 @@ export default function menusSystem(game) {
             <div class="map-coords">${'ABCDEFGHIJ'.split('').map((c, i) => `<b style="${remBox(ML.cols[i])}">${c}</b>`).join('')}${ML.rows.map((r, i) => `<i style="${remBox(r)}">${i + 1}</i>`).join('')}</div>
           </div>
           <div class="map-legend">
-            <span><i class="ico lz"></i>LANDING<em>降下地点</em></span><span><i class="ico mt"></i>PICKET<em>警備機</em></span>
-            <span><i class="ico relay"></i>RELAY<em>中継</em></span><span><i class="ico boss"></i>PROJECTED<em>出現予測</em></span>
+            <span><i class="ico lz"></i>LANDING<em>降下地点</em></span><span><i class="ico mt"></i>PICKET<em>ピケット</em></span>
+            <span><i class="ico relay"></i>RELAY<em>中継機</em></span><span><i class="ico boss"></i>PROJECTED<em>出現予測</em></span>
           </div>
         </div>
         <div class="brief-info">
           <div class="op-head"><div class="op-name">OPERATION IRONWAKE</div><div class="op-area">HALVARD DEEP FOUNDRY, PIER 7<em>ハルヴァルド深層鋳造港 第7埠頭</em></div></div>
           <div class="terms">
-            <div><span>CLIENT<em>依頼主</em></span><b>UNDISCLOSED</b></div>
-            <div><span>OPPOSITION<em>敵勢力</em></span><b>GRAUWERK CONSOLIDATED</b></div>
+            <div><span>CLIENT<em>依頼主</em></span><b><span class="x-en">UNDISCLOSED</span><span class="only-ja">非公開</span></b></div>
+            <div><span>OPPOSITION<em>敵勢力</em></span><b><span class="x-en">GRAUWERK CONSOLIDATED</span><span class="only-ja">グラウヴェルク統合保安部</span></b></div>
             <div><span>REWARD<em>報酬</em></span><b class="num">${fmtInt(PAYOUT.reward)} CR</b></div>
-            <div><span>PAR / LIMIT<em>目標 / 制限</em></span><b class="num">${clockShort(PAR_TIME)} / ${clockShort(TIME_LIMIT)}</b></div>
+            <div><span>PAR / LIMIT<em>規定 / 制限時間</em></span><b class="num">${clockShort(PAR_TIME)} / ${clockShort(TIME_LIMIT)}</b></div>
           </div>
           <div class="comm">
-            <div class="comm-head"><span class="who">LEDGER<em>レジャー</em></span><span class="viz">${'<i></i>'.repeat(VIZ_BARS)}</span><span class="tag">HANDLER</span></div>
+            <div class="comm-head"><span class="who">LEDGER<em>レジャー</em></span><span class="viz">${'<i></i>'.repeat(VIZ_BARS)}</span><span class="tag"><span class="x-en">HANDLER</span><span class="only-ja">オペレーター</span></span></div>
             <p class="intel-en"><span class="done"></span><span class="rest"></span></p><p class="intel-jp"><span class="done"></span><span class="rest"></span></p>
           </div>
-          <div class="plan-block"><div class="sub-head">FOUR-ACT PLAN<em>作戦計画</em><span class="r">CHECKPOINT AT EVERY ACT<em>各段階で記録</em></span></div><ol class="plan">${plan}</ol></div>
+          <div class="plan-block"><div class="sub-head">FOUR-ACT PLAN<em>作戦計画</em><span class="r">CHECKPOINT AT EVERY ACT<em>各幕の開始時に自動記録</em></span></div><ol class="plan">${plan}</ol></div>
           <div class="loadout">${kit}</div>
         </div>
       </div>
@@ -371,8 +425,9 @@ export default function menusSystem(game) {
       ${hints([['ENTER', 'LAUNCH', '出撃'], ['ESC', 'BACK', '戻る']])}`);
     const ba = b.querySelector('.menu-actions');
     btn('briefing', ba, 'LAUNCH', '出撃', startMission, true, '');
-    diffBtn = btn('briefing', ba, 'DIFFICULTY', '難易度', () => api.adjustOption(OPTIONS.findIndex((d) => d.k === 'difficulty'), 1, true));
-    diffBtn.classList.add('diff');
+    const cycleDiff = () => api.adjustOption(OPTIONS.findIndex((d) => d.k === 'difficulty'), 1, true);
+    diffBtns.push(btn('briefing', ba, 'DIFFICULTY', '難易度', cycleDiff));
+    btn('briefing', ba, 'CONTROLS', '操作説明', () => api.openControls('briefing'));
     btn('briefing', ba, 'BACK', '戻る', () => api.show('title'), false, '');
 
     // ---- pause
@@ -386,15 +441,16 @@ export default function menusSystem(game) {
           <div class="menu-actions"></div>
         </div>
         <div class="controls-block small">${controlsTable()}</div>
+        ${notesHtml()}
       </div>
       ${hints([['ESC', 'RESUME', '再開'], ['↑↓', 'SELECT', '選択'], ['ENTER', 'CONFIRM', '決定']])}`);
     const pa = p.querySelector('.menu-actions');
     btn('pause', pa, 'RESUME', '再開', () => api.resume(), true);
     // (the note line names the act)
     retryBtn.pause = btn('pause', pa, 'RETRY FROM CHECKPOINT', 'チェックポイントから再開', () => retryCheckpoint());
-    btn('pause', pa, 'RESTART MISSION', '最初から再出撃', () => startMission());
+    btn('pause', pa, 'RESTART MISSION', '最初から再出撃', askRestart);
     btn('pause', pa, 'OPTIONS', '設定', () => api.openOptions('pause'));
-    btn('pause', pa, 'RETURN TO TITLE', 'タイトルへ', () => api.toTitle());
+    btn('pause', pa, 'RETURN TO TITLE', 'タイトルへ', askTitle);
 
     // ---- results
     const r = screen('results', `
@@ -408,7 +464,8 @@ export default function menusSystem(game) {
         <div class="res-table"></div>
         <div class="res-rank"><div class="rank-frame"><div class="rank-letter"></div><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></div>
           <div class="rank-label"></div><div class="rank-score"></div>
-          <div class="rank-scale"><span data-r="D">D</span><span data-r="C">C</span><span data-r="B">B</span><span data-r="A">A</span><span data-r="S">S</span></div><div class="rank-note"></div></div>
+          <div class="rank-scale"><span data-r="D">D</span><span data-r="C">C</span><span data-r="B">B</span><span data-r="A">A</span><span data-r="S">S</span></div><div class="rank-note"></div>
+          <div class="res-tip"><div class="sub-head">${bi('ADVICE', '攻略のヒント')}</div><p class="tip-en x-en"></p><p class="tip-jp x-jp"></p><div class="tip-diff"></div></div></div>
       </div>
       <div class="menu-actions"></div>
       ${hints([['← →', 'SELECT', '選択'], ['ENTER', 'CONFIRM', '決定']])}`);
@@ -434,11 +491,20 @@ export default function menusSystem(game) {
     rev.pay = { el: pay, vals: [...pay.querySelectorAll('b')] };
     const ra = r.querySelector('.menu-actions');
     retryBtn.results = btn('results', ra, 'RETRY FROM CHECKPOINT', 'チェックポイントから再開', () => retryCheckpoint(), true);
-    btn('results', ra, 'RESTART MISSION', '最初から再出撃', () => startMission());
-    btn('results', ra, 'RETURN TO TITLE', 'タイトルへ', () => api.toTitle(), false);
+    btn('results', ra, 'RESTART MISSION', '最初から再出撃', askRestart);
+    diffBtns.push(btn('results', ra, 'DIFFICULTY', '難易度', () => api.adjustOption(OPTIONS.findIndex((d) => d.k === 'difficulty'), -1, true)));   // after a loss the first press goes one step down
+    btn('results', ra, 'RETURN TO TITLE', 'タイトルへ', askTitle, false);
+    for (const e of diffBtns) e.classList.add('diff');
+
+    // ---- confirm (over pause / results)
+    const q = screen('confirm', `<div class="cf-box"><div class="cf-en"></div><div class="cf-jp"></div><div class="menu-actions"></div></div>`);
+    const qa = q.querySelector('.menu-actions');
+    btn('confirm', qa, 'CANCEL', 'キャンセル', () => answer(false), true);
+    btn('confirm', qa, 'YES, DISCARD', 'はい、破棄する', () => answer(true));
+    splitLang(root);
 
     // Japanese body text: phrase-level break points (layout.js jpWrap; css keep-all)
-    for (const e of root.querySelectorAll('.tips li em, .controls-note em, .pv-jp')) e.textContent = jpWrap(e.textContent);
+    for (const e of root.querySelectorAll('.tips li > em, .controls-note em, .pv-jp')) e.textContent = jpWrap(e.textContent);
     for (const k in lists) select(k, 0, false);
   }
 
@@ -496,7 +562,7 @@ export default function menusSystem(game) {
       return out;
     };
     const plate = (n, x, y, d, side = 'r') => {
-      html += `<div class="mm-act a${n} ${side}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%"><b>${n}</b><span>${d.act}<em>${d.actJp}</em></span></div>`;
+      html += `<div class="mm-act a${n} ${side}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%"><b>${n}</b><span>${d.act}<em class="act-jp">${actJp(d)}</em></span></div>`;
     };
     const route = [];
     if (sp.player) { route.push(at(sp.player.pos.x, sp.player.pos.z)); mark(sp.player.pos, 'lz', '', ''); }
@@ -538,22 +604,22 @@ export default function menusSystem(game) {
     const br = (result && result.breakdown) || { timeScore: 0, dmgScore: 0, kitScore: 0 };
     let killsTotal = 0;
     for (const id in k) killsTotal += k[id];
-    const killSub = KILL_ROWS.map(([id, n]) => `${n} ${k[id] || 0}`).join('   ');
+    const killSub = bi(KILL_ROWS.map(([id, n]) => `${n} ${k[id] || 0}`).join('   '), KILL_ROWS.map(([id, , j]) => `${j} ${k[id] || 0}`).join('   '));
     const cps = (result && result.checkpointsUsed) || 0;
     const time = result ? result.time : 0;
     const rows = [
-      { en: ok ? 'CLEAR TIME' : 'OPERATION TIME', jp: '作戦時間', value: time, fmt: (v) => fmtClock(v), sub: ok ? `PAR ${clockShort(result.parTime || PAR_TIME)}` : '', pts: ok ? [br.timeScore, 40] : null },
+      { en: ok ? 'CLEAR TIME' : 'OPERATION TIME', jp: '作戦時間', value: time, fmt: (v) => fmtClock(v), sub: ok ? bi(`PAR ${clockShort(result.parTime || PAR_TIME)}`, `規定時間 ${clockShort(result.parTime || PAR_TIME)}`) : '', pts: ok ? [br.timeScore, 40] : null },
       { en: 'DAMAGE TAKEN', jp: '被ダメージ', value: result ? result.damageTaken : 0, fmt: (v) => `${fmtInt(v)} AP`, sub: '', pts: ok ? [br.dmgScore, 40] : null },
       { en: 'REPAIR KITS USED', jp: '修復キット使用', value: result ? result.kitsUsed : 0, fmt: (v) => `${Math.round(v)} / 3`, sub: '', pts: ok ? [br.kitScore, 20] : null },
       { en: 'ENEMIES DESTROYED', jp: '撃破数', value: killsTotal, fmt: (v) => String(Math.round(v)), sub: killSub, pts: null },
     ];
     if (ok) rows.push({ en: 'AP REMAINING', jp: '残存AP', value: result.apRemaining || 0, fmt: (v) => fmtInt(v), sub: '', pts: null });
     else {
-      rows.push({ en: 'CAUSE', jp: '失敗要因', value: 0, fmt: () => (result && result.reason === 'timeout' ? 'TIME LIMIT' : 'AP DEPLETED'), sub: result && result.reason === 'timeout' ? '時間切れ' : '機体大破', pts: null, text: true });
+      rows.push({ en: 'CAUSE', jp: '失敗要因', value: 0, fmt: () => (result && result.reason === 'timeout' ? bi('TIME LIMIT', '時間切れ') : bi('RIG DESTROYED', '機体大破')), sub: '', pts: null, text: true });
       const st = result ? Math.min(STAGES.length, (result.stage || 0) + 1) : 1, d = STAGES[st - 1];
-      rows.push({ en: 'PROGRESS', jp: '進行度', value: 0, fmt: () => `ACT ${st} / ${STAGES.length}`, sub: d.count > 1 && result ? `${d.title}   ${result.progress || 0} / ${d.count}` : d.title, pts: null, text: true });
+      rows.push({ en: 'PROGRESS', jp: '進行度', value: 0, fmt: () => `ACT ${st} / ${STAGES.length}`, sub: bi(d.title, orderJp(d)) + (d.count > 1 && result ? `   ${result.progress || 0} / ${d.count}` : ''), pts: null, text: true });
     }
-    if (cps > 0) rows.push({ en: 'CHECKPOINTS USED', jp: 'チェックポイント使用', value: cps, fmt: (v) => String(Math.round(v)), sub: ok ? 'BEST POSSIBLE RANK: A' : '', pts: null });
+    if (cps > 0) rows.push({ en: 'CHECKPOINTS USED', jp: 'チェックポイント使用', value: cps, fmt: (v) => String(Math.round(v)), sub: ok ? bi('BEST POSSIBLE RANK: A', '評価の上限はA') : '', pts: null });
     return rows;
   }
 
@@ -566,18 +632,26 @@ export default function menusSystem(game) {
     const word = ok ? 'MISSION COMPLETE' : 'MISSION FAILED';
     s.querySelector('.res-head').innerHTML = `<span class="sr">${word}</span>${stencilSVG(word, { cls: 'res-svg', track: 11 })}`;
     s.querySelector('.res-head-jp').textContent = ok ? '作戦完了、第7埠頭を制圧' : (result && result.reason === 'timeout' ? '作戦失敗、時間切れ' : '作戦失敗、機体大破');
-    s.querySelector('.rank-letter').innerHTML = ok ? stencilSVG(result.rank, { cls: 'rank-svg', title: `RANK ${result.rank}` }) : stencilSVG('VOID', { cls: 'void-svg', title: 'VOID' });
-    s.querySelector('.rank-label').innerHTML = ok ? 'RANK<em>評価</em>' : 'NO RANK<em>評価なし</em>';
-    s.querySelector('.rank-score').textContent = ok ? `SCORE ${result.score} / 100` : 'CONTRACT VOID';
+    s.querySelector('.rank-letter').innerHTML = ok ? stencilSVG(result.rank, { cls: 'rank-svg', title: `RANK ${result.rank}` }) : '';
+    s.querySelector('.rank-label').innerHTML = bi('RANK', '評価');
+    s.querySelector('.rank-score').innerHTML = ok ? bi(`SCORE ${result.score} / 100`, `総合 ${result.score} / 100`) : '';
     s.querySelector('.rank-frame').className = `rank-frame r-${ok ? result.rank : 'none'}`;
-    s.querySelector('.res-diff').innerHTML = `${diffCfg().label}<em>${diffCfg().labelJp}</em>`;
+    s.querySelector('.res-diff').innerHTML = diffLabel();
+    if (!ok) {
+      const id = (result && result.stageId) || '';
+      if (loss.act === id) loss.n++; else { loss.act = id; loss.n = 1; }
+      const tip = tipFor(result);
+      s.querySelector('.tip-en').textContent = tip[0]; s.querySelector('.tip-jp').textContent = jpWrap(tip[1]);
+      s.querySelector('.tip-diff').innerHTML = loss.n >= 2 && game.difficulty !== DIFFICULTIES[0]
+        ? easier() : '';
+    } else loss.n = 0;
     const defs = rowDefs(result);
     rev.rows.forEach((r, i) => {
       const d = defs[i] || null;
       r.def = d;
       r.el.style.display = d ? '' : 'none';
       if (!d) return;
-      r.en.textContent = d.en; r.jp.textContent = d.jp; r.sub.textContent = d.sub;
+      r.en.textContent = d.en; r.jp.textContent = d.jp; r.sub.innerHTML = d.sub; r.shown = '';
       r.el.classList.toggle('nopts', !d.pts);
       if (!d.pts) r.ptsN.textContent = '—';
       r.el.classList.toggle('text', !!d.text);
@@ -586,8 +660,10 @@ export default function menusSystem(game) {
     s.querySelectorAll('.rank-scale span').forEach((e) => e.classList.toggle('on', !!ok && e.dataset.r === result.rank));
     s.querySelector('.rank-scale').style.display = ok ? '' : 'none';
     s.querySelector('.rank-note').innerHTML = ok && result.rankCapped ? 'RANK LIMITED TO A<em>チェックポイント使用のため</em>' : '';
+    if (ok) { const B = result.breakdown, n = [B.timeScore, B.dmgScore, B.kitScore].map(Math.round); rev.total.sub.innerHTML = bi(`TIME ${n[0]} + DAMAGE ${n[1]} + KITS ${n[2]}`, `時間 ${n[0]} + 被ダメージ ${n[1]} + 修復 ${n[2]}`); }
     setStrip(s, ok ? STAGES.length : result ? result.stage || 0 : 0, ok ? -1 : result ? result.stage || 0 : 0, !ok);
     offerRetry(retryBtn.results, !ok && canRetry());
+    diffBtns[1].hidden = !!ok;
     if (current === 'results') { sel.results = -1; select('results', 0, false); }
     rev.t = api.revealInstant ? 99 : 0; rev.on = true;
     applyReveal(rev.t);
@@ -609,7 +685,8 @@ export default function menusSystem(game) {
       r.el.style.opacity = k.toFixed(3);
       r.el.style.transform = `translateX(${((1 - k) * 18).toFixed(1)}px)`;
       const c = ease((t - t0 - 0.1) / REVEAL.count);
-      r.val.textContent = r.def.text ? r.def.fmt(0) : r.def.fmt(r.def.value * c);
+      const v = r.def.text ? r.def.fmt(0) : r.def.fmt(r.def.value * c);
+      if (v !== r.shown) { r.shown = v; if (r.def.text) r.val.innerHTML = v; else r.val.textContent = v; }
       r.el.classList.toggle('lit', t >= t0 && t < t0 + 0.45);
       if (r.def.pts) {
         const [pv, pm] = r.def.pts;
@@ -620,7 +697,7 @@ export default function menusSystem(game) {
     const tk = ease((t - REVEAL.total) / 0.35);
     rev.total.el.style.opacity = tk.toFixed(3);
     rev.total.val.textContent = ok ? `${Math.round(res.score * ease((t - REVEAL.total) / 0.5))}` : '';
-    rev.total.sub.textContent = ok ? `TIME ${Math.round(res.breakdown.timeScore)} + DAMAGE ${Math.round(res.breakdown.dmgScore)} + KITS ${Math.round(res.breakdown.kitScore)}` : '';
+    
     const pk = ease((t - REVEAL.total - 0.25) / 0.35);
     const po = res && res.payout;
     rev.pay.el.style.opacity = pk.toFixed(3);
@@ -650,8 +727,8 @@ export default function menusSystem(game) {
   const HERO = {
     // Title key art: low 3/4 front, long lens, rig on the right third.
     title: { yaw: 0.52, dist: 25, camUp: 1.7, lookUp: 5.6, shift: 6.8, fov: 36 },
-    // Results: front 3/4 from the rig's left, rig on the right third behind the rank box.
-    results: { yaw: -0.62, dist: 27, camUp: 3.0, lookUp: 5.6, shift: 11.4, fov: 40 },
+    // Results: front 3/4 from the rig's left, rig between the table and the rank letter.
+    results: { yaw: -0.62, dist: 33.5, camUp: 3.0, lookUp: 5.6, shift: 6.7, fov: 40 },
     // Briefing: behind the rig's shoulder, looking down the yard.
     briefing: { yaw: Math.PI + 0.42, dist: 17, camUp: 8.5, lookUp: 5.5, shift: -9, fov: 46 },
   };
@@ -697,6 +774,7 @@ export default function menusSystem(game) {
     if (au && au.setMusicVolume) au.setMusicVolume(opts.music / 100);
     if (au && au.setBusVolume) { au.setBusVolume('sfx', opts.sfx / 100); au.setBusVolume('voice', opts.voice / 100); }
     if (game.hud && game.hud.setOpacity) { game.hud.setOpacity(opts.hud / 100); game.hud.setSubtitles(opts.subs); if (game.hud.setMotion) game.hud.setMotion(opts.shake / 100); }
+    if (game.hud && game.hud.setLang) { if (langOn !== opts.lang) { langOn = opts.lang; game.hud.setLang(opts.lang); document.documentElement.lang = opts.lang === 'en' ? 'en' : 'ja'; } game.hud.setPrompts(opts.prompts); }
     if (withQuality && opts.quality) game.setQuality(opts.quality);
   }
   function optValue(d) {
@@ -707,7 +785,8 @@ export default function menusSystem(game) {
   const diffCfg = () => DIFFICULTY[game.difficulty] || DIFFICULTY[DEFAULT_DIFFICULTY];
   /** Apply the chosen difficulty. Never part of applyOptions(): that also runs on every click. */
   function applyDifficulty() { if (game.setDifficulty) game.setDifficulty(opts.difficulty); refreshDifficulty(); }
-  function refreshDifficulty() { const c = diffCfg(); diffBtn.querySelector('.note').innerHTML = `${c.label}<em>${c.labelJp}</em>`; }
+  const diffLabel = () => bi(diffCfg().label, DIFF_JP[game.difficulty] || DIFF_JP[DEFAULT_DIFFICULTY]);
+  function refreshDifficulty() { for (const b of diffBtns) b.querySelector('.note').innerHTML = diffLabel(); }
   /** Redraw every option row (value text, meter, segments) and the detail panel. */
   function refreshOptions() {
     const s = screens.options;
@@ -729,7 +808,7 @@ export default function menusSystem(game) {
     const i = sel.options || 0, d = OPTIONS[i];
     pv.classList.toggle('focus-hud', !!d && d.k === 'hud');
     pv.classList.toggle('focus-subs', !!d && d.k === 'subs');
-    s.querySelector('.oh-title').innerHTML = d ? `${d.en}<em>${d.jp}</em>` : (i === OPTIONS.length ? 'RESET DEFAULTS<em>初期設定に戻す</em>' : 'BACK<em>戻る</em>');
+    s.querySelector('.oh-title').innerHTML = d ? bi(d.en, d.jp) : i === OPTIONS.length ? bi('RESET DEFAULTS', '初期設定に戻す') : bi('BACK', '戻る');
     s.querySelector('.oh-en').textContent = d ? d.help[0] : (i === OPTIONS.length ? 'Restore every setting on this screen to its default value.' : 'Return to the previous screen. Settings are saved automatically.');
     s.querySelector('.oh-jp').textContent = jpWrap(d ? d.help[1] : (i === OPTIONS.length ? 'この画面の設定をすべて初期値に戻す。' : '前の画面に戻る。設定は自動で保存されます。'));
   }
@@ -746,7 +825,11 @@ export default function menusSystem(game) {
       api.revealInstant = !!g.manual;
       sensBase = CAMERA.lookSensitivity; padBase = CAMERA.padLookSpeed; shakeBase = CAMERA.shakeMaxRot || 0;
       autoQuality = g.params.quality;
+      // language: ?lang= wins; otherwise what was saved; otherwise the browser's (never in test mode: captures stay exact)
+      const ql = new URLSearchParams(location.search).get('lang');
+      OPT_DEFAULT.lang = LANGS.includes(ql) ? ql : g.params.test ? 'both' : defaultLang(window.navigator);
       opts = loadOptions(g);
+      if (LANGS.includes(ql)) opts.lang = ql;
       // saved quality only when the URL does not force one (and never in test mode)
       applyOptions(!g.params.test && !new URLSearchParams(location.search).has('quality'));
       if (!g.params.test && !new URLSearchParams(location.search).has('difficulty')) applyDifficulty(); else refreshDifficulty();
@@ -797,8 +880,8 @@ export default function menusSystem(game) {
         if (m) {
           const o = m.logic.objective();
           s.querySelector('.po-title').textContent = o.title || '';
-          s.querySelector('.po-jp').textContent = jpWrap(o.jp || '');
-          s.querySelector('.po-time').textContent = `${diffCfg().label}   TIME ${clockShort(m.logic.time)}`;
+          s.querySelector('.po-jp').textContent = jpWrap(orderJp(m.logic.current) || o.jp || '');
+          s.querySelector('.po-time').innerHTML = `${diffLabel()}   ${clockShort(m.logic.time)}`;
           s.querySelector('.po-prog').textContent = o.count > 1 ? `${o.progress} / ${o.count}` : '';
           setStrip(s, m.logic.stage, m.logic.stage);
           offerRetry(retryBtn.pause, canRetry());
@@ -822,6 +905,22 @@ export default function menusSystem(game) {
       sel.options = -1; select('options', 0, false);
       refreshOptions();
     },
+    /** CONTROLS from the title or from the briefing (which stays loaded: no second voice-over). */
+    openControls(from = 'title') {
+      if (from === 'title') { ctlFrom = from; api.show('controls'); return; }
+      ctlFrom = from;
+      for (const k in screens) screens[k].style.display = k === 'controls' ? '' : 'none';
+      enter(screens.controls, current !== 'controls');
+      current = 'controls'; sel.controls = -1; select('controls', 0, false);
+    },
+    closeControls() {
+      if (ctlFrom !== 'briefing') { api.show('title'); return; }
+      ctlFrom = 'title';
+      screens.controls.style.display = 'none'; screens.briefing.style.display = '';
+      current = 'briefing'; buildMap();
+    },
+    /** Debug / tests: the open question's screen name, or ''. */
+    get asking() { return current === 'confirm' ? askFrom : ''; },
     closeOptions() {
       saveOptions(game, opts);
       if (optFrom === 'pause' && game.state === 'paused') api.show('pause');
@@ -844,6 +943,7 @@ export default function menusSystem(game) {
       }
       applyOptions(d.k === 'quality');
       if (d.k === 'difficulty') applyDifficulty();
+      if (d.k === 'prompts' && opts.prompts && game.hud.coach) game.hud.coach.forget();
       saveOptions(game, opts);
       refreshOptions();
       game.audio.play('ui_select');
@@ -853,6 +953,7 @@ export default function menusSystem(game) {
       if (autoQuality && game.params.quality !== autoQuality) game.setQuality(autoQuality);
       applyOptions(false);
       applyDifficulty();
+      if (game.hud.coach) game.hud.coach.forget();
       saveOptions(game, opts);
       refreshOptions();
     },
@@ -935,10 +1036,12 @@ export default function menusSystem(game) {
         if (i < OPTIONS.length && (e.action === 'look_left' || e.action === 'move_left')) { api.adjustOption(i, -1, false); return; }
         if (i < OPTIONS.length && (e.action === 'look_right' || e.action === 'move_right')) { api.adjustOption(i, 1, false); return; }
       }
+      if (current === 'confirm' && e.action === 'pause') { game.audio.play('ui_select'); answer(false); return; }
       if (e.action === 'pause') {
         if (st === 'playing') game.setState('paused');
         else if (st === 'paused') api.resume();
-        else if (current === 'briefing' || current === 'controls') { game.audio.play('ui_select'); api.show('title'); }
+        else if (current === 'controls') { game.audio.play('ui_select'); api.closeControls(); }
+        else if (current === 'briefing') { game.audio.play('ui_select'); api.show('title'); }
       } else if (visible && (e.action === 'look_up' || e.action === 'move_forward')) select(current, (sel[current] || 0) - 1, true, -1);
       else if (visible && (e.action === 'look_down' || e.action === 'move_back')) select(current, (sel[current] || 0) + 1, true, 1);
       else if (visible && ROW_MENUS.has(current) && (e.action === 'look_left' || e.action === 'move_left')) select(current, (sel[current] || 0) - 1, true, -1);

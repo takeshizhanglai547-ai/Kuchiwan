@@ -163,6 +163,7 @@ export const TELL_SFX = {
   mt: ['lock', 0.5, 0.8],
   drone: ['enemy_laser', 0.42, 0.7],
   relay: ['lock_switch', 0.45, 0.9],
+  sniper: ['missile_lock', 0.55, 1],
   relay_call: ['objective_tick', 0.5, 1],
   boss_rifle: ['lock', 1.6, 0.35],
   boss_missiles: ['lock', 1.25, 1],
@@ -201,7 +202,7 @@ export function registerAiFx(game) {
 export const ENEMY_WEAPONS = {
   // CINDERHOUND right arm: laser rifle, 3-shot bursts
   boss_laser: {
-    id: 'boss_laser', name: 'LR-3 SCORCHLINE', type: 'ballistic', damage: 90, impact: 85, directHitMul: 1.5,
+    id: 'boss_laser', name: 'LR-3 SCORCHLINE', type: 'ballistic', damage: 76, impact: 80, directHitMul: 1.5,
     speed: 640, range: 460, spread: 0.55, auto: true, fireInterval: 0.9, burst: 3, burstInterval: 0.11,
     ammo: Infinity, projectile: 'energy', tracerColor: [2.2, 3.8, 7], tracerWidth: 0.6, tracerLength: 22,
     muzzleFx: 'muzzle_energy', muzzleScale: 1.5, impactFx: 'impact_energy', sound: 'enemy_laser', recoil: 0.4,
@@ -220,7 +221,7 @@ export const ENEMY_WEAPONS = {
   // fired as TWO 4-cell salvos (left pod, then the right pod 0.4 s later with a 25 deg fan, see
   // Boss._runAttack 'missiles'), so a single sidestep no longer shakes the whole volley.
   cinder_missile: {
-    id: 'cinder_missile', name: 'SM-4 EMBERLINE', type: 'missile', damage: 150, impact: 150, splashRadius: 6.5, splashMul: 0.5,
+    id: 'cinder_missile', name: 'SM-4 EMBERLINE', type: 'missile', damage: 135, impact: 150, splashRadius: 6.5, splashMul: 0.5,
     count: 4, launchInterval: 0.08, maxTargets: 1, speed: 70, maxSpeed: 215, accel: 460, turnRate: 3.9,
     homingDelay: 0.2, life: 4.5, reloadTime: 6, ammo: Infinity, magSize: 8,
     projectile: 'missile', bodyColor: [0.26, 0.24, 0.23], glowColor: [7, 2.2, 0.9],
@@ -246,7 +247,7 @@ export const ENEMY_WEAPONS = {
   },
   // BULWARK rotary guns (fired round by round along the barrels, Heavy._gun)
   heavy_rotary: {
-    id: 'heavy_rotary', name: 'RC-6 GRINDER', type: 'ballistic', damage: 88, impact: 42,
+    id: 'heavy_rotary', name: 'RC-6 GRINDER', type: 'ballistic', damage: 150, impact: 46,
     speed: 430, range: 360, spread: 0.7, auto: true, fireInterval: 0.09, burst: 1, burstInterval: 0.09,
     ammo: Infinity, projectile: 'bullet', tracerColor: [6, 1.9, 0.5], tracerWidth: 0.42, tracerLength: 13,
     muzzleFx: 'muzzle', muzzleScale: 1.7, impactFx: 'impact_sparks', impactScale: 1.1, sound: 'heavy_rotary',
@@ -259,6 +260,15 @@ export const ENEMY_WEAPONS = {
     projectile: 'missile', bodyColor: [0.26, 0.24, 0.23], glowColor: [7, 2.2, 0.9],
     muzzleFx: 'muzzle_missile', impactFx: 'explosion_small', trailFx: 'missile_trail', trailEvery: 0.05, trailStep: 2.2, trailStyle: 'missile', sound: 'missile_launch',
   },
+  // BULWARK against a rig that hangs high: fewer, faster cells with a wide proximity burst. Terrain or a
+  // quick boost across them shakes them off, drifting does not
+  heavy_flak: {
+    id: 'heavy_flak', name: 'VM-12 AIRBURST', type: 'missile', damage: 210, impact: 190, splashRadius: 11, splashMul: 0.8,
+    count: 8, launchInterval: 0.11, maxTargets: 1, speed: 90, maxSpeed: 230, accel: 260, turnRate: 3.4,
+    homingDelay: 0.3, life: 4, reloadTime: 1, ammo: Infinity, magSize: 8,
+    projectile: 'missile', bodyColor: [0.26, 0.24, 0.23], glowColor: [7, 3.4, 1.4],
+    muzzleFx: 'muzzle_missile', impactFx: 'explosion_small', trailFx: 'missile_trail', trailEvery: 0.05, trailStep: 2.2, trailStyle: 'missile', sound: 'missile_launch',
+  },
   // relay suppressor: long, wide, walking burst (area denial, not precision)
   relay_suppressor: {
     id: 'relay_suppressor', name: 'RELAY SUPPRESSOR', type: 'ballistic', damage: 45, impact: 28,
@@ -269,7 +279,8 @@ export const ENEMY_WEAPONS = {
 };
 // CINDERHOUND's blade: weapons.js boss_blade with less damage (it alone cost the competent bot half its armour);
 // same id, so tells, hit logs and sounds do not change
-ENEMY_WEAPONS.cinder_blade = { ...WEAPONS.boss_blade, damage: 1100 };
+ENEMY_WEAPONS.cinder_blade = { ...WEAPONS.boss_blade, damage: 800 };          // phase 1: a lesson
+ENEMY_WEAPONS.cinder_blade_p2 = { ...WEAPONS.boss_blade, damage: 1000 };       // limiter released
 for (const k in ENEMY_WEAPONS) if (!WEAPONS[k]) WEAPONS[k] = ENEMY_WEAPONS[k];
 
 // ------------------------------------------------------------------------------ aiming

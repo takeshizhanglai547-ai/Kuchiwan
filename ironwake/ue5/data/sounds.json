@@ -1,0 +1,2262 @@
+{
+ "_note": "Sound events, radio lines, mixer and timing rules. Volume is a linear gain on top of the bus level. Falloff in the game: gain = R / max(R, distance), R = FullVolumeRadius.",
+ "bus_volume": {
+  "sfx": 0.9,
+  "impact": 0.95,
+  "ui": 0.62,
+  "stinger": 0.85,
+  "voice": 0.8,
+  "music": 0.3,
+  "bed": 0.34,
+  "amb": 0.3
+ },
+ "mixer": {
+  "master": 0.85,
+  "bus": {
+   "sfx": 0.9,
+   "impact": 0.95,
+   "ui": 0.62,
+   "stinger": 0.85,
+   "voice": 0.8,
+   "music": 0.3,
+   "bed": 0.34,
+   "amb": 0.3
+  },
+  "bedEQ": {
+   "hp": 42,
+   "shelfF": 140,
+   "shelfDb": -3.5
+  },
+  "reverbReturn": 0.62,
+  "maxVoices": 44,
+  "cull": 0.01,
+  "air": {
+   "d0": 60,
+   "pow": 1.1,
+   "near": 19000,
+   "min": 900
+  },
+  "distSend": {
+   "from": 30,
+   "per100": 0.12,
+   "max": 0.45
+  },
+  "delay": {
+   "from": 70,
+   "c": 343,
+   "max": 0.6
+  },
+  "duckWorldShare": 0.72,
+  "alertDuck": [
+   0.62,
+   0.35,
+   0.6
+  ],
+  "voiceDuck": 0.5,
+  "voiceWorld": 0.8,
+  "emitters": 4,
+  "emitRange": 160,
+  "rockets": 3,
+  "rocketRange": 170,
+  "occlusion": {
+   "cut": 0.22,
+   "gain": 0.55,
+   "send": 0.3
+  },
+  "sampleSend": 0.7,
+  "mask": {
+   "duck": 0.5,
+   "level": 0.05,
+   "prio": 3
+  }
+ },
+ "timing": {
+  "musicFade": {
+   "title": 3,
+   "briefing": 2.5,
+   "explore": 4,
+   "combat": 1.2,
+   "explore2": 4,
+   "combat2": 1.2,
+   "boss": 1.4,
+   "aftermath": 3,
+   "silent": 1
+  },
+  "activityHold": 9,
+  "missileAlertEvery": 0.36,
+  "lowAp": {
+   "frac": 0.25,
+   "every": 2.8
+  },
+  "clangEvery": [
+   5,
+   12
+  ],
+  "aftermathAfter": 5.5,
+  "occlusion": {
+   "from": 18,
+   "lift": 1.5,
+   "stop": 3
+  },
+  "whiz": {
+   "radius": 9,
+   "minDist": 0.9
+  },
+  "ricochetChance": 0.3,
+  "bossDoppler": [
+   0.8,
+   1.3
+  ],
+  "thunder": {
+   "nearBelow": 1300,
+   "max": 7
+  },
+  "tails": {
+   "rifle": 0.34,
+   "rotary": 0.3
+  },
+  "mortar": {
+   "flight": 1.95,
+   "whistle": 1.62
+  },
+  "siren": {
+   "hold": 20,
+   "level": 1
+  },
+  "decodeParallel": 4,
+  "musicFirst": 800,
+  "steelAbove": 0.6
+ },
+ "radio_when": {
+  "start": "0.8 s after launch",
+  "mt_half": "3 PICKETs destroyed",
+  "relay_first": "first relay destroyed",
+  "relay_last": "second relay destroyed",
+  "heavy_shield": "BULWARK shield broken",
+  "boss_stagger": "first CINDERHOUND stagger",
+  "boss_half": "CINDERHOUND below 50 % AP",
+  "low_ap": "player below 30 % AP",
+  "checkpoint": "retry from checkpoint",
+  "complete": "mission complete",
+  "failed": "player destroyed",
+  "timeout": "time limit",
+  "brief": "briefing screen",
+  "others": "see mission.json acts[].radio_on_start"
+ },
+ "sounds": [
+  {
+   "Name": "rifle",
+   "Waves": [
+    "S_SFX_rifle_01",
+    "S_SFX_rifle_02",
+    "S_SFX_rifle_03",
+    "S_SFX_rifle_04"
+   ],
+   "Loop": false,
+   "Seconds": 1,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.785,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 2200,
+   "Priority": 6,
+   "MaxVoices": 6,
+   "MinGapS": 0.03,
+   "PitchVarCents": 70,
+   "VolumeVarDb": 1.5,
+   "Duck": "",
+   "UsedIn": [
+    "src/enemies/boss.js:169",
+    "src/enemies/boss.js:501",
+    "src/enemies/boss.js:512",
+    "src/enemies/boss.js:532",
+    "src/enemies/boss.js:600",
+    "src/enemies/boss.js:863"
+   ]
+  },
+  {
+   "Name": "rifle_tail",
+   "Waves": [
+    "S_SFX_rifle_tail_01",
+    "S_SFX_rifle_tail_02"
+   ],
+   "Loop": false,
+   "Seconds": 2.5364,
+   "Channels": 2,
+   "Bus": "sfx",
+   "Volume": 0.145,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 3,
+   "MaxVoices": 1,
+   "MinGapS": 0.5,
+   "PitchVarCents": 40,
+   "VolumeVarDb": 1,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:410"
+   ]
+  },
+  {
+   "Name": "enemy_gun",
+   "Waves": [
+    "S_SFX_enemy_gun_01",
+    "S_SFX_enemy_gun_02",
+    "S_SFX_enemy_gun_03",
+    "S_SFX_enemy_gun_04"
+   ],
+   "Loop": false,
+   "Seconds": 0.85,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.61,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 2600,
+   "Priority": 4,
+   "MaxVoices": 8,
+   "MinGapS": 0.035,
+   "PitchVarCents": 90,
+   "VolumeVarDb": 2,
+   "Duck": "",
+   "UsedIn": [
+    "src/enemies/ai.js:245",
+    "src/enemies/ai.js:267",
+    "src/weapons/weapons.js:68",
+    "src/weapons/weapons.js:80"
+   ]
+  },
+  {
+   "Name": "enemy_gun_far",
+   "Waves": [
+    "S_SFX_enemy_gun_far_01",
+    "S_SFX_enemy_gun_far_02"
+   ],
+   "Loop": false,
+   "Seconds": 1.5,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.331,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 6000,
+   "Priority": 2,
+   "MaxVoices": 4,
+   "MinGapS": 0.05,
+   "PitchVarCents": 90,
+   "VolumeVarDb": 2,
+   "Duck": "",
+   "UsedIn": []
+  },
+  {
+   "Name": "enemy_laser",
+   "Waves": [
+    "S_SFX_enemy_laser_01",
+    "S_SFX_enemy_laser_02",
+    "S_SFX_enemy_laser_03"
+   ],
+   "Loop": false,
+   "Seconds": 0.55,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.403,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 2400,
+   "Priority": 4,
+   "MaxVoices": 6,
+   "MinGapS": 0.04,
+   "PitchVarCents": 110,
+   "VolumeVarDb": 2,
+   "Duck": "",
+   "UsedIn": [
+    "src/enemies/ai.js:164",
+    "src/enemies/ai.js:207",
+    "src/enemies/ai.js:235",
+    "src/weapons/weapons.js:74"
+   ]
+  },
+  {
+   "Name": "cannon",
+   "Waves": [
+    "S_SFX_cannon_01",
+    "S_SFX_cannon_02",
+    "S_SFX_cannon_03"
+   ],
+   "Loop": false,
+   "Seconds": 2.9788,
+   "Channels": 1,
+   "Bus": "impact",
+   "Volume": 0.944,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 3200,
+   "Priority": 9,
+   "MaxVoices": 2,
+   "MinGapS": 0.2,
+   "PitchVarCents": 40,
+   "VolumeVarDb": 1,
+   "Duck": [
+    0.42,
+    0.22,
+    0.9
+   ],
+   "UsedIn": [
+    "src/enemies/boss.js:306",
+    "src/enemies/boss.js:1113",
+    "src/enemies/enemies.js:78",
+    "src/game/spawner.js:25",
+    "src/weapons/weapons.js:60"
+   ]
+  },
+  {
+   "Name": "cannon_tail",
+   "Waves": [
+    "S_SFX_cannon_tail_01"
+   ],
+   "Loop": false,
+   "Seconds": 4.5391,
+   "Channels": 2,
+   "Bus": "impact",
+   "Volume": 0.347,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 7,
+   "MaxVoices": 2,
+   "MinGapS": 0.5,
+   "PitchVarCents": 30,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:496"
+   ]
+  },
+  {
+   "Name": "missile_launch",
+   "Waves": [
+    "S_SFX_missile_launch_01",
+    "S_SFX_missile_launch_02",
+    "S_SFX_missile_launch_03"
+   ],
+   "Loop": false,
+   "Seconds": 1.25,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.359,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 2200,
+   "Priority": 5,
+   "MaxVoices": 8,
+   "MinGapS": 0.02,
+   "PitchVarCents": 130,
+   "VolumeVarDb": 2,
+   "Duck": "",
+   "UsedIn": [
+    "src/enemies/ai.js:215",
+    "src/enemies/ai.js:227",
+    "src/enemies/ai.js:260",
+    "src/enemies/turret.js:254",
+    "src/game/spawner.js:166",
+    "src/weapons/weapons.js:52"
+   ]
+  },
+  {
+   "Name": "blade",
+   "Waves": [
+    "S_SFX_blade_01",
+    "S_SFX_blade_02",
+    "S_SFX_blade_03"
+   ],
+   "Loop": false,
+   "Seconds": 1.05,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.432,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 2000,
+   "Priority": 7,
+   "MaxVoices": 2,
+   "MinGapS": 0.1,
+   "PitchVarCents": 50,
+   "VolumeVarDb": 1,
+   "Duck": "",
+   "UsedIn": [
+    "src/enemies/ai.js:170",
+    "src/enemies/ai.js:172",
+    "src/enemies/boss.js:169",
+    "src/enemies/boss.js:319",
+    "src/enemies/boss.js:482",
+    "src/enemies/boss.js:498"
+   ]
+  },
+  {
+   "Name": "blade_hit",
+   "Waves": [
+    "S_SFX_blade_hit_01",
+    "S_SFX_blade_hit_02",
+    "S_SFX_blade_hit_03"
+   ],
+   "Loop": false,
+   "Seconds": 1.6,
+   "Channels": 1,
+   "Bus": "impact",
+   "Volume": 0.741,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 3000,
+   "Priority": 9,
+   "MaxVoices": 2,
+   "MinGapS": 0.08,
+   "PitchVarCents": 40,
+   "VolumeVarDb": 1,
+   "Duck": [
+    0.38,
+    0.2,
+    0.8
+   ],
+   "UsedIn": [
+    "src/weapons/weapons.js:361",
+    "src/weapons/weapons.js:386"
+   ]
+  },
+  {
+   "Name": "reload",
+   "Waves": [
+    "S_SFX_reload_01",
+    "S_SFX_reload_02"
+   ],
+   "Loop": false,
+   "Seconds": 1,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.275,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 1400,
+   "Priority": 3,
+   "MaxVoices": 2,
+   "MinGapS": 0.2,
+   "PitchVarCents": 40,
+   "VolumeVarDb": 1,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:542"
+   ]
+  },
+  {
+   "Name": "impact_metal",
+   "Waves": [
+    "S_SFX_impact_metal_01",
+    "S_SFX_impact_metal_02",
+    "S_SFX_impact_metal_03",
+    "S_SFX_impact_metal_04",
+    "S_SFX_impact_metal_05"
+   ],
+   "Loop": false,
+   "Seconds": 0.6,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.462,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 1400,
+   "Priority": 4,
+   "MaxVoices": 5,
+   "MinGapS": 0.025,
+   "PitchVarCents": 140,
+   "VolumeVarDb": 2.5,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:231",
+    "src/enemies/heavy.js:251"
+   ]
+  },
+  {
+   "Name": "impact_ground",
+   "Waves": [
+    "S_SFX_impact_ground_01",
+    "S_SFX_impact_ground_02",
+    "S_SFX_impact_ground_03",
+    "S_SFX_impact_ground_04"
+   ],
+   "Loop": false,
+   "Seconds": 0.65,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.347,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 1200,
+   "Priority": 2,
+   "MaxVoices": 4,
+   "MinGapS": 0.03,
+   "PitchVarCents": 160,
+   "VolumeVarDb": 3,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:235",
+    "src/game/supply.js:129",
+    "src/weapons/projectiles.js:325"
+   ]
+  },
+  {
+   "Name": "ricochet",
+   "Waves": [
+    "S_SFX_ricochet_01",
+    "S_SFX_ricochet_02",
+    "S_SFX_ricochet_03",
+    "S_SFX_ricochet_04"
+   ],
+   "Loop": false,
+   "Seconds": 0.95,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.209,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 1400,
+   "Priority": 3,
+   "MaxVoices": 2,
+   "MinGapS": 0.12,
+   "PitchVarCents": 200,
+   "VolumeVarDb": 2,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:236",
+    "src/fx/library.js:10",
+    "src/fx/library.js:116",
+    "src/fx/library.js:132",
+    "src/fx/library.js:141",
+    "src/fx/particles.js:247"
+   ]
+  },
+  {
+   "Name": "whiz",
+   "Waves": [
+    "S_SFX_whiz_01",
+    "S_SFX_whiz_02",
+    "S_SFX_whiz_03",
+    "S_SFX_whiz_04"
+   ],
+   "Loop": false,
+   "Seconds": 0.45,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.417,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 500,
+   "Priority": 5,
+   "MaxVoices": 3,
+   "MinGapS": 0.035,
+   "PitchVarCents": 120,
+   "VolumeVarDb": 2,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:243",
+    "src/audio/audio.js:281"
+   ]
+  },
+  {
+   "Name": "damage_taken",
+   "Waves": [
+    "S_SFX_damage_taken_01",
+    "S_SFX_damage_taken_02",
+    "S_SFX_damage_taken_03",
+    "S_SFX_damage_taken_04"
+   ],
+   "Loop": false,
+   "Seconds": 0.4326,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.684,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 7,
+   "MaxVoices": 3,
+   "MinGapS": 0.06,
+   "PitchVarCents": 80,
+   "VolumeVarDb": 2,
+   "Duck": "",
+   "UsedIn": [
+    "src/player/player.js:107"
+   ]
+  },
+  {
+   "Name": "stagger",
+   "Waves": [
+    "S_SFX_stagger_01",
+    "S_SFX_stagger_02"
+   ],
+   "Loop": false,
+   "Seconds": 1.9,
+   "Channels": 1,
+   "Bus": "impact",
+   "Volume": 0.638,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 3000,
+   "Priority": 8,
+   "MaxVoices": 2,
+   "MinGapS": 0.2,
+   "PitchVarCents": 30,
+   "VolumeVarDb": 1,
+   "Duck": [
+    0.6,
+    0.1,
+    0.5
+   ],
+   "UsedIn": [
+    "src/enemies/boss.js:367",
+    "src/enemies/boss.js:371",
+    "src/enemies/bosspose.js:67",
+    "src/enemies/heavy.js:288",
+    "src/enemies/heavy.js:292",
+    "src/enemies/heavy.js:497"
+   ]
+  },
+  {
+   "Name": "explosion_small",
+   "Waves": [
+    "S_SFX_explosion_small_01",
+    "S_SFX_explosion_small_02",
+    "S_SFX_explosion_small_03",
+    "S_SFX_explosion_small_04"
+   ],
+   "Loop": false,
+   "Seconds": 1.8819,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.653,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 3000,
+   "Priority": 6,
+   "MaxVoices": 6,
+   "MinGapS": 0.03,
+   "PitchVarCents": 120,
+   "VolumeVarDb": 2,
+   "Duck": [
+    0.7,
+    0.1,
+    0.45
+   ],
+   "UsedIn": [
+    "src/enemies/ai.js:215",
+    "src/enemies/ai.js:227",
+    "src/enemies/ai.js:260",
+    "src/enemies/boss.js:378",
+    "src/enemies/boss.js:380",
+    "src/enemies/boss.js:552"
+   ]
+  },
+  {
+   "Name": "explosion_large",
+   "Waves": [
+    "S_SFX_explosion_large_01",
+    "S_SFX_explosion_large_02",
+    "S_SFX_explosion_large_03"
+   ],
+   "Loop": false,
+   "Seconds": 3.8892,
+   "Channels": 1,
+   "Bus": "impact",
+   "Volume": 0.902,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 4500,
+   "Priority": 10,
+   "MaxVoices": 4,
+   "MinGapS": 0.05,
+   "PitchVarCents": 80,
+   "VolumeVarDb": 1.5,
+   "Duck": [
+    0.22,
+    0.4,
+    1.5
+   ],
+   "UsedIn": [
+    "src/audio/audio.js:528",
+    "src/enemies/boss.js:1375",
+    "src/enemies/boss.js:1378",
+    "src/enemies/enemy.js:375",
+    "src/enemies/enemy.js:377",
+    "src/enemies/heavy.js:268"
+   ]
+  },
+  {
+   "Name": "explosion_far",
+   "Waves": [
+    "S_SFX_explosion_far_01",
+    "S_SFX_explosion_far_02",
+    "S_SFX_explosion_far_03"
+   ],
+   "Loop": false,
+   "Seconds": 3.3579,
+   "Channels": 1,
+   "Bus": "impact",
+   "Volume": 0.525,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 9000,
+   "Priority": 6,
+   "MaxVoices": 3,
+   "MinGapS": 0.08,
+   "PitchVarCents": 120,
+   "VolumeVarDb": 1.5,
+   "Duck": "",
+   "UsedIn": []
+  },
+  {
+   "Name": "qb",
+   "Waves": [
+    "S_SFX_qb_01",
+    "S_SFX_qb_02",
+    "S_SFX_qb_03",
+    "S_SFX_qb_04"
+   ],
+   "Loop": false,
+   "Seconds": 1,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.631,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 2400,
+   "Priority": 8,
+   "MaxVoices": 3,
+   "MinGapS": 0.05,
+   "PitchVarCents": 80,
+   "VolumeVarDb": 1.2,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:167",
+    "src/enemies/boss.js:1231",
+    "src/enemies/boss.js:1264",
+    "src/enemies/boss.js:1271",
+    "src/enemies/boss.js:1280",
+    "src/enemies/boss.js:1505"
+   ]
+  },
+  {
+   "Name": "boost_ignite",
+   "Waves": [
+    "S_SFX_boost_ignite_01",
+    "S_SFX_boost_ignite_02",
+    "S_SFX_boost_ignite_03"
+   ],
+   "Loop": false,
+   "Seconds": 0.8,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.347,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 2000,
+   "Priority": 4,
+   "MaxVoices": 2,
+   "MinGapS": 0.2,
+   "PitchVarCents": 60,
+   "VolumeVarDb": 1,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:193"
+   ]
+  },
+  {
+   "Name": "ab_start",
+   "Waves": [
+    "S_SFX_ab_start_01",
+    "S_SFX_ab_start_02"
+   ],
+   "Loop": false,
+   "Seconds": 2.6,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.495,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 2400,
+   "Priority": 8,
+   "MaxVoices": 1,
+   "MinGapS": 0.3,
+   "PitchVarCents": 30,
+   "VolumeVarDb": 0.5,
+   "Duck": "",
+   "UsedIn": [
+    "src/enemies/ai.js:171",
+    "src/enemies/boss.js:790",
+    "src/enemies/boss.js:1239",
+    "src/player/player.js:229"
+   ]
+  },
+  {
+   "Name": "jump",
+   "Waves": [
+    "S_SFX_jump_01",
+    "S_SFX_jump_02",
+    "S_SFX_jump_03"
+   ],
+   "Loop": false,
+   "Seconds": 0.9,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.462,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 2000,
+   "Priority": 5,
+   "MaxVoices": 2,
+   "MinGapS": 0.08,
+   "PitchVarCents": 60,
+   "VolumeVarDb": 1,
+   "Duck": "",
+   "UsedIn": [
+    "src/core/input.js:6",
+    "src/core/input.js:29",
+    "src/core/input.js:42",
+    "src/core/input.js:52",
+    "src/enemies/boss.js:1233",
+    "src/game/spawner.js:209"
+   ]
+  },
+  {
+   "Name": "land",
+   "Waves": [
+    "S_SFX_land_01",
+    "S_SFX_land_02",
+    "S_SFX_land_03",
+    "S_SFX_land_04"
+   ],
+   "Loop": false,
+   "Seconds": 1.5,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.55,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 2000,
+   "Priority": 6,
+   "MaxVoices": 2,
+   "MinGapS": 0.12,
+   "PitchVarCents": 60,
+   "VolumeVarDb": 1,
+   "Duck": "",
+   "UsedIn": [
+    "src/enemies/boss.js:541",
+    "src/enemies/boss.js:1237",
+    "src/game/spawner.js:299",
+    "src/game/supply.js:130",
+    "src/player/player.js:227"
+   ]
+  },
+  {
+   "Name": "footstep",
+   "Waves": [
+    "S_SFX_footstep_01",
+    "S_SFX_footstep_02",
+    "S_SFX_footstep_03",
+    "S_SFX_footstep_04",
+    "S_SFX_footstep_05"
+   ],
+   "Loop": false,
+   "Seconds": 0.75,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.432,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 1400,
+   "Priority": 4,
+   "MaxVoices": 3,
+   "MinGapS": 0.12,
+   "PitchVarCents": 70,
+   "VolumeVarDb": 1.5,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:189",
+    "src/audio/audio.js:341"
+   ]
+  },
+  {
+   "Name": "footstep_steel",
+   "Waves": [
+    "S_SFX_footstep_steel_01",
+    "S_SFX_footstep_steel_02",
+    "S_SFX_footstep_steel_03",
+    "S_SFX_footstep_steel_04"
+   ],
+   "Loop": false,
+   "Seconds": 1,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.495,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 1600,
+   "Priority": 4,
+   "MaxVoices": 3,
+   "MinGapS": 0.12,
+   "PitchVarCents": 70,
+   "VolumeVarDb": 1.5,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:189"
+   ]
+  },
+  {
+   "Name": "hit_confirm",
+   "Waves": [
+    "S_SFX_hit_confirm_01",
+    "S_SFX_hit_confirm_02",
+    "S_SFX_hit_confirm_03"
+   ],
+   "Loop": false,
+   "Seconds": 0.1315,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.282,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 3,
+   "MaxVoices": 2,
+   "MinGapS": 0.05,
+   "PitchVarCents": 30,
+   "VolumeVarDb": 1,
+   "Duck": "",
+   "UsedIn": [
+    "src/weapons/projectiles.js:329"
+   ]
+  },
+  {
+   "Name": "kill_confirm",
+   "Waves": [
+    "S_SFX_kill_confirm_01"
+   ],
+   "Loop": false,
+   "Seconds": 0.4468,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.32,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 5,
+   "MaxVoices": 2,
+   "MinGapS": 0.1,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0.5,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:545"
+   ]
+  },
+  {
+   "Name": "lock",
+   "Waves": [
+    "S_SFX_lock_01"
+   ],
+   "Loop": false,
+   "Seconds": 0.1742,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.18,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 4,
+   "MaxVoices": 1,
+   "MinGapS": 0.08,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/enemies/ai.js:163",
+    "src/enemies/ai.js:167",
+    "src/enemies/ai.js:168",
+    "src/enemies/ai.js:177",
+    "src/enemies/boss.js:114",
+    "src/weapons/lockon.js:101"
+   ]
+  },
+  {
+   "Name": "lock_switch",
+   "Waves": [
+    "S_SFX_lock_switch_01"
+   ],
+   "Loop": false,
+   "Seconds": 0.0892,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.226,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 4,
+   "MaxVoices": 1,
+   "MinGapS": 0.06,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/core/input.js:30",
+    "src/core/input.js:39",
+    "src/core/input.js:43",
+    "src/core/input.js:52",
+    "src/enemies/ai.js:165",
+    "src/enemies/ai.js:175"
+   ]
+  },
+  {
+   "Name": "missile_lock",
+   "Waves": [
+    "S_SFX_missile_lock_01"
+   ],
+   "Loop": false,
+   "Seconds": 0.0956,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.226,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 4,
+   "MaxVoices": 2,
+   "MinGapS": 0.04,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:364"
+   ]
+  },
+  {
+   "Name": "missile_alert",
+   "Waves": [
+    "S_SFX_missile_alert_01"
+   ],
+   "Loop": false,
+   "Seconds": 0.2524,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.188,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 9,
+   "MaxVoices": 1,
+   "MinGapS": 0.2,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:361",
+    "src/enemies/ai.js:180"
+   ]
+  },
+  {
+   "Name": "en_depleted",
+   "Waves": [
+    "S_SFX_en_depleted_01"
+   ],
+   "Loop": false,
+   "Seconds": 1.5083,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.285,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 8,
+   "MaxVoices": 1,
+   "MinGapS": 0.5,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/player/player.js:235"
+   ]
+  },
+  {
+   "Name": "ap_warning",
+   "Waves": [
+    "S_SFX_ap_warning_01"
+   ],
+   "Loop": false,
+   "Seconds": 0.5617,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.15,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 8,
+   "MaxVoices": 1,
+   "MinGapS": 1,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:368"
+   ]
+  },
+  {
+   "Name": "repair",
+   "Waves": [
+    "S_SFX_repair_01"
+   ],
+   "Loop": false,
+   "Seconds": 1.5359,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.417,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 6,
+   "MaxVoices": 1,
+   "MinGapS": 0.4,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/core/input.js:30",
+    "src/core/input.js:43",
+    "src/core/input.js:52",
+    "src/game/supply.js:142",
+    "src/player/controller.js:183",
+    "src/player/player.js:167"
+   ]
+  },
+  {
+   "Name": "alarm",
+   "Waves": [
+    "S_SFX_alarm_01"
+   ],
+   "Loop": false,
+   "Seconds": 1.4433,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.272,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 9,
+   "MaxVoices": 1,
+   "MinGapS": 0.8,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/enemies/ai.js:169",
+    "src/enemies/ai.js:173",
+    "src/enemies/ai.js:174",
+    "src/enemies/ai.js:176",
+    "src/enemies/ai.js:178",
+    "src/enemies/boss.js:848"
+   ]
+  },
+  {
+   "Name": "objective",
+   "Waves": [
+    "S_SFX_objective_01"
+   ],
+   "Loop": false,
+   "Seconds": 2.2,
+   "Channels": 1,
+   "Bus": "stinger",
+   "Volume": 0.305,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 8,
+   "MaxVoices": 1,
+   "MinGapS": 0.5,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/game/mission.js:148",
+    "src/ui/menus.js:894"
+   ]
+  },
+  {
+   "Name": "objective_tick",
+   "Waves": [
+    "S_SFX_objective_tick_01"
+   ],
+   "Loop": false,
+   "Seconds": 0.1446,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.248,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 5,
+   "MaxVoices": 2,
+   "MinGapS": 0.05,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/enemies/ai.js:166",
+    "src/game/mission.js:143",
+    "src/ui/menus.js:893"
+   ]
+  },
+  {
+   "Name": "ui_select",
+   "Waves": [
+    "S_SFX_ui_select_01",
+    "S_SFX_ui_select_02"
+   ],
+   "Loop": false,
+   "Seconds": 0.0649,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.202,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 2,
+   "MaxVoices": 2,
+   "MinGapS": 0.03,
+   "PitchVarCents": 20,
+   "VolumeVarDb": 0.5,
+   "Duck": "",
+   "UsedIn": [
+    "src/player/controller.js:83",
+    "src/ui/menus.js:184",
+    "src/ui/menus.js:849",
+    "src/ui/menus.js:933",
+    "src/ui/menus.js:941"
+   ]
+  },
+  {
+   "Name": "ui_confirm",
+   "Waves": [
+    "S_SFX_ui_confirm_01"
+   ],
+   "Loop": false,
+   "Seconds": 0.302,
+   "Channels": 1,
+   "Bus": "ui",
+   "Volume": 0.32,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 5,
+   "MaxVoices": 1,
+   "MinGapS": 0.05,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/ui/menus.js:167"
+   ]
+  },
+  {
+   "Name": "radio_open",
+   "Waves": [
+    "S_SFX_radio_open_01",
+    "S_SFX_radio_open_02"
+   ],
+   "Loop": false,
+   "Seconds": 0.1295,
+   "Channels": 1,
+   "Bus": "voice",
+   "Volume": 0.324,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 6,
+   "MaxVoices": 1,
+   "MinGapS": 0.1,
+   "PitchVarCents": 30,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": []
+  },
+  {
+   "Name": "radio_close",
+   "Waves": [
+    "S_SFX_radio_close_01",
+    "S_SFX_radio_close_02"
+   ],
+   "Loop": false,
+   "Seconds": 0.1696,
+   "Channels": 1,
+   "Bus": "voice",
+   "Volume": 0.226,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 6,
+   "MaxVoices": 1,
+   "MinGapS": 0.1,
+   "PitchVarCents": 30,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": []
+  },
+  {
+   "Name": "act_title",
+   "Waves": [
+    "S_SFX_act_title_01"
+   ],
+   "Loop": false,
+   "Seconds": 3.6816,
+   "Channels": 2,
+   "Bus": "stinger",
+   "Volume": 0.437,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 10,
+   "MaxVoices": 1,
+   "MinGapS": 2,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": [
+    0.55,
+    0.9,
+    1.4
+   ],
+   "UsedIn": [
+    "src/audio/audio.js:96",
+    "src/audio/audio.js:505"
+   ]
+  },
+  {
+   "Name": "act_title_g",
+   "Waves": [
+    "S_SFX_act_title_g_01"
+   ],
+   "Loop": false,
+   "Seconds": 3.995,
+   "Channels": 2,
+   "Bus": "stinger",
+   "Volume": 0.403,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 10,
+   "MaxVoices": 1,
+   "MinGapS": 2,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": [
+    0.55,
+    0.9,
+    1.4
+   ],
+   "UsedIn": [
+    "src/audio/audio.js:96"
+   ]
+  },
+  {
+   "Name": "boss_stinger",
+   "Waves": [
+    "S_SFX_boss_stinger_01"
+   ],
+   "Loop": false,
+   "Seconds": 4.2159,
+   "Channels": 2,
+   "Bus": "stinger",
+   "Volume": 0.442,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 10,
+   "MaxVoices": 1,
+   "MinGapS": 5,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": [
+    0.3,
+    1.2,
+    1.2
+   ],
+   "UsedIn": [
+    "src/audio/audio.js:540"
+   ]
+  },
+  {
+   "Name": "mission_complete",
+   "Waves": [
+    "S_SFX_mission_complete_01"
+   ],
+   "Loop": false,
+   "Seconds": 3.7352,
+   "Channels": 2,
+   "Bus": "stinger",
+   "Volume": 0.556,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 10,
+   "MaxVoices": 1,
+   "MinGapS": 2,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": [
+    0.25,
+    3.5,
+    1.5
+   ],
+   "UsedIn": [
+    "src/audio/audio.js:599",
+    "src/game/mission.js:156"
+   ]
+  },
+  {
+   "Name": "mission_failed",
+   "Waves": [
+    "S_SFX_mission_failed_01"
+   ],
+   "Loop": false,
+   "Seconds": 4.5971,
+   "Channels": 2,
+   "Bus": "stinger",
+   "Volume": 0.457,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 10,
+   "MaxVoices": 1,
+   "MinGapS": 2,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": [
+    0.25,
+    3.5,
+    1.5
+   ],
+   "UsedIn": [
+    "src/game/mission.js:156"
+   ]
+  },
+  {
+   "Name": "checkpoint",
+   "Waves": [
+    "S_SFX_checkpoint_01"
+   ],
+   "Loop": false,
+   "Seconds": 1.6895,
+   "Channels": 2,
+   "Bus": "ui",
+   "Volume": 0.229,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 6,
+   "MaxVoices": 1,
+   "MinGapS": 1,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:489",
+    "src/audio/vo_table.js:54",
+    "src/game/mission.js:273"
+   ]
+  },
+  {
+   "Name": "thunder_near",
+   "Waves": [
+    "S_SFX_thunder_near_01",
+    "S_SFX_thunder_near_02"
+   ],
+   "Loop": false,
+   "Seconds": 4.5798,
+   "Channels": 2,
+   "Bus": "impact",
+   "Volume": 0.484,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 7,
+   "MaxVoices": 1,
+   "MinGapS": 0.6,
+   "PitchVarCents": 80,
+   "VolumeVarDb": 1,
+   "Duck": [
+    0.62,
+    0.5,
+    1.6
+   ],
+   "UsedIn": [
+    "src/audio/audio.js:518"
+   ]
+  },
+  {
+   "Name": "thunder_far",
+   "Waves": [
+    "S_SFX_thunder_far_01",
+    "S_SFX_thunder_far_02"
+   ],
+   "Loop": false,
+   "Seconds": 5.4,
+   "Channels": 2,
+   "Bus": "sfx",
+   "Volume": 0.285,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 4,
+   "MaxVoices": 2,
+   "MinGapS": 0.6,
+   "PitchVarCents": 120,
+   "VolumeVarDb": 2,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:518"
+   ]
+  },
+  {
+   "Name": "slag_warn",
+   "Waves": [
+    "S_SFX_slag_warn_01",
+    "S_SFX_slag_warn_02"
+   ],
+   "Loop": false,
+   "Seconds": 1.5,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.376,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 3000,
+   "Priority": 8,
+   "MaxVoices": 3,
+   "MinGapS": 0.1,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:524"
+   ]
+  },
+  {
+   "Name": "slag_erupt",
+   "Waves": [
+    "S_SFX_slag_erupt_01",
+    "S_SFX_slag_erupt_02",
+    "S_SFX_slag_erupt_03"
+   ],
+   "Loop": false,
+   "Seconds": 2.7,
+   "Channels": 1,
+   "Bus": "impact",
+   "Volume": 0.676,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 3400,
+   "Priority": 8,
+   "MaxVoices": 3,
+   "MinGapS": 0.1,
+   "PitchVarCents": 80,
+   "VolumeVarDb": 1,
+   "Duck": [
+    0.55,
+    0.2,
+    0.8
+   ],
+   "UsedIn": [
+    "src/audio/audio.js:528"
+   ]
+  },
+  {
+   "Name": "power_down",
+   "Waves": [
+    "S_SFX_power_down_01",
+    "S_SFX_power_down_02"
+   ],
+   "Loop": false,
+   "Seconds": 3.4,
+   "Channels": 2,
+   "Bus": "impact",
+   "Volume": 0.432,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 8,
+   "MaxVoices": 1,
+   "MinGapS": 1,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": [
+    0.5,
+    0.9,
+    1.4
+   ],
+   "UsedIn": [
+    "src/audio/audio.js:511"
+   ]
+  },
+  {
+   "Name": "steel_collapse",
+   "Waves": [
+    "S_SFX_steel_collapse_01",
+    "S_SFX_steel_collapse_02"
+   ],
+   "Loop": false,
+   "Seconds": 4.3829,
+   "Channels": 1,
+   "Bus": "impact",
+   "Volume": 0.708,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 4500,
+   "Priority": 7,
+   "MaxVoices": 2,
+   "MinGapS": 0.4,
+   "PitchVarCents": 60,
+   "VolumeVarDb": 1,
+   "Duck": [
+    0.6,
+    0.6,
+    1
+   ],
+   "UsedIn": [
+    "src/audio/audio.js:512",
+    "src/audio/audio.js:536"
+   ]
+  },
+  {
+   "Name": "distant_clang",
+   "Waves": [
+    "S_SFX_distant_clang_01",
+    "S_SFX_distant_clang_02",
+    "S_SFX_distant_clang_03"
+   ],
+   "Loop": false,
+   "Seconds": 3.0655,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.251,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 6000,
+   "Priority": 1,
+   "MaxVoices": 2,
+   "MinGapS": 1.5,
+   "PitchVarCents": 200,
+   "VolumeVarDb": 3,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:381"
+   ]
+  },
+  {
+   "Name": "heavy_stomp",
+   "Waves": [
+    "S_SFX_heavy_stomp_01",
+    "S_SFX_heavy_stomp_02",
+    "S_SFX_heavy_stomp_03",
+    "S_SFX_heavy_stomp_04"
+   ],
+   "Loop": false,
+   "Seconds": 2,
+   "Channels": 1,
+   "Bus": "impact",
+   "Volume": 0.716,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 3800,
+   "Priority": 7,
+   "MaxVoices": 4,
+   "MinGapS": 0.12,
+   "PitchVarCents": 60,
+   "VolumeVarDb": 1,
+   "Duck": [
+    0.72,
+    0.08,
+    0.4
+   ],
+   "UsedIn": [
+    "src/enemies/heavy.js:320",
+    "src/enemies/heavy.js:327",
+    "src/enemies/heavy.js:523",
+    "src/enemies/heavy.js:926",
+    "src/enemies/heavy.js:929",
+    "src/enemies/heavy.js:946"
+   ]
+  },
+  {
+   "Name": "mortar_launch",
+   "Waves": [
+    "S_SFX_mortar_launch_01",
+    "S_SFX_mortar_launch_02",
+    "S_SFX_mortar_launch_03"
+   ],
+   "Loop": false,
+   "Seconds": 2.1,
+   "Channels": 1,
+   "Bus": "impact",
+   "Volume": 0.822,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 4000,
+   "Priority": 7,
+   "MaxVoices": 4,
+   "MinGapS": 0.05,
+   "PitchVarCents": 60,
+   "VolumeVarDb": 1,
+   "Duck": [
+    0.6,
+    0.15,
+    0.6
+   ],
+   "UsedIn": [
+    "src/enemies/heavy.js:763"
+   ]
+  },
+  {
+   "Name": "mortar_whistle",
+   "Waves": [
+    "S_SFX_mortar_whistle_01",
+    "S_SFX_mortar_whistle_02"
+   ],
+   "Loop": false,
+   "Seconds": 1.7,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.403,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 4000,
+   "Priority": 8,
+   "MaxVoices": 3,
+   "MinGapS": 0.06,
+   "PitchVarCents": 90,
+   "VolumeVarDb": 1,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:396"
+   ]
+  },
+  {
+   "Name": "shield_break",
+   "Waves": [
+    "S_SFX_shield_break_01",
+    "S_SFX_shield_break_02"
+   ],
+   "Loop": false,
+   "Seconds": 2.5638,
+   "Channels": 1,
+   "Bus": "impact",
+   "Volume": 0.767,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 5500,
+   "Priority": 10,
+   "MaxVoices": 1,
+   "MinGapS": 0.6,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": [
+    0.3,
+    0.5,
+    1.2
+   ],
+   "UsedIn": [
+    "src/audio/audio.js:535"
+   ]
+  },
+  {
+   "Name": "heavy_ram",
+   "Waves": [
+    "S_SFX_heavy_ram_01",
+    "S_SFX_heavy_ram_02"
+   ],
+   "Loop": false,
+   "Seconds": 2.2,
+   "Channels": 1,
+   "Bus": "impact",
+   "Volume": 0.684,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 3800,
+   "Priority": 9,
+   "MaxVoices": 2,
+   "MinGapS": 0.3,
+   "PitchVarCents": 50,
+   "VolumeVarDb": 1,
+   "Duck": [
+    0.42,
+    0.25,
+    0.9
+   ],
+   "UsedIn": [
+    "src/enemies/heavy.js:551",
+    "src/enemies/heavy.js:821",
+    "src/enemies/heavy.js:834",
+    "src/enemies/heavy.js:847",
+    "src/enemies/heavy.js:869",
+    "src/enemies/heavy.js:887"
+   ]
+  },
+  {
+   "Name": "heavy_rotary",
+   "Waves": [
+    "S_SFX_heavy_rotary_01",
+    "S_SFX_heavy_rotary_02",
+    "S_SFX_heavy_rotary_03",
+    "S_SFX_heavy_rotary_04",
+    "S_SFX_heavy_rotary_05"
+   ],
+   "Loop": false,
+   "Seconds": 0.42,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.638,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 3400,
+   "Priority": 5,
+   "MaxVoices": 8,
+   "MinGapS": 0.035,
+   "PitchVarCents": 50,
+   "VolumeVarDb": 1.2,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:417",
+    "src/enemies/ai.js:249",
+    "src/enemies/ai.js:252",
+    "src/enemies/heavy.js:298",
+    "src/enemies/heavy.js:718"
+   ]
+  },
+  {
+   "Name": "rotary_tail",
+   "Waves": [
+    "S_SFX_rotary_tail_01"
+   ],
+   "Loop": false,
+   "Seconds": 2.2,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.234,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 4000,
+   "Priority": 3,
+   "MaxVoices": 1,
+   "MinGapS": 0.4,
+   "PitchVarCents": 40,
+   "VolumeVarDb": 1,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:418"
+   ]
+  },
+  {
+   "Name": "heavy_intro",
+   "Waves": [
+    "S_SFX_heavy_intro_01"
+   ],
+   "Loop": false,
+   "Seconds": 4.8,
+   "Channels": 2,
+   "Bus": "stinger",
+   "Volume": 0.468,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 10,
+   "MaxVoices": 1,
+   "MinGapS": 4,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": [
+    0.35,
+    2.2,
+    1.4
+   ],
+   "UsedIn": [
+    "src/enemies/heavy.js:171"
+   ]
+  },
+  {
+   "Name": "heavy_death",
+   "Waves": [
+    "S_SFX_heavy_death_01"
+   ],
+   "Loop": false,
+   "Seconds": 7.6265,
+   "Channels": 2,
+   "Bus": "impact",
+   "Volume": 0.589,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 10,
+   "MaxVoices": 1,
+   "MinGapS": 4,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": [
+    0.2,
+    4.4,
+    2.2
+   ],
+   "UsedIn": [
+    "src/enemies/heavy.js:1023"
+   ]
+  },
+  {
+   "Name": "boss_death",
+   "Waves": [
+    "S_SFX_boss_death_01"
+   ],
+   "Loop": false,
+   "Seconds": 5.6,
+   "Channels": 2,
+   "Bus": "impact",
+   "Volume": 0.569,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 10,
+   "MaxVoices": 1,
+   "MinGapS": 4,
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": [
+    0.2,
+    1.8,
+    2
+   ],
+   "UsedIn": [
+    "src/audio/audio.js:546"
+   ]
+  },
+  {
+   "Name": "amb_dusk",
+   "Waves": [
+    "S_SFX_amb_dusk_01"
+   ],
+   "Loop": true,
+   "Seconds": 12,
+   "Channels": 2,
+   "Bus": "amb",
+   "Volume": 0.282,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": "",
+   "MaxVoices": "",
+   "MinGapS": "",
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": []
+  },
+  {
+   "Name": "amb_storm",
+   "Waves": [
+    "S_SFX_amb_storm_01"
+   ],
+   "Loop": true,
+   "Seconds": 12,
+   "Channels": 2,
+   "Bus": "amb",
+   "Volume": 0.427,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": "",
+   "MaxVoices": "",
+   "MinGapS": "",
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": []
+  },
+  {
+   "Name": "amb_night",
+   "Waves": [
+    "S_SFX_amb_night_01"
+   ],
+   "Loop": true,
+   "Seconds": 12,
+   "Channels": 2,
+   "Bus": "amb",
+   "Volume": 0.282,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": "",
+   "MaxVoices": "",
+   "MinGapS": "",
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": []
+  },
+  {
+   "Name": "amb_furnace",
+   "Waves": [
+    "S_SFX_amb_furnace_01"
+   ],
+   "Loop": true,
+   "Seconds": 12,
+   "Channels": 2,
+   "Bus": "amb",
+   "Volume": 0.437,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": "",
+   "MaxVoices": "",
+   "MinGapS": "",
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": []
+  },
+  {
+   "Name": "siren",
+   "Waves": [
+    "S_SFX_siren_01"
+   ],
+   "Loop": true,
+   "Seconds": 6,
+   "Channels": 1,
+   "Bus": "amb",
+   "Volume": 0.495,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": 3,
+   "MaxVoices": "",
+   "MinGapS": "",
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:426"
+   ]
+  },
+  {
+   "Name": "boost_loop",
+   "Waves": [
+    "S_SFX_boost_loop_01"
+   ],
+   "Loop": true,
+   "Seconds": 3.5,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.7,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": "",
+   "MaxVoices": "",
+   "MinGapS": "",
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/engine.js:355",
+    "src/audio/engine.js:356"
+   ]
+  },
+  {
+   "Name": "ab_loop",
+   "Waves": [
+    "S_SFX_ab_loop_01"
+   ],
+   "Loop": true,
+   "Seconds": 3.5,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.7,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": "",
+   "MaxVoices": "",
+   "MinGapS": "",
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/engine.js:355",
+    "src/audio/engine.js:356"
+   ]
+  },
+  {
+   "Name": "rocket_loop",
+   "Waves": [
+    "S_SFX_rocket_loop_01"
+   ],
+   "Loop": true,
+   "Seconds": 2,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.7,
+   "Spatial": false,
+   "FullVolumeRadius_cm": "",
+   "Priority": "",
+   "MaxVoices": "",
+   "MinGapS": "",
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/engine.js:357"
+   ]
+  },
+  {
+   "Name": "heavy_engine",
+   "Waves": [
+    "S_SFX_heavy_engine_01"
+   ],
+   "Loop": true,
+   "Seconds": 4,
+   "Channels": 1,
+   "Bus": "sfx",
+   "Volume": 0.355,
+   "Spatial": true,
+   "FullVolumeRadius_cm": 3000,
+   "Priority": 3,
+   "MaxVoices": "",
+   "MinGapS": "",
+   "PitchVarCents": 0,
+   "VolumeVarDb": 0,
+   "Duck": "",
+   "UsedIn": [
+    "src/audio/audio.js:415"
+   ]
+  }
+ ],
+ "radio": [
+  {
+   "Name": "start",
+   "Wave": "S_VO_start",
+   "Seconds": 6.057,
+   "HoldS": 6,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "WAKE-01, you are on the pier. Picket squad dead ahead: five walkers. Take them apart.",
+   "TextJp": "ウェイク01、埠頭に到達。前方にピケット部隊、五機。解体しろ。"
+  },
+  {
+   "Name": "mt_half",
+   "Wave": "S_VO_mt_half",
+   "Seconds": 4.174,
+   "HoldS": 4.5,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "Three down. Watch your EN. Do not let it hit the red.",
+   "TextJp": "三機撃破。ENに注意しろ。枯らすなよ。"
+  },
+  {
+   "Name": "relays",
+   "Wave": "S_VO_relays",
+   "Seconds": 4.868,
+   "HoldS": 6,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "Squad is scrap. Three relay generators feed the port grid. Cut them.",
+   "TextJp": "警備部隊は沈黙。中継ジェネレーター三基が港の防衛網を支えている。断て。"
+  },
+  {
+   "Name": "relay_last",
+   "Wave": "S_VO_relay_last",
+   "Seconds": 3.381,
+   "HoldS": 4.5,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "One relay left. Grauwerk will not ignore this.",
+   "TextJp": "残るは一基。グラウヴェルクも黙ってはいないだろう。"
+  },
+  {
+   "Name": "storm",
+   "Wave": "S_VO_storm",
+   "Seconds": 5.383,
+   "HoldS": 5.5,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "Ash front is coming in off the water. You will lose the horizon. So will they.",
+   "TextJp": "海から灰の前線が来る。視界は落ちるぞ。条件は向こうも同じだ。"
+  },
+  {
+   "Name": "relay_first",
+   "Wave": "S_VO_relay_first",
+   "Seconds": 4.238,
+   "HoldS": 4.5,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "One relay down. That sector just went dark. Expect company.",
+   "TextJp": "一基沈黙。その区画の灯が落ちた。増援が来るぞ。"
+  },
+  {
+   "Name": "heavy",
+   "Wave": "S_VO_heavy",
+   "Seconds": 6.499,
+   "HoldS": 6.5,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "The grid is dead, but something out there is still drawing power. HV-9, siege class. BULWARK.",
+   "TextJp": "送電網は落ちた。だが、まだ電力を食っている奴がいる。HV-9、攻城型。バルワークだ。"
+  },
+  {
+   "Name": "heavy_shield",
+   "Wave": "S_VO_heavy_shield",
+   "Seconds": 3.294,
+   "HoldS": 3.8,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "Its shield is open. Put everything you have into it.",
+   "TextJp": "シールドが破れた。全弾叩き込め。"
+  },
+  {
+   "Name": "heavy_down",
+   "Wave": "S_VO_heavy_down",
+   "Seconds": 4.305,
+   "HoldS": 4.8,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "BULWARK is down. That was an expensive machine. Not ours.",
+   "TextJp": "バルワーク、沈黙。高い機体だったろうな。こちらの懐は痛まん。"
+  },
+  {
+   "Name": "furnace",
+   "Wave": "S_VO_furnace",
+   "Seconds": 6.2,
+   "HoldS": 6,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "They tapped the furnace. Slag is running under the deck. If the ground glows, do not be there.",
+   "TextJp": "高炉の栓を抜いたか。床下をスラグが走っている。地面が光ったら、そこに居るな。"
+  },
+  {
+   "Name": "checkpoint",
+   "Wave": "S_VO_checkpoint",
+   "Seconds": 5.781,
+   "HoldS": 5.5,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "Link restored. You are patched up and reloaded, WAKE-01. Same job. Do it better.",
+   "TextJp": "回線復旧。応急修理と補給は済ませた。仕事は同じだ、ウェイク01。今度はうまくやれ。"
+  },
+  {
+   "Name": "boss",
+   "Wave": "S_VO_boss",
+   "Seconds": 5.738,
+   "HoldS": 6.5,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "Fast heat signature inbound. That is Grauwerk's rig, CINDERHOUND. Do not let it corner you.",
+   "TextJp": "高速の熱源が接近。グラウヴェルクのリグ、シンダーハウンドだ。追い詰められるな。"
+  },
+  {
+   "Name": "boss_stagger",
+   "Wave": "S_VO_boss_stagger",
+   "Seconds": 1.702,
+   "HoldS": 3.2,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "It is reeling. Hit it now!",
+   "TextJp": "体勢が崩れた。今だ、叩き込め！"
+  },
+  {
+   "Name": "boss_half",
+   "Wave": "S_VO_boss_half",
+   "Seconds": 2.333,
+   "HoldS": 4,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "It is bleeding coolant. Stay on it.",
+   "TextJp": "冷却材が漏れている。押し切れ。"
+  },
+  {
+   "Name": "low_ap",
+   "Wave": "S_VO_low_ap",
+   "Seconds": 4.273,
+   "HoldS": 4.5,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "Your frame is coming apart, WAKE-01. Use a repair kit.",
+   "TextJp": "機体の損傷が深刻だ。修復キットを使え。"
+  },
+  {
+   "Name": "complete",
+   "Wave": "S_VO_complete",
+   "Seconds": 4.163,
+   "HoldS": 6,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "Target down. Pier 7 is quiet. Good work. Payment is cleared.",
+   "TextJp": "目標沈黙。第7埠頭は制圧した。いい仕事だ。報酬は振り込んでおく。"
+  },
+  {
+   "Name": "failed",
+   "Wave": "S_VO_failed",
+   "Seconds": 4.794,
+   "HoldS": 6,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "WAKE-01, respond... Signal lost. Contract void.",
+   "TextJp": "ウェイク01、応答しろ……反応消失。契約は破棄だ。"
+  },
+  {
+   "Name": "timeout",
+   "Wave": "S_VO_timeout",
+   "Seconds": 4.119,
+   "HoldS": 6,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "Out of time. Grauwerk reinforcements are on the pier. Pull out.",
+   "TextJp": "時間切れだ。増援が埠頭に着いた。撤退しろ。"
+  },
+  {
+   "Name": "brief",
+   "Wave": "S_VO_brief",
+   "Seconds": 27.482,
+   "HoldS": 28.08,
+   "SpeakerEn": "LEDGER",
+   "SpeakerJp": "レジャー",
+   "TextEn": "LEDGER here. Grauwerk Consolidated Security still holds Pier 7 of the Halvard Deep Foundry. A PK-2 Picket walker squad patrols the ore yard with Gnat drones in support. Three relay generators on the far quay feed the port's defense grid. Break the squad, cut the relays, and deal with whatever answers the alarm. Intercepts mention a rival rig on standby. Payment on completion, WAKE-01.",
+   "TextJp": "こちらレジャー。ハルヴァルド深層鋳造港・第7埠頭は依然グラウヴェルク統合保安部の管理下にある。鉱石ヤードにはPK-2ピケット部隊と無人機ナット。奥の岸壁にある中継ジェネレーター三基が港の防衛網を支えている。警備部隊を撃破し、中継を断ち、警報に応じて現れるものを片付けろ。敵リグの待機情報もある。以上だ、ウェイク01。"
+  }
+ ]
+}

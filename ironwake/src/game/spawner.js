@@ -25,7 +25,7 @@ if (!WEAPONS.pk2_marksman) {
     muzzleFx: 'muzzle_cannon', muzzleScale: 0.45, impactFx: 'impact_sparks', impactScale: 1.6, sound: 'cannon',
   };
 }
-const SNIPER_FC = { ...MT_AI.fire, group: 'sniper', aimTime: 1.15, glintAt: 0.24, errStart: 9, errEnd: 0.2, errTau: 0.3, sightWidth: 0.1, sightPx: 1.7, glintScale: 1.9, tell: 'relay', retry: 0.8 };
+const SNIPER_FC = { ...MT_AI.fire, group: 'sniper', aimTime: 1.15, glintAt: 0.24, errStart: 9, errEnd: 0.2, errTau: 0.3, sightWidth: 0.16, sightPx: 2.6, sightColor: [5.2, 1.3, 8.5], glintScale: 1.9, tell: 'sniper', retry: 0.8 };
 
 /** Entrance effects (fx library format). */
 const FX = {
@@ -184,7 +184,7 @@ export class Spawner {
     if (drop) _sp.pos.y += DROP.height;
     _sp.yaw = vault ? Math.atan2(u.x - u.from[0], u.z - u.from[2]) : this._yawTo(lx, lz);
     const e = E.spawn(u.type, _sp);
-    if (u.lead) e.name = LEAD.name;
+    if (u.lead) { e.name = LEAD.name; e.lunge.on = this.act === 'mt_squad'; }
     if (u.sniper) {
       e.name = SNIPER.name;
       e.loadout = new Loadout(g, e, { R: 'pk2_marksman' });

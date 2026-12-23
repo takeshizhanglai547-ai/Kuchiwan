@@ -108,52 +108,52 @@
    "files": [
     {
      "file": "Player/SM_mech_player.fbx",
-     "bytes": 3632860,
+     "bytes": 3739324,
      "note": "95 nodes; tangent/binormal layers removed (106), 37 texture paths relinked"
     },
     {
      "file": "Player/T_mech_player_A_BC.jpg",
-     "bytes": 628594,
-     "note": "JPEG q85 4:4:4, PSNR 40.1 dB vs the lossless bake"
+     "bytes": 607290,
+     "note": "JPEG q85 4:4:4, PSNR 40.6 dB vs the lossless bake"
     },
     {
      "file": "Player/T_mech_player_A_E.png",
-     "bytes": 9986,
+     "bytes": 13153,
      "note": "PNG (lossless)"
     },
     {
      "file": "Player/T_mech_player_A_N.png",
-     "bytes": 2255390,
+     "bytes": 1600226,
      "note": "PNG (lossless)"
     },
     {
      "file": "Player/T_mech_player_A_ORM.png",
-     "bytes": 2945125,
+     "bytes": 3147622,
      "note": "PNG (lossless)"
     },
     {
      "file": "Player/T_mech_player_B_BC.jpg",
-     "bytes": 357359,
-     "note": "JPEG q85 4:4:4, PSNR 41.0 dB vs the lossless bake"
+     "bytes": 490352,
+     "note": "JPEG q85 4:4:4, PSNR 42.0 dB vs the lossless bake"
     },
     {
      "file": "Player/T_mech_player_B_E.png",
-     "bytes": 75191,
+     "bytes": 68845,
      "note": "PNG (lossless)"
     },
     {
      "file": "Player/T_mech_player_B_N.png",
-     "bytes": 904258,
+     "bytes": 1843125,
      "note": "PNG (lossless)"
     },
     {
      "file": "Player/T_mech_player_B_ORM.png",
-     "bytes": 1521335,
+     "bytes": 2991263,
      "note": "PNG (lossless)"
     },
     {
      "file": "Player/T_mech_player_Decal_BC.png",
-     "bytes": 764844,
+     "bytes": 891351,
      "note": "PNG (lossless)"
     }
    ]
@@ -211,6 +211,9 @@
     "shin_R_geo",
     "foot_R_geo",
     "arm_R_geo",
+    "heat_arm_L_geo",
+    "heat_booster_back_geo",
+    "heat_torso_geo",
     "nozzle_back_0",
     "nozzle_back_0_geo",
     "nozzle_L_0",
@@ -247,53 +250,177 @@
    "files": [
     {
      "file": "Rival/SM_mech_boss.fbx",
-     "bytes": 3499468,
-     "note": "79 nodes; tangent/binormal layers removed (82), 37 texture paths relinked"
+     "bytes": 3645996,
+     "note": "82 nodes; tangent/binormal layers removed (88), 37 texture paths relinked"
     },
     {
      "file": "Rival/T_mech_boss_A_BC.jpg",
-     "bytes": 647151,
-     "note": "JPEG q85 4:4:4, PSNR 40.3 dB vs the lossless bake"
+     "bytes": 621588,
+     "note": "JPEG q85 4:4:4, PSNR 40.7 dB vs the lossless bake"
     },
     {
      "file": "Rival/T_mech_boss_A_E.png",
-     "bytes": 9534,
+     "bytes": 26024,
      "note": "PNG (lossless)"
     },
     {
      "file": "Rival/T_mech_boss_A_N.png",
-     "bytes": 2457018,
+     "bytes": 1685873,
      "note": "PNG (lossless)"
     },
     {
      "file": "Rival/T_mech_boss_A_ORM.png",
-     "bytes": 1582920,
+     "bytes": 3173522,
      "note": "PNG (lossless)"
     },
     {
      "file": "Rival/T_mech_boss_B_BC.jpg",
-     "bytes": 375742,
-     "note": "JPEG q85 4:4:4, PSNR 41.3 dB vs the lossless bake"
+     "bytes": 510204,
+     "note": "JPEG q85 4:4:4, PSNR 41.9 dB vs the lossless bake"
     },
     {
      "file": "Rival/T_mech_boss_B_E.png",
-     "bytes": 56972,
+     "bytes": 52862,
      "note": "PNG (lossless)"
     },
     {
      "file": "Rival/T_mech_boss_B_N.png",
-     "bytes": 913297,
+     "bytes": 1900295,
      "note": "PNG (lossless)"
     },
     {
      "file": "Rival/T_mech_boss_B_ORM.png",
-     "bytes": 973963,
+     "bytes": 3051868,
      "note": "PNG (lossless)"
     },
     {
      "file": "Rival/T_mech_boss_Decal_BC.png",
-     "bytes": 430468,
+     "bytes": 496212,
      "note": "PNG (lossless)"
+    }
+   ]
+  },
+  {
+   "name": "enemy_heavy",
+   "title": "HV-9 BULWARK (siege walker, act 3)",
+   "folder": "Enemies",
+   "fbx": "SM_enemy_heavy.fbx",
+   "nodes": [
+    "root",
+    "hull",
+    "body",
+    "vents",
+    "head",
+    "eye",
+    "lamps",
+    "mortar",
+    "tubes",
+    "muzzle_M0",
+    "muzzle_M1",
+    "radiator",
+    "radcore",
+    "beacon",
+    "gun_L",
+    "spin_L",
+    "muzzle_GL",
+    "shield_L",
+    "muzzle_SL",
+    "gun_R",
+    "spin_R",
+    "muzzle_GR",
+    "shield_R",
+    "muzzle_SR",
+    "leg_FL",
+    "strut_FL",
+    "foot_FL",
+    "leg_FR",
+    "strut_FR",
+    "foot_FR",
+    "leg_RL",
+    "strut_RL",
+    "foot_RL",
+    "leg_RR",
+    "strut_RR",
+    "foot_RR",
+    "debris_0",
+    "debris_1",
+    "debris_2",
+    "debris_3",
+    "debris_4",
+    "debris_5",
+    "body_geo",
+    "vents_geo",
+    "head_geo",
+    "eye_geo",
+    "lamps_geo",
+    "mortar_geo",
+    "tubes_geo",
+    "radiator_geo",
+    "radcore_geo",
+    "beacon_geo",
+    "gun_L_geo",
+    "spin_L_geo",
+    "shield_L_geo",
+    "leg_FL_geo",
+    "strut_FL_geo",
+    "foot_FL_geo",
+    "gun_R_geo",
+    "spin_R_geo",
+    "shield_R_geo",
+    "leg_FR_geo",
+    "leg_RL_geo",
+    "leg_RR_geo",
+    "strut_FR_geo",
+    "strut_RL_geo",
+    "strut_RR_geo",
+    "foot_FR_geo",
+    "foot_RL_geo",
+    "foot_RR_geo",
+    "body_decals",
+    "leg_FL_decals",
+    "leg_FR_decals",
+    "leg_RL_decals",
+    "leg_RR_decals",
+    "radiator_decals",
+    "shield_L_decals",
+    "shield_R_decals",
+    "tubes_decals"
+   ],
+   "files": [
+    {
+     "file": "Enemies/SM_enemy_heavy_Debris.fbx",
+     "bytes": 91116,
+     "note": "6 wreck pieces (import WITHOUT Combine Meshes; throw them when the unit dies)"
+    },
+    {
+     "file": "Enemies/SM_enemy_heavy.fbx",
+     "bytes": 1770044,
+     "note": "79 nodes; tangent/binormal layers removed (62), 26 texture paths relinked"
+    },
+    {
+     "file": "Enemies/T_enemy_heavy_BC.jpg",
+     "bytes": 740640,
+     "note": "JPEG q85 4:4:4, PSNR 38.7 dB vs the lossless bake"
+    },
+    {
+     "file": "Enemies/T_enemy_heavy_E.png",
+     "bytes": 2340,
+     "note": "PNG (lossless)"
+    },
+    {
+     "file": "Enemies/T_enemy_heavy_N.png",
+     "bytes": 1376447,
+     "note": "PNG (lossless)"
+    },
+    {
+     "file": "Enemies/T_enemy_heavy_ORM.png",
+     "bytes": 736514,
+     "note": "PNG (lossless)"
+    },
+    {
+     "file": "Enemies/T_enemy_heavy_Decal_BC.png",
+     "bytes": 377470,
+     "note": "decal atlas (RGBA PNG)"
     }
    ]
   },
@@ -360,14 +487,6 @@
     "ram_R_1b_geo",
     "ram_R_2a_geo",
     "ram_R_2b_geo",
-    "debris_0_geo",
-    "debris_1_geo",
-    "debris_2_geo",
-    "debris_3_geo",
-    "debris_4_geo",
-    "debris_5_geo",
-    "debris_6_geo",
-    "debris_7_geo",
     "nozzle_back_0",
     "nozzle_back_0_geo",
     "nozzle_back_1",
@@ -380,33 +499,38 @@
    "files": [
     {
      "file": "Enemies/SM_enemy_mt.fbx",
-     "bytes": 1046364,
-     "note": "73 nodes; tangent/binormal layers removed (74), 26 texture paths relinked"
+     "bytes": 996380,
+     "note": "carried over from the previous package (the model has not changed)"
+    },
+    {
+     "file": "Enemies/SM_enemy_mt_Debris.fbx",
+     "bytes": 100444,
+     "note": "carried over from the previous package (the model has not changed)"
     },
     {
      "file": "Enemies/T_enemy_mt_BC.jpg",
      "bytes": 664236,
-     "note": "JPEG q85 4:4:4, PSNR 39.6 dB vs the lossless bake"
-    },
-    {
-     "file": "Enemies/T_enemy_mt_E.png",
-     "bytes": 1371,
-     "note": "PNG (lossless)"
-    },
-    {
-     "file": "Enemies/T_enemy_mt_N.png",
-     "bytes": 1427556,
-     "note": "PNG (lossless)"
-    },
-    {
-     "file": "Enemies/T_enemy_mt_ORM.png",
-     "bytes": 853699,
-     "note": "PNG (lossless)"
+     "note": "carried over from the previous package (the model has not changed)"
     },
     {
      "file": "Enemies/T_enemy_mt_Decal_BC.png",
      "bytes": 189460,
-     "note": "decal atlas (RGBA PNG)"
+     "note": "carried over from the previous package (the model has not changed)"
+    },
+    {
+     "file": "Enemies/T_enemy_mt_E.png",
+     "bytes": 1371,
+     "note": "carried over from the previous package (the model has not changed)"
+    },
+    {
+     "file": "Enemies/T_enemy_mt_N.png",
+     "bytes": 1427556,
+     "note": "carried over from the previous package (the model has not changed)"
+    },
+    {
+     "file": "Enemies/T_enemy_mt_ORM.png",
+     "bytes": 853699,
+     "note": "carried over from the previous package (the model has not changed)"
     }
    ]
   },
@@ -438,38 +562,38 @@
     {
      "file": "Enemies/SM_enemy_drone.fbx",
      "bytes": 827708,
-     "note": "17 nodes; tangent/binormal layers removed (18), 26 texture paths relinked"
+     "note": "carried over from the previous package (the model has not changed)"
     },
     {
      "file": "Enemies/T_enemy_drone_BC.jpg",
      "bytes": 311048,
-     "note": "JPEG q85 4:4:4, PSNR 39.3 dB vs the lossless bake"
-    },
-    {
-     "file": "Enemies/T_enemy_drone_E.png",
-     "bytes": 3901,
-     "note": "PNG (lossless)"
-    },
-    {
-     "file": "Enemies/T_enemy_drone_N.png",
-     "bytes": 1096360,
-     "note": "PNG (lossless)"
-    },
-    {
-     "file": "Enemies/T_enemy_drone_ORM.png",
-     "bytes": 440179,
-     "note": "PNG (lossless)"
+     "note": "carried over from the previous package (the model has not changed)"
     },
     {
      "file": "Enemies/T_enemy_drone_Decal_BC.png",
      "bytes": 66190,
-     "note": "decal atlas (RGBA PNG)"
+     "note": "carried over from the previous package (the model has not changed)"
+    },
+    {
+     "file": "Enemies/T_enemy_drone_E.png",
+     "bytes": 3901,
+     "note": "carried over from the previous package (the model has not changed)"
+    },
+    {
+     "file": "Enemies/T_enemy_drone_N.png",
+     "bytes": 1096360,
+     "note": "carried over from the previous package (the model has not changed)"
+    },
+    {
+     "file": "Enemies/T_enemy_drone_ORM.png",
+     "bytes": 440179,
+     "note": "carried over from the previous package (the model has not changed)"
     }
    ]
   },
   {
    "name": "enemy_relay",
-   "title": "Relay generator (stage 2 objective)",
+   "title": "Relay generator (act 2 objective)",
    "folder": "Enemies",
    "fbx": "SM_enemy_relay.fbx",
    "nodes": [
@@ -497,32 +621,32 @@
     {
      "file": "Enemies/SM_enemy_relay.fbx",
      "bytes": 885948,
-     "note": "19 nodes; tangent/binormal layers removed (22), 26 texture paths relinked"
+     "note": "carried over from the previous package (the model has not changed)"
     },
     {
      "file": "Enemies/T_enemy_relay_BC.jpg",
      "bytes": 766893,
-     "note": "JPEG q85 4:4:4, PSNR 38.4 dB vs the lossless bake"
-    },
-    {
-     "file": "Enemies/T_enemy_relay_E.png",
-     "bytes": 6631,
-     "note": "PNG (lossless)"
-    },
-    {
-     "file": "Enemies/T_enemy_relay_N.png",
-     "bytes": 1088062,
-     "note": "PNG (lossless)"
-    },
-    {
-     "file": "Enemies/T_enemy_relay_ORM.png",
-     "bytes": 794503,
-     "note": "PNG (lossless)"
+     "note": "carried over from the previous package (the model has not changed)"
     },
     {
      "file": "Enemies/T_enemy_relay_Decal_BC.png",
      "bytes": 238171,
-     "note": "decal atlas (RGBA PNG)"
+     "note": "carried over from the previous package (the model has not changed)"
+    },
+    {
+     "file": "Enemies/T_enemy_relay_E.png",
+     "bytes": 6631,
+     "note": "carried over from the previous package (the model has not changed)"
+    },
+    {
+     "file": "Enemies/T_enemy_relay_N.png",
+     "bytes": 1088062,
+     "note": "carried over from the previous package (the model has not changed)"
+    },
+    {
+     "file": "Enemies/T_enemy_relay_ORM.png",
+     "bytes": 794503,
+     "note": "carried over from the previous package (the model has not changed)"
     }
    ]
   },
@@ -530,29 +654,29 @@
    "name": "arena",
    "title": "Halvard Deep Foundry, Pier 7 (arena)",
    "folder": "Arena",
-   "pieces": 114,
-   "uniques": 64,
-   "instances": 1737,
+   "pieces": 109,
+   "uniques": 78,
+   "instances": 1652,
    "texture_notes": {},
    "files": [
     {
      "file": "Arena/SM_Arena_Kit.fbx",
-     "bytes": 3041308,
+     "bytes": 2878700,
      "note": "kit pieces at their own origin"
     },
     {
      "file": "Arena/SM_Arena_Unique.fbx",
-     "bytes": 1576108,
+     "bytes": 1765708,
      "note": "one-off structures at world position"
     },
     {
      "file": "Arena/arena_layout.json",
-     "bytes": 301365,
+     "bytes": 308134,
      "note": "instances, markers, colliders (UE units)"
     }
    ],
-   "textures": "not included (40 MB cap): run  python3 tools/ue5_package.py --arena-textures  to write ue5/assets/Arena/Textures/T_Arena_* from assets/arena/tex/*.webp"
+   "textures": "not included (size): run  python3 tools/ue5_package.py --arena-textures  to write ue5/assets/Arena/Textures/T_Arena_* from assets/arena/tex/*.webp"
   }
  ],
- "total_bytes": 39668536
+ "total_bytes": 51362848
 }

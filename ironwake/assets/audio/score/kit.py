@@ -98,8 +98,9 @@ def transitions(c, spec, stem='add', lvl=-24, name='trans'):
     y = c.buf()
     for bar, rb, im in spec:
         if rb:
-            d = rb * 4 * c.spb; dsp.place(x, dsp.riser(r, d, c.key[0] + 48), bar * 4 * c.spb - d, .8, 0, c.loop)
-            dsp.place(x, cr.astype('f4'), bar * 4 * c.spb - 1.4, .5, 0, c.loop)
+            d = rb * 4 * c.spb; ri = dsp.riser(r, d, c.key[0] + 48)
+            for b in c.places(bar * 4):
+                dsp.place(x, ri, b * c.spb - d, .8, 0, c.loop); dsp.place(x, cr.astype('f4'), b * c.spb - 1.4, .5, 0, c.loop)
         if im: c.put(y, shots('impact')[0], bar * 4, im); c.put(y, shots('crash')[1], bar * 4, im * .4)
     c.fx(name + '_riser', x, lvl, stem=stem, hall=.25, hpf=120, lpf=13000)
     if np.any(y): c.fx(name + '_impact', y, lvl + 4, stem=stem, hall=.3, hpf=24)

@@ -1,6 +1,8 @@
 // src/ui/radio.js — handler LEDGER's radio lines (original writing; owner: mission/HUD designer).
 // Played by game.hud.radio(key) at the mission's key beats (src/game/mission.js decides when).
 // Each line: { en, jp, hold } — hold = seconds on screen (the HUD stretches it to the recorded line).
+// The voice speaks `en` (assets/audio/build_vo.py): change it only together with the recording. `jp` is a
+// subtitle and follows the glossary in text.js.
 export const SPEAKER = { en: 'LEDGER', jp: 'レジャー', tag: 'HANDLER' };
 
 export const RADIO = {
@@ -14,7 +16,7 @@ export const RADIO = {
   },
   relays: {
     en: 'Squad is scrap. Three relay generators feed the port grid. Cut them.',
-    jp: '警備部隊は沈黙。中継ジェネレーター三基が港の防衛網を支えている。断て。', hold: 6,
+    jp: '警備部隊は沈黙。中継機三基が港の防衛網を支えている。断て。', hold: 6,
   },
   relay_last: {
     en: 'One relay left. Grauwerk will not ignore this.',
@@ -30,11 +32,11 @@ export const RADIO = {
   },
   heavy: {
     en: 'The grid is dead, but something out there is still drawing power. HV-9, siege class. BULWARK.',
-    jp: '送電網は落ちた。だが、まだ電力を食っている奴がいる。HV-9、攻城型。バルワークだ。', hold: 6.5,
+    jp: '送電網は落ちた。だが、まだ電力を食っている奴がいる。HV-9、攻城機「バルワーク」だ。', hold: 6.5,
   },
   heavy_shield: {
     en: 'Its shield is open. Put everything you have into it.',
-    jp: 'シールドが破れた。全弾叩き込め。', hold: 3.8,
+    jp: '前面装甲が砕けた。全弾叩き込め。', hold: 3.8,
   },
   heavy_down: {
     en: 'BULWARK is down. That was an expensive machine. Not ours.',
@@ -50,7 +52,7 @@ export const RADIO = {
   },
   boss: {
     en: 'Fast heat signature inbound. That is Grauwerk\'s rig, CINDERHOUND. Do not let it corner you.',
-    jp: '高速の熱源が接近。グラウヴェルクのリグ、シンダーハウンドだ。追い詰められるな。', hold: 6.5,
+    jp: '高速の熱源が接近。グラウヴェルクの敵リグ「シンダーハウンド」だ。追い詰められるな。', hold: 6.5,
   },
   boss_stagger: {
     en: 'It is reeling. Hit it now!',

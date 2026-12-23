@@ -12,3 +12,8 @@ dist/*
 assets/_test/
 assets/*/preview/
 assets/ue5/
+
+# Unreal pack: build leftovers (the zips are in assets/ue5/pack, ignored above)
+ue5/assets.new/
+ue5/import_report.txt
+ue5/audio/

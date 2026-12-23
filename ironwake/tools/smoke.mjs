@@ -307,7 +307,7 @@ async function main() {
         return { first, act3, lost, back, end, fresh };
       });
       record('checkpoint: stored at every act start, survives MISSION FAILED', s.first === 0 && s.act3 === 'heavy' && s.lost.status === 'failed' && s.lost.state === 'results' && s.lost.cp === 'heavy', JSON.stringify(s.lost));
-      record('RETRY FROM CHECKPOINT: same act, AP >= 60 %, ammo full, kit >= 1', s.back.used && s.back.state === 'playing' && s.back.id === 'heavy' && s.back.ap >= 0.6 && s.back.kits >= 1 && s.back.ammo === 540 && s.back.t < 1 && s.back.uses === 1, JSON.stringify(s.back));
+      record('RETRY FROM CHECKPOINT: same act, AP and ammo full, 2 kits or more', s.back.used && s.back.state === 'playing' && s.back.id === 'heavy' && s.back.ap === 1 && s.back.kits >= 2 && s.back.ammo === 540 && s.back.t < 1 && s.back.uses === 1, JSON.stringify(s.back));
       record('checkpoint run wins with the rank capped at A', s.end.status === 'complete' && s.end.rank !== 'S' && s.end.uses === 1, JSON.stringify(s.end));
       record('a full restart forgets the checkpoint', s.fresh.id === 'mt_squad' && s.fresh.uses === 0 && s.fresh.t < 0.2, JSON.stringify(s.fresh));
     }
@@ -511,6 +511,29 @@ async function main() {
       }, [kind, seed]);
       const won = []; for (const seed of [1, 2]) won.push(await mission('skilled', seed));
       record('a competent player wins without godmode (at least 1 of 2 seeds)', won.some((r) => r.status === 'complete'), won.map((r) => `${r.status}, damage ${r.dmg}, kits ${r.kits}: ${r.out}`).join('  |  '));
+      // BULWARK has to matter: a rig that shoots well but never dodges pays for it, and it pays the siege walker, not the escorts
+      const still = []; for (const seed of [1, 2, 3]) still.push(await ev((seed) => {
+        const iw = window.__iw, g = iw.game, m = g.mission, p = g.player, by = { heavy: 0, rest: 0 };
+        iw.releaseAll(); iw.startMission({ seed }); iw.godmode(false); iw.step(2, { render: false }); m.forceStage('heavy');
+        const off = g.events.on('actor:hit', (e) => { if (e.target === p) by[(e.hit.weapon || '').startsWith('heavy') ? 'heavy' : 'rest'] += e.result.damage; });
+        let t = 0, side = 1;
+        for (; t < 60 * 150 && m.status === 'active' && m.logic.current.id === 'heavy'; t++) {
+          const e = g.enemies.heavy;
+          if (e && e.alive) {
+            p.controller.aimAt(e.aimPoint(p.pos.clone())); iw.press('fire_r');
+            if (t % 200 === 0) iw.press('fire_lb'); else if (t % 200 === 3) iw.release('fire_lb');
+            if (t % 420 === 0) iw.press('fire_rb'); else if (t % 420 === 3) iw.release('fire_rb');
+            if (t % 240 === 0) side = -side;
+            iw.release(side > 0 ? 'move_right' : 'move_left'); iw.press(side > 0 ? 'move_left' : 'move_right');
+            if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > 70) iw.press('move_forward'); else iw.release('move_forward');
+          }
+          g.advance(1, { render: false });
+        }
+        off(); iw.releaseAll();
+        return { heavy: Math.round(by.heavy), rest: Math.round(by.rest), s: Math.round(t / 60) };
+      }, seed));
+      const mid = [...still].sort((a, b) => a.heavy - b.heavy)[1];
+      record('BULWARK hurts a rig that never dodges (median 4,000-7,000 AP), escorts < 30 %', mid.heavy >= 4000 && mid.heavy <= 7000 && mid.rest < 0.3 * (mid.heavy + mid.rest), JSON.stringify(still));
       const lost = await mission('passive', 1);
       record('a player who only stands and shoots loses', lost.status === 'failed', `${lost.status} in ${lost.act}: ${lost.out}`);
     }

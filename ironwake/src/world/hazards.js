@@ -14,6 +14,7 @@
 //
 // API (game.hazards):  setAct(id | null, seconds)  ·  erupt(x, z, {kind, warn}) -> slot | null
 //                      barrage({n, every, spread}) walking mortar fire on the player  ·  ceaseFire()
+//                      fire(x, z, seconds, source)  a crater that keeps burning (siege mortar): ground denial, no warning ring
 //                      eruptions (pool)  ·  activeCount()  ·  clear()
 //                      meltContact(actor) seconds of contact with a channel
 // Events: 'hazard:warn' / 'hazard:erupt' { pos, radius, kind 'slag'|'mortar', seconds } (payloads reused);
@@ -27,6 +28,8 @@ export const HAZARD = {
   pool: 8,
   slag: { radius: 9, warn: 1.5, active: 1.0, cool: 6, height: 26, damage: 850, impact: 620, enemyMul: 0.85, burst: 'hz_slag_burst', warnFx: 'hz_slag_warn' },
   mortar: { radius: 8, warn: 1.6, active: 0.1, cool: 0.4, height: 10, damage: 700, impact: 520, enemyMul: 0.6, burst: 'explosion_large', warnFx: null },
+  // burning crater after a siege round: walking through costs a little, standing in it costs a lot; hovering over is free
+  fire: { radius: 6.5, cool: 2.6, active: 0, height: 3, damage: 95, impact: 20, every: 0.3, grace: 0.25 },
   // boss act: seconds between bursts, rings per burst, spacing inside a burst; phase 2 runs hotter
   boss: { first: 5, every: [6, 8.5], count: [2, 3], stagger: 0.38, phase2: 0.72, lead: 0.85, near: 30, far: 105 },
   // standing-still trap: movement below `move` m over `time` s
@@ -248,7 +251,7 @@ function columnGeometry() {
 export default function hazardsSystem(game) {
   const N = HAZARD.pool;
   const slots = [];
-  for (let i = 0; i < N; i++) slots.push({ state: 'idle', kind: 'slag', x: 0, y: 0, z: 0, r: 9, t: 0, warn: 1.5, delay: 0, seed: 0, grace: false, fxT: 0, hits: [], pos: new THREE.Vector3() });
+  for (let i = 0; i < N; i++) slots.push({ state: 'idle', kind: 'slag', x: 0, y: 0, z: 0, r: 9, t: 0, warn: 1.5, delay: 0, seed: 0, grace: false, fxT: 0, bite: 0, cool: 6, src: null, hits: [], pos: new THREE.Vector3() });
   let ground = null, cols = null, gA = null, cA = null;
   const uniforms = [];
   let act = null, rng = null, timer = 0, ramp = 0;
@@ -324,7 +327,24 @@ export default function hazardsSystem(game) {
     } else if (s.state === 'erupt') {
       burn(s);
       if (s.t >= D.active) { s.state = 'cool'; s.t = 0; s.hits.length = 0; }
-    } else if (s.t >= D.cool) s.state = 'idle';
+    } else {
+      if (s.kind === 'fire') smoulder(s, dt);
+      if (s.t >= s.cool) { s.state = 'idle'; s.src = null; }
+    }
+  }
+  /** A burning crater bites the player (nobody else walks into his own side's fire). */
+  function smoulder(s, dt) {
+    const D = HAZARD.fire, p = game.player;
+    s.fxT -= dt;
+    if (s.fxT <= 0 && s.t < s.cool - 0.5) { s.fxT = 0.13; const a = rng.range(0, 6.2832), d = rng.range(0, s.r * 0.75); _p.set(s.x + Math.sin(a) * d, s.y + 0.2, s.z + Math.cos(a) * d); game.fx.spawn('fire_lick', _p, null, 1.5); }
+    s.bite -= dt;
+    if (s.bite > 0 || s.t < D.grace || s.t > s.cool - 0.3 || !p || !p.alive || p.staggered) return;
+    if (p.pos.y > s.y + D.height || Math.hypot(p.pos.x - s.x, p.pos.z - s.z) > s.r + 1) return;
+    s.bite = D.every;
+    _hit.damage = D.damage; _hit.impact = D.impact; _hit.weapon = 'heavy_fire'; _hit.source = s.src;
+    _hit.point.set(p.pos.x, p.pos.y + 0.5, p.pos.z);
+    dealDamage(game, p, _hit);
+    _hit.source = null;
   }
 
   const near = (x, z, gap) => { for (const s of slots) if ((s.state === 'warn' || s.state === 'erupt') && Math.hypot(s.x - x, s.z - z) < gap) return true; return false; };
@@ -399,8 +419,19 @@ export default function hazardsSystem(game) {
       const y = game.physics.groundHeight(x, z);
       s.state = 'warn'; s.kind = kind; s.x = x; s.y = y; s.z = z; s.pos.set(x, y + 0.2, z);
       s.r = HAZARD[kind].radius; s.t = 0; s.warn = Math.max(1.2, warn); s.delay = delay; s.fxT = 0; s.grace = false; s.hits.length = 0;
-      s.seed = rng.next();
+      s.seed = rng.next(); s.cool = HAZARD[kind].cool; s.src = null;
       if (delay <= 0) emit('hazard:warn', s, s.warn);
+      return s;
+    },
+
+    /** A crater that keeps burning for `seconds` (no ring: the round that made it was the warning). */
+    fire(x, z, seconds = HAZARD.fire.cool, source = null) {
+      let s = null;
+      for (let i = 0; i < N && !s; i++) if (slots[i].state === 'idle') s = slots[i];
+      if (!s) return null;
+      const y = game.physics.groundHeight(x, z);
+      s.state = 'cool'; s.kind = 'fire'; s.x = x; s.y = y; s.z = z; s.pos.set(x, y + 0.2, z);
+      s.r = HAZARD.fire.radius; s.t = 0; s.cool = seconds; s.delay = 0; s.fxT = 0; s.bite = 0; s.hits.length = 0; s.src = source; s.seed = rng.next();
       return s;
     },
 
@@ -474,13 +505,13 @@ export default function hazardsSystem(game) {
           const q = s.r * 1.18;
           _m.makeScale(q, 1, q); _m.setPosition(s.x, s.y + 0.09, s.z);
           ground.setMatrixAt(ng, _m);
-          const k = warn ? Math.min(1, s.t / s.warn) : erupt ? 0 : s.t / D.cool;
+          const k = warn ? Math.min(1, s.t / s.warn) : erupt ? 0 : s.kind === 'fire' ? 0.1 + 0.9 * (s.t / s.cool) ** 2 : s.t / s.cool;
           gA.setXYZW(ng, mortar ? 2 : warn ? 0 : 1, k, s.seed, warn ? Math.min(1, s.t / 0.12) : 1);
           ng++;
         }
         // the column outlives the damage window by 0.35 s while it falls back
         const ct = erupt ? s.t : s.state === 'cool' ? D.active + s.t : -1, total = D.active + 0.35;
-        if (!mortar && ct >= 0 && ct < total) {
+        if (s.kind === 'slag' && ct >= 0 && ct < total) {
           const life = ct / total;
           const h = Math.min(1, ct / 0.16), rise = 1 - (1 - h) * (1 - h), fall = 1 - Math.pow(Math.max(0, (life - 0.45) / 0.55), 2) * 0.85;
           _m.makeScale(s.r, D.height, s.r); _m.setPosition(s.x, s.y - 0.3, s.z);

@@ -13,7 +13,7 @@
 //   world: createWorldState() (worldstate.js): every lamp / window follows its sector's power, every lit
 //   surface picks up the analytic glow of the molten metal (iwMelt), the melt itself follows uSlag / uFlow.
 import * as THREE from 'three';
-import { MELT_GLSL, SECTOR_GLSL } from './worldstate.js';
+import { LIT_GLSL, MELT_N, SECTOR_GLSL } from './worldstate.js';
 
 // ---------------------------------------------------------------- shared GLSL
 const VERT_HEAD = /* glsl */`
@@ -35,8 +35,8 @@ varying vec3 vWNrm;
 uniform sampler2D tNoise;
 uniform sampler2D tDetail;
 uniform float uTime;
-${SECTOR_GLSL}${MELT_GLSL}
-float iwRough = 0.8, iwMetal = 0.0, iwAO = 1.0;
+${LIT_GLSL}
+float iwRough = 0.8, iwMetal = 0.0, iwAO = 1.0, iwDim = 1.0, iwRefl = 1.0;
 vec3 iwN = vec3(0.0, 1.0, 0.0);
 
 vec3 blendWhiteout(vec3 n, vec3 w, vec3 tx, vec3 ty, vec3 tz) {
@@ -114,7 +114,9 @@ reflectedLight.indirectDiffuse *= iwAO;
   float iwNV = saturate(dot(geometryNormal, geometryViewDir));
   reflectedLight.indirectSpecular *= computeSpecularOcclusion(iwNV, iwAO, material.roughness);
 #endif
-reflectedLight.directDiffuse *= mix(1.0, iwAO, 0.35);
+reflectedLight.directDiffuse *= mix(1.0, iwAO, 0.35) * mix(1.0, iwDim, 0.7);
+reflectedLight.indirectDiffuse *= iwDim;
+reflectedLight.indirectSpecular *= iwDim * iwRefl;
 `;
 
 // ---------------------------------------------------------------- per-base surface code
@@ -381,11 +383,17 @@ const SURF = {
       float iwWetU = 0.0;
     #endif
     float wetN = spl.g + (fbm - 0.5) * 0.35 - dat.b * 0.25 + iwWetU * (0.20 + 0.22 * smoothstep(0.35, 0.7, texture2D(tNoise, p / 47.0 + 0.6).r)) + crack * 0.1 * iwWetU;
-    float pud = smoothstep(0.42, 0.47, wetN);
-    float damp = max(smoothstep(0.25, 0.42, wetN), iwWetU * 0.7 * (1.0 - 0.6 * bl));
+    // (critic) a puddle is a hollow, not a cut-out: a wide wet margin, water deepening over ~1 m, silt film on it
+    float pud = smoothstep(0.43, 0.62, wetN + (texture2D(tNoise, p / 3.7 + 0.11).g - 0.5) * 0.10);
+    float damp = max(smoothstep(0.2, 0.46, wetN), iwWetU * 0.7 * (1.0 - 0.6 * bl));
     alb *= mix(1.0, 0.7, damp);
-    alb = mix(alb, alb * 0.5 + vec3(0.006, 0.008, 0.009), pud);
-    tn = normalize(mix(tn, vec3(0.0, 0.0, 1.0), pud * 0.92));
+    float film = smoothstep(0.4, 0.75, texture2D(tNoise, p / 5.1 + vec2(uTime * 0.004, 0.31)).r);          // ash scum drifting on the water
+    alb = mix(alb, mix(alb * 0.42 + vec3(0.006, 0.008, 0.009), vec3(0.085, 0.08, 0.072), film * 0.5), pud);
+    {   // wind ripples (rain chop in the storm), fading before they alias
+      vec2 rp1 = texture2D(tDetail, p / 2.3 + vec2(uTime * 0.05, uTime * 0.021)).gb - 0.5, rp2 = texture2D(tDetail, p / 0.9 - vec2(uTime * 0.09, uTime * -0.05)).gb - 0.5;
+      vec2 rip = (rp1 + rp2 * 0.6) * (0.05 + 0.14 * iwWetU) * (1.0 - smoothstep(25.0, 90.0, camD));
+      tn = normalize(mix(tn, vec3(rip, 1.0), pud * 0.94));
+    }
     diffuseColor.rgb = alb;
     // (r4) specular AA: once a pixel covers more than a few cm the aggregate / ballast relief can
     // no longer be resolved -> its normals flatten and the micro-roughness rises instead of
@@ -399,7 +407,7 @@ const SURF = {
     float rField = (fbm - 0.5) * 0.18 + (texture2D(tNoise, p / 61.0 + 0.4).b - 0.5) * 0.12;
     float rBase = clamp(dat.g + rField - oil * 0.25 + dustF * 0.08, 0.08, 1.0);
     rBase = mix(rBase, max(rBase, 0.62), gAA);
-    iwRough = mix(mix(rBase, rBase * 0.62, damp), 0.04, pud);
+    iwRough = mix(mix(rBase, rBase * 0.62, damp), 0.07 + 0.22 * film, pud);
     iwPud = pud;
     iwMetal = 0.0;
     iwAO = mix(dat.r, 1.0, pud) * (1.0 - 0.35 * spl.b);
@@ -590,8 +598,23 @@ const SURF = {
 };
 
 // ---------------------------------------------------------------- builders
-const SHARED = new Set(['tNoise', 'tDetail', 'uTime', 'uPower', 'uEmerg', 'uSlag', 'uFlow', 'uPour', 'uPourT', 'uMeltA', 'uMeltB']);
-const MELT_EMIT = 'totalEmissiveRadiance += diffuseColor.rgb * iwMelt(vWPos, iwN) * iwAO;\n';
+const SHARED = new Set(['tNoise', 'tDetail', 'uTime', 'uPower', 'uEmerg', 'uSlag', 'uFlow', 'uPour', 'uPourT', 'uMeltA', 'uMeltB', 'uMeltS', 'uTap', 'tField', 'uBeamP', 'uBeamD', 'uShA', 'uShB', 'uRelayA', 'uRelayB']);
+// melt glow, floodlight masts and the walker's searchlight (worldstate.js); inside the 500 m yard only the melt
+// reaches further. A sector without power also loses the stray light of its lamps: its ambient drops in the storm.
+const MELT_EMIT = /* glsl */`
+{
+  float iwWetL = 0.0;
+  #ifdef USE_FOG
+    iwWetL = IW_WET;
+  #endif
+  vec3 iwE = iwMelt(vWPos, iwN);
+  if (max(abs(vWPos.x), abs(vWPos.z)) < 256.0) {
+    iwE += iwLamps(vWPos, iwN, iwWetL) + iwBeam(vWPos, iwN, true);
+    iwDim = 1.0 - 0.5 * (1.0 - min(1.0, iwSect(vWPos, uPower))) * smoothstep(0.45, 0.7, iwWetL);
+  }
+  totalEmissiveRadiance += diffuseColor.rgb * iwE * iwAO;
+}
+`;
 function patchStandard(mat, { uniforms = {}, surf, defines = {}, uv = false, tangentNormal = false, fragExtra = '', emissive = '', melt = true }) {
   mat.defines = { ...(mat.defines || {}), ...defines };
   mat.onBeforeCompile = (sh) => {
@@ -687,14 +710,29 @@ export function createArenaMaterials(T, world) {
       // standing water: an extra mirror term of the sky/haze (Fresnel at the grazing view),
       // so puddles read as water instead of dark blots
       emissive: /* glsl */`
-        #ifdef USE_ENVMAP
-        if (iwPud > 0.01) {
-          vec3 iwV = normalize(vViewPosition);
-          float iwF = pow(1.0 - saturate(dot(normal, iwV)), 5.0);
-          float iwFilm = 0.55 + 0.45 * texture2D(tNoise, vWPos.xz / 3.1).g;          // oily film / grit on the water
-          totalEmissiveRadiance += iwPud * (0.02 + 0.98 * iwF) * getIBLRadiance(iwV, normal, 0.03) * iwFilm;
-        }
-        #endif`,
+        float iwWetG = 0.0;
+        #ifdef USE_FOG
+          iwWetG = IW_WET;
+        #endif
+        float iwGloss = max(iwPud, iwWetG * 0.6);
+        if (iwGloss > 0.01 && max(abs(vWPos.x), abs(vWPos.z)) < 250.0) {
+          vec3 iwVw = normalize(cameraPosition - vWPos), iwNg = normalize(mix(vec3(0.0, 1.0, 0.0), iwN, 0.6));
+          vec3 iwR = reflect(-iwVw, iwNg); iwR.y = max(iwR.y, 0.02);
+          // the yard in the mirror: march the height map (2 m cells) along the reflected ray; what stands there hides
+          // the bright sky, so water in front of a hall reads dark. Open sky is capped: a puddle never outshines the lit slab
+          float iwOc = 0.0;
+          if (iwPud > 0.01) for (int i = 1; i <= 7; i++) {
+            float t = 1.5 * exp2(float(i) * 0.85);                                   // 2.7 .. 93 m
+            iwOc = max(iwOc, smoothstep(-0.5, 1.5, iwField(vWPos.xz + iwR.xz * t).a - iwR.y * t));
+          }
+          iwRefl = mix(1.0, 0.42 * (1.0 - 0.88 * iwOc), iwPud);
+          // floodlights and the searchlight draw long streaks on the wet slab
+          vec4 iwF4 = iwField(vWPos.xz + iwR.xz * 6.0);
+          vec3 iwLd = normalize(vec3(iwF4.r + iwR.x * 6.0, 30.0, iwF4.g + iwR.z * 6.0));
+          float iwSp = pow(max(0.0, dot(iwNg, normalize(iwLd + iwVw))), mix(180.0, 700.0, iwPud));
+          float iwOn = iwLampOn(vWPos + vec3(iwF4.r, 0.0, iwF4.g), 0.4);
+          totalEmissiveRadiance += vec3(1.0, 0.55, 0.2) * iwSp * iwGloss * iwOn * smoothstep(0.01, 0.12, iwF4.b) * (0.5 + 2.6 * iwWetG);
+        }`,
     });
     mats.M_ground = m;
   }
@@ -752,7 +790,7 @@ export function createArenaMaterials(T, world) {
     const m = new THREE.MeshBasicMaterial({ name: 'glow', color: 0xffffff });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = uniforms.uTime;
-      for (const k of ['uPower', 'uEmerg', 'uSlag']) sh.uniforms[k] = world.uniforms[k];
+      for (const k of ['uPower', 'uEmerg', 'uSlag', 'uRelayA', 'uRelayB']) sh.uniforms[k] = world.uniforms[k];
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint;\nvarying vec4 vTint;\nvarying vec3 vWPos;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvTint = tint;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint;\nvarying vec3 vWPos;\nuniform float uTime;\nuniform float uSlag;\n' + SECTOR_GLSL + 'float h1(vec3 p){return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);}')
@@ -811,6 +849,19 @@ export function createArenaMaterials(T, world) {
         // uSlag 0: a sealed crust with a few red seams; 1: open metal carrying torn plates downstream
         vec2 q = vUvI;
         float t = uFlow, L = uSlag;
+        // act 4 tapping: the front of the metal runs down the channels, everything beyond it is still crust
+        {
+          float best = 1e9, at = 0.0;
+          for (int i = 0; i < ${MELT_N}; i++) {
+            if (uMeltA[i].w <= 0.0) break;
+            vec2 a = uMeltA[i].xz, ab = uMeltB[i].xz - a;
+            float k = clamp(dot(vWPos.xz - a, ab) / max(dot(ab, ab), 1.0), 0.0, 1.0), d2 = distance(vWPos.xz, a + ab * k);
+            if (d2 < best) { best = d2; at = uMeltS[i].x + uMeltS[i].y * k; }
+          }
+          L = mix(min(L, 0.04), L, smoothstep(0.0, 14.0, uTap - at));
+          iwFront = exp(-pow((uTap - at - 5.0) / 6.0, 2.0)) * smoothstep(0.15, 0.4, uSlag);
+          iwSl = L;
+        }
         float shear = 0.55 + 0.45 * sin(clamp(q.y, 0.0, 1.0) * 3.14159);          // faster mid-stream
         float plates = texture2D(tNoise, vec2(q.x * 0.33 - t * 0.10 * shear, q.y * 0.42 + 0.13)).r;
         float det = texture2D(tNoise, vec2(q.x * 1.3 - t * 0.38 * shear, q.y * 1.2 + 0.4)).g;
@@ -826,17 +877,18 @@ export function createArenaMaterials(T, world) {
         heat *= 0.72 + 0.42 * texture2D(tNoise, vec2(q.x * 0.11 - t * 0.05, 0.37)).b;      // surges travelling down the runner
         heat = mix(heat, mix(0.16, 0.66, L) * (0.45 + 0.55 * edge), lodf);
         vec3 crust = vec3(0.03, 0.026, 0.024) * (0.55 + 0.9 * det);
+        heat = max(heat, iwFront * (0.75 + 0.25 * edge));
         diffuseColor.rgb = mix(crust, vec3(0.16, 0.06, 0.02), heat);
         iwSlagHeat = heat;
         iwRough = mix(0.9, 0.35, heat); iwMetal = 0.0; iwAO = 1.0;
         iwN = normalize(vec3((det - 0.5) * 0.7 * (1.0 - heat), 1.0, (plates - 0.5) * 0.9 * (1.0 - heat)));
       `,
-      fragExtra: 'float iwSlagHeat = 0.0;\nuniform float uFlow;\n',
+      fragExtra: 'float iwSlagHeat = 0.0, iwFront = 0.0, iwSl = 0.0;\nuniform float uFlow;\n',
       emissive: /* glsl */`
         // soot red -> orange -> #FFD27A core (same ramp as the eruptions in hazards.js)
         vec3 hot = mix(vec3(0.5, 0.035, 0.004), vec3(2.4, 0.42, 0.04), smoothstep(0.2, 0.55, iwSlagHeat));
         hot = mix(hot, vec3(4.6, 1.75, 0.34), smoothstep(0.55, 0.9, iwSlagHeat));
-        totalEmissiveRadiance = hot * smoothstep(0.04, 0.3, iwSlagHeat) * (0.55 + 0.75 * uSlag) * (0.92 + 0.08 * sin(uTime * 1.7 + vWPos.x * 0.21));
+        totalEmissiveRadiance = hot * smoothstep(0.04, 0.3, iwSlagHeat) * (0.05 + 1.25 * iwSl + 1.6 * iwFront) * (0.92 + 0.08 * sin(uTime * 1.7 + vWPos.x * 0.21));
       `,
     });
     mats.M_slag = m;

@@ -54,6 +54,16 @@ export const RANK_TABLE = [['S', 85], ['A', 70], ['B', 55], ['C', 40], ['D', 0]]
 export const CHECKPOINT_RANK_CAP = 'A';
 /** Damage (x max AP) at which the damage score reaches 0: four acts, not three. */
 const DAMAGE_ZERO = 2;
+/**
+ * Each act is marked on its own (a hard last act no longer eats the credit of three clean ones):
+ *   par    share of the par time       zero   damage at which the act's 40 damage points are gone
+ */
+export const ACT_MARKS = {
+  mt_squad: { par: 0.18, zero: 4000 }, relays: { par: 0.27, zero: 7000 },
+  heavy: { par: 0.25, zero: 9000 }, boss: { par: 0.3, zero: 14000 },
+};
+/** Aggressive play earns damage points back: per enemy staggered, per 1,000 AP into a weak spot, per drone. */
+export const CREDIT = { stagger: 0.25, weak: 0.2, drone: 0.1, max: 6 };
 
 /**
  * Score 0..100 from clear time, damage taken, repair kits used.
@@ -77,6 +87,29 @@ export function computeRank({ time, damageTaken, apMax, kitsUsed, parTime = PAR_
   }
   return { score, rank, timeScore, dmgScore, kitScore, capped };
 }
+
+/**
+ * Marks of a whole run, act by act. `acts` = [{ id, time, damage, kits }]; same 40 / 40 / 20 split and
+ * letters as computeRank, `perAct` carries every act's own score and letter for the results screen.
+ */
+export function computeActRank({ acts, kitsUsed, parTime = PAR_TIME, checkpoints = 0, staggers = 0, weakDamage = 0, drones = 0 }) {
+  const perAct = [];
+  let time = 0, dmg = 0;
+  for (const a of acts) {
+    const M = ACT_MARKS[a.id] || { par: 1 / acts.length, zero: 10000 }, par = parTime * M.par;
+    const timeScore = 40 * (1 - Math.max(0, Math.min(1, (a.time - par) / (2 * par))));
+    const dmgScore = 40 * (1 - Math.max(0, Math.min(1, a.damage / M.zero)));
+    const score = Math.round(timeScore + dmgScore + Math.max(0, 20 - 7 * a.kits));
+    perAct.push({ id: a.id, time: a.time, damage: a.damage, kits: a.kits, score, rank: letter(score) });
+    time += timeScore / acts.length; dmg += dmgScore / acts.length;
+  }
+  const creditScore = Math.min(CREDIT.max, 40 - dmg, staggers * CREDIT.stagger + (weakDamage / 1000) * CREDIT.weak + drones * CREDIT.drone);
+  const kitScore = Math.max(0, 20 - 7 * kitsUsed), dmgScore = dmg + creditScore;
+  const score = Math.round(time + dmgScore + kitScore);
+  const capped = checkpoints > 0 && letter(score) === 'S';
+  return { score, rank: capped ? CHECKPOINT_RANK_CAP : letter(score), timeScore: time, dmgScore, kitScore, creditScore, capped, perAct };
+}
+function letter(score) { for (const [r, min] of RANK_TABLE) if (score >= min) return r; return 'D'; }
 
 /** Contract economics shown on the results screen (credits, "CR"). */
 export const PAYOUT = { reward: 760000, repairPerAp: 12, ammo: { rifle_ar: 45, missile_pod: 380, cannon_heavy: 2600 } };
@@ -109,6 +142,8 @@ export class MissionLogic {
     this.kills = {};
     this.shots = {};
     this.checkpoints = 0;        // times this run resumed from a checkpoint
+    this.acts = this.stages.map((s) => ({ id: s.id, time: 0, damage: 0, kits: 0 }));
+    this.staggers = 0; this.weakDamage = 0;
   }
 
   /** The run's books at an act start (plain data, detached from the live counters). */
@@ -116,6 +151,7 @@ export class MissionLogic {
     return {
       stage: this.stage, time: this.time, damageTaken: this.damageTaken, kitsUsed: this.kitsUsed,
       kills: { ...this.kills }, shots: { ...this.shots }, checkpoints: this.checkpoints,
+      acts: this.acts.map((a) => ({ ...a })), staggers: this.staggers, weakDamage: this.weakDamage,
     };
   }
 
@@ -127,6 +163,8 @@ export class MissionLogic {
     this.time = snap.time; this.damageTaken = snap.damageTaken; this.kitsUsed = snap.kitsUsed;
     this.kills = { ...snap.kills }; this.shots = { ...snap.shots };
     this.checkpoints = snap.checkpoints + (snap.stage > 0 ? 1 : 0);
+    if (snap.acts) this.acts = snap.acts.map((a) => ({ ...a }));
+    this.staggers = snap.staggers || 0; this.weakDamage = snap.weakDamage || 0;
   }
 
   get current() { return this.stages[this.stage] || null; }
@@ -134,7 +172,7 @@ export class MissionLogic {
 
   tick(dt) {
     if (!this.active) return null;
-    this.time += dt;
+    this.time += dt; this.acts[this.stage].time += dt;
     if (this.timeLimit > 0 && this.time >= this.timeLimit) return this.fail('timeout');
     return null;
   }
@@ -159,8 +197,10 @@ export class MissionLogic {
   is(id) { const c = this.current; return !!c && c.id === id; }
 
   onPlayerDestroyed() { return this.fail('destroyed'); }
-  onDamageTaken(n) { if (this.active) this.damageTaken += n; }
-  onRepairUsed() { if (this.active) this.kitsUsed++; }
+  onDamageTaken(n) { if (this.active) { this.damageTaken += n; this.acts[this.stage].damage += n; } }
+  onRepairUsed() { if (this.active) { this.kitsUsed++; this.acts[this.stage].kits++; } }
+  onStagger() { if (this.active) this.staggers++; }
+  onWeakHit(n) { if (this.active) this.weakDamage += n; }
   onShot(weaponId) { if (this.active) this.shots[weaponId] = (this.shots[weaponId] || 0) + 1; }
 
   fail(reason) {
@@ -177,7 +217,7 @@ export class MissionLogic {
   }
 
   result(apMax) {
-    const r = computeRank({ time: this.time, damageTaken: this.damageTaken, apMax, kitsUsed: this.kitsUsed, parTime: this.parTime, checkpoints: this.checkpoints });
+    const r = computeActRank({ acts: this.acts, kitsUsed: this.kitsUsed, parTime: this.parTime, checkpoints: this.checkpoints, staggers: this.staggers, weakDamage: this.weakDamage, drones: this.kills.drone || 0 });
     return {
       status: this.status, reason: this.failReason, time: this.time, damageTaken: this.damageTaken,
       kitsUsed: this.kitsUsed, kills: { ...this.kills },
@@ -187,7 +227,7 @@ export class MissionLogic {
       payout: computePayout({ complete: this.status === 'complete', damageTaken: this.damageTaken, shots: this.shots }),
       score: this.status === 'complete' ? r.score : 0,
       rank: this.status === 'complete' ? r.rank : '-',
-      breakdown: r,
+      breakdown: r, acts: r.perAct, staggers: this.staggers, weakDamage: Math.round(this.weakDamage),
     };
   }
 }

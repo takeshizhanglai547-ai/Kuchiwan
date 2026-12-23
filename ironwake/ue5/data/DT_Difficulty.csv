@@ -1,0 +1,4 @@
+Name,Label,LabelJp,EnemyDamageScale,EnemyApScale,ExtraAttackers,Default
+easy,EASY,易,0.55,0.85,-1,false
+normal,NORMAL,標準,1,1,0,true
+hard,HARD,難,1.45,1.15,1,false

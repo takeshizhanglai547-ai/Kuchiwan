@@ -1,0 +1,1110 @@
+{
+ "_note": "Four looks, one per act. \"unreal\" is ready to apply (see conversion); \"game\" is the untouched source table (src/render/moods.js).",
+ "conversion": {
+  "sun": "Direction is the same in all four moods. 1 unit of game light = 1 lux: both engines compute albedo/pi x E x cos.",
+  "fog": "FogDensity = 14.42695 x (extinction per metre); FogHeightFalloff = 14.42695 x (1 / falloff height in metres). Two layers, exact for constant albedo; the game also varies density with direction and noise, which Unreal does not.",
+  "exposure": "EV100 = -log2(linear scale), for the UE5 default r.EyeAdaptation.LensAttenuation = 0.78 (a project set to 0.65 needs 0.263 less) and with Extend Default Luminance Range ON. The game adapts between darkest_scene and brightest_scene; fixed_ev100 is the middle.",
+  "tonemapper": "The game uses AgX with its own grade, Unreal its filmic curve: the same numbers will NOT look identical. Adjust by eye against the web version.",
+  "not_exact": [
+   "directional_inscattering_exponent and start",
+   "sky_light.intensity_scale",
+   "bloom",
+   "grade"
+  ],
+  "colors": "linear RGB 0..1 (converted from the sRGB hex values in \"game\")"
+ },
+ "moods": {
+  "dusk": {
+   "act": 1,
+   "stage": "mt_squad",
+   "unreal": {
+    "sun": {
+     "rotation_deg": {
+      "roll": 0,
+      "pitch": -13,
+      "yaw": -22
+     },
+     "intensity_lux": 19,
+     "color_linear": [
+      1,
+      0.43415,
+      0.16203
+     ],
+     "shadow_amount": 1
+    },
+    "sky_dome": {
+     "zenith": [
+      0.01938,
+      0.0319,
+      0.04971
+     ],
+     "mid": [
+      0.0865,
+      0.14126,
+      0.20156
+     ],
+     "horizon": [
+      0.45641,
+      0.56471,
+      0.60383
+     ],
+     "horizon_sun": [
+      1,
+      0.53948,
+      0.20156
+     ],
+     "ground": [
+      0.01764,
+      0.01938,
+      0.02315
+     ],
+     "cloud_dark": [
+      0.007,
+      0.00913,
+      0.01298
+     ],
+     "cloud_lit": [
+      0.07036,
+      0.09306,
+      0.11954
+     ],
+     "cloud_cover": 0.62,
+     "sun_disc": [
+      1,
+      0.53948,
+      0.19462
+     ],
+     "sun_disc_intensity": 30,
+     "stars": 0
+    },
+    "sky_light": {
+     "real_time_capture": true,
+     "intensity_scale": 1.058,
+     "lower_hemisphere_linear": [
+      0.01001,
+      0.00894,
+      0.00826
+     ],
+     "extra_fill_irradiance_linear": [
+      0.10167,
+      0.14813,
+      0.2192
+     ],
+     "extra_fill_note": "the game adds this flat sky irradiance on top of the captured sky; raise intensity_scale until shadow sides match"
+    },
+    "height_fog": {
+     "fog_density": 0.01717,
+     "fog_height_falloff": 0.24045,
+     "second_fog_density": 0.00736,
+     "second_fog_height_falloff": 0.01603,
+     "second_fog_height_offset_cm": 0,
+     "fog_max_opacity": 0.8,
+     "start_distance_cm": 400,
+     "actor_z_cm": 0,
+     "inscattering_near_linear": [
+      0.10224,
+      0.11697,
+      0.13843
+     ],
+     "inscattering_far_linear": [
+      0.29614,
+      0.22323,
+      0.15593
+     ],
+     "inscattering_away_from_sun_linear": [
+      0.08022,
+      0.11697,
+      0.15896
+     ],
+     "directional_inscattering_linear": [
+      0.80695,
+      0.27889,
+      0.06848
+     ],
+     "directional_inscattering_intensity": 1.15,
+     "directional_inscattering_exponent": 8,
+     "directional_inscattering_start_cm": 5000
+    },
+    "exposure": {
+     "fixed_ev100": -0.379,
+     "darkest_scene_ev100": -0.579,
+     "brightest_scene_ev100": 0.621,
+     "linear_scale": 1.3
+    },
+    "bloom": {
+     "threshold": 1.35,
+     "intensity": 0.26
+    },
+    "grade": {
+     "contrast": 1.3,
+     "saturation": 1.06,
+     "gain_linear": [
+      1,
+      0.62396,
+      0.29614
+     ],
+     "gain_amount": 0.14,
+     "shadow_tint_linear": [
+      0.0075,
+      0.0185,
+      0.03689
+     ],
+     "shadow_amount": 0.5,
+     "vignette": 0.26
+    },
+    "weather": {
+     "wind_cms": [
+      460,
+      270,
+      0
+     ],
+     "ash_amount": 0.75,
+     "ash_fall_scale": 1,
+     "rain_streak": 0,
+     "ember": 0.014,
+     "wetness": 0,
+     "lightning": false
+    },
+    "port_lamps": {
+     "color_linear": [
+      1,
+      1,
+      1
+     ],
+     "scale": 1
+    }
+   },
+   "game": {
+    "sun": "#FFB070",
+    "sunI": 19,
+    "shadow": 1,
+    "hemiSky": "#5C6E84",
+    "hemiGround": "#33302E",
+    "hemiI": 0.95,
+    "envI": 0.92,
+    "fogDensity": 0.0017,
+    "fogFalloff": 0.016667,
+    "fogHigh": 0.3,
+    "fogNear": "#5A6068",
+    "fogFar": "#94826E",
+    "fogCool": "#50606F",
+    "fogStorm": 1.2,
+    "fogSunDens": 0.55,
+    "fogPatch": 0.5,
+    "fogCap": 0.8,
+    "fogWater": 0.8,
+    "fogSkyHaze": 0.12,
+    "fogAmb": 0.6,
+    "hglow": "#F0A050",
+    "hglowI": 2,
+    "scatter": "#E8904A",
+    "scatterI": 1.15,
+    "scatterG": 0.8,
+    "wash": "#D0986A",
+    "washI": 0.8,
+    "iso": "#FFBE8C",
+    "isoI": 0.12,
+    "sunStart": 1400,
+    "sunFloor": 0.05,
+    "sunGround": 1.6,
+    "band": "#7FA0B4",
+    "bandI": 0.35,
+    "bandK": 7,
+    "zenith": "#26323F",
+    "mid": "#53697C",
+    "horizon": "#B4C6CC",
+    "horizonSun": "#FFC27C",
+    "glow": "#D8803C",
+    "glowHot": "#F0A050",
+    "ground": "#24262A",
+    "bounce": "#4C4A48",
+    "cloudDark": "#14181E",
+    "cloudLit": "#4B5661",
+    "cloudWarm": "#7A5A44",
+    "under": "#C06A34",
+    "underI": 0.16,
+    "underK": 3.2,
+    "underSide": 0.95,
+    "gap": 0.27,
+    "gapSoft": 0.16,
+    "gapI": 2,
+    "cover": 0.62,
+    "disc": "#FFC27A",
+    "discI": 30,
+    "stars": 0,
+    "cloudU": 0.0022,
+    "cloudV": 0.0013,
+    "windX": 4.6,
+    "windZ": 2.7,
+    "fall": 1,
+    "flakes": 0.75,
+    "streak": 0,
+    "flakeA": 1,
+    "flakeSize": 1,
+    "ember": 0.014,
+    "emberRise": 0.25,
+    "flakeSun": "#FFB878",
+    "flakeSunI": 1.7,
+    "flakeAmb": "#4E5A66",
+    "flakeAmbI": 1.4,
+    "exposure": 1.3,
+    "aeKey": 0.088,
+    "aeUp": 0.2,
+    "aeDown": 1,
+    "contrast": 1.3,
+    "sat": 1.06,
+    "lift": "#141B24",
+    "liftAmt": 0.62,
+    "shadowTint": "#152536",
+    "shadowAmt": 0.5,
+    "shadowDesat": 0.3,
+    "gain": "#FFCF94",
+    "gainAmt": 0.14,
+    "hiLift": 0.5,
+    "vignette": 0.26,
+    "aerial": 0.25,
+    "bloomT": 1.35,
+    "bloomI": 0.26,
+    "streakI": 0.05,
+    "streakTint": "#FFC890",
+    "shaftI": 2.4,
+    "shaftTint": "#FFB27A",
+    "dust": 0.017,
+    "volLit": 0.3,
+    "volOcc": 1,
+    "actorGain": 3.1,
+    "rim": "#FFD0A0",
+    "rimI": 0.13,
+    "rimCool": "#9CC0E0",
+    "rimCoolI": 0.05,
+    "actorPlayer": 1.3,
+    "playerRim": 0.42,
+    "actorDown": 0.75,
+    "actorFlip": 0.26,
+    "wet": 0,
+    "lightning": 0,
+    "sceneLight": "#FFFFFF",
+    "sceneLightI": 1
+   }
+  },
+  "storm": {
+   "act": 2,
+   "stage": "relays",
+   "unreal": {
+    "sun": {
+     "rotation_deg": {
+      "roll": 0,
+      "pitch": -13,
+      "yaw": -22
+     },
+     "intensity_lux": 6,
+     "color_linear": [
+      0.3467,
+      0.45641,
+      0.57758
+     ],
+     "shadow_amount": 0.8
+    },
+    "sky_dome": {
+     "zenith": [
+      0.01161,
+      0.02029,
+      0.0319
+     ],
+     "mid": [
+      0.04231,
+      0.05951,
+      0.07619
+     ],
+     "horizon": [
+      0.2705,
+      0.33716,
+      0.38133
+     ],
+     "horizon_sun": [
+      0.47932,
+      0.56471,
+      0.59062
+     ],
+     "ground": [
+      0.01161,
+      0.01681,
+      0.02416
+     ],
+     "cloud_dark": [
+      0.00273,
+      0.00402,
+      0.00605
+     ],
+     "cloud_lit": [
+      0.07227,
+      0.0999,
+      0.12477
+     ],
+     "cloud_cover": 0.95,
+     "sun_disc": [
+      0.57758,
+      0.7011,
+      0.77582
+     ],
+     "sun_disc_intensity": 1.5,
+     "stars": 0
+    },
+    "sky_light": {
+     "real_time_capture": true,
+     "intensity_scale": 1.15,
+     "lower_hemisphere_linear": [
+      0.01295,
+      0.01656,
+      0.0207
+     ],
+     "extra_fill_irradiance_linear": [
+      0.14306,
+      0.18778,
+      0.22873
+     ],
+     "extra_fill_note": "the game adds this flat sky irradiance on top of the captured sky; raise intensity_scale until shadow sides match"
+    },
+    "height_fog": {
+     "fog_density": 0.0318,
+     "fog_height_falloff": 0.16973,
+     "second_fog_density": 0.02303,
+     "second_fog_height_falloff": 0.01603,
+     "second_fog_height_offset_cm": 0,
+     "fog_max_opacity": 0.93,
+     "start_distance_cm": 400,
+     "actor_z_cm": 0,
+     "inscattering_near_linear": [
+      0.03955,
+      0.05448,
+      0.06848
+     ],
+     "inscattering_far_linear": [
+      0.22323,
+      0.29177,
+      0.35153
+     ],
+     "inscattering_away_from_sun_linear": [
+      0.11697,
+      0.15896,
+      0.19807
+     ],
+     "directional_inscattering_linear": [
+      0.43415,
+      0.53948,
+      0.59062
+     ],
+     "directional_inscattering_intensity": 0.35,
+     "directional_inscattering_exponent": 8,
+     "directional_inscattering_start_cm": 5000
+    },
+    "exposure": {
+     "fixed_ev100": -0.433,
+     "darkest_scene_ev100": -0.733,
+     "brightest_scene_ev100": 0.267,
+     "linear_scale": 1.35
+    },
+    "bloom": {
+     "threshold": 1.25,
+     "intensity": 0.32
+    },
+    "grade": {
+     "contrast": 1.42,
+     "saturation": 0.92,
+     "gain_linear": [
+      0.7913,
+      0.85499,
+      0.88792
+     ],
+     "gain_amount": 0.1,
+     "shadow_tint_linear": [
+      0.007,
+      0.01764,
+      0.0331
+     ],
+     "shadow_amount": 0.35,
+     "vignette": 0.32
+    },
+    "weather": {
+     "wind_cms": [
+      2600,
+      1500,
+      0
+     ],
+     "ash_amount": 1,
+     "ash_fall_scale": 5,
+     "rain_streak": 0.55,
+     "ember": 0.004,
+     "wetness": 0.75,
+     "lightning": true
+    },
+    "port_lamps": {
+     "color_linear": [
+      0.57758,
+      0.71569,
+      0.8388
+     ],
+     "scale": 0.9
+    }
+   },
+   "game": {
+    "sun": "#9FB4C8",
+    "sunI": 6,
+    "shadow": 0.8,
+    "hemiSky": "#6F7E8A",
+    "hemiGround": "#3C444C",
+    "hemiI": 0.9,
+    "envI": 1,
+    "fogDensity": 0.0038,
+    "fogFalloff": 0.011765,
+    "fogHigh": 0.42,
+    "fogNear": "#38424A",
+    "fogFar": "#8293A0",
+    "fogCool": "#606F7B",
+    "fogStorm": 1.15,
+    "fogSunDens": 0.85,
+    "fogPatch": 0.8,
+    "fogCap": 0.93,
+    "fogWater": 0.85,
+    "fogSkyHaze": 0.3,
+    "fogAmb": 0.92,
+    "hglow": "#C4D6DE",
+    "hglowI": 0.8,
+    "scatter": "#B0C2CA",
+    "scatterI": 0.35,
+    "scatterG": 0.7,
+    "wash": "#A2B2BA",
+    "washI": 0.35,
+    "iso": "#9FB4C8",
+    "isoI": 0.1,
+    "sunStart": 1400,
+    "sunFloor": 0.05,
+    "sunGround": 0.8,
+    "band": "#C2D2D8",
+    "bandI": 0.3,
+    "bandK": 6,
+    "zenith": "#1C2732",
+    "mid": "#3A454E",
+    "horizon": "#8E9DA6",
+    "horizonSun": "#B8C6CA",
+    "glow": "#7E98A8",
+    "glowHot": "#A6BECB",
+    "ground": "#1C232B",
+    "bounce": "#3A434C",
+    "cloudDark": "#090D12",
+    "cloudLit": "#4C5963",
+    "cloudWarm": "#5E6A72",
+    "under": "#5E7C90",
+    "underI": 0.1,
+    "underK": 3,
+    "underSide": 0.3,
+    "gap": 0.1,
+    "gapSoft": 0.14,
+    "gapI": 1.3,
+    "cover": 0.95,
+    "disc": "#C8DAE4",
+    "discI": 1.5,
+    "stars": 0,
+    "cloudU": 0.0085,
+    "cloudV": 0.0048,
+    "windX": 26,
+    "windZ": 15,
+    "fall": 5,
+    "flakes": 1,
+    "streak": 0.55,
+    "flakeA": 0.8,
+    "flakeSize": 0.85,
+    "ember": 0.004,
+    "emberRise": 0.25,
+    "flakeSun": "#B8CCDA",
+    "flakeSunI": 1,
+    "flakeAmb": "#8CA4B6",
+    "flakeAmbI": 2.2,
+    "exposure": 1.35,
+    "aeKey": 0.075,
+    "aeUp": 0.3,
+    "aeDown": 0.7,
+    "contrast": 1.42,
+    "sat": 0.92,
+    "lift": "#101A24",
+    "liftAmt": 0.6,
+    "shadowTint": "#142433",
+    "shadowAmt": 0.35,
+    "shadowDesat": 0.2,
+    "gain": "#E6EEF2",
+    "gainAmt": 0.1,
+    "hiLift": 0.55,
+    "vignette": 0.32,
+    "aerial": 0.3,
+    "bloomT": 1.25,
+    "bloomI": 0.32,
+    "streakI": 0.09,
+    "streakTint": "#FFC070",
+    "shaftI": 0.8,
+    "shaftTint": "#BFD4E0",
+    "dust": 0.012,
+    "volLit": 0.3,
+    "volOcc": 0.8,
+    "actorGain": 2,
+    "rim": "#D6E8F4",
+    "rimI": 0.16,
+    "rimCool": "#FFB347",
+    "rimCoolI": 0.07,
+    "actorPlayer": 0.5,
+    "playerRim": 1,
+    "actorDown": 0.24,
+    "actorFlip": 0.026,
+    "wet": 0.75,
+    "lightning": 1,
+    "sceneLight": "#C8DCEC",
+    "sceneLightI": 0.9
+   }
+  },
+  "night": {
+   "act": 3,
+   "stage": "heavy",
+   "unreal": {
+    "sun": {
+     "rotation_deg": {
+      "roll": 0,
+      "pitch": -13,
+      "yaw": -22
+     },
+     "intensity_lux": 4.2,
+     "color_linear": [
+      0.21223,
+      0.31399,
+      0.47932
+     ],
+     "shadow_amount": 1
+    },
+    "sky_dome": {
+     "zenith": [
+      0.00152,
+      0.00243,
+      0.00402
+     ],
+     "mid": [
+      0.00605,
+      0.01096,
+      0.01764
+     ],
+     "horizon": [
+      0.0648,
+      0.12214,
+      0.15593
+     ],
+     "horizon_sun": [
+      0.11193,
+      0.18782,
+      0.23074
+     ],
+     "ground": [
+      0.00212,
+      0.00304,
+      0.00439
+     ],
+     "cloud_dark": [
+      0.00121,
+      0.00182,
+      0.00304
+     ],
+     "cloud_lit": [
+      0.00605,
+      0.01096,
+      0.0185
+     ],
+     "cloud_cover": 0.55,
+     "sun_disc": [
+      0.71569,
+      0.80695,
+      0.90466
+     ],
+     "sun_disc_intensity": 5,
+     "stars": 1
+    },
+    "sky_light": {
+     "real_time_capture": true,
+     "intensity_scale": 1.15,
+     "lower_hemisphere_linear": [
+      0.00279,
+      0.00433,
+      0.00682
+     ],
+     "extra_fill_irradiance_linear": [
+      0.01968,
+      0.03136,
+      0.04914
+     ],
+     "extra_fill_note": "the game adds this flat sky irradiance on top of the captured sky; raise intensity_scale until shadow sides match"
+    },
+    "height_fog": {
+     "fog_density": 0.02424,
+     "fog_height_falloff": 0.42432,
+     "second_fog_density": 0.00606,
+     "second_fog_height_falloff": 0.01603,
+     "second_fog_height_offset_cm": 0,
+     "fog_max_opacity": 0.85,
+     "start_distance_cm": 400,
+     "actor_z_cm": 0,
+     "inscattering_near_linear": [
+      0.00335,
+      0.00561,
+      0.00913
+     ],
+     "inscattering_far_linear": [
+      0.02519,
+      0.04231,
+      0.06125
+     ],
+     "inscattering_away_from_sun_linear": [
+      0.01161,
+      0.02122,
+      0.0319
+     ],
+     "directional_inscattering_linear": [
+      0.20864,
+      0.33245,
+      0.52712
+     ],
+     "directional_inscattering_intensity": 0.3,
+     "directional_inscattering_exponent": 8,
+     "directional_inscattering_start_cm": 5000
+    },
+    "exposure": {
+     "fixed_ev100": -0.722,
+     "darkest_scene_ev100": -1.172,
+     "brightest_scene_ev100": 0.078,
+     "linear_scale": 1.65
+    },
+    "bloom": {
+     "threshold": 1.1,
+     "intensity": 0.36
+    },
+    "grade": {
+     "contrast": 1.3,
+     "saturation": 1,
+     "gain_linear": [
+      0.82279,
+      0.88792,
+      0.93869
+     ],
+     "gain_amount": 0.08,
+     "shadow_tint_linear": [
+      0.00802,
+      0.01764,
+      0.02843
+     ],
+     "shadow_amount": 0.4,
+     "vignette": 0.34
+    },
+    "weather": {
+     "wind_cms": [
+      260,
+      150,
+      0
+     ],
+     "ash_amount": 0.35,
+     "ash_fall_scale": 0.8,
+     "rain_streak": 0,
+     "ember": 0.03,
+     "wetness": 0.35,
+     "lightning": false
+    },
+    "port_lamps": {
+     "color_linear": [
+      0.27468,
+      0.43415,
+      0.63076
+     ],
+     "scale": 0.16
+    }
+   },
+   "game": {
+    "sun": "#7F98B8",
+    "sunI": 4.2,
+    "shadow": 1,
+    "hemiSky": "#2A3644",
+    "hemiGround": "#1A222C",
+    "hemiI": 0.85,
+    "envI": 1,
+    "fogDensity": 0.0021,
+    "fogFalloff": 0.029412,
+    "fogHigh": 0.2,
+    "fogNear": "#0B1118",
+    "fogFar": "#2C3A46",
+    "fogCool": "#1C2832",
+    "fogStorm": 1.1,
+    "fogSunDens": 0.8,
+    "fogPatch": 0.7,
+    "fogCap": 0.85,
+    "fogWater": 0.6,
+    "fogSkyHaze": 0.15,
+    "fogAmb": 0.85,
+    "hglow": "#6C8CA8",
+    "hglowI": 0.4,
+    "scatter": "#7E9CC0",
+    "scatterI": 0.3,
+    "scatterG": 0.82,
+    "wash": "#5E7C9C",
+    "washI": 0.22,
+    "iso": "#6F8FB8",
+    "isoI": 0.1,
+    "sunStart": 1400,
+    "sunFloor": 0.05,
+    "sunGround": 1,
+    "band": "#54707E",
+    "bandI": 0.6,
+    "bandK": 8,
+    "zenith": "#05080D",
+    "mid": "#121B24",
+    "horizon": "#48626E",
+    "horizonSun": "#5E7884",
+    "glow": "#2A4258",
+    "glowHot": "#4E6C8C",
+    "ground": "#070A0E",
+    "bounce": "#141A20",
+    "cloudDark": "#04060A",
+    "cloudLit": "#121B25",
+    "cloudWarm": "#1E2C3A",
+    "under": "#8A3420",
+    "underI": 0.05,
+    "underK": 6,
+    "underSide": 0,
+    "gap": 0.18,
+    "gapSoft": 0.18,
+    "gapI": 1.2,
+    "cover": 0.55,
+    "disc": "#DCE8F4",
+    "discI": 5,
+    "stars": 1,
+    "cloudU": 0.0016,
+    "cloudV": 0.001,
+    "windX": 2.6,
+    "windZ": 1.5,
+    "fall": 0.8,
+    "flakes": 0.35,
+    "streak": 0,
+    "flakeA": 0.8,
+    "flakeSize": 1,
+    "ember": 0.03,
+    "emberRise": 0.25,
+    "flakeSun": "#8FB0D0",
+    "flakeSunI": 0.9,
+    "flakeAmb": "#2A3A4A",
+    "flakeAmbI": 1.2,
+    "exposure": 1.65,
+    "aeKey": 0.03,
+    "aeUp": 0.45,
+    "aeDown": 0.8,
+    "contrast": 1.3,
+    "sat": 1,
+    "lift": "#0A1119",
+    "liftAmt": 0.75,
+    "shadowTint": "#16242F",
+    "shadowAmt": 0.4,
+    "shadowDesat": 0.15,
+    "gain": "#EAF2F8",
+    "gainAmt": 0.08,
+    "hiLift": 0.6,
+    "vignette": 0.34,
+    "aerial": 0.2,
+    "bloomT": 1.1,
+    "bloomI": 0.36,
+    "streakI": 0.11,
+    "streakTint": "#DCE8F0",
+    "shaftI": 1,
+    "shaftTint": "#9FBCDC",
+    "dust": 0.02,
+    "volLit": 0.4,
+    "volOcc": 0.9,
+    "actorGain": 1.8,
+    "rim": "#A8CCF4",
+    "rimI": 0.24,
+    "rimCool": "#FF6A48",
+    "rimCoolI": 0.06,
+    "actorPlayer": 1.5,
+    "playerRim": 1.15,
+    "actorDown": 0.75,
+    "actorFlip": 0.26,
+    "wet": 0.35,
+    "lightning": 0,
+    "sceneLight": "#8FB0D0",
+    "sceneLightI": 0.16
+   }
+  },
+  "furnace": {
+   "act": 4,
+   "stage": "boss",
+   "unreal": {
+    "sun": {
+     "rotation_deg": {
+      "roll": 0,
+      "pitch": -13,
+      "yaw": -22
+     },
+     "intensity_lux": 14.5,
+     "color_linear": [
+      1,
+      0.19462,
+      0.03434
+     ],
+     "shadow_amount": 1
+    },
+    "sky_dome": {
+     "zenith": [
+      0.00243,
+      0.00518,
+      0.00802
+     ],
+     "mid": [
+      0.007,
+      0.02315,
+      0.0331
+     ],
+     "horizon": [
+      0.25415,
+      0.04231,
+      0.01161
+     ],
+     "horizon_sun": [
+      1,
+      0.43415,
+      0.08022
+     ],
+     "ground": [
+      0.007,
+      0.00304,
+      0.00243
+     ],
+     "cloud_dark": [
+      0.00304,
+      0.007,
+      0.00972
+     ],
+     "cloud_lit": [
+      0.016,
+      0.03689,
+      0.04971
+     ],
+     "cloud_cover": 0.8,
+     "sun_disc": [
+      1,
+      0.43415,
+      0.11697
+     ],
+     "sun_disc_intensity": 14,
+     "stars": 0
+    },
+    "sky_light": {
+     "real_time_capture": true,
+     "intensity_scale": 1.15,
+     "lower_hemisphere_linear": [
+      0.0218,
+      0.00509,
+      0.00223
+     ],
+     "extra_fill_irradiance_linear": [
+      0.04817,
+      0.10224,
+      0.13843
+     ],
+     "extra_fill_note": "the game adds this flat sky irradiance on top of the captured sky; raise intensity_scale until shadow sides match"
+    },
+    "height_fog": {
+     "fog_density": 0.03272,
+     "fog_height_falloff": 0.55488,
+     "second_fog_density": 0.00623,
+     "second_fog_height_falloff": 0.01603,
+     "second_fog_height_offset_cm": 0,
+     "fog_max_opacity": 0.85,
+     "start_distance_cm": 400,
+     "actor_z_cm": 0,
+     "inscattering_near_linear": [
+      0.00857,
+      0.00913,
+      0.01033
+     ],
+     "inscattering_far_linear": [
+      0.2705,
+      0.05127,
+      0.01444
+     ],
+     "inscattering_away_from_sun_linear": [
+      0.01938,
+      0.03434,
+      0.04231
+     ],
+     "directional_inscattering_linear": [
+      1,
+      0.25415,
+      0.03689
+     ],
+     "directional_inscattering_intensity": 1.3,
+     "directional_inscattering_exponent": 8,
+     "directional_inscattering_start_cm": 5000
+    },
+    "exposure": {
+     "fixed_ev100": -0.379,
+     "darkest_scene_ev100": -0.579,
+     "brightest_scene_ev100": 0.521,
+     "linear_scale": 1.3
+    },
+    "bloom": {
+     "threshold": 1.2,
+     "intensity": 0.34
+    },
+    "grade": {
+     "contrast": 1.4,
+     "saturation": 1.1,
+     "gain_linear": [
+      1,
+      0.64448,
+      0.19462
+     ],
+     "gain_amount": 0.16,
+     "shadow_tint_linear": [
+      0.00478,
+      0.02519,
+      0.03689
+     ],
+     "shadow_amount": 0.7,
+     "vignette": 0.34
+    },
+    "weather": {
+     "wind_cms": [
+      650,
+      380,
+      0
+     ],
+     "ash_amount": 0.8,
+     "ash_fall_scale": 0.5,
+     "rain_streak": 0,
+     "ember": 0.1,
+     "wetness": 0.2,
+     "lightning": false
+    },
+    "port_lamps": {
+     "color_linear": [
+      1,
+      0.25415,
+      0.09759
+     ],
+     "scale": 0.42
+    }
+   },
+   "game": {
+    "sun": "#FF7A34",
+    "sunI": 14.5,
+    "shadow": 1,
+    "hemiSky": "#3E5A68",
+    "hemiGround": "#4A2214",
+    "hemiI": 1,
+    "envI": 1,
+    "fogDensity": 0.0027,
+    "fogFalloff": 0.038462,
+    "fogHigh": 0.16,
+    "fogNear": "#17181A",
+    "fogFar": "#8E4020",
+    "fogCool": "#26343A",
+    "fogStorm": 1,
+    "fogSunDens": 0.7,
+    "fogPatch": 0.9,
+    "fogCap": 0.85,
+    "fogWater": 0.7,
+    "fogSkyHaze": 0.1,
+    "fogAmb": 0.7,
+    "hglow": "#FF8A30",
+    "hglowI": 2.4,
+    "scatter": "#FF8A36",
+    "scatterI": 1.3,
+    "scatterG": 0.76,
+    "wash": "#D85A2A",
+    "washI": 0.7,
+    "iso": "#FF6A2A",
+    "isoI": 0.1,
+    "sunStart": 1400,
+    "sunFloor": 0.05,
+    "sunGround": 0.5,
+    "band": "#FF5A1A",
+    "bandI": 0.95,
+    "bandK": 9,
+    "zenith": "#081016",
+    "mid": "#142A33",
+    "horizon": "#8A3A1C",
+    "horizonSun": "#FFB050",
+    "glow": "#E05A1E",
+    "glowHot": "#FF9A40",
+    "ground": "#140A08",
+    "bounce": "#38221A",
+    "cloudDark": "#0A1419",
+    "cloudLit": "#22363F",
+    "cloudWarm": "#3A241C",
+    "under": "#FF5218",
+    "underI": 1.25,
+    "underK": 4.6,
+    "underSide": 0.55,
+    "gap": 0.09,
+    "gapSoft": 0.12,
+    "gapI": 1.6,
+    "cover": 0.8,
+    "disc": "#FFB060",
+    "discI": 14,
+    "stars": 0,
+    "cloudU": 0.004,
+    "cloudV": 0.0024,
+    "windX": 6.5,
+    "windZ": 3.8,
+    "fall": 0.5,
+    "flakes": 0.8,
+    "streak": 0,
+    "flakeA": 0.9,
+    "flakeSize": 1,
+    "ember": 0.1,
+    "emberRise": 1.4,
+    "flakeSun": "#FF8A48",
+    "flakeSunI": 1.4,
+    "flakeAmb": "#30363A",
+    "flakeAmbI": 1.2,
+    "exposure": 1.3,
+    "aeKey": 0.06,
+    "aeUp": 0.2,
+    "aeDown": 0.9,
+    "contrast": 1.4,
+    "sat": 1.1,
+    "lift": "#0A1014",
+    "liftAmt": 0.6,
+    "shadowTint": "#0F2C36",
+    "shadowAmt": 0.7,
+    "shadowDesat": 0.4,
+    "gain": "#FFD27A",
+    "gainAmt": 0.16,
+    "hiLift": 0.6,
+    "vignette": 0.34,
+    "aerial": 0.15,
+    "bloomT": 1.2,
+    "bloomI": 0.34,
+    "streakI": 0.09,
+    "streakTint": "#FFB870",
+    "shaftI": 2.4,
+    "shaftTint": "#FF7A3A",
+    "dust": 0.022,
+    "volLit": 0.4,
+    "volOcc": 1,
+    "actorGain": 2.6,
+    "rim": "#FFC890",
+    "rimI": 0.2,
+    "rimCool": "#8CC8DC",
+    "rimCoolI": 0.16,
+    "actorPlayer": 0.55,
+    "playerRim": 1,
+    "actorDown": 0.75,
+    "actorFlip": 0.26,
+    "wet": 0.2,
+    "lightning": 0,
+    "sceneLight": "#FF8A58",
+    "sceneLightI": 0.42
+   }
+  }
+ }
+}

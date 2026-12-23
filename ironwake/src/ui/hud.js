@@ -16,7 +16,8 @@
 //                                 (.rt-arc / .rt-cue: rifle magazine <= 25 %, reload, empty)
 //   .hud-inst     wrapper of all fixed instruments: it lags the rig's lateral speed by a few px,
 //                 kicks when the rig is hit and tears for an instant in the ash storm (setMotion)
-//   .hud-act      act title card (event 'mission:act'; hud.actCard tells the mission it exists). While
+//   .hud-act      act title card (event 'mission:act'; hud.actCard tells the mission it exists). It lies UNDER
+//                 the instruments and shrinks to one line (.small) as soon as a warning is up. While
 //                 it is up .hud-objective and .hud-target are faded out (cardHold)
 //   .hud-markers  pooled enemy markers (.mk; .locked, .locking, .missile, .obj, .boss, .heavy).
 //                 One symbol per state: hostile = red chevron; missile lock = 4 amber corner ticks
@@ -30,15 +31,20 @@
 //   .hud-warnings 3 FIXED slots: STAGGERED / EN DEPLETED | MISSILE ALERT / LOCK WARNING / hazard |
 //                 AP CRITICAL. Fade 80 / 150 ms; only frames and chevrons blink, never the text
 //   .hud-banner   callouts; warn/bad between hazard rules. Held back while the act card is up
+//   .pri          priority marks: spotter, shield walker, supply pod (also on the compass)
+//   .hud-coach    first-sortie prompts (coach.js), above the radio
 //   .hud-end      MISSION COMPLETE / FAILED end card
 //
 // API (game.hud): setVisible(bool|null), callout(text, jp, kind = 'info'|'warn'|'good'|'bad',
 //   seconds), damageFrom(worldPoint), radio(key | {en, jp, hold}), endCard(status, jp), toast(en, jp),
-//   actCard, skipActCard(), setOpacity(0.5..1), setSubtitles('off'|'s'|'m'|'l'), setMotion(0..1).
+//   setLang('ja'|'en'|'both'), setPrompts(bool), coach, actCard, skipActCard(), setOpacity(0.5..1), setSubtitles('off'|'s'|'m'|'l'), setMotion(0..1).
 // All animation is driven by the sim clock (game.rawTime) in frame(), never by CSS keyframes,
 // so staged captures are deterministic. DOM writes happen only when a value changes.
 import * as THREE from 'three';
 import { RADIO, SPEAKER } from './radio.js';
+import { bi as two, word, pick, uiLang, setUiLang, callout as gloss, unitJp, BIG_JP, KIND_JP, actJp, orderJp, keyCap } from './text.js';
+import { createCoach } from './coach.js';
+import { onPlate, HAZARD } from '../world/hazards.js';
 import { loadFonts } from './fonts.js';
 import { stencilSVG, W_ICON } from './glyphs.js';
 import { STAGES } from '../game/missionLogic.js';
@@ -52,8 +58,6 @@ const CMP = { ppd: 3.1, half: 210, span: 64 }; // compass: design px per degree,
 const MARKERS = 24, ARROWS = 8, BLIPS = 16, LOG = 4, DMG = 4;
 const THREAT_RANGE = 240;                   // off-screen arrows for enemies closer than this
 const HAZ = 6, HAZ_NEAR = 34;               // tracked hazard warnings; cue when the rim is closer than this (m)
-// Internal enemy type ids -> JP names used by the kill log (ids stay 'mt', 'drone', ...).
-const KIND_JP = { mt: 'ピケット', drone: 'ナット', turret: '中継ジェネレーター', heavy: 'バルワーク', boss: '敵リグ' };
 const LK_CLS = ['mk-lk n0', 'mk-lk n1', 'mk-lk n2', 'mk-lk n3', 'mk-lk n4'];
 const BRK_CLS = ['mk-brk n0', 'mk-brk n1', 'mk-brk n2', 'mk-brk n3', 'mk-brk n4'];
 // Target readout placement (design px = rem * 10). Marker keep-out half size, readout size,
@@ -102,9 +106,14 @@ function shortName(n) {
   return v;
 }
 
-/** Key that fires each slot (shown in the weapon cells). */
-const W_KEY = { R: 'LMB', L: 'RMB', LB: 'Q', RB: 'E' };
+/** Action that fires each slot (its key / pad button is shown in the weapon cell, text.js keyCap). */
+const W_ACT = { R: 'fire_r', L: 'fire_l', LB: 'fire_lb', RB: 'fire_rb' };
+/** Priority marks: what a tactical callout just named, marked in the world and on the compass while it lives. */
+const PRI = { spotter: ['SPOTTER', '観測機'], link: ['SHIELD WALKER', '防壁機'], supply: ['SUPPLY', '補給'] };
+const PRI_CLS = { spotter: 'pri kill', link: 'pri kill', supply: 'pri sup' };
+const PRI_N = 3, PRI_W = 54, PRI_H = 17;    // pool; half width / height of the label (design px) for the readout placement
 const PHASE_TAG = { heavy: ['CORE OVERLOAD', '炉心過負荷'], boss: ['LIMITER OFF', 'リミッター解除'] };
+const BOSS_INTRO = 1.6;                     // s the freshly opened boss panel is emphasised (it replaces the name card)
 const BLIP_MODS = ['boss', 'obj'];
 const ARW_MODS = ['boss', 'near'];
 const TG_MODS = ['side-l', 'stagger', 'boss', 'dock'];
@@ -179,6 +188,10 @@ export default function hudSystem(game) {
   let visible = true, forced = null;
   let W = 1280, H = 720, U = 1;
   let lastNow = 0;
+  let coach = null, pad = false, spotMark = false, bossT = -9, foeDown = false, objFar = false;
+  const statics = [];                  // [element, English word] pairs re-written on a language change
+  const pris = [], priBlips = [];      // priority marks (world + compass)
+  const melt = { t1: -9, on: false, was: false, ang: 0, next: 0 }; // standing in molten slag: bearing of the nearest safe ground
   const hitFx = { t: -9, kill: false };
   const hurt = { t: -9, amt: 0 };
   const radio = { line: null, t: -9, queue: [] };
@@ -188,11 +201,11 @@ export default function hudSystem(game) {
   const nameT = { LB: -9, RB: -9, L: -9, R: -9 };  // weapon model name shown until nameT + NAME_SHOW
   const rig = { x0: 0, y0: 0, x1: 0, y1: 0, on: false }; // player's projected rig box (px)
   // target readout placement (see layout.js); obstacle rects are rebuilt every frame
-  const tgRects = new Float32Array(4 * (MARKERS + ST_ALL + 6));
+  const tgRects = new Float32Array(4 * (MARKERS + ST_ALL + 6 + PRI_N));
   const stRect = new Float32Array(4 * ST_ALL);      // instrument boxes (px), see measure()
   let stDirty = true;
   const L_ = { U: 1, w: 1280, h: 720 };             // layout class of the window (layout.js uiLayout)
-  const act = { t: -9, on: false, end: -9, wait: -9, held: false }; // act title card; end = when it left, wait = one is due until then
+  const act = { t: -9, on: false, small: false, end: -9, wait: -9, held: false }; // act title card; end = when it left, wait = one is due until then
   const toast = { t: -9 };
   const haz = [];                                   // hazard warnings {x, z, r, t0, t1, kind}
   for (let i = 0; i < HAZ; i++) haz.push({ x: 0, z: 0, r: 0, t0: -9, t1: -9, kind: '' });
@@ -236,6 +249,8 @@ export default function hudSystem(game) {
     c.q = q;
     elm.style.transform = axis === 'X' ? `scaleX(${q / 1000})` : `scaleY(${q / 1000})`;
   }
+  /** A fixed word that follows the language. */
+  function stat(elm, en) { statics.push([elm, en]); elm.textContent = word(en); return elm; }
   function num(elm, n, fmt) { // text from a number, formatted only when it changed
     let c = cache.get(elm);
     if (!c) { c = {}; cache.set(elm, c); }
@@ -293,6 +308,7 @@ export default function hudSystem(game) {
     // world-locked layers first (markers, leader, arrows, centre), the instruments above them
     E.markers = el('div', 'hud-markers', root);
     E.world = el('div', 'hud-world', root);
+    E.act = el('div', 'hud-act', root);           // under the instruments: a warning always draws over the card
     const I = E.inst = el('div', 'hud-inst', root);
 
     // compass
@@ -313,6 +329,7 @@ export default function hudSystem(game) {
     E.cmpStrip.innerHTML = strip;
     E.cmpBlips = el('div', 'cmp-blips', win);
     for (let i = 0; i < BLIPS; i++) { const b = el('i', 'blip', E.cmpBlips); b.style.display = 'none'; blips.push(b); }
+    for (let i = 0; i < PRI_N; i++) { const b = el('i', 'blip pr', E.cmpBlips); b.style.display = 'none'; priBlips.push(b); }
     E.cmpObj = el('div', 'cmp-obj', win, '<i></i><span></span>');
     E.cmpObjDist = E.cmpObj.querySelector('span');
     el('div', 'cmp-caret', cmp);
@@ -320,23 +337,23 @@ export default function hudSystem(game) {
 
     // boss
     // hierarchy: [name  JP ........ AP value] / AP bar / [STAGGER label ... state] / STAGGER bar;
-    // both bars span the same width (shared edges), the stagger bar is 60% of the AP thickness
+    // the phase tag (LIMITER OFF) sits at the end of the STAGGER row: the panel never changes height
     E.boss = el('div', 'hud-boss', I);
     const bh = el('div', 'bs-head', E.boss);
     E.bsName = el('span', 'bs-name', bh);
     E.bsJp = el('span', 'bs-jp', bh);
-    E.bsTag = el('span', 'bs-tag', bh);
     const bn = el('span', 'bs-ap-val', bh, '<b class="lbl">AP</b>');
     E.bsApNum = el('span', 'bs-apnum', bn);
     E.bsAp = makeBar(E.boss, 'bs-ap', 10);
     el('i', 'half', E.bsAp.el);                   // both big units change phase at half AP
     const bf = el('div', 'bs-sub', E.boss);
     const b1 = el('div', 'bs-cell', bf);
-    E.bsLbl = el('span', 'bs-lbl', b1, 'STAGGER<em>姿勢</em>');
+    E.bsLbl = el('span', 'bs-lbl', b1, two('STAGGER', '体勢'));
     E.bsAcs = makeBar(b1, 'bs-acs', 0, false);
     E.bsShield = el('div', 'bs-cell shield', bf);
-    E.bsShLbl = el('span', 'bs-lbl', E.bsShield, 'MANTLET<em>前面装甲</em>');
+    E.bsShLbl = el('span', 'bs-lbl', E.bsShield, two('FRONT PLATE', '前面装甲'));
     E.bsSh = makeBar(E.bsShield, 'bs-sh', 0, true);
+    E.bsTag = el('span', 'bs-tag', bf);
     E.boss.style.display = 'none';
 
     // objective + kill log share one top-left column (the log always sits under the plate)
@@ -348,7 +365,6 @@ export default function hudSystem(game) {
     E.objActs = STAGES.map(() => el('i', '', oa));
     E.objPhase = el('span', 'obj-phase', oh);
     E.objAct = el('b', 'obj-act', oh);
-    E.objActJp = el('em', '', oh);
     E.objTitle = el('div', 'obj-title', E.obj);
     E.objJp = el('div', 'obj-jp', E.obj);
     const op = el('div', 'obj-prog', E.obj);
@@ -384,7 +400,7 @@ export default function hudSystem(game) {
     E.tgApNum = el('span', 'tg-apnum', ta);
     const ts = el('div', 'tg-row acs', E.target);
     E.tgAcs = makeBar(ts, 'tg-acs', 0, false);
-    E.tgState = el('span', 'tg-state', ts, 'STAGGER');
+    E.tgState = el('span', 'tg-state', ts);
     E.target.style.display = 'none';
     // leader from the readout to its own bracket (1 px dog-leg, layout.js readoutLeader)
     E.leader = el('div', 'hud-leader', E.world, '<svg><path></path></svg>');
@@ -396,6 +412,12 @@ export default function hudSystem(game) {
     E.lead.style.display = 'none';
     for (let i = 0; i < ARROWS; i++) { const a = el('div', 'arw', E.arrows, '<i></i>'); a.style.display = 'none'; arrows.push(a); }
 
+    // priority marks: spotter, shield walker, supply pod (label + distance, pinned to the frame edge when off screen)
+    for (let i = 0; i < PRI_N; i++) {
+      const m = el('div', 'pri', E.markers, '<i></i><div><b></b><span></span></div>');
+      m.style.display = 'none';
+      pris.push({ el: m, ico: m.firstChild, name: m.querySelector('b'), dist: m.querySelector('span'), x: 0, y: 0, on: false });
+    }
     // centre cluster
     const c = el('div', 'hud-center', E.world);
     E.center = c;
@@ -422,13 +444,13 @@ export default function hudSystem(game) {
     E.wpn = {};
     E.wpns = el('div', 'hud-weapons', I);
     const sys = el('div', 'hud-sys', E.wpns);
-    E.sysAssist = el('span', 'chip', sys, 'TARGET ASSIST<em>照準補助</em>');
+    E.sysAssist = el('span', 'chip', sys, two('TARGET ASSIST', 'ターゲットアシスト'));
     for (const s of SLOTS) {
       const w = el('div', 'hud-weapon', E.wpns);
       w.dataset.slot = s;
       const o = { box: w };
       const hd = el('div', 'w-head', w);
-      el('kbd', 'w-key', hd, W_KEY[s]);
+      o.key = el('span', 'w-key', hd, keyCap(W_ACT[s]));
       o.label = el('span', 'w-label', hd);
       o.name = el('span', 'w-name', hd);
       if (s === 'LB') {
@@ -459,16 +481,17 @@ export default function hudSystem(game) {
     const alt = el('span', 'hud-alt', vh);
     E.altBox = alt;
     E.alt = el('span', 'val', alt);
-    el('span', 'unit', alt, 'm ALT');
+    stat(el('span', 'unit', alt), 'm ALT');
     const kits = el('span', 'hud-kits', vh);
     E.kits = kits;
-    el('span', 'lbl', kits, 'REPAIR<em>修復</em>');
+    el('span', 'lbl', kits, two('REPAIR', '修復'));
     E.kitPips = el('span', 'pips', kits);
-    el('kbd', '', kits, 'R');
+    E.kitKey = el('span', 'k', kits, keyCap('repair'));
     E.vTag = el('span', 'v-tag', vt);
     el('span', 'lbl v-l-ap', vt, 'AP');
     E.apBar = makeBar(vt, 'ap-bar', 10);
-    E.acsLbl = el('span', 'lbl v-l-acs', vt, 'STAGGER');
+    E.acsLbl = el('span', 'lbl v-l-acs', vt);
+    stat(E.acsLbl, 'STAGGER');
     E.acsBar = makeBar(vt, 'acs-bar', 0, false);
     E.enLbl = el('span', 'lbl v-l-en', vt, 'EN');
     E.enBar = makeBar(vt, 'en-bar', 20, false);
@@ -484,7 +507,7 @@ export default function hudSystem(game) {
       ['hazard', 'ERUPTION', '噴出警報', wm],
       ['lockwarn', 'LOCK WARNING', '被ロック警報', wm],
       ['missile', 'MISSILE ALERT', 'ミサイル接近', wm],
-      ['ap', 'AP CRITICAL', '機体損傷', wr],
+      ['ap', 'AP CRITICAL', '機体大破寸前', wr],
     ];
     E.wn = {};
     for (const [k, en, jp, cell] of W_DEF) {
@@ -500,7 +523,7 @@ export default function hudSystem(game) {
     E.bnJp = E.banner.querySelector('.bn-jp');
     E.bnSub = E.banner.querySelector('.bn-sub');
     E.banner.style.opacity = '0';
-    E.act = el('div', 'hud-act', root, '<div class="ac-head"><span class="ac-no"></span><span class="ac-pips"></span></div><div class="ac-title"></div><div class="ac-seam"></div><div class="ac-foot"><b class="ac-jp"></b><span class="ac-obj"></span><em class="ac-objjp"></em></div>');
+    E.act.innerHTML = '<div class="ac-head"><span class="ac-no"></span><span class="ac-pips"></span></div><div class="ac-title"></div><div class="ac-seam"></div><div class="ac-foot"><b class="ac-jp"></b><span class="ac-obj"></span><em class="ac-objjp"></em></div>';
     E.acNo = E.act.querySelector('.ac-no'); E.acTitle = E.act.querySelector('.ac-title'); E.acJp = E.act.querySelector('.ac-jp');
     E.acObj = E.act.querySelector('.ac-obj'); E.acObjJp = E.act.querySelector('.ac-objjp'); E.acSeam = E.act.querySelector('.ac-seam');
     E.acPips = STAGES.map(() => el('i', '', E.act.querySelector('.ac-pips')));
@@ -521,11 +544,13 @@ export default function hudSystem(game) {
     const rh = el('div', 'rd-head', E.radio);
     E.rdWave = el('span', 'rd-wave', rh, '<i></i>'.repeat(RADIO_BARS));
     E.rdBars = [...E.rdWave.children];
-    el('span', 'rd-name', rh, `${SPEAKER.en}<em>${SPEAKER.jp}</em>`);
-    el('span', 'rd-tag', rh, SPEAKER.tag);
+    el('span', 'rd-name', rh, `${two(SPEAKER.en, SPEAKER.jp)}`);
+    stat(el('span', 'rd-tag', rh), SPEAKER.tag);
     E.rdEn = el('div', 'rd-en', E.radio);
     E.rdJp = el('div', 'rd-jp', E.radio);
     E.radio.style.opacity = '0';
+
+    coach = createCoach(game, I);
 
     // boot-in order at sortie: frame first, then the outer blocks, then the vitals (hud.frame)
     E.boot = [E.center, E.cmp, E.tl, E.wpn.LB, E.wpn.RB, E.wpn.L, E.wpn.R, E.vitals].map((o) => (o && o.box) || o);
@@ -551,7 +576,7 @@ export default function hudSystem(game) {
     slot.t = game.rawTime;
     // units that drop when the port grid dies are nobody's kill (mission.js uplinkLost)
     slot.name.textContent = `${a.name} ${a.uplinkLost ? 'OFFLINE' : 'DESTROYED'}`;
-    slot.jp.textContent = a.uplinkLost ? '機能停止' : `${KIND_JP[a.type] || ''}撃破`;
+    slot.jp.textContent = a.uplinkLost ? `${unitJp(a.name, a.type)}が機能停止` : `${unitJp(a.name, a.type)}を撃破`;
     slot.el.style.order = String(Math.round(-slot.t * 100));
   }
 
@@ -629,11 +654,11 @@ export default function hudSystem(game) {
     const d = e.def, i = e.index;
     E.acNo.textContent = `ACT ${i + 1}`;
     E.acTitle.innerHTML = stencilSVG(d.act, { cls: 'act-svg', title: d.act, track: 11 });
-    E.acJp.textContent = d.actJp || '';
+    E.acJp.textContent = actJp(d);
     E.acObj.textContent = d.objective || d.title;
-    E.acObjJp.textContent = jpWrap(d.objectiveJp || d.jp);
+    E.acObjJp.textContent = jpWrap(orderJp(d));
     E.acPips.forEach((p, k) => { p.className = k < i ? 'done' : k === i ? 'on' : ''; });
-    act.held = cardHold(game.rawTime) > 0; act.t = game.rawTime; act.on = true; act.wait = -9; stDirty = true;
+    act.small = false; act.held = cardHold(game.rawTime) > 0; act.t = game.rawTime; act.on = true; act.wait = -9; stDirty = true;
   }
 
   /** Instruments as a physical panel: inertia against the rig's lateral speed, a kick on every hit,
@@ -675,7 +700,32 @@ export default function hudSystem(game) {
 
   /** Nearest telegraphed eruption / shell that concerns the rig: arc on the reticle + warning chip. */
   let hzOn = false, hzIn = false, hzKind = '';
+  const safeAt = (A, x, z) => !(A.meltAt(x, z) > 0) || onPlate(x, z);
+  /** Bearing of the nearest ground that is not molten (16 directions, 1.5 m steps). */
+  function safeBearing(A, x, z) {
+    for (let d = 1.5; d <= 24; d += 1.5) for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      if (safeAt(A, x + Math.sin(a) * d, z + Math.cos(a) * d) && safeAt(A, x + Math.sin(a) * (d + 1.5), z + Math.cos(a) * (d + 1.5))) return a;
+    }
+    return melt.ang;
+  }
   function hazardFrame(now, p) {
+    // standing in a molten channel: the arrow turns blue and points to safe ground; gone the moment the rig is out
+    const A = game.arena;
+    melt.on = now < melt.t1 && p.alive && p.pos.y < HAZARD.melt.height && !!A && !!A.meltAt && !safeAt(A, p.pos.x, p.pos.z);
+    if (melt.was && !melt.on) E.wn.hazard.a = 0;       // out of the melt: the chip goes at once, no fade
+    melt.was = melt.on;
+    flag(E.hzArc, 'safe', melt.on);
+    if (melt.on) {
+      if (now >= melt.next || now < melt.next - 1) { melt.next = now + 0.1; melt.ang = safeBearing(A, p.pos.x, p.pos.z); }
+      hzOn = hzIn = true; hzKind = 'melt';
+      show(E.hzArc, true);
+      const rel = melt.ang - Math.atan2(_d.x, _d.z);
+      set(E.hzArc, 'transform', `rotate(${(-Math.atan2(Math.sin(rel), Math.cos(rel))).toFixed(2)}rad)`);
+      set(E.hzArc, 'opacity', '1');
+      flag(E.hzArc, 'in', false);
+      return;
+    }
     let best = null, bd = Infinity;
     for (const h of haz) {
       if (now < h.t0 || now > h.t1) continue;
@@ -692,6 +742,42 @@ export default function hudSystem(game) {
     set(E.hzArc, 'transform', `rotate(${(-Math.atan2(Math.sin(rel), Math.cos(rel))).toFixed(2)}rad)`);
     set(E.hzArc, 'opacity', (hzIn ? 1 : 0.45 + 0.5 * clamp01(1 - bd / HAZ_NEAR)).toFixed(1));
     flag(E.hzArc, 'in', hzIn);
+  }
+
+  /** The arrival banner of this unit is up (or next): its panel opens when the banner has gone, never both. */
+  function announcing(sid, now) {
+    if (act.on) return false;
+    if (banner && banner.unit === sid && now - bannerT < banner.seconds) return true;
+    for (let i = 0; i < banners.length; i++) if (banners[i].unit === sid && now - banners[i].t < banners[i].seconds) return true;
+    return false;
+  }
+  /** One priority mark at world position `at` + `up`: over the unit, or pinned to the frame edge with an arrow. */
+  function priMark(i, kind, on, at, up, cam, heading, ppx, ppz) {
+    const q = pris[i], b = priBlips[i];
+    q.on = on;
+    show(q.el, on);
+    if (!on) { show(b, false); return; }
+    set(q.el, 'class', PRI_CLS[kind]);
+    set(q.name, 'text', pick(PRI[kind][0], PRI[kind][1]));
+    num(q.dist, Math.round(Math.hypot(at.x - ppx, at.z - ppz)), F.m2);
+    _v.set(at.x, at.y + up, at.z).applyMatrix4(cam.matrixWorldInverse);
+    const behind = _v.z > -0.5, vx = _v.x, vz = _v.z;
+    if (!behind) _v.applyMatrix4(cam.projectionMatrix);
+    let x = (_v.x * 0.5 + 0.5) * W, y = (-_v.y * 0.5 + 0.5) * H - 22 * U;
+    const out = behind || x < W * 0.08 || x > W * 0.92 || y < H * 0.2 || y > H * 0.7;
+    if (out) {
+      const a = behind ? Math.atan2(vx, -vz * 0.5) : Math.atan2(x - W * 0.5, H * 0.45 - y);
+      x = W * 0.5 + Math.sin(a) * W * 0.3; y = H * 0.45 - Math.cos(a) * H * 0.24;
+      set(q.ico, 'transform', `translate(${(Math.sin(a) * 6.4).toFixed(1)}rem,${(-Math.cos(a) * 2.4).toFixed(1)}rem) rotate(${a.toFixed(2)}rad)`);
+    } else set(q.ico, 'transform', 'none');
+    flag(q.el, 'edge', out);
+    q.x = x; q.y = y;
+    set(q.el, 'transform', `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`);
+    let rel = Math.atan2(at.x - ppx, -(at.z - ppz)) * DEG - heading;
+    rel = ((rel + 540) % 360) - 180;
+    show(b, true);
+    set(b, 'class', kind === 'supply' ? 'blip pr sup' : 'blip pr');
+    set(b, 'transform', `translateX(${((CMP.half + Math.max(-CMP.span, Math.min(CMP.span, rel)) * CMP.ppd) * U).toFixed(1)}px)`);
   }
 
   const api = {
@@ -731,7 +817,9 @@ export default function hudSystem(game) {
         }
       });
       g.events.on('actor:killed', (e) => { if (e.team === 'enemy' && e.actor) logKill(e.actor); });
-      g.events.on('weapon:fired', (e) => { if (e.owner === g.player && wpnFlash[e.slot] !== undefined) wpnFlash[e.slot] = g.rawTime; });
+      g.events.on('input:action', (e) => api._device(e.source === 'gamepad'));
+      g.events.on('player:repair', () => { coach.ctx.kitsUsed = true; });
+      g.events.on('weapon:fired', (e) => { if (e.owner === g.player && wpnFlash[e.slot] !== undefined) { wpnFlash[e.slot] = g.rawTime; if (e.slot === 'R') coach.ctx.fired = true; else if (e.slot === 'LB') coach.ctx.missile = true; else if (e.slot === 'RB') coach.ctx.heavyHit = true; } });
       // the weapon's model name only shows briefly after a reload (combat view: slot + ammo + bar)
       g.events.on('weapon:reloaded', (e) => { if (e.owner === g.player && nameT[e.slot] !== undefined) nameT[e.slot] = g.rawTime; });
       g.events.on('mission:stage', (e) => {
@@ -747,6 +835,7 @@ export default function hudSystem(game) {
       g.events.on('mission:act', showAct);
       g.events.on('env:lightning', (e) => { tear.t = g.rawTime; tear.k = Math.min(1, 0.4 + 0.6 * ((e && e.strength) || 0)); });
       g.events.on('hazard:warn', (e) => {
+        if (e.kind === 'melt') { melt.t1 = g.rawTime + (e.seconds || 1) + 0.15; return; }
         let s = haz[0];
         for (const h of haz) if (h.t1 < s.t1) s = h;
         s.x = e.pos.x; s.z = e.pos.z; s.r = e.radius || 8; s.kind = e.kind || 'slag'; // (the payload object is reused)
@@ -771,9 +860,29 @@ export default function hudSystem(game) {
       tgPos.side = -1; tgPos.actor = null; tgPos.shown = false; tgPos.alpha = 1; tgHold.side = -1; tgHold.t = 0;
       act.t = -9; act.on = false; act.end = -9; act.wait = game.manual ? -9 : game.rawTime + 1; E.act.style.display = 'none'; toast.t = -9; tear.t = -9; inst.x = inst.y = 0; stDirty = true; bossPrev = '';
       for (const h of haz) { h.t0 = -9; h.t1 = -9; }
+      melt.t1 = -9; melt.on = false; spotMark = false; bossT = -9; foeDown = objFar = false; coach.reset();
       rdLv.fill(0); acsVis = 0; mode.init = false; mode.t = -9;
       cache.clear();
       E.banner.style.opacity = '0'; E.radio.style.opacity = '0'; E.end.style.display = 'none';
+    },
+    /** OPTIONS: interface language 'ja' | 'en' | 'both' (text.js; the class on #ui does the rest). */
+    setLang(v) {
+      setUiLang(v);
+      for (const l of ['ja', 'en', 'both']) game.overlay.classList.toggle(`ui-${l}`, l === uiLang());
+      for (const s of statics) s[0].textContent = word(s[1]);
+      cache.clear(); stDirty = true;
+    },
+    /** OPTIONS: first-sortie prompts on / off (coach.js). */
+    setPrompts(v) { coach.setOn(v); },
+    get coach() { return coach; },
+    /** Key caps follow the device that was used last. */
+    _device(isPad) {
+      if (pad === isPad) return;
+      pad = isPad;
+      for (const s of SLOTS) E.wpn[s].key.innerHTML = keyCap(W_ACT[s], pad);
+      E.kitKey.innerHTML = keyCap('repair', pad);
+      coach.setPad(pad);
+      game.overlay.classList.toggle('ui-pad', pad);
     },
     setVisible(v) { forced = v; api._applyVisibility(); },
     /** OPTIONS: HUD movement (inertia, hit kick, interference) follows CAMERA SHAKE, 0..1. */
@@ -795,7 +904,10 @@ export default function hudSystem(game) {
     },
     callout(text, jp = '', kind = 'info', seconds = 2.2) {
       if (PERSISTENT.has(text)) return; // shown by the warning chips
-      banners.push({ text, jp, kind, seconds, sub: '', t: game.rawTime });
+      const c = gloss(text, jp, kind, seconds);
+      if (c.mark === 'spotter') spotMark = true;
+      if (c.card) { bossT = game.rawTime; return; }   // no name card: the unit's panel opens with it and takes the emphasis
+      banners.push({ text: c.text, jp: c.jp, kind: c.kind, seconds: c.seconds, sub: '', t: game.rawTime, unit: c.unit });
       if (banners.length > 4) banners.shift();
     },
     /** Objective banner with the new objective as a sub-line. */
@@ -849,10 +961,10 @@ export default function hudSystem(game) {
         const active = m.status === 'active';
         objType = active && L.current ? L.current.target : null;
         set(E.objTitle, 'text', m.status === 'complete' ? 'MISSION COMPLETE' : m.status === 'failed' ? 'MISSION FAILED' : o.title);
-        set(E.objJp, 'text', m.status === 'complete' ? '作戦完了' : m.status === 'failed' ? '作戦失敗' : o.jp);
+        set(E.objJp, 'text', m.status === 'complete' ? '作戦完了' : m.status === 'failed' ? '作戦失敗' : orderJp(L.current) || o.jp);
         num(E.objPhase, L.stages.length * 100 + Math.min(L.stage, L.stages.length - 1) + 1, F.phase);
         const cur = L.current;
-        set(E.objAct, 'text', cur ? cur.act : ''); set(E.objActJp, 'text', cur ? cur.actJp : '');
+        set(E.objAct, 'text', cur ? cur.act : '');
         for (let i = 0; i < E.objActs.length; i++) set(E.objActs[i], 'class', i < L.stage ? 'done' : i === L.stage && active ? 'on' : '');
         if (active && o.count > 1) {
           const key = o.progress * 100 + o.count;
@@ -919,7 +1031,7 @@ export default function hudSystem(game) {
         if (mo.abActive !== mode.ab || mo.boostOn !== mode.boost) {
           const txt = mo.abActive && !mode.ab ? 'ASSAULT BOOST' : mo.boostOn !== mode.boost ? (mo.boostOn ? 'BOOST' : 'BOOST OFF') : '';
           mode.ab = mo.abActive; mode.boost = mo.boostOn;
-          if (txt) { set(E.vTag, 'text', txt); mode.t = now; }
+          if (txt) { set(E.vTag, 'text', word(txt)); mode.t = now; }
         }
         { const ta = now - mode.t;
           const k = ta < 0 || ta >= 1.5 ? 0 : ta < 0.15 ? ta / 0.15 : ta > 1.1 ? (1.5 - ta) / 0.4 : 1;
@@ -935,13 +1047,13 @@ export default function hudSystem(game) {
           const slot = p.loadout.slots[s], o = E.wpn[s];
           if (!slot) continue;
           const d = slot.def;
-          set(o.label, 'text', d.label);
+          set(o.label, 'text', word(d.label));
           set(o.name, 'text', d.name);
           let state = '', wmask = 0;
           if (d.type === 'blade') {
             set(o.mag, 'text', '');
             set(o.res, 'text', '');
-            if (slot.bladePhase) { state = 'ACTIVE'; wmask = 1; }
+            if (slot.bladePhase) { state = 'ACTIVE'; wmask = 1; coach.ctx.heavyHit = true; }
             else if (slot.cooldownT > 0) { state = 'CHARGING'; wmask = 1; }
             else state = 'READY';
           } else {
@@ -956,7 +1068,7 @@ export default function hudSystem(game) {
               else if (wmask & 32) { cue = 1; cueF = slot.mag / d.magSize; cueN = slot.mag; }
             }
           }
-          set(o.state, 'text', state);
+          set(o.state, 'text', state && word(state));
           const frac = slot.readyFrac;
           fill(o.bar.fill, frac);
           let locks = 0;
@@ -974,7 +1086,7 @@ export default function hudSystem(game) {
         mods(E.reticle, 'reticle', RT_MODS, (tgt ? 1 : 0) | (rtMerged ? 2 : 0) | (cueOn ? 4 : 0) | (cue === 1 || cue === 3 ? 8 : 0));
         if (cueOn) {
           set(E.rtCue, 'class', cue === 2 ? 'rt-cue busy' : 'rt-cue low');
-          set(E.rtCueT, 'text', cue === 1 ? 'LOW' : cue === 2 ? 'RELOAD' : 'EMPTY');
+          set(E.rtCueT, 'text', word(cue === 1 ? 'LOW' : cue === 2 ? 'RELOAD' : 'EMPTY'));
           num(E.rtCueN, cueN, F.low);
           set(E.rtArc, 'strokeDashoffset', String(100 - Math.round(clamp01(cueF) * 100)));
         }
@@ -997,8 +1109,9 @@ export default function hudSystem(game) {
         hazardFrame(now, p);
         const hzChip = hzOn && inc === 0 && !lockWarn;
         if (hzChip) {
-          set(E.wn.hazard.en, 'text', hzIn ? 'EVACUATE' : hzKind === 'mortar' ? 'SHELLS INCOMING' : 'ERUPTION');
-          set(E.wn.hazard.jp, 'text', hzIn ? '退避せよ' : hzKind === 'mortar' ? '砲撃警報' : '噴出警報');
+          const hot = hzKind === 'melt';
+          set(E.wn.hazard.en, 'text', hot ? 'MOLTEN SLAG' : hzIn ? 'EVACUATE' : hzKind === 'mortar' ? 'SHELLS INCOMING' : 'ERUPTION');
+          set(E.wn.hazard.jp, 'text', hot ? '溶融スラグ：矢印の方へ離れろ' : hzIn ? '退避せよ' : hzKind === 'mortar' ? '砲撃警報' : '噴出警報');
         }
         warnChip(E.wn.hazard, hzChip, !fast, dt);
         const apCrit = p.alive && apF < 0.25;
@@ -1026,17 +1139,19 @@ export default function hudSystem(game) {
       // ---- boss panel
       const sid = m && m.logic.current ? m.logic.current.id : '';
       const boss = !g.enemies ? null : sid === 'boss' ? g.enemies.boss : sid === 'heavy' ? g.enemies.heavy : null;
-      const bossOn = !!(boss && boss.alive && boss.spawned !== false);
+      const bossOn = !!(boss && boss.alive && boss.spawned !== false) && (bossPrev === sid || !announcing(sid, now));
+      if (bossOn && !bossPrev) bossT = now;
       const bkey = bossOn ? sid : '';
       if (bkey !== bossPrev) { bossPrev = bkey; stDirty = true; E.bsAp.g = E.bsSh.g = -1; }
       show(E.boss, bossOn);
       if (bossOn) {
         const heavy = sid === 'heavy';
         set(E.bsName, 'text', boss.name);
-        set(E.bsJp, 'text', boss.nameJp || 'シンダーハウンド');
+        set(E.bsJp, 'text', uiLang() === 'ja' ? BIG_JP[sid] : KIND_JP[sid]);
+        flag(E.boss, 'intro', now - bossT < BOSS_INTRO);
         const tag = boss.phase >= 1 ? PHASE_TAG[sid] : null;
         show(E.bsTag, !!tag);
-        if (tag && cache.get(E.bsTag).tag !== sid) { cache.get(E.bsTag).tag = sid; E.bsTag.innerHTML = `${tag[0]}<em>${tag[1]}</em>`; }
+        if (tag && E.bsTag.dataset.k !== sid) { E.bsTag.dataset.k = sid; E.bsTag.innerHTML = two(tag[0], tag[1]); }
         barSet(E.bsAp, boss.ap / boss.apMax, now, dt);
         barSet(E.bsAcs, boss.acs.frac, now, dt);
         num(E.bsApNum, Math.ceil(boss.ap), fmtInt);
@@ -1044,10 +1159,10 @@ export default function hudSystem(game) {
         flag(E.boss, 'blink', boss.acs.staggered && !fast);
         if (cache.get(E.bsLbl)?.st !== boss.acs.staggered) {
           set(E.bsLbl, 'st', boss.acs.staggered);
-          E.bsLbl.innerHTML = boss.acs.staggered ? 'STAGGERED<em>姿勢崩壊</em>' : 'STAGGER<em>姿勢</em>';
+          E.bsLbl.innerHTML = boss.acs.staggered ? two('STAGGERED', '体勢崩壊') : two('STAGGER', '体勢');
         }
         flag(E.boss, 'heavy', heavy);
-        show(E.bsShield, heavy && boss.shieldFrac !== undefined);
+        show(E.bsShield, heavy && !tag && boss.shieldFrac !== undefined);   // the plate is gone once the core overloads
         if (heavy && boss.shieldFrac !== undefined) {
           barSet(E.bsSh, boss.shieldFrac, now, dt);
           flag(E.bsShield, 'down', !boss.shieldUp);
@@ -1067,7 +1182,7 @@ export default function hudSystem(game) {
 
       let mi = 0, ai = 0, bi = 0, tgtIdx = -1;
       let tgtX = 0, tgtY = 0, tgtOn = false, tgtMIdx = -1;
-      let objBest = null, objDist = Infinity;
+      let objBest = null, objDist = Infinity, link = null; foeDown = false;
       const ppx = p ? p.pos.x : 0, ppz = p ? p.pos.z : 0;
       for (const a of g.actors) {
         if (a === p || !a.alive || !a.targetable || a.team === 'player') continue;
@@ -1075,6 +1190,8 @@ export default function hudSystem(game) {
         const dist = Math.hypot(dx, dz);
         const isObj = objType !== null && (a.missionType || a.type) === objType;
         if (isObj && dist < objDist) { objDist = dist; objBest = a; }
+        if (a.linkSaid && a.linkUp) link = a.link;                       // a relay that just refused the shot names its keeper
+        if (dist < 110 && a.type !== 'drone' && a.acs && a.acs.staggered) foeDown = true;
         // compass blip
         if (bi < BLIPS && dist < 420) {
           let rel = Math.atan2(dx, -dz) * DEG - heading;
@@ -1149,6 +1266,15 @@ export default function hudSystem(game) {
       for (let i = ai; i < ARROWS; i++) show(arrows[i], false);
       for (let i = bi; i < BLIPS; i++) show(blips[i], false);
 
+      // ---- priority marks: the thing a tactical callout just named
+      {
+        const sp = spotMark && m && m.spawner ? m.spawner.spotter : null, pod = m ? m.supply : null;
+        priMark(0, 'spotter', !!(sp && sp.alive), sp ? sp.pos : null, sp ? sp.markerTop || 9 : 0, cam, heading, ppx, ppz);
+        priMark(1, 'link', !!link, link ? link.pos : null, link ? link.markerTop || 9 : 0, cam, heading, ppx, ppz);
+        priMark(2, 'supply', !!(pod && pod.state !== 'idle'), pod ? pod.pos : null, 8, cam, heading, ppx, ppz);
+      }
+      objFar = objDist > 150 && objDist < 1e6;
+
       // objective bearing on the compass
       if (objBest) {
         let rel = Math.atan2(objBest.pos.x - ppx, -(objBest.pos.z - ppz)) * DEG - heading;
@@ -1178,6 +1304,7 @@ export default function hudSystem(game) {
         }
         for (let j = 0; j < TG.reticle.length; j++) { const r = TG.reticle[j]; n = pushRect(tgRects, n, cx + r[0] * U, cy + r[1] * U, cx + r[2] * U, cy + r[3] * U); }
         if (cueOn) { const r = TG.cue; n = pushRect(tgRects, n, cx + r[0] * U, cy + r[1] * U, cx + r[2] * U, cy + r[3] * U); }
+        for (let i = 0; i < PRI_N; i++) { const q = pris[i]; if (q.on) n = pushRect(tgRects, n, q.x - PRI_W * U, q.y - PRI_H * U, q.x + PRI_W * U, q.y + PRI_H * U); }
         const nHard = n;
         tgDbg.nHard = nHard;
         // SOFT: the player's own rig, the fixed HUD blocks (+ warning row / banner while shown)
@@ -1223,7 +1350,8 @@ export default function hudSystem(game) {
         set(E.target, 'transform', `translate3d(${tgPos.x.toFixed(1)}px,${tgPos.y.toFixed(1)}px,0)`);
         const sideL = side === 1 || side === 3 || side === 5;
         mods(E.target, 'hud-target', TG_MODS, (sideL ? 1 : 0) | (tgt.acs.staggered ? 2 : 0) | (isBoss ? 4 : 0) | (dock ? 8 : 0));
-        set(E.tgName, 'text', shortName(tgt.name));
+        set(E.tgName, 'text', uiLang() === 'ja' ? (m && m.spawner && m.spawner.spotter === tgt ? PRI.spotter[1] : unitJp(tgt.name, tgt.type)) : shortName(tgt.name));
+        set(E.tgState, 'text', pick('STAGGER', '崩壊'));
         num(E.tgDist, Math.round(Math.hypot(tgt.pos.x - ppx, tgt.pos.z - ppz)), F.m2);
         barSet(E.tgAp, tgt.ap / tgt.apMax, now, dt);
         num(E.tgApNum, Math.ceil(tgt.ap), fmtInt);
@@ -1270,6 +1398,8 @@ export default function hudSystem(game) {
         if (age >= total || (m && !m.logic.active)) { act.on = false; act.end = objFx.t = Math.min(now, act.t + total); stDirty = true; show(E.act, false); bannerEnd = now; }
         else {
           show(E.act, true);
+          if (warnOn && !act.small) { act.small = true; stDirty = true; }   // danger first: the card shrinks to one line above the warning row
+          flag(E.act, 'small', act.small);
           const kin = clamp01(age / ACT.in), kout = age > ACT.hold ? 1 - (age - ACT.hold) / ACT.out : 1;
           const e1 = 1 - Math.pow(1 - kin, 3), sweep = clamp01(age / 0.7), e2 = 1 - Math.pow(1 - sweep, 3);
           set(E.act, 'opacity', (Math.round(e1 * kout * 50) / 50).toFixed(2));
@@ -1312,6 +1442,16 @@ export default function hudSystem(game) {
         const k = clamp01(eA / 0.5);
         set(E.end, 'opacity', k.toFixed(2));
         set(E.endSeam, 'transform', `scaleX(${(1 - Math.pow(1 - clamp01(eA / 0.9), 3)).toFixed(3)})`);
+      }
+
+      // ---- first-sortie prompts (coach.js)
+      if (p) {
+        const C = coach.ctx, mo = p.motor, tk = g.enemies && g.enemies.tokens;
+        C.t = m ? m.logic.time : 0; C.ap = p.alive ? p.ap / p.apMax : 1; C.kits = p.repairKits; C.en = mo.en.frac;
+        C.staggered = foeDown; C.redline = mo.en.redline; C.qb = C.qb || mo.qbCooldown > 0; C.ab = C.ab || mo.abActive;
+        C.aimedAt = !!(tk && tk.used.mt > 0); C.target = !!tgt; C.locks = lock ? lock.missileLocks.length : 0; C.far = objFar;
+        C.moved += Math.hypot(mo.vel.x, mo.vel.z) * dt;
+        coach.frame(now, hold > 0 || !!end.status || !p.alive);
       }
 
       // ---- radio subtitles

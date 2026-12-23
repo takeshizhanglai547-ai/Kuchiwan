@@ -1,0 +1,5 @@
+Name,Act,Title,TitleJp,Mood,Music,Target,Count,Objective,ObjectiveJp,MoodCrossfadeS,SlagLevel,PortDark,PowerDownOldEnemies,SupplyPod,RetryX_cm,RetryY_cm,RetryYaw
+mt_squad,1,SLACK TIDE,凪,dusk,act1,mt,5,DESTROY THE PICKET SQUAD,ピケット部隊を撃破せよ,4,0.25,false,false,,0,-20500,90
+relays,2,BLACKOUT,灯火管制,storm,act2,turret,3,DESTROY RELAY GENERATORS,中継ジェネレーターを破壊せよ,5,0.25,false,false,,0,-6000,90
+heavy,3,BULWARK,城塞,night,act3,heavy,1,"DESTROY SIEGE WALKER ""BULWARK""",攻城機「バルワーク」を撃破せよ,5,0.4,true,true,3,-2000,-6000,90
+boss,4,CINDERHOUND,燼の猟犬,furnace,act4,boss,1,"DESTROY RIVAL RIG ""CINDERHOUND""",敵リグ「シンダーハウンド」を撃破せよ,5,1,true,true,2,0,-6000,90

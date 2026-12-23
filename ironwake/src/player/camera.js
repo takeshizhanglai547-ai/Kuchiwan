@@ -190,7 +190,7 @@ export default function cameraSystem(game) {
       if (hit < d0) { wallCut[1] = wallCut[0]; d1 = d0; wallCut[0] = c; d0 = hit; } else if (hit < d1) { wallCut[1] = c; d1 = hit; }
     }
   }
-  let lift = 0, rise = 0;
+  let lift = 0, rise = 0, duelK = 0;
   // occluder-avoid slide: current offset + velocity (spring), target, timers
   let slideX = 0, slideY = 0, slideVX = 0, slideVY = 0, slideTX = 0, slideTY = 0;
   let blockT = 0, homeT = 0, searchCd = 0;
@@ -290,11 +290,34 @@ export default function cameraSystem(game) {
     critToZero(slideY - slideTY, slideVY, C.slideOmega, dt, sp); slideY = sp[0] + slideTY; slideVY = sp[1];
   }
 
+  /** Duel framing: how far the camera slides over the shoulder for the locked target. The aim turns by the
+   *  angle the slide would cost, so the reticle stays where it was on the target. */
+  function duelFrame(dt, p) {
+    const lt = game.lockon && game.lockon.target, c = p.controller;
+    let want = 0, d = 1e3;
+    if (lt && lt.alive && p.alive) {
+      d = Math.max(1, Math.hypot(lt.pos.x - p.pos.x, lt.pos.z - p.pos.z));
+      const N = lt.type === 'boss' || lt.type === 'heavy' ? C.duelBoss : C.duelSmall;
+      const near = Math.min(1, Math.max(0, (N[1] - d) / (N[1] - N[0])));
+      const steep = Math.min(1, Math.max(0, (-c.aimPitch - C.duelSteep[0]) / (C.duelSteep[1] - C.duelSteep[0])));
+      const climb = p.motor.grounded ? 0 : Math.min(1, Math.max(0, (p.vel.y - C.duelClimb[0]) / (C.duelClimb[1] - C.duelClimb[0])));   // rising in front of the target
+      want = Math.max(near, steep, climb);
+    }
+    duelK = needSnap ? want : damp(duelK, want, C.duelLambda, dt);
+    if (duelK < 1e-3) duelK = 0;
+    // (S-curve: no hunting around the edge of the band)
+    const s = Math.min(C.duelSide * duelK * duelK * (3 - 2 * duelK), d * C.duelRatio);
+    if (d < 900 && s !== api.side) c.aimYaw += Math.asin(Math.min(0.9, (s + C.shoulder) / d)) - Math.asin(Math.min(0.9, (api.side + C.shoulder) / d));
+    api.side = s;
+  }
+
   const api = {
     name: 'camera',
     order: 800,
     pivot,
     metrics,
+    /** Extra shoulder offset of the duel framing right now (m, + = camera to the right). */
+    side: 0,
     get override() { return override; },
     init(g) {
       g.cam = api;
@@ -302,7 +325,7 @@ export default function cameraSystem(game) {
       if (g.arena && g.arena.root) api.cutoutMaterials = installCutout(g.arena.root);
     },
     cutoutMaterials: 0,
-    reset() { lift = 0; rise = 0; needSnap = true; slideX = slideY = slideVX = slideVY = slideTX = slideTY = 0; blockT = homeT = searchCd = 0; trauma = 0; rumble = 0; kickT = 1e3; kickDeg = 0; joltT = 1e3; kickR = kickRV = kickF = kickFV = 0; roll = rollV = 0; dip = dipV = 0; sustain = 0; pull = 0; bank = 0;
+    reset() { lift = 0; rise = 0; duelK = 0; api.side = 0; needSnap = true; slideX = slideY = slideVX = slideVY = slideTX = slideTY = 0; blockT = homeT = searchCd = 0; trauma = 0; rumble = 0; kickT = 1e3; kickDeg = 0; joltT = 1e3; kickR = kickRV = kickF = kickFV = 0; roll = rollV = 0; dip = dipV = 0; sustain = 0; pull = 0; bank = 0;
       pk = pkV = tightK = tallK = steepK = 0; cutK = 0; prevYaw = 0; dist = C.distance; lagOff.set(0, 0, 0); lagVel.set(0, 0, 0); wallCut[0] = wallCut[1] = null; },
     shake(amount) { trauma = Math.min(1, trauma + amount); },
     recoil(back, pitch = 0, side = 0) {
@@ -329,9 +352,9 @@ export default function cameraSystem(game) {
     estimateCameraPos(out) {
       const p = game.player;
       p.getAimDir(_aim);
-      out.set(p.pos.x, p.pos.y + C.pivotHeight + C.heightOffset, p.pos.z).addScaledVector(_aim, -C.distance);
-      const yaw = p.controller.aimYaw;
-      out.x += -Math.cos(yaw) * C.shoulder; out.z += Math.sin(yaw) * C.shoulder;
+      out.set(p.pos.x, p.pos.y + C.pivotHeight + C.heightOffset, p.pos.z).addScaledVector(_aim, -C.distance - C.duelBack * duelK);
+      const yaw = p.controller.aimYaw, s = C.shoulder + api.side;
+      out.x += -Math.cos(yaw) * s; out.z += Math.sin(yaw) * s;
       return out;
     },
 
@@ -353,6 +376,7 @@ export default function cameraSystem(game) {
       // occlusion cutout strength (sim-rate ease; full at once after a snap)
       const cutT = !override && p.root.visible ? 1 : 0;
       cutK = needSnap ? cutT : damp(cutK, cutT, C.cutEase, dt);
+      if (!override) duelFrame(dt, p);
       p.getAimDir(_aim);
       const yaw = p.controller.aimYaw;
       let yawRate = needSnap ? 0 : (yaw - prevYaw); yawRate = Math.atan2(Math.sin(yawRate), Math.cos(yawRate)) / Math.max(dt, 1e-4);
@@ -442,16 +466,16 @@ export default function cameraSystem(game) {
       const steepT = Math.min(1, Math.max(0, (pit - C.steepFrom) / 0.5));
       tallK = needSnap ? tallT : damp(tallK, tallT, 2.2, dt);
       steepK = needSnap ? steepT : damp(steepK, steepT, 5, dt);
-      const shoulder = C.shoulder + C.tallShoulder * tallK + C.steepShoulder * steepK;
+      const shoulder = C.shoulder + C.tallShoulder * tallK + C.steepShoulder * steepK * (1 - duelK) + api.side;
       const fov = C.fov + sustain + kickDeg * env + C.tallFov * tallK + C.steepFov * steepK + C.tightFov * tightK;
       const pullT = m.mode === 'ab' ? (m.abCharging ? C.abChargePull * m.abCharge : C.abFlightPull) : 0;
       pull = damp(pull, pullT, m.abCharging ? 4 : 3, dt);
-      rise = damp(rise, m.mode === 'ab' && !m.abCharging ? C.abFlightRise : 0, 3, dt);
+      rise = damp(rise, m.mode === 'ab' && !m.abCharging ? C.abFlightRise : C.duelRise * duelK, 3, dt);
 
       // --- desired camera position + collision. Low blockers (a roof edge or container stack
       // skimming the camera line) first LIFT the camera over them (keeps the distance and the
       // framing); only what lifting cannot clear pulls the camera in.
-      const D = C.distance - pull + C.tallPull * tallK;
+      const D = C.distance - pull + Math.max(C.tallPull * tallK, C.duelBack * duelK);
       // occluder avoid (before the collision probes, so a slide never pushes into geometry)
       _base.copy(pivot).addScaledVector(_aim, -D);
       _base.y += C.heightOffset + lift + rise;

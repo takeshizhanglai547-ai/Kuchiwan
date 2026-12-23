@@ -40,10 +40,16 @@ export const RELAY_AI = {
   reinforce: { range: 230, delay: [9, 14], hurt: 0.7, every: 24, calls: 2, count: 2, cap: 7, up: 24 },
 };
 
+/** Grid shroud: a relay shrugs off fire from far away or from high above; it has to be fought where its
+ *  defenders are. dist = m, high = m above its foot. */
+export const SHROUD = { mul: 0.3, dist: 135, high: 34, sayEvery: 12 };
 /** Barrier fed by a guard walker. */
 export const LINK = { mul: 0.12, max: 60, color: [0.9, 4.2, 6.5], width: 0.16, px: 2.2 };
 
 const _c = new THREE.Vector3(), _h = new THREE.Vector3(5, 4, 5), _d = new THREE.Vector3(), _p = new THREE.Vector3();
+
+/** Relay news waits its turn between the mission's own callouts. */
+const _say = (g) => (g.mission && g.mission.say) || ((a, b, c, d) => g.hud.callout(a, b, c, d));
 
 export class Turret extends Enemy {
   constructor(game, template) {
@@ -63,7 +69,7 @@ export class Turret extends Enemy {
     this.mode = 'aimed';
     this.suppressT = 0; this.callT = 0; this.calls = 0; this.engagedT = 0;
     this.sweepSide = 1;
-    this.link = null; this.linkT = 0; this.linkSaid = false; this.beam = -1; this.deflectT = 0;
+    this.link = null; this.linkT = 0; this.linkSaid = false; this.waits = false; this.shroudT = 0; this.beam = -1; this.deflectT = 0;
     this.kickP = 0; this.kickR = 0; this.kickVP = 0; this.kickVR = 0;
     this.headRest = this.head.rotation.clone();          // kick / droop are offsets from the authored pose
     this.anim = makeAnimator('turret', this.model, this);
@@ -88,6 +94,21 @@ export class Turret extends Enemy {
     if (imp >= 280) { _c.set(this.pos.x, this.pos.y + 9.2, this.pos.z); this.game.fx.spawn('arc_spark', _c, null, 1.2); }
   }
 
+  /** Called by dealDamage before the armour is reduced. */
+  preHit(hit) {
+    const p = this.game.player;
+    let k = this.linkUp ? LINK.mul : 1;
+    if (hit.source === p && p && (p.pos.y - this.pos.y > SHROUD.high || Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > SHROUD.dist)) {
+      k = Math.min(k, SHROUD.mul);
+      if (hit.point) this._deflectFx(hit);
+      if (this.shroudT <= 0 && !this.linkUp) { this.shroudT = SHROUD.sayEvery; const callout = _say(this.game); callout('SHROUD HOLDS: GO IN LOW AND CLOSE', '遮蔽場が有効：低空で接近して撃て', 'warn', 3); }
+    }
+    this.damageMul = k;
+  }
+  _deflectFx(hit) {
+    if (this.deflectT > 0) return;
+    this.deflectT = 0.09; _d.subVectors(hit.point, this.pos).setY(0.2).normalize(); this.game.fx.spawn('impact_energy', hit.point, _d, 1.8);
+  }
   get linkUp() { return !!this.link && this.link.alive && this.link.spawned; }
   linkTo(e) {
     this.link = e; this.linkT = 0; this.damageMul = LINK.mul; this.linkSaid = false;
@@ -107,11 +128,12 @@ export class Turret extends Enemy {
   }
   _deflect(hit) {
     const G = this.game;
-    if (hit.point && this.deflectT <= 0) { this.deflectT = 0.09; _d.subVectors(hit.point, this.pos).setY(0.2).normalize(); G.fx.spawn('impact_energy', hit.point, _d, 1.8); }
+    if (hit.point) this._deflectFx(hit);
     if (!this.linkSaid) { this.linkSaid = true; G.hud.callout('RELAY SHIELDED: KILL THE LINK WALKER', '障壁展開中：リンク機を先に撃破せよ', 'warn', 3.4); }
   }
   _linkStep(dt) {
     if (this.deflectT > 0) this.deflectT -= dt;
+    if (this.shroudT > 0) this.shroudT -= dt;
     if (!this.link) return;
     if (this.linkSaid) this.linkT += dt;
     if (!this.linkUp || this.linkT > LINK.max) { this._dropLink(); return; }
@@ -149,7 +171,7 @@ export class Turret extends Enemy {
       _c.set(pos.x, pos.y + 4, pos.z);
       this.collider = this.game.physics.addBox(_c, _h, null, 'turret', { actor: this });
     }
-    this.core.visible = true;
+    this.core.visible = true; this.waits = false; this.shroudT = 0;
     this.mode = 'aimed';
     this.suppressT = this.rng.range(RELAY_AI.suppressEvery[0], RELAY_AI.suppressEvery[1]);
     this.callT = this.rng.range(RELAY_AI.reinforce.delay[0], RELAY_AI.reinforce.delay[1]);
@@ -220,7 +242,7 @@ export class Turret extends Enemy {
       else if (this.mode === 'suppress' && this.suppressT > 0) { this.mode = 'aimed'; this.fcCfg = A.aimed; }
     }
     const cfg = this.fcCfg;
-    const can = !!t && this.alerted && !this.staggered && los && dist < cfg.range && headErr < cfg.facing;
+    const can = !!t && !this.waits && this.alerted && !this.staggered && los && dist < cfg.range && headErr < cfg.facing;
     const pull = this.fireControl(dt, can, cfg);
     this._trig.R = pull && cfg.slot === 'R';
     this._trig.S = pull && cfg.slot === 'S';
@@ -232,7 +254,7 @@ export class Turret extends Enemy {
 
     // reinforcements
     const R = A.reinforce;
-    if (t && this.alerted && this.calls < R.calls && dist < R.range) {
+    if (t && this.alerted && this.calls < R.calls && dist < R.range && !this.waits) {
       this.callT -= dt * (this.ap < this.apMax * R.hurt ? 2 : 1);
       if (this.callT <= 0) { this.callT = R.every; this._callDrones(); }
     }
@@ -252,7 +274,8 @@ export class Turret extends Enemy {
     }
     playTell(this.game, 'relay_call', this.pos);
     this.game.audio.play('missile_launch', { pos: this.pos, pitch: 0.7 });
-    this.game.hud.callout('RELAY LAUNCHING DRONES', '中継機 ドローン射出', 'warn', 2.2);
+    const callout = _say(this.game);
+    callout('RELAY LAUNCHING DRONES', '中継機 ドローン射出', 'warn', 2.2);
     const T = this.tele; if (T) { T.calls++; T.launched += n; }
   }
 }

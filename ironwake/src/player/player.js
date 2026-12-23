@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { Actor, TEAM_PLAYER } from '../game/actor.js';
 import { MechRig, makePose } from '../mech/rig.js';
 import { MechMotor } from '../mech/motor.js';
-import { MOVE, CAMERA } from './tuning.js';
+import { MOVE, CAMERA, CEILING } from './tuning.js';
 import { PlayerController } from './controller.js';
 import { MoveFx } from './movefx.js';
 import { Loadout, PLAYER_LOADOUT } from '../weapons/weapons.js';
@@ -61,7 +61,7 @@ export class PlayerMech extends Actor {
     this.controller.reset(spawn.yaw);
     this.loadout.reset();
     this.repairKits = PLAYER_STATS.repairKits;
-    this.repairCooldown = 0;
+    this.repairCooldown = 0; this.ceilT = 0;
     this.invulnerable = this.godmode;
     this.root.visible = true;
     // animation clocks / smoothed aim / recoil of the persistent rig feed the muzzle positions:
@@ -77,7 +77,14 @@ export class PlayerMech extends Actor {
 
   // ---- owner interface for weapons -------------------------------------------
   getMuzzle(key, outPos, outDir) { return this.rig.getMuzzle(key, outPos, outDir); }
-  getAimOrigin(out) { return out.set(this.pos.x, this.pos.y + CAMERA.pivotHeight, this.pos.z); }
+  /** Orbit point of the aim; slides sideways with the duel framing (camera.js side), so that a bearing taken
+   *  from here is the one that puts the target under the reticle. */
+  getAimOrigin(out) {
+    const s = (this.game.cam && this.game.cam.side) || 0, y = this.controller.aimYaw;
+    return out.set(this.pos.x - Math.cos(y) * s, this.pos.y + CAMERA.pivotHeight, this.pos.z + Math.sin(y) * s);
+  }
+  /** The rig's own eye (line of sight checks). */
+  getEye(out) { return out.set(this.pos.x, this.pos.y + CAMERA.pivotHeight, this.pos.z); }
   getAimDir(out) { return this.controller.aimDir(out); }
   getLockTarget() { return this.game.lockon ? this.game.lockon.target : null; }
   getMissileTargets() { return this.game.lockon ? this.game.lockon.missileLocks : null; }
@@ -128,6 +135,7 @@ export class PlayerMech extends Actor {
     if (this.alive) ctl.update(dt);
     else { ctl.intent.move.set(0, 0, 0); ctl.intent.qb = ctl.intent.jump = ctl.intent.jumpPressed = ctl.intent.abToggle = ctl.intent.boostToggle = false; }
     m.step(dt, ctl.intent);
+    if (this.alive) this._ceiling(dt, m);
     this.pos.copy(m.pos);
     this.vel.copy(m.vel);
     this.yaw = m.yaw;
@@ -171,6 +179,21 @@ export class PlayerMech extends Actor {
     }
 
     this._movementFeedback(dt);
+  }
+
+  /** Thin air over the pier: the higher above CEILING.from, the less the boosters lift and the more they burn. */
+  _ceiling(dt, m) {
+    const C = CEILING, h = m.pos.y - this.game.physics.groundHeight(m.pos.x, m.pos.z);
+    if (this.ceilT > 0) this.ceilT -= dt;
+    if (m.grounded || h <= C.from) return;
+    const k = Math.min(1, (h - C.from) / (C.to - C.from)), cap = C.rise * (1 - k) * (1 - k) - C.sink * k;
+    if (m.vel.y > cap) m.vel.y += (cap - m.vel.y) * (1 - Math.exp(-dt / C.tau));
+    if (m.hovering) m.en.drain(C.enDrain * k * dt);
+    if (k > 0.25 && !(this.ceilT > 0)) {
+      this.ceilT = C.warnEvery;
+      this.game.hud.callout('ALTITUDE LIMIT: FLAK CEILING', '高度限界：対空砲火圏', 'warn', 1.6);
+      this.game.audio.play('en_depleted', { volume: 0.5, pitch: 1.35 });
+    }
   }
 
   /**

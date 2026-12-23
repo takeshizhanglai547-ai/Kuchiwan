@@ -63,6 +63,7 @@ export class Actor {
     this.alive = true;
     this.deadTime = 0;
     this.hitFlash = 0;
+    this.lockProgress = 0; this.lockDist = Infinity;   // nothing carries over from the last session
     this.body.enabled = true;
     this.body.team = this.team;
     if (!this.spawned) {

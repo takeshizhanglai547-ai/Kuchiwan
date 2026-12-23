@@ -579,6 +579,52 @@ def grains(rg, L, src, rate, spb, curve=None, loop=True, dur=(0.03, 0.12)):
     return o
 
 
+@njit(cache=True, fastmath=True)
+def _sing(L, wrap, i0, n, f0, depth, rate, ph0, jit, gl, gr, env, blk, out, form, breath, nz):
+    """One singer: harmonics of a gliding voice weighted by the formants of the vowel, vibrato that sets in late."""
+    K = int(min(28, 5200.0 / f0)); ph = ph0; att = 0.22 * 48000; rel = 0.32 * 48000; tot = n + int(rel); dt = 1 / 48000.0
+    amp = np.zeros(K + 1)
+    for j in range(tot):
+        t = j * dt
+        if (j & 63) == 0:
+            v = min(1.0, max(0.0, (t - 0.35) / 0.8)); f = f0 * 2.0 ** ((depth * v * np.sin(6.2832 * rate * t + ph0 * 3) + 9 * jit[(j >> 10) % jit.shape[0]] - 22 * np.exp(-t / 0.07)) / 1200)
+            q = ((i0 + j) // blk) % env.shape[0]; e = env[q]
+            for k in range(1, K + 1):
+                a = 0.0; fk = f * k
+                for m in range(form.shape[0]):
+                    d = (fk - form[m, 0]) / form[m, 2]; a += form[m, 1] / (1 + d * d)
+                amp[k] = a / k ** (1.25 - 0.35 * e)
+            g = e ** 1.2
+        ph += 6.28318530718 * f * dt
+        w = 1.0
+        if j < att: w = 0.5 - 0.5 * np.cos(np.pi * j / att)
+        if j > n: u = 1 - (j - n) / rel; w *= u * u
+        y = 0.0
+        for k in range(1, K + 1): y += amp[k] * np.sin(ph * k)
+        y = (y + breath * nz[(j + i0) % nz.shape[0]]) * w * g
+        i = i0 + j
+        if wrap: i %= L
+        elif i < 0 or i >= L: continue
+        out[0, i] += y * gl; out[1, i] += y * gr
+
+
+VOWEL = {'ah': [(640, 1.0, 110), (1090, .62, 120), (2550, .16, 180), (3150, .12, 220)], 'oh': [(430, 1.0, 90), (800, .5, 100), (2550, .07, 180), (3050, .05, 220)]}
+
+
+def choir(notes, spb, L, loop=True, cc=None, seed=1, singers=6):
+    """A choir section from individually modelled singers (own pitch drift, vibrato, onset, place), darker when soft."""
+    rg = np.random.default_rng(seed); out = np.zeros((2, L)); nb = 2048; B = L / SR / spb
+    env = np.ones(nb) if cc is None else np.clip(cc((np.arange(nb) + .5) / nb * B), .02, 1.0).astype(float); blk = int(np.ceil(L / nb))
+    nz = np.convolve(rg.normal(0, 1, 48000), np.hanning(12), 'same'); nz /= np.std(nz)
+    for b, d, p, v in sorted(notes):
+        form = np.array(VOWEL['ah' if v > .72 else 'oh'], float); form[:, 0] *= 1.12 if p >= 60 else .97
+        for k in range(singers):
+            i0 = int((b * spb + rg.uniform(-.02, .05)) * SR); pan = rg.uniform(-.8, .8); g = v * rg.uniform(.7, 1) / singers
+            _sing(L, loop, i0 if loop else max(0, i0), int(d * spb * SR * .97), float(hz(p)) * 2 ** (rg.normal(0, 7) / 1200), rg.uniform(14, 34), rg.uniform(4.7, 5.7), rg.uniform(0, 6.28),
+                  np.convolve(rg.normal(0, 1, 512), np.hanning(7) / 3.5, 'same'), g * min(1, 1 - pan), g * min(1, 1 + pan), env, blk, out, form, .02, nz)
+    return out.astype(F)
+
+
 def hall_ir(seed=7, rt=(3.4, 2.5, 1.0), pre=0.024, size=1.0, metal_amt=0.004):
     """Big steel hall: sparse early reflections, 3-band diffuse tail, faint sheet-metal modes."""
     rg = np.random.default_rng(seed); n = int(min(5.0, rt[0] * 1.15) * SR); t = np.arange(n) / SR

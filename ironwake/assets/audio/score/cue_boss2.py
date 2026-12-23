@@ -14,8 +14,13 @@ CHOR = 'e5/3 g5/1! | a5/3 f#5/1 | b5/4! | d5/2 g5/2 | e5/3 g5/1! | c6/3 a5/1 | a
 def build():
     c = Cue('boss2', 166, 72, (4, 'E minor'), seed=55, title='LIMITER RELEASE'); B = lambda n: n * 4
     c.sections = [(n, B(b)) for n, b in SEC]
+    # phase 2 opens on its climax (the runtime cuts everything to silence and hits this downbeat); the half-time chorale and
+    # the first statements follow as the breakdown, the climb leads back into the top
+    c.arrange('theme F#m', 'LIFT Am', 'theme Am', 'turn', 'release', 'theme Em', 'theme Gm', 'furnace', 'chorale', 'climb')
+    c.trim = {'gtr': 8, 'drums': -2.5, 'bass': -1, 'lead': 1, 'tpt': 1, 'horns': 1}
+    c.hall = (.85, (2.8, 2.1, 1.0)); c.tilt = {40: -1, 90: 0, 630: 1, 1250: 2, 2500: 2.5, 5000: 2.5, 12000: 1}
     c.watch = ('horns', 'lead', 'choir', 'kick', 'bass')
-    c.arc = [(0, -.5), (B(7.9), -.2), (B(8), -.6), (B(15.9), -.2), (B(16), .8), (B(23.9), .8), (B(24), -1.4), (B(31.9), .2), (B(32), -4), (B(39.9), -1.8), (B(40), -2), (B(43.9), .8), (B(44), 2.2), (B(52), 2.8), (B(67.9), 2.8), (B(68), .8), (B(71), .3), (B(72), -.5)]
+    c.arc = [(0, .4), (B(7.9), .6), (B(8), .4), (B(15.9), .8), (B(16), 1.4), (B(23.9), 1.4), (B(24), -.4), (B(31.9), 1), (B(32), -4), (B(39.9), -1.8), (B(40), -2), (B(43.9), 1.2), (B(44), 2.2), (B(52), 2.8), (B(67.9), 2.8), (B(68), .8), (B(71), .3), (B(72), -.5)]
     H = Harmony('Em | Em | F | Em | C | D | F | B') + theme_h(tr=2, own='C') + theme_h(tr=5, own='F#') + Harmony('Em | Bbm | Em | Bbm | C | C#dim | D | B | C | D | Em | G/D | C | Am | F | B | D | D | C# | C#') + theme_h(tr=4, own='C') + lift_h(7, 1) + theme_h(tr=7) + Harmony('F | G | F | B')
     c.H = H; assert H.t1 == c.beats, H.t1
     L = defaultdict(list); inn = lambda n, *sp: [x for x in n if any(B(a) <= x[0] < B(b) for a, b in sp)]

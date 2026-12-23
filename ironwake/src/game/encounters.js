@@ -177,13 +177,20 @@ export const ENCOUNTERS = {
         ],
       },
       {
-        id: 'escort', when: { t: 24 },
-        call: ['ESCORT WALKERS', '護衛ピケット'],
+        id: 'escort', when: { t: 36 },
+        call: ['ESCORT WALKER', '護衛ピケット'],
         sites: [
-          [{ type: 'mt', x: -128, z: -48, entry: 'vault', from: [-178, 18, -62], digIn: 0.7 },
-            { type: 'mt', x: -126, z: -84, entry: 'vault', from: [-178, 18, -62], delay: 0.8, digIn: 0.7 }],
-          [{ type: 'mt', x: 92, z: 108, entry: 'drop', digIn: 0.7 }, { type: 'mt', x: 100, z: 86, entry: 'drop', delay: 0.6, digIn: 0.7 }],
-          [{ type: 'mt', x: 100, z: -60, entry: 'drop', digIn: 0.7 }, { type: 'mt', x: 90, z: -20, entry: 'drop', delay: 0.6, digIn: 0.7 }],
+          [{ type: 'mt', x: -128, z: -48, ap: 0.8, entry: 'vault', from: [-178, 18, -62], digIn: 0.7 }],
+          [{ type: 'mt', x: 92, z: 108, ap: 0.8, entry: 'drop', digIn: 0.7 }],
+          [{ type: 'mt', x: 100, z: -60, ap: 0.8, entry: 'drop', digIn: 0.7 }],
+        ],
+      },
+      {
+        id: 'escort_2', when: { after: 'escort', kills: 1, delay: 20 },
+        sites: [
+          [{ type: 'mt', x: 92, z: 108, ap: 0.8, entry: 'drop', digIn: 0.7 }],
+          [{ type: 'mt', x: 100, z: -60, ap: 0.8, entry: 'drop', digIn: 0.7 }],
+          [{ type: 'mt', x: -126, z: -84, ap: 0.8, entry: 'vault', from: [-178, 18, -62], digIn: 0.7 }],
         ],
       },
       {

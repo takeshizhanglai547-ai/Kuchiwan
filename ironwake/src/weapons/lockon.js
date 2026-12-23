@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { AIM } from '../player/tuning.js';
 import { TEAM_PLAYER } from '../game/actor.js';
 
-const _eye = new THREE.Vector3(), _to = new THREE.Vector3(), _aim = new THREE.Vector3();
+const _los = new THREE.Vector3(), _eye = new THREE.Vector3(), _to = new THREE.Vector3(), _aim = new THREE.Vector3();
 const byAngle = (x, y) => x.lockAngle - y.lockAngle;
 
 /** Intercept point for a projectile of speed s fired from S at a target moving with v. */
@@ -62,7 +62,7 @@ export default function lockonSystem(game) {
       if (!p || !p.alive) { api.target = null; api.missileLocks.length = 0; return; }
       if (game.input.pressed('lock_switch')) api._switch = true;
 
-      p.getAimOrigin(_eye);
+      p.getAimOrigin(_eye); p.getEye(_los);
       p.getAimDir(_aim);
       const cosCone = Math.cos(THREE.MathUtils.degToRad(AIM.fcsConeDeg));
       const cosKeep = Math.cos(THREE.MathUtils.degToRad(AIM.fcsConeDeg * 1.35));
@@ -76,7 +76,7 @@ export default function lockonSystem(game) {
         a.lockAngle = Math.acos(Math.min(1, Math.max(-1, cos)));
         a.lockDist = dist;
         const inRange = dist <= AIM.fcsRange;
-        const visible = inRange && cos > cosKeep && game.physics.lineOfSight(_eye, a.aimPoint(_to));
+        const visible = inRange && cos > cosKeep && game.physics.lineOfSight(_los, a.aimPoint(_to));
         if (a === api.target && visible) keepCurrent = true;
         if (visible && cos > cosCone) {
           cands.push(a);

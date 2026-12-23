@@ -1,5 +1,6 @@
 """ACT 1 - SLACK TIDE. 134 BPM, D minor -> F minor -> D minor. Patrol: a 7/8 ostinato (14 sixteenths) rolls
-against the 4/4 kit and realigns every four bars; horn calls state the WAKE motif, then the full theme twice."""
+against the 4/4 kit and realigns every four bars; after four bars of approach the full theme enters twice
+(14 s in), the undertow breathes, the build lands on the theme a minor third up."""
 from collections import defaultdict
 from engine import Cue
 from kit import Kit, transitions, texture
@@ -12,6 +13,10 @@ SEC = [('approach', 0), ('calls', 8), ('theme', 16), ('theme2', 24), ('undertow'
 def build():
     c = Cue('act1', 134, 64, (2, 'D minor'), seed=11, title='SLACK TIDE'); B = lambda n: n * 4
     c.sections = [(n, B(b)) for n, b in SEC]
+    c.arrange('approach', 'theme', 'theme2', 'undertow', 'build', 'theme Fm', 'ebb', 'calls'); c.split = True
+    # the open-air act: running strings and horns, dry, little synth
+    c.trim = {'drums': -2.5, 'seq': -3, 'pulse': -1.5, 'bass': -1.5, 'violas_ost': 2.5, 'celli_ost': 2, 'horns': 1.5, 'violins_cm': 1.5, 'choir': -1.5}
+    c.hall = (.72, (2.2, 1.7, .8)); c.tilt = {40: -1, 100: -.5, 250: 1, 1000: 1, 2500: 1.5, 6300: 0, 12000: -1}
     H = Harmony('Dm | Dm | Bb | C | Dm | F | Eb | Asus4 A | Dm | Bb | Gm | A | Dm | Bb | Eb | C')
     H = H + theme_h(end=1) + theme_h(end=2) + Harmony('Gm | Eb | Cm | Ab | Gm | Eb | Db | C | Fm/C | C | Db | C | Bbm | C | Db Eb | Csus4 C')
     H = H + theme_h(tr=3) + Harmony('Db | Eb | Bbm | Gm | Eb | F | Gm | Asus4 A')

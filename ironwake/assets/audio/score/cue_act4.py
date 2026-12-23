@@ -22,6 +22,10 @@ GAL = 'X.xxX.xxX.xxX.xx'
 def build():
     c = Cue('act4', 156, 88, (2, 'D minor'), seed=44, title='CINDERHOUND'); B = lambda n: n * 4
     c.sections = [(n, B(b)) for n, b in SEC]
+    c.arrange(*[n for n, b in SEC]); c.split = True
+    # the duel: the distorted string is the lead rhythm, close and bright, drums behind it
+    c.trim = {'gtr': 9, 'drums': -3, 'bass': -1.5, 'pulse': -2, 'celli': -2, 'lead': 1, 'tpt': 1, 'horns': 1, 'choir': -2}
+    c.hall = (.7, (2.3, 1.7, .9)); c.tilt = {40: -1.5, 90: -.5, 250: .5, 630: 1, 1250: 2, 2500: 2.5, 5000: 1.5, 12000: 0}
     c.watch = ('horns', 'lead', 'tpt', 'violins_cm', 'kick', 'bass', 'ash_solo')
     c.arc = [(0, -1.5), (B(4), -.8), (B(12), -.2), (B(19.9), -.2), (B(20), 1.6), (B(27.9), 1.6), (B(28), -.4), (B(36), -.6), (B(43.9), .2), (B(44), -4.5), (B(51), -3), (B(52), -2.5), (B(55.9), .3), (B(56), .6), (B(63.9), .8), (B(64), 2.2), (B(72), 2.6), (B(79.9), 2.6), (B(80), 0), (B(88), -1.5)]
     H = Harmony('Dm | Dm | Eb | A') + theme_h(end=1) + theme_h(end=2) + lift_h(0, 1) + Harmony('Dm | C | Bb | F | Gm | Bb | Eb | A | Dm | Dm | Fm | Fm | Abm | Abm | Bb | A') + lift_h(0, 1) + Harmony('Bb | C | Db | C')

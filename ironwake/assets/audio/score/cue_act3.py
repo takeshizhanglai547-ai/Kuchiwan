@@ -19,6 +19,10 @@ CTR = 'g4/2 eb4/2 | c5/2 eb5/2 | c5/2 ab4/1 c5/1 | c5/2 d5/2 | bb4/2 g4/2 | ab4/
 def build():
     c = Cue('act3', 96, 72, (0, 'C minor'), seed=33, title='BULWARK'); B = lambda n: n * 4
     c.sections = [(n, B(b)) for n, b in SEC]
+    c.arrange(('footfall', 4), 'siege', 'column', 'breach Ebm', 'LIFT Cm', 'aftershock', 'hull'); c.split = True
+    # the siege act: low brass and struck iron in a huge dead hall, few small notes
+    c.trim = {'drums': -2, 'hat': -8, 'tick': -3, 'anvil': 6, 'plate': 3.5, 'pipe': 4, 'tubas': 2, 'tubas_oct': 1.5, 'bones_theme': 2, 'cells': -2.5, 'vcells': -4, 'vlns': -2, 'tpt': -1, 'foundry_bowed': 3, 'choir': -1}
+    c.hall = (1.45, (5.0, 3.6, 1.2)); c.tilt = {35: 2, 80: 1.5, 160: 1.5, 315: 1, 1000: 0, 2500: -1.5, 6300: -2.5, 12000: -3}
     c.watch = ('tubas', 'bones_theme', 'kick_low', 'bass', 'solo')
     c.arc = [(0, -2), (B(7.5), -.5), (B(8), 0), (B(16), 1), (B(27.9), 1), (B(28), -4), (B(33), -3), (B(35.9), -2), (B(36), -2.8), (B(40), -1.5), (B(44), 0), (B(47.9), 1), (B(48), 1.7), (B(55.9), 2), (B(56), 2.6), (B(63.9), 2.6), (B(64), 0), (B(72), -2)]
     H = Harmony('Cm | Cm | Db | Cm | Cm | Cm | Ab | Bbm | Cm | Ab | Fm | Db | Cm | Ab | Fm Bbm | G | ' + AUG_H + ' | Cm | Db | Bbm | G | Cm | Cm | Fm | Fm | Db | Db | G | G7 | ' + MARCH_H)

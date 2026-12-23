@@ -1,0 +1,2160 @@
+{
+ "_note": "Raw combat tables of the game (metres, seconds, radians unless a key says Deg). \"infinite\" = no limit. DT_Weapons.csv / DT_Units.csv hold the common columns in Unreal units.",
+ "damage_rules": {
+  "directHitMul": 1.85,
+  "splashFalloffMin": 0.25
+ },
+ "default_acs": {
+  "max": 1000,
+  "decayDelay": 0.6,
+  "decayRate": 0.28,
+  "staggerTime": 1.8
+ },
+ "attack_tokens_default": {
+  "mt": 2,
+  "drone": 2,
+  "turret": 2,
+  "dive": 1
+ },
+ "difficulty": {
+  "easy": {
+   "label": "EASY",
+   "labelJp": "易",
+   "damage": 0.55,
+   "ap": 0.85,
+   "tokens": -1
+  },
+  "normal": {
+   "label": "NORMAL",
+   "labelJp": "標準",
+   "damage": 1,
+   "ap": 1,
+   "tokens": 0
+  },
+  "hard": {
+   "label": "HARD",
+   "labelJp": "難",
+   "damage": 1.45,
+   "ap": 1.15,
+   "tokens": 1
+  }
+ },
+ "player": {
+  "stats": {
+   "name": "RIG-07 IRONWAKE",
+   "ap": 10000,
+   "acs": {
+    "max": 1700,
+    "decayDelay": 0.5,
+    "decayRate": 0.42,
+    "staggerTime": 1.2
+   },
+   "repairKits": 3,
+   "repairAmount": 0.38,
+   "aimHeight": 6.2
+  },
+  "loadout": {
+   "R": "rifle_ar",
+   "L": "blade_pulse",
+   "LB": "missile_pod",
+   "RB": "cannon_heavy"
+  },
+  "movement": {
+   "radius": 2.6,
+   "height": 9.6,
+   "gravity": 32,
+   "maxFallSpeed": 90,
+   "walkSpeed": 20,
+   "walkTau": 0.22,
+   "walkAccel": 60,
+   "boostDefaultOn": true,
+   "boostSpeed": 85,
+   "boostTau": 0.13,
+   "boostAccel": 340,
+   "boostEnDrain": 0,
+   "brakeTau": 0.4,
+   "brakeLinear": 25,
+   "skidAngle": 0.9,
+   "airSpeed": 75,
+   "airTau": 0.35,
+   "airAccel": 140,
+   "airDragTau": 1.6,
+   "airGlideSink": 5,
+   "jumpVelocity": 32,
+   "jumpEnCost": 3,
+   "hoverAccel": 150,
+   "hoverMaxRise": 60,
+   "hoverEnDrain": 21,
+   "hoverReleaseBrake": 70,
+   "qbSpeed": 105,
+   "qbAddSpeed": 30,
+   "qbDuration": 0.35,
+   "qbDecayTau": 0.12,
+   "qbBrakeTau": 0.08,
+   "qbBrakeLinear": 70,
+   "qbCooldown": 0.55,
+   "qbEnCost": 17,
+   "qbGravityScale": 0.1,
+   "qbSteer": 0.1,
+   "abSpeed": 130,
+   "abLaunchSpeed": 110,
+   "abTau": 0.35,
+   "abAccel": 200,
+   "abIgnition": 0.6,
+   "abWindupBrakeTau": 0.5,
+   "abWindupGravityScale": 0.15,
+   "abStartCost": 10,
+   "abEnDrain": 13,
+   "abTurnRate": 1.6,
+   "abPitchFollow": 0.8,
+   "abGravityScale": 0,
+   "abEndTau": 0.45,
+   "hardLandSpeed": 34,
+   "landLag": 0.25,
+   "landLagSpeedMul": 0.3,
+   "turnRate": 12,
+   "staggerSpeedMul": 0.2,
+   "lungeSpeed": 120,
+   "en": {
+    "max": 100,
+    "regenRate": 128,
+    "airRegenMul": 1,
+    "regenDelay": 1.3,
+    "redlineDelay": 2,
+    "redlineUnlockFrac": 0.2,
+    "redlineRegenMul": 1,
+    "redlineRestore": 20
+   }
+  },
+  "aim": {
+   "fcsRange": 360,
+   "fcsConeDeg": 26,
+   "assistConeDeg": 12,
+   "assistFeedForward": 0.9,
+   "assistPull": 3,
+   "assistYawRate": 1.6,
+   "hardLockOmega": 10,
+   "hardLockNudgeDeg": 6,
+   "hardLockRange": 480,
+   "missileLockTime": 0.5,
+   "bladeLungeRange": 80
+  },
+  "camera": {
+   "fov": 50,
+   "fovBoost": 6,
+   "fovAB": 10,
+   "fovClimb": 3,
+   "fovTau": 0.25,
+   "pivotHeight": 11.6,
+   "distance": 36.8,
+   "shoulder": 2.2,
+   "heightOffset": 0.4,
+   "pitchMin": -1.2,
+   "pitchMax": 1.25,
+   "lagOmegaSide": 30,
+   "lagOmegaFwd": 40,
+   "lagOmegaUp": 16,
+   "maxLag": 9,
+   "maxLagUp": 4.5,
+   "slideMaxSide": 4,
+   "slideMaxUp": 2.5,
+   "slideStepsSide": 3,
+   "slideStepsUp": 2,
+   "slideOmega": 22,
+   "slidePersist": 0.05,
+   "slideHome": 0.2,
+   "slideRetry": 0.1,
+   "slideLead": 0.35,
+   "slideRows": [
+    [
+     1.6,
+     2.2,
+     5
+    ],
+    [
+     3.7,
+     1.65,
+     3
+    ],
+    [
+     5.5,
+     4.4,
+     9
+    ],
+    [
+     7.4,
+     4.4,
+     5
+    ],
+    [
+     9.4,
+     3.3,
+     5
+    ],
+    [
+     11,
+     1.6,
+     3
+    ]
+   ],
+   "cutPad": 0.6,
+   "cutRound": 0.6,
+   "cutDepthMargin": 1.5,
+   "cutHalfDepth": 3,
+   "cutStrength": 1,
+   "cutHalfWidth": 3.9,
+   "cutEase": 6,
+   "nearRadius": 7,
+   "nearInflate": 0.9,
+   "wallInflate": 3,
+   "nearInflateY": 2,
+   "liftMax": 4.5,
+   "liftSteps": 3,
+   "liftUpLambda": 12,
+   "liftDownLambda": 2.5,
+   "collisionPadding": 0.9,
+   "probeRadius": 1.1,
+   "minDistance": 17,
+   "tightFrom": 28,
+   "tightFov": 5,
+   "tallHeight": 12,
+   "tallNear": 45,
+   "tallFar": 95,
+   "tallPull": 7,
+   "tallFov": 4,
+   "tallShoulder": 5.5,
+   "steepFrom": 0.42,
+   "steepFov": 5,
+   "steepShoulder": 4,
+   "recoilOmega": 18,
+   "pushInLambda": 30,
+   "pushOutLambda": 5,
+   "qbFovKick": 5,
+   "qbFovHold": 0.06,
+   "qbFovDecay": 0.45,
+   "qbShake": 0.1,
+   "qbJoltRot": 0.012,
+   "qbJoltDur": 0.15,
+   "qbJoltFreq": 16,
+   "qbKickDist": 0.4,
+   "qbKickOmega": 24,
+   "qbRoll": 0.02,
+   "abChargeFov": -3,
+   "abChargePull": 2.5,
+   "abFlightPull": 6.5,
+   "abFlightRise": 1.2,
+   "abLaunchKick": 3,
+   "abLaunchDecay": 0.55,
+   "abLaunchShake": 0.45,
+   "abFlightShake": 0.08,
+   "landDipPerMs": 0.045,
+   "landDipMax": 1.8,
+   "landShakePerMs": 0.012,
+   "shakeExp": 1.5,
+   "shakeMaxRot": 0.045,
+   "shakeFreq": 22,
+   "shakeDecay": 1.8,
+   "bankPerRad": 0.035,
+   "bankMax": 0.05,
+   "bankMinSpeed": 50,
+   "lookSensitivity": 0.0022,
+   "padLookSpeed": 3.2,
+   "keyLookSpeed": 2.2,
+   "invertY": false
+  },
+  "keys": {
+   "KeyW": "move_forward",
+   "KeyS": "move_back",
+   "KeyA": "move_left",
+   "KeyD": "move_right",
+   "Mouse0": "fire_r",
+   "Mouse2": "fire_l",
+   "Mouse1": "lock_switch",
+   "KeyQ": "fire_lb",
+   "KeyE": "fire_rb",
+   "ShiftLeft": "quick_boost",
+   "ShiftRight": "quick_boost",
+   "Space": "jump",
+   "KeyF": "assault_boost",
+   "KeyC": "boost_toggle",
+   "Tab": "lock_switch",
+   "KeyR": "repair",
+   "Escape": "pause",
+   "KeyP": "pause",
+   "Enter": "confirm",
+   "NumpadEnter": "confirm",
+   "ArrowLeft": "look_left",
+   "ArrowRight": "look_right",
+   "ArrowUp": "look_up",
+   "ArrowDown": "look_down",
+   "Backquote": "debug_overlay",
+   "KeyV": "hard_lock"
+  },
+  "gamepad": {
+   "0": "jump",
+   "1": "quick_boost",
+   "2": "repair",
+   "3": "lock_switch",
+   "4": "fire_lb",
+   "5": "fire_rb",
+   "6": "fire_l",
+   "7": "fire_r",
+   "8": "boost_toggle",
+   "9": "pause",
+   "10": "assault_boost",
+   "11": "hard_lock"
+  }
+ },
+ "picket": {
+  "stats": {
+   "name": "PK-2 PICKET",
+   "ap": 1000,
+   "acs": {
+    "max": 500,
+    "staggerTime": 2,
+    "decayRate": 0.3
+   },
+   "radius": 2.3,
+   "height": 5,
+   "aimHeight": 3.5,
+   "hit": {
+    "radius": 2.4,
+    "height": 6
+   },
+   "speed": 10,
+   "accel": 14,
+   "turnRate": 1.6,
+   "engageMin": 70,
+   "engageMax": 150,
+   "fireRange": 230,
+   "accuracy": 0.85
+  },
+  "ai": {
+   "alertRange": 230,
+   "alertReact": [
+    0.25,
+    0.7
+   ],
+   "squadAlertR": 160,
+   "walkSpeed": 9.5,
+   "skateSpeed": 24,
+   "walkAccel": 16,
+   "skateAccel": 42,
+   "turnRate": 1.9,
+   "turretRate": 2.4,
+   "skateOver": 40,
+   "bands": {
+    "anchor": [
+     75,
+     115
+    ],
+    "flank": [
+     60,
+     95
+    ],
+    "rush": [
+     38,
+     65
+    ]
+   },
+   "flankAngle": [
+    75,
+    120
+   ],
+   "anchorSpread": 32,
+   "replan": [
+    3.4,
+    5.8
+   ],
+   "stuck": 1.6,
+   "hold": [
+    2.2,
+    4.2
+   ],
+   "sidestep": [
+    3.5,
+    6.5
+   ],
+   "sidestepSpeed": 5.5,
+   "cover": {
+    "hurtFrac": 0.65,
+    "chance": 0.45,
+    "ring": [
+     12,
+     22,
+     34,
+     48
+    ],
+    "dirs": 10,
+    "far": 0.35,
+    "hold": [
+     1.2,
+     2.2
+    ],
+    "peek": 8.5
+   },
+   "separation": 16,
+   "evade": {
+    "chance": 0.75,
+    "time": 0.5,
+    "speed": 24,
+    "cd": 1.8,
+    "hits": 4,
+    "window": 0.9
+   },
+   "flankHold": 1.8,
+   "fire": {
+    "slot": "R",
+    "group": "mt",
+    "aimTime": 0.6,
+    "glintAt": 0.16,
+    "errStart": 7.5,
+    "errEnd": 0.6,
+    "errTau": 0.17,
+    "sight": true,
+    "sightColor": [
+     7.5,
+     0.5,
+     0.3
+    ],
+    "sightWidth": 0.06,
+    "sightPx": 1.25,
+    "glintFx": "iw_glint",
+    "glintScale": 1,
+    "tell": "mt",
+    "retry": 0.4,
+    "holdSight": 0.15,
+    "range": 230,
+    "facing": 0.14
+   },
+   "trackTau": 0.16,
+   "lead": 1,
+   "accLead": 0.35,
+   "accTau": 0.3,
+   "bracket": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0.14,
+     0,
+     0.02
+    ],
+    [
+     -0.14,
+     0,
+     -0.02
+    ],
+    [
+     0.05,
+     0.08,
+     0.06
+    ],
+    [
+     -0.05,
+     -0.08,
+     -0.04
+    ]
+   ],
+   "leadMin": 2,
+   "cookOff": 0.55
+  }
+ },
+ "gnat": {
+  "stats": {
+   "name": "GNAT",
+   "ap": 450,
+   "acs": {
+    "max": 240,
+    "staggerTime": 1.2,
+    "decayRate": 0.4
+   },
+   "radius": 1.8,
+   "hitRadius": 1.5,
+   "speed": 24,
+   "fireRange": 260,
+   "accuracy": 0.6
+  },
+  "ai": {
+   "orbitR": [
+    55,
+    100
+   ],
+   "alt": [
+    18,
+    40
+   ],
+   "orbitRate": 0.32,
+   "weave": [
+    9,
+    2.1
+   ],
+   "bob": [
+    5,
+    1.4
+   ],
+   "speed": 30,
+   "accel": 34,
+   "sep": 11,
+   "dive": {
+    "every": [
+     3.5,
+     6
+    ],
+    "tell": 0.45,
+    "speed": 48,
+    "accel": 90,
+    "offset": 12,
+    "fireRange": 85,
+    "pullUp": 26,
+    "climb": [
+     0.9,
+     1.4
+    ]
+   },
+   "orbitFire": true,
+   "fire": {
+    "slot": "R",
+    "group": "drone",
+    "aimTime": 0.5,
+    "glintAt": 0.15,
+    "errStart": 5,
+    "errEnd": 1.4,
+    "errTau": 0.14,
+    "sight": true,
+    "sightColor": [
+     0.7,
+     2.6,
+     6.5
+    ],
+    "sightWidth": 0.05,
+    "sightPx": 1.1,
+    "glintFx": "iw_glint",
+    "glintScale": 0.7,
+    "tell": "drone",
+    "retry": 0.3,
+    "holdSight": 0.1,
+    "range": 240,
+    "grace": 0.2
+   },
+   "trackTau": 0.2,
+   "lead": 0.9,
+   "wreck": {
+    "gravity": 34,
+    "spin": 9,
+    "maxT": 2.2
+   },
+   "swarm": {
+    "join": 140,
+    "trail": 0.22,
+    "wide": 9,
+    "high": 5
+   }
+  }
+ },
+ "relay": {
+  "stats": {
+   "ap": 1500,
+   "acs": {
+    "max": 1200,
+    "staggerTime": 2,
+    "decayRate": 0.25
+   },
+   "radius": 5.8,
+   "height": 13,
+   "aimHeight": 9.2,
+   "fireRange": 280,
+   "accuracy": 0.7
+  },
+  "ai": {
+   "wakeRange": 300,
+   "headRate": 1.6,
+   "aimed": {
+    "slot": "R",
+    "group": "turret",
+    "aimTime": 0.55,
+    "glintAt": 0.15,
+    "errStart": 6,
+    "errEnd": 1.3,
+    "errTau": 0.18,
+    "sight": true,
+    "sightColor": [
+     7.5,
+     0.6,
+     0.3
+    ],
+    "sightWidth": 0.08,
+    "sightPx": 1.3,
+    "glintFx": "iw_glint",
+    "glintScale": 1.3,
+    "tell": "relay",
+    "retry": 0.4,
+    "holdSight": 0.12,
+    "range": 290,
+    "facing": 0.1
+   },
+   "suppress": {
+    "slot": "S",
+    "group": "turret",
+    "aimTime": 0.5,
+    "glintAt": 0.15,
+    "errStart": 3,
+    "errEnd": 0,
+    "errTau": 0.2,
+    "sight": true,
+    "sightColor": [
+     7.5,
+     0.6,
+     0.3
+    ],
+    "sightWidth": 0.08,
+    "sightPx": 1.3,
+    "glintFx": "iw_glint",
+    "glintScale": 1.6,
+    "tell": "relay",
+    "retry": 0.4,
+    "holdSight": 0.1,
+    "range": 330,
+    "facing": 0.2,
+    "width": 34,
+    "ahead": 0.6
+   },
+   "suppressEvery": [
+    7,
+    11
+   ],
+   "reinforce": {
+    "range": 230,
+    "delay": [
+     9,
+     14
+    ],
+    "hurt": 0.7,
+    "every": 24,
+    "calls": 2,
+    "count": 2,
+    "cap": 7,
+    "up": 24
+   }
+  },
+  "power_link": {
+   "mul": 0.12,
+   "max": 60,
+   "color": [
+    0.9,
+    4.2,
+    6.5
+   ],
+   "width": 0.16,
+   "px": 2.2
+  }
+ },
+ "bulwark": {
+  "stats": {
+   "name": "HV-9 BULWARK",
+   "nameJp": "バルワーク",
+   "ap": 23000,
+   "acs": {
+    "max": 4400,
+    "decayDelay": 1.4,
+    "decayRate": 0.09,
+    "staggerTime": 3.4
+   },
+   "shield": 5200,
+   "radius": 6,
+   "height": 14,
+   "aimHeight": 7.5,
+   "blade": 0.7,
+   "zones": {
+    "hull": [
+     0.6,
+     0.75
+    ],
+    "shield": [
+     0.1,
+     0.2
+    ],
+    "furnace": [
+     0.95,
+     1
+    ],
+    "radiator": [
+     1.08,
+     1.6
+    ]
+   }
+  },
+  "ai": {
+   "phases": [
+    {
+     "walk": 7,
+     "turn": 0.62,
+     "range": [
+      34,
+      74
+     ],
+     "gap": [
+      1.3,
+      2.3
+     ],
+     "w": {
+      "sweep": 3,
+      "mortar": 2,
+      "ram": 6,
+      "stomp": 7,
+      "swarm": 0
+     },
+     "cd": {
+      "sweep": 5,
+      "mortar": 8,
+      "ram": 8,
+      "stomp": 5.5,
+      "swarm": 99
+     }
+    },
+    {
+     "walk": 9.5,
+     "turn": 0.85,
+     "range": [
+      26,
+      60
+     ],
+     "gap": [
+      0.8,
+      1.5
+     ],
+     "w": {
+      "sweep": 3,
+      "mortar": 2,
+      "ram": 7,
+      "stomp": 7,
+      "swarm": 2.8
+     },
+     "cd": {
+      "sweep": 4.5,
+      "mortar": 7.5,
+      "ram": 6.5,
+      "stomp": 4,
+      "swarm": 9
+     }
+    }
+   ],
+   "tell": {
+    "sweep": [
+     1.05,
+     0.85
+    ],
+    "mortar": [
+     1.1,
+     0.9
+    ],
+    "ram": [
+     1.25,
+     1
+    ],
+    "stomp": [
+     0.85,
+     0.72
+    ],
+    "swarm": [
+     0.9,
+     0.9
+    ]
+   },
+   "intro": 3.6,
+   "phaseT": 2.1,
+   "phase2At": 0.5,
+   "sweep": {
+    "time": [
+     2.5,
+     2.3
+    ],
+    "arc": 0.46,
+    "track": 0.34,
+    "rps": 11,
+    "range": 175,
+    "close": 0.9
+   },
+   "mortar": {
+    "shells": [
+     5,
+     8
+    ],
+    "every": [
+     0.34,
+     0.24
+    ],
+    "flight": 1.95,
+    "radius": 8.5,
+    "damage": 700,
+    "impact": 480,
+    "spread": 17,
+    "min": 26
+   },
+   "ram": {
+    "speed": [
+     40,
+     50
+    ],
+    "accel": 70,
+    "steer": 0.32,
+    "over": 22,
+    "min": 24,
+    "max": 125,
+    "brake": 46,
+    "half": 8,
+    "front": 12.5,
+    "top": 9.5,
+    "damage": 1450,
+    "impact": 1350,
+    "push": 46,
+    "recover": [
+     1.7,
+     1.25
+    ],
+    "crash": 1500
+   },
+   "stomp": {
+    "range": 27,
+    "speed": 46,
+    "reach": [
+     46,
+     56
+    ],
+    "band": 3.2,
+    "clear": 2.3,
+    "damage": 950,
+    "impact": 900,
+    "foot": 12,
+    "footDamage": 700,
+    "again": 0.42,
+    "recover": 0.9
+   },
+   "swarm": {
+    "recover": 0.5
+   },
+   "backhand": {
+    "chance": 0.6,
+    "tell": 1.75,
+    "turn": 2.3,
+    "lock": 0.45,
+    "min": 26,
+    "max": 105
+   },
+   "exposed": {
+    "time": 5,
+    "mul": 1.45,
+    "shield": 1700
+   },
+   "hullR": 7.2,
+   "hullTop": 10.5,
+   "lampLag": 0.55,
+   "turnBehind": 1.35,
+   "stuck": {
+    "every": 2.4,
+    "min": 1.8,
+    "detour": 3
+   }
+  },
+  "shortest_warning_s": 0.7
+ },
+ "cinderhound": {
+  "stats": {
+   "name": "GC-X1 CINDERHOUND",
+   "ap": 24000,
+   "acs": {
+    "max": 2000,
+    "decayDelay": 0.8,
+    "decayRate": 0.16,
+    "staggerTime": 2
+   },
+   "defense": {
+    "kinetic": 0.52,
+    "energy": 0.54,
+    "explosive": 0.41,
+    "blade": 0.54
+   },
+   "aimHeight": 6.2,
+   "accuracy": 0.8,
+   "rangeMin": 45,
+   "rangeMax": 85,
+   "abRange": 75,
+   "bladeRange": 90
+  },
+  "movement": {
+   "radius": 2.6,
+   "height": 9.6,
+   "gravity": 32,
+   "maxFallSpeed": 90,
+   "walkSpeed": 20,
+   "walkTau": 0.22,
+   "walkAccel": 60,
+   "boostDefaultOn": true,
+   "boostSpeed": 72,
+   "boostTau": 0.13,
+   "boostAccel": 340,
+   "boostEnDrain": 0,
+   "brakeTau": 0.4,
+   "brakeLinear": 25,
+   "skidAngle": 0.9,
+   "airSpeed": 75,
+   "airTau": 0.35,
+   "airAccel": 140,
+   "airDragTau": 1.6,
+   "airGlideSink": 8,
+   "jumpVelocity": 28,
+   "jumpEnCost": 3,
+   "hoverAccel": 150,
+   "hoverMaxRise": 30,
+   "hoverEnDrain": 21,
+   "hoverReleaseBrake": 70,
+   "qbSpeed": 96,
+   "qbAddSpeed": 30,
+   "qbDuration": 0.35,
+   "qbDecayTau": 0.12,
+   "qbBrakeTau": 0.08,
+   "qbBrakeLinear": 70,
+   "qbCooldown": 0.6,
+   "qbEnCost": 15,
+   "qbGravityScale": 0.1,
+   "qbSteer": 0.1,
+   "abSpeed": 118,
+   "abLaunchSpeed": 110,
+   "abTau": 0.35,
+   "abAccel": 200,
+   "abIgnition": 0.6,
+   "abWindupBrakeTau": 0.5,
+   "abWindupGravityScale": 0.15,
+   "abStartCost": 10,
+   "abEnDrain": 13,
+   "abTurnRate": 1.6,
+   "abPitchFollow": 0.8,
+   "abGravityScale": 0,
+   "abEndTau": 0.45,
+   "hardLandSpeed": 34,
+   "landLag": 0.25,
+   "landLagSpeedMul": 0.3,
+   "turnRate": 9,
+   "staggerSpeedMul": 0.2,
+   "lungeSpeed": 120,
+   "en": {
+    "max": 100,
+    "regenRate": 95,
+    "airRegenMul": 1,
+    "regenDelay": 1.3,
+    "redlineDelay": 2,
+    "redlineUnlockFrac": 0.2,
+    "redlineRegenMul": 1,
+    "redlineRestore": 20
+   }
+  },
+  "movement_phase2": {
+   "radius": 2.6,
+   "height": 9.6,
+   "gravity": 32,
+   "maxFallSpeed": 90,
+   "walkSpeed": 20,
+   "walkTau": 0.22,
+   "walkAccel": 60,
+   "boostDefaultOn": true,
+   "boostSpeed": 80,
+   "boostTau": 0.13,
+   "boostAccel": 340,
+   "boostEnDrain": 0,
+   "brakeTau": 0.4,
+   "brakeLinear": 25,
+   "skidAngle": 0.9,
+   "airSpeed": 75,
+   "airTau": 0.35,
+   "airAccel": 140,
+   "airDragTau": 1.6,
+   "airGlideSink": 8,
+   "jumpVelocity": 28,
+   "jumpEnCost": 3,
+   "hoverAccel": 150,
+   "hoverMaxRise": 30,
+   "hoverEnDrain": 21,
+   "hoverReleaseBrake": 70,
+   "qbSpeed": 106,
+   "qbAddSpeed": 30,
+   "qbDuration": 0.35,
+   "qbDecayTau": 0.12,
+   "qbBrakeTau": 0.08,
+   "qbBrakeLinear": 70,
+   "qbCooldown": 0.46,
+   "qbEnCost": 15,
+   "qbGravityScale": 0.1,
+   "qbSteer": 0.1,
+   "abSpeed": 128,
+   "abLaunchSpeed": 110,
+   "abTau": 0.35,
+   "abAccel": 200,
+   "abIgnition": 0.6,
+   "abWindupBrakeTau": 0.5,
+   "abWindupGravityScale": 0.15,
+   "abStartCost": 10,
+   "abEnDrain": 13,
+   "abTurnRate": 1.6,
+   "abPitchFollow": 0.8,
+   "abGravityScale": 0,
+   "abEndTau": 0.45,
+   "hardLandSpeed": 34,
+   "landLag": 0.25,
+   "landLagSpeedMul": 0.3,
+   "turnRate": 11,
+   "staggerSpeedMul": 0.2,
+   "lungeSpeed": 120,
+   "en": {
+    "max": 100,
+    "regenRate": 110,
+    "airRegenMul": 1,
+    "regenDelay": 1.3,
+    "redlineDelay": 2,
+    "redlineUnlockFrac": 0.2,
+    "redlineRegenMul": 1,
+    "redlineRestore": 20
+   }
+  },
+  "loadout": {
+   "R": "boss_laser",
+   "L": "cinder_blade",
+   "LB": "cinder_missile",
+   "RB": "boss_barrage"
+  },
+  "ai": {
+   "phases": [
+    {
+     "range": [
+      45,
+      85
+     ],
+     "strafeFlip": [
+      1.7,
+      3.3
+     ],
+     "flipQB": 0.7,
+     "rhythmQB": [
+      0.75,
+      1.5
+     ],
+     "jump": [
+      7,
+      12
+     ],
+     "hover": [
+      0.5,
+      1.2
+     ],
+     "alt": [
+      9,
+      20
+     ],
+     "dodge": {
+      "cannon": 0.8,
+      "missile": 0.8,
+      "blade": 0.75,
+      "rifle": 0.55
+     },
+     "dodgeCd": 0.9,
+     "enReserve": 24,
+     "gap": [
+      0.45,
+      1.1
+     ],
+     "rifleChain": [
+      1,
+      3
+     ],
+     "weights": {
+      "rifle": 4.2,
+      "missiles": 2.4,
+      "blade": 2.2,
+      "charge": 2.2,
+      "barrage": 0,
+      "flank": 0,
+      "plunge": 0
+     },
+     "cd": {
+      "missiles": 6.5,
+      "blade": 5,
+      "charge": 8,
+      "barrage": 99,
+      "flank": 99,
+      "plunge": 99,
+      "fissure": 99
+     },
+     "chargeMin": 75,
+     "abBlade": 0.55,
+     "radialK": 1.2,
+     "rangeQB": 35,
+     "dead": 0.25,
+     "salvo2": 0.55
+    },
+    {
+     "range": [
+      25,
+      60
+     ],
+     "strafeFlip": [
+      1.4,
+      2.8
+     ],
+     "flipQB": 0.8,
+     "rhythmQB": [
+      0.65,
+      1.3
+     ],
+     "jump": [
+      5,
+      9
+     ],
+     "hover": [
+      0.6,
+      1.6
+     ],
+     "alt": [
+      12,
+      30
+     ],
+     "dodge": {
+      "cannon": 0.85,
+      "missile": 0.88,
+      "blade": 0.8,
+      "rifle": 0.6
+     },
+     "dodgeCd": 0.75,
+     "enReserve": 22,
+     "gap": [
+      0.2,
+      0.55
+     ],
+     "rifleChain": [
+      2,
+      4
+     ],
+     "weights": {
+      "rifle": 3.4,
+      "missiles": 0.9,
+      "blade": 2.6,
+      "charge": 2.2,
+      "barrage": 2.2,
+      "flank": 2,
+      "plunge": 3.2,
+      "fissure": 4
+     },
+     "cd": {
+      "missiles": 6,
+      "blade": 3.8,
+      "charge": 7,
+      "barrage": 9,
+      "flank": 7,
+      "plunge": 9,
+      "fissure": 13
+     },
+     "chargeMin": 62,
+     "abBlade": 0.85,
+     "radialK": 2.3,
+     "rangeQB": 4,
+     "dead": 0.12,
+     "salvo2": 0.85
+    }
+   ],
+   "tell": {
+    "rifle": 0.22,
+    "missiles": 0.7,
+    "barrage": 0.7,
+    "blade": 0.55,
+    "charge": 0.8,
+    "flank": 0,
+    "cover": 0,
+    "plunge": 0.6,
+    "abBlade": 0.5,
+    "fissure": 0.8
+   },
+   "tellRamp": {
+    "id": "lock",
+    "pitch": [
+     0.85,
+     1.7
+    ],
+    "volume": [
+     0.25,
+     0.7
+    ],
+    "every": 0.14
+   },
+   "combo": {
+    "missiles": 0.8,
+    "barrage": 0.8,
+    "blade": 0.5,
+    "flank": 0.4
+   },
+   "plunge": {
+    "alt": [
+     24,
+     32
+    ],
+    "riseMax": 1.7,
+    "blade": 66,
+    "maxT": 2.6,
+    "slamR": 18
+   },
+   "fissure": {
+    "alt": 17,
+    "riseMax": 1.5,
+    "n": 5,
+    "gap": 19.5,
+    "first": 16,
+    "every": 0.24,
+    "warn": 1.25,
+    "min": 30,
+    "max": 120,
+    "hang": 0.5
+   },
+   "salvo": {
+    "tellMin": 0.55,
+    "qbLeft": 0.3,
+    "gap": 0.4,
+    "fan": 25
+   },
+   "band": {
+    "travel": 24,
+    "lead": 0.3,
+    "margin": 3,
+    "w": [
+     0.3,
+     0.6,
+     1,
+     1.6,
+     2.4
+    ]
+   },
+   "camLos": {
+    "every": 0.25,
+    "hold": 0.5,
+    "qbAfter": 1,
+    "thin": 1.5
+   },
+   "reaction": [
+    0.12,
+    0.24
+   ],
+   "missileLate": [
+    -0.08,
+    0.02
+   ],
+   "bladeRange": 90,
+   "bladeTellR": 42,
+   "bladeCloseT": 1.6,
+   "lungeReach": 76,
+   "abBladeRange": 62,
+   "chargeMaxT": 3,
+   "phase2At": 0.5,
+   "transitionT": 1.5,
+   "recover": [
+    0.3,
+    0.55
+   ],
+   "postBlade": 0.55,
+   "staggerEscape": 0.75,
+   "cover": {
+    "heat": [
+     2100,
+     3600
+    ],
+    "heatTau": 3,
+    "cd": [
+     11,
+     15
+    ],
+    "go": 3.2,
+    "hide": [
+     0.7,
+     1.3
+    ],
+    "ring": [
+     38,
+     62,
+     88
+    ],
+    "afterStagger": [
+     0.4,
+     0.15
+    ]
+   },
+   "poise": {
+    "min": 0.25,
+    "recover": 20,
+    "entry": 0.5,
+    "entryRecover": 10
+   },
+   "phasePoise": [
+    1,
+    0.8
+   ],
+   "rifleHits": {
+    "n": 4,
+    "window": 1
+   },
+   "jink": {
+    "every": [
+     0.3,
+     0.65
+    ],
+    "angle": 0.9
+   },
+   "reactionCannon": [
+    0.03,
+    0.09
+   ],
+   "reactionBlade": [
+    0.05,
+    0.12
+   ],
+   "missileFollowUp": 0.55,
+   "intro": {
+    "height": 80,
+    "fallSpeed": 26,
+    "brakeAlt": 30,
+    "brakeSpeed": 24,
+    "posture": 1.1,
+    "glow": 36
+   },
+   "cine": {
+    "near": [
+     34,
+     26,
+     44
+    ],
+    "side": 14,
+    "up": 2,
+    "push": 5,
+    "fov0": 44,
+    "fov1": 34,
+    "zoomT": 3.2,
+    "sx": 0.2,
+    "sy": 0.3,
+    "back": 10,
+    "sideFb": 9,
+    "upFb": 7,
+    "fovFb0": 30,
+    "fovFb1": 20
+   }
+  }
+ },
+ "slag_vents": {
+  "pool": 8,
+  "slag": {
+   "radius": 9,
+   "warn": 1.5,
+   "active": 1,
+   "cool": 6,
+   "height": 26,
+   "damage": 850,
+   "impact": 620,
+   "enemyMul": 0.85,
+   "burst": "hz_slag_burst",
+   "warnFx": "hz_slag_warn"
+  },
+  "mortar": {
+   "radius": 8,
+   "warn": 1.6,
+   "active": 0.1,
+   "cool": 0.4,
+   "height": 10,
+   "damage": 700,
+   "impact": 520,
+   "enemyMul": 0.6,
+   "burst": "explosion_large",
+   "warnFx": null
+  },
+  "boss": {
+   "first": 5,
+   "every": [
+    6,
+    8.5
+   ],
+   "count": [
+    2,
+    3
+   ],
+   "stagger": 0.38,
+   "phase2": 0.72,
+   "lead": 0.85,
+   "near": 30,
+   "far": 105
+  },
+  "camp": {
+   "time": 3.6,
+   "move": 14,
+   "cooldown": 7,
+   "range": 260
+  },
+  "minGap": 2.15,
+  "melt": {
+   "grace": 0.6,
+   "warnAt": 0.12,
+   "rewarn": 1.1,
+   "every": 0.28,
+   "damage": 90,
+   "impact": 30,
+   "cool": 2,
+   "enemyMul": 0.6,
+   "height": 1.5,
+   "radius": 4
+  },
+  "plates": [
+   [
+    -20,
+    -36,
+    4,
+    5
+   ],
+   [
+    40,
+    -36,
+    4,
+    5
+   ],
+   [
+    80,
+    -36,
+    4,
+    5
+   ],
+   [
+    13,
+    -10,
+    5,
+    4
+   ],
+   [
+    13,
+    28,
+    5,
+    4
+   ]
+  ]
+ },
+ "warning_sounds": {
+  "mt": [
+   "lock",
+   0.5,
+   0.8
+  ],
+  "drone": [
+   "enemy_laser",
+   0.42,
+   0.7
+  ],
+  "relay": [
+   "lock_switch",
+   0.45,
+   0.9
+  ],
+  "relay_call": [
+   "objective_tick",
+   0.5,
+   1
+  ],
+  "boss_rifle": [
+   "lock",
+   1.6,
+   0.35
+  ],
+  "boss_missiles": [
+   "lock",
+   1.25,
+   1
+  ],
+  "boss_barrage": [
+   "alarm",
+   1.6,
+   0.6
+  ],
+  "boss_blade": [
+   "blade",
+   0.5,
+   1
+  ],
+  "boss_charge": [
+   "ab_start",
+   1.15,
+   1
+  ],
+  "boss_abBlade": [
+   "blade",
+   0.62,
+   1
+  ],
+  "boss_plunge": [
+   "alarm",
+   0.85,
+   0.9
+  ],
+  "boss_fissure": [
+   "alarm",
+   0.62,
+   1
+  ],
+  "boss_posture": [
+   "lock_switch",
+   0.6,
+   1
+  ],
+  "heavy_mortar": [
+   "alarm",
+   0.72,
+   0.9
+  ],
+  "heavy_sweep": [
+   "lock",
+   0.62,
+   1
+  ],
+  "heavy_ram": [
+   "alarm",
+   0.5,
+   1
+  ],
+  "heavy_stomp": [
+   "lock_switch",
+   0.35,
+   1
+  ],
+  "heavy_swarm": [
+   "missile_alert",
+   0.9,
+   0.9
+  ]
+ },
+ "weapons": {
+  "rifle_ar": {
+   "id": "rifle_ar",
+   "name": "RF-24 BRASSWORK",
+   "label": "R-ARM",
+   "jp": "右腕 アサルトライフル",
+   "type": "ballistic",
+   "damage": 105,
+   "impact": 62,
+   "directHitMul": 1.85,
+   "speed": 550,
+   "range": 360,
+   "spread": 0.35,
+   "auto": true,
+   "fireInterval": 0.294,
+   "burst": 1,
+   "burstInterval": 0.05,
+   "magSize": 18,
+   "ammo": 540,
+   "reloadTime": 2.2,
+   "projectile": "bullet",
+   "tracerColor": [
+    2.8,
+    1.6,
+    0.42
+   ],
+   "tracerWidth": 0.42,
+   "tracerLength": 24,
+   "muzzleFx": "muzzle_rifle",
+   "impactFx": "impact_sparks",
+   "sound": "rifle",
+   "recoil": 0.35,
+   "shake": 0.06,
+   "rigFlash": {
+    "node": "shoulder_R",
+    "back": 1.6,
+    "up": 0.6,
+    "color": [
+     1,
+     0.66,
+     0.34
+    ],
+    "intensity": 40,
+    "range": 16,
+    "dur": 0.05
+   },
+   "casingFx": "casing_rifle",
+   "casingBack": 1.9
+  },
+  "blade_pulse": {
+   "id": "blade_pulse",
+   "name": "PB-7 EMBERLINE",
+   "label": "L-ARM",
+   "jp": "左腕 パルスブレード",
+   "type": "blade",
+   "damage": 1600,
+   "impact": 1000,
+   "directHitMul": 2.5,
+   "reach": 14,
+   "arcDeg": 120,
+   "lungeRange": 80,
+   "lungeTime": 0.5,
+   "windup": 0.1,
+   "cooldown": 2.4,
+   "ammo": "infinite",
+   "fx": "blade_arc",
+   "sound": "blade",
+   "hitstop": 0.09,
+   "shake": 0.35
+  },
+  "missile_pod": {
+   "id": "missile_pod",
+   "name": "ML-6 HAILSTORM",
+   "label": "L-BACK",
+   "jp": "左背 マルチロックミサイル",
+   "type": "missile",
+   "damage": 220,
+   "impact": 160,
+   "directHitMul": 1.2,
+   "splashRadius": 10,
+   "splashMul": 0.5,
+   "count": 6,
+   "launchInterval": 0.07,
+   "maxTargets": 4,
+   "speed": 60,
+   "maxSpeed": 250,
+   "accel": 700,
+   "turnRate": 4.5,
+   "homingDelay": 0.15,
+   "life": 5,
+   "reloadTime": 4.2,
+   "ammo": 120,
+   "magSize": 6,
+   "projectile": "missile",
+   "bodyColor": [
+    0.3,
+    0.3,
+    0.29
+   ],
+   "glowColor": [
+    7,
+    3.6,
+    1.3
+   ],
+   "muzzleFx": "muzzle_missile",
+   "impactFx": "explosion_small",
+   "trailFx": "missile_trail",
+   "trailEvery": 0.045,
+   "trailStep": 1.8,
+   "trailStyle": "missile",
+   "sound": "missile_launch",
+   "recoil": 0.2,
+   "shake": 0.08
+  },
+  "cannon_heavy": {
+   "id": "cannon_heavy",
+   "name": "HC-90 SLEDGE",
+   "label": "R-BACK",
+   "jp": "右背 ヘビーキャノン",
+   "type": "grenade",
+   "damage": 1400,
+   "impact": 1500,
+   "directHitMul": 1.6,
+   "splashRadius": 18,
+   "splashMul": 1,
+   "speed": 360,
+   "gravity": 12,
+   "life": 4,
+   "reloadTime": 4.6,
+   "ammo": 24,
+   "magSize": 1,
+   "projectile": "grenade",
+   "bodyColor": [
+    1,
+    0.5,
+    0.2
+   ],
+   "glowColor": [
+    8,
+    3.8,
+    1.1
+   ],
+   "muzzleFx": "muzzle_cannon",
+   "impactFx": "explosion_large",
+   "trailFx": "shell_trail",
+   "trailEvery": 0.025,
+   "trailStyle": "shell",
+   "sound": "cannon",
+   "recoil": 1.2,
+   "shake": 0.6,
+   "fovKick": 3,
+   "hitstop": 0.07,
+   "camRecoil": [
+    1.5,
+    0.02
+   ]
+  },
+  "mt_cannon": {
+   "id": "mt_cannon",
+   "name": "MT AUTOCANNON",
+   "type": "ballistic",
+   "damage": 70,
+   "impact": 40,
+   "speed": 360,
+   "range": 380,
+   "spread": 1.6,
+   "auto": true,
+   "fireInterval": 2.6,
+   "burst": 5,
+   "burstInterval": 0.12,
+   "ammo": "infinite",
+   "projectile": "bullet",
+   "tracerColor": [
+    5,
+    1.5,
+    0.45
+   ],
+   "tracerWidth": 0.34,
+   "tracerLength": 12,
+   "muzzleFx": "muzzle",
+   "impactFx": "impact_sparks",
+   "impactScale": 0.9,
+   "sound": "enemy_gun"
+  },
+  "drone_laser": {
+   "id": "drone_laser",
+   "name": "DRONE PULSE",
+   "type": "ballistic",
+   "damage": 55,
+   "impact": 25,
+   "speed": 170,
+   "range": 300,
+   "spread": 1,
+   "auto": true,
+   "fireInterval": 2.8,
+   "burst": 2,
+   "burstInterval": 0.2,
+   "ammo": "infinite",
+   "projectile": "energy",
+   "tracerColor": [
+    0.9,
+    2.8,
+    6
+   ],
+   "tracerWidth": 0.7,
+   "tracerLength": 5,
+   "muzzleFx": "muzzle_energy",
+   "impactFx": "impact_energy",
+   "sound": "enemy_laser"
+  },
+  "turret_gun": {
+   "id": "turret_gun",
+   "name": "RELAY DEFENSE GUN",
+   "type": "ballistic",
+   "damage": 80,
+   "impact": 50,
+   "speed": 420,
+   "range": 340,
+   "spread": 1.2,
+   "auto": true,
+   "fireInterval": 3,
+   "burst": 6,
+   "burstInterval": 0.1,
+   "ammo": "infinite",
+   "projectile": "bullet",
+   "tracerColor": [
+    5,
+    1.6,
+    0.5
+   ],
+   "tracerWidth": 0.34,
+   "tracerLength": 12,
+   "muzzleFx": "muzzle",
+   "impactFx": "impact_sparks",
+   "impactScale": 0.9,
+   "sound": "enemy_gun"
+  },
+  "boss_rifle": {
+   "id": "boss_rifle",
+   "name": "BOSS RIFLE",
+   "type": "ballistic",
+   "damage": 85,
+   "impact": 60,
+   "directHitMul": 1.4,
+   "speed": 560,
+   "range": 420,
+   "spread": 1.1,
+   "auto": true,
+   "fireInterval": 0.9,
+   "burst": 4,
+   "burstInterval": 0.08,
+   "magSize": 40,
+   "ammo": "infinite",
+   "reloadTime": 2.4,
+   "projectile": "bullet",
+   "tracerColor": [
+    6,
+    1.4,
+    0.55
+   ],
+   "tracerWidth": 0.32,
+   "tracerLength": 20,
+   "muzzleFx": "muzzle_rifle",
+   "impactFx": "impact_sparks",
+   "sound": "rifle",
+   "recoil": 0.35
+  },
+  "boss_blade": {
+   "id": "boss_blade",
+   "name": "BOSS BLADE",
+   "type": "blade",
+   "damage": 1400,
+   "impact": 900,
+   "directHitMul": 1.8,
+   "reach": 13,
+   "arcDeg": 110,
+   "lungeRange": 70,
+   "lungeTime": 0.55,
+   "windup": 0.25,
+   "cooldown": 5.5,
+   "ammo": "infinite",
+   "fx": "blade_arc",
+   "sound": "blade",
+   "hitstop": 0.08,
+   "shake": 0.5
+  },
+  "boss_missile": {
+   "id": "boss_missile",
+   "name": "BOSS MISSILES",
+   "type": "missile",
+   "damage": 190,
+   "impact": 150,
+   "splashRadius": 5,
+   "splashMul": 0.5,
+   "count": 4,
+   "launchInterval": 0.1,
+   "maxTargets": 1,
+   "speed": 60,
+   "maxSpeed": 200,
+   "accel": 400,
+   "turnRate": 2.6,
+   "homingDelay": 0.25,
+   "life": 5,
+   "reloadTime": 7,
+   "ammo": "infinite",
+   "magSize": 4,
+   "projectile": "missile",
+   "bodyColor": [
+    0.26,
+    0.24,
+    0.23
+   ],
+   "glowColor": [
+    7,
+    2.2,
+    0.9
+   ],
+   "muzzleFx": "muzzle_missile",
+   "impactFx": "explosion_small",
+   "trailFx": "missile_trail",
+   "trailEvery": 0.045,
+   "trailStep": 1.8,
+   "trailStyle": "missile",
+   "sound": "missile_launch"
+  },
+  "boss_laser": {
+   "id": "boss_laser",
+   "name": "LR-3 SCORCHLINE",
+   "type": "ballistic",
+   "damage": 90,
+   "impact": 85,
+   "directHitMul": 1.5,
+   "speed": 640,
+   "range": 460,
+   "spread": 0.55,
+   "auto": true,
+   "fireInterval": 0.9,
+   "burst": 3,
+   "burstInterval": 0.11,
+   "ammo": "infinite",
+   "projectile": "energy",
+   "tracerColor": [
+    2.2,
+    3.8,
+    7
+   ],
+   "tracerWidth": 0.6,
+   "tracerLength": 22,
+   "muzzleFx": "muzzle_energy",
+   "muzzleScale": 1.5,
+   "impactFx": "impact_energy",
+   "sound": "enemy_laser",
+   "recoil": 0.4
+  },
+  "boss_barrage": {
+   "id": "boss_barrage",
+   "name": "VM-8 CINDERFALL",
+   "type": "missile",
+   "damage": 170,
+   "impact": 140,
+   "splashRadius": 7,
+   "splashMul": 0.5,
+   "count": 8,
+   "launchInterval": 0.06,
+   "maxTargets": 1,
+   "speed": 45,
+   "maxSpeed": 200,
+   "accel": 340,
+   "turnRate": 3.4,
+   "homingDelay": 0.45,
+   "life": 6,
+   "reloadTime": 6,
+   "ammo": "infinite",
+   "magSize": 8,
+   "projectile": "missile",
+   "bodyColor": [
+    0.26,
+    0.24,
+    0.23
+   ],
+   "glowColor": [
+    7,
+    2.2,
+    0.9
+   ],
+   "muzzleFx": "muzzle_missile",
+   "impactFx": "explosion_small",
+   "trailFx": "missile_trail",
+   "trailEvery": 0.05,
+   "trailStyle": "missile",
+   "sound": "missile_launch"
+  },
+  "cinder_missile": {
+   "id": "cinder_missile",
+   "name": "SM-4 EMBERLINE",
+   "type": "missile",
+   "damage": 150,
+   "impact": 150,
+   "splashRadius": 6.5,
+   "splashMul": 0.5,
+   "count": 4,
+   "launchInterval": 0.08,
+   "maxTargets": 1,
+   "speed": 70,
+   "maxSpeed": 215,
+   "accel": 460,
+   "turnRate": 3.9,
+   "homingDelay": 0.2,
+   "life": 4.5,
+   "reloadTime": 6,
+   "ammo": "infinite",
+   "magSize": 8,
+   "projectile": "missile",
+   "bodyColor": [
+    0.26,
+    0.24,
+    0.23
+   ],
+   "glowColor": [
+    7,
+    2.2,
+    0.9
+   ],
+   "muzzleFx": "muzzle_missile",
+   "impactFx": "explosion_small",
+   "trailFx": "missile_trail",
+   "trailEvery": 0.045,
+   "trailStep": 1.8,
+   "trailStyle": "missile",
+   "sound": "missile_launch"
+  },
+  "gnat_pulse": {
+   "id": "gnat_pulse",
+   "name": "GNAT PULSE",
+   "type": "ballistic",
+   "damage": 34,
+   "impact": 16,
+   "speed": 190,
+   "range": 300,
+   "spread": 0.9,
+   "auto": true,
+   "fireInterval": 2,
+   "burst": 6,
+   "burstInterval": 0.085,
+   "ammo": "infinite",
+   "projectile": "energy",
+   "tracerColor": [
+    0.9,
+    2.8,
+    6
+   ],
+   "tracerWidth": 0.6,
+   "tracerLength": 5,
+   "muzzleFx": "muzzle_energy",
+   "impactFx": "impact_energy",
+   "sound": "enemy_laser"
+  },
+  "pk2_autocannon": {
+   "id": "pk2_autocannon",
+   "name": "PK-2 AUTOCANNON",
+   "type": "ballistic",
+   "damage": 70,
+   "impact": 40,
+   "speed": 600,
+   "range": 380,
+   "spread": 1,
+   "auto": true,
+   "fireInterval": 2.6,
+   "burst": 5,
+   "burstInterval": 0.12,
+   "ammo": "infinite",
+   "projectile": "bullet",
+   "tracerColor": [
+    5,
+    1.5,
+    0.45
+   ],
+   "tracerWidth": 0.34,
+   "tracerLength": 12,
+   "muzzleFx": "muzzle",
+   "impactFx": "impact_sparks",
+   "impactScale": 0.9,
+   "sound": "enemy_gun"
+  },
+  "heavy_rotary": {
+   "id": "heavy_rotary",
+   "name": "RC-6 GRINDER",
+   "type": "ballistic",
+   "damage": 88,
+   "impact": 42,
+   "speed": 430,
+   "range": 360,
+   "spread": 0.7,
+   "auto": true,
+   "fireInterval": 0.09,
+   "burst": 1,
+   "burstInterval": 0.09,
+   "ammo": "infinite",
+   "projectile": "bullet",
+   "tracerColor": [
+    6,
+    1.9,
+    0.5
+   ],
+   "tracerWidth": 0.42,
+   "tracerLength": 13,
+   "muzzleFx": "muzzle",
+   "muzzleScale": 1.7,
+   "impactFx": "impact_sparks",
+   "impactScale": 1.1,
+   "sound": "heavy_rotary"
+  },
+  "heavy_missile": {
+   "id": "heavy_missile",
+   "name": "VM-12 HAILSTORM",
+   "type": "missile",
+   "damage": 170,
+   "impact": 110,
+   "splashRadius": 6,
+   "splashMul": 0.5,
+   "count": 12,
+   "launchInterval": 0.075,
+   "maxTargets": 1,
+   "speed": 40,
+   "maxSpeed": 150,
+   "accel": 210,
+   "turnRate": 2.2,
+   "homingDelay": 0.55,
+   "life": 5.5,
+   "reloadTime": 1,
+   "ammo": "infinite",
+   "magSize": 12,
+   "projectile": "missile",
+   "bodyColor": [
+    0.26,
+    0.24,
+    0.23
+   ],
+   "glowColor": [
+    7,
+    2.2,
+    0.9
+   ],
+   "muzzleFx": "muzzle_missile",
+   "impactFx": "explosion_small",
+   "trailFx": "missile_trail",
+   "trailEvery": 0.05,
+   "trailStep": 2.2,
+   "trailStyle": "missile",
+   "sound": "missile_launch"
+  },
+  "relay_suppressor": {
+   "id": "relay_suppressor",
+   "name": "RELAY SUPPRESSOR",
+   "type": "ballistic",
+   "damage": 45,
+   "impact": 28,
+   "speed": 420,
+   "range": 360,
+   "spread": 2.2,
+   "auto": true,
+   "fireInterval": 4.2,
+   "burst": 14,
+   "burstInterval": 0.075,
+   "ammo": "infinite",
+   "projectile": "bullet",
+   "tracerColor": [
+    5,
+    1.6,
+    0.5
+   ],
+   "tracerWidth": 0.34,
+   "tracerLength": 12,
+   "muzzleFx": "muzzle",
+   "impactFx": "impact_sparks",
+   "impactScale": 0.8,
+   "sound": "enemy_gun"
+  },
+  "cinder_blade": {
+   "id": "boss_blade",
+   "name": "BOSS BLADE",
+   "type": "blade",
+   "damage": 1100,
+   "impact": 900,
+   "directHitMul": 1.8,
+   "reach": 13,
+   "arcDeg": 110,
+   "lungeRange": 70,
+   "lungeTime": 0.55,
+   "windup": 0.25,
+   "cooldown": 5.5,
+   "ammo": "infinite",
+   "fx": "blade_arc",
+   "sound": "blade",
+   "hitstop": 0.08,
+   "shake": 0.5
+  },
+  "pk2_marksman": {
+   "id": "pk2_marksman",
+   "name": "PK-2S LONG RIFLE",
+   "type": "ballistic",
+   "damage": 520,
+   "impact": 420,
+   "directHitMul": 1.3,
+   "speed": 760,
+   "range": 420,
+   "spread": 0.12,
+   "auto": true,
+   "fireInterval": 4.6,
+   "burst": 1,
+   "burstInterval": 0.1,
+   "ammo": "infinite",
+   "projectile": "bullet",
+   "tracerColor": [
+    8,
+    3.4,
+    1.2
+   ],
+   "tracerWidth": 0.55,
+   "tracerLength": 34,
+   "muzzleFx": "muzzle_cannon",
+   "muzzleScale": 0.45,
+   "impactFx": "impact_sparks",
+   "impactScale": 1.6,
+   "sound": "cannon"
+  }
+ }
+}

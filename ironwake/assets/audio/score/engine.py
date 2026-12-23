@@ -1,8 +1,9 @@
 """PIER SEVEN - cue renderer: lines -> bus processing -> stems -> master -> loop file.
 
-A cue has two additive STEMS of the same length:  base (the calm version) and add (everything the
-full-intensity version puts on top). full = base + add is what the master is tuned on; the limiter
-gain is shared, so the sum in the game is the mastered mix."""
+A combat cue has three additive STEMS of the same length: base (the calm version), add (drums, bass, driving strings)
+and lead (themes, brass, choir). full = base + add + lead is what the master is tuned on; the limiter gain is shared, so
+the sum in the game is the mastered mix. A cue is COMPOSED section after section and then ARRANGED (Cue.arrange): the
+performance order puts the theme early and the lift within reach, without touching a note of the composition."""
 import json
 import os
 import subprocess
@@ -106,11 +107,46 @@ class Cue:
         s.k = 0
         s.arc = None; s.track = {}   # arc: section gain ride [(beat, dB)]; track: {name: buffer} for the audibility report
         s.watch = (); s.target = -18.0
+        s.map = [(0.0, float(s.beats), 0.0)]                 # performance: [(from beat, to beat, starts at)]
+        s.split = False                                       # combat cues: melodic lines go to a stem of their own
+        s.trim = {}                                           # per-act mix: {line or group: dB}
+        s.tilt = {}                                           # per-act tone: {Hz: dB} on top of TARGET
+        s.hall = (1.0, (3.4, 2.5, 1.0))                       # per-act room: send level, decay per band (s)
+
+    # ---- performance order
+    def arrange(s, *order):
+        """order: section names, or (name, bars) for only the first bars of one. Call right after the section table."""
+        src = {}
+        for i, (n, b) in enumerate(s.sections): src[n] = (b, s.sections[i + 1][1] if i + 1 < len(s.sections) else s.beats)
+        s.map, new, at = [], [], 0.0
+        for o in order:
+            n, k = o if isinstance(o, tuple) else (o, None)
+            a, b = src[n]; b = a + k * 4 if k else b
+            s.map.append((float(a), float(b), at)); new.append((n, at)); at += b - a
+        s.sections = new; s.bars = int(round(at / 4)); s.N = int(round(at * s.spb * SR))
+
+    def places(s, beat):
+        """Performance time(s) of a composition beat (the end of the piece is the end of the loop)."""
+        r = [x + beat - a for a, b, x in s.map if a - 1e-6 <= beat < b - 1e-6]
+        return r or ([s.N / SR / s.spb] if beat >= s.beats - 1e-6 else [])
+
+    def perf(s, ev):
+        """Notes or hits (beat first) in performance time."""
+        if len(s.map) == 1 and s.map[0] == (0.0, float(s.beats), 0.0): return ev
+        out = []
+        for e in ev:
+            for a, b, x in s.map:
+                if a - 1e-6 <= e[0] < b - 1e-6:
+                    d = (min(e[1], b - e[0] + .5),) if len(e) == 4 else (e[1],)     # a held note ends with its section
+                    out.append((x + e[0] - a, *d, *e[2:]))
+        return sorted(out)
 
     # ---- control signals
     def beat_curve(s, pts, n=2048):
         """Piecewise linear [(beat, value)] -> n points over the cue."""
-        x, y = zip(*sorted(pts)); return np.interp(np.arange(n) / n * (s.N / SR / s.spb), x, y)
+        x, y = zip(*sorted(pts, key=lambda p: p[0])); t = np.arange(n) / n * (s.N / SR / s.spb); q = t.copy()
+        for a, b, at in s.map: k = (t >= at - 1e-9) & (t < at + b - a); q[k] = a + t[k] - at
+        return np.interp(q, x, y)
 
     def full(s, c): return np.interp(np.arange(s.N), np.linspace(0, s.N, len(c), endpoint=False), c).astype(F)
 
@@ -118,7 +154,7 @@ class Cue:
         if s._sc is None:
             g = np.zeros(s.N, F); n = int(min(.5, s.spb) * 1.1 * SR); t = np.arange(n) / SR
             sh = np.minimum(1, t / .004) * np.exp(-np.maximum(0, t - .03) / (s.spb * .2)); sh[-200:] *= np.linspace(1, 0, 200)
-            for b, v in s.kicks:
+            for b, v in s.perf(s.kicks):
                 i = int(b * s.spb * SR); w = sh[:max(0, s.N - i)] * min(1, v * 1.05)
                 g[i:i + len(w)] = np.maximum(g[i:i + len(w)], w)
             s._sc = g
@@ -127,7 +163,7 @@ class Cue:
     def leadact(s):
         if s._ld is None:
             g = np.zeros(s.N, F)
-            for t, d, p, v in s.lead: g[int(t * s.spb * SR):int((t + d) * s.spb * SR)] = 1
+            for t, d, p, v in s.perf(s.lead): g[int(t * s.spb * SR):int((t + d) * s.spb * SR)] = 1
             k = np.hanning(int(.25 * SR)); k /= k.sum()
             s._ld = np.clip(signal.fftconvolve(np.concatenate([g[-len(k):], g, g[:len(k)]]), k, 'same')[len(k):-len(k)], 0, 1).astype(F)
         return s._ld
@@ -146,6 +182,8 @@ class Cue:
             m = (x[0] + x[1]) * .5; d = (x[0] - x[1]) * .5 * width; x = np.stack([m + d, m - d])
         if pan: x = x * np.array([[min(1, 1 - pan)], [min(1, 1 + pan)]], F)
         l0 = dsp.lufs(x, lo)
+        lvl += s.trim.get(group, 0) + s.trim.get(name, 0); hall *= s.hall[0]
+        if s.split and stem == 'add' and (name.startswith('lead') or (group == 'orch' and name not in s.drive)): stem = 'lead'
         x = x * db(lvl - l0)
         if auto is not None: x = x * db(s.full(s.beat_curve(auto)))
         if duck: x = x * db(-duck * s.sidechain())
@@ -156,23 +194,33 @@ class Cue:
         if name in s.watch: s.track[name] = x.copy()
         s.log[name] = dict(stem=stem, group=group, lufs=round(lvl, 1), raw=round(l0, 1))
 
-    def _reg(s, name, notes, prog, check=True):
-        s.notes[name] = notes; s.midi.append((name, prog, notes))
+    drive = ()      # orchestral lines that belong to the rhythm (filled by orch: every spiccato patch)
+
+    def _reg(s, name, notes, prog, check=True, dyn=None):
+        """dyn: phrase dynamics f(beat) -> 0..1, written into the MIDI velocities (the audio has them as expression)."""
+        nt = s.perf(notes)
+        if dyn is not None: nt = [(t, d, p, float(np.clip(.35 + .65 * dyn(t + min(d, 2) * .5), .1, 1)) * (.8 + .2 * v)) for t, d, p, v in nt]
+        s.notes[name] = notes; s.midi.append((name, prog, nt))
         if not check: s.nocheck.add(name)
 
     def orch(s, name, patch, notes, lvl, cc='auto', check=True, legato=0.0, gate=.95, human=.007, **mx):
         """Sampled orchestral line. cc: 'auto' = phrase dynamics from velocities, None = velocity only, or [(beat, 0..1)]."""
         if not notes: return
-        s._reg(name, notes, GM.get(patch, 48), check); s.k += 1
-        if DRY: return
         f = None
+        if cc is not None and not isinstance(cc, str): c = s.beat_curve(cc); TB = s.N / SR / s.spb; f = lambda t: np.interp(t, np.linspace(0, TB, len(c)), c)
+        s._reg(name, notes, GM.get(patch, 48), check, f); s.k += 1
+        if patch.endswith('_spic'): s.drive += (name,)
+        if DRY: return
+        notes = s.perf(notes)
         if isinstance(cc, str): f = s.phrase(notes)
-        elif cc is not None: c = s.beat_curve(cc); TB = s.N / SR / s.spb; f = lambda t: np.interp(t, np.linspace(0, TB, len(c)), c)
         s.mix(name, s.section(patch, notes, f, s.seed * 97 + s.k, gate=gate, legato=legato, human=human), lvl, **mx)
 
     def section(s, patch, notes, f=None, seed=1, **k):
-        """Soundfont body + recorded players of one section."""
+        """Soundfont body + recorded players of one section (choir: soundfont body + an ensemble of modelled singers)."""
         x = sampler.render(notes, PATCH[patch], s.spb, s.N, s.loop, f, seed=seed, **k) if patch in PATCH else None
+        if patch == 'choir':
+            y = dsp.choir(notes, s.spb, s.N, s.loop, f, seed)
+            return x * db(-5) + y * db(dsp.lufs(x, s.loop) - dsp.lufs(y, s.loop) + 1.5)
         if patch not in PLAYERS: return x
         lv, desks = PLAYERS[patch]; y = np.zeros((2, s.N), F); k.pop('human', None)
         for i, d in enumerate(desks):
@@ -199,17 +247,18 @@ class Cue:
         s._reg(name, notes, prog, check); s.k += 1
         if DRY: return
         P = dict(SYN[patch]); P.update(over or {})
-        x = dsp.poly(notes, s.spb, s.N, s.loop, curve=None if curve is None else 2.0 ** s.beat_curve(curve), seed=s.seed * 31 + s.k, **P)
+        x = dsp.poly(s.perf(notes), s.spb, s.N, s.loop, curve=None if curve is None else 2.0 ** s.beat_curve(curve), seed=s.seed * 31 + s.k, **P)
         s.mix(name, x, lvl, group=mx.pop('group', 'synth'), **mx)
 
     def chugs(s, name, notes, lvl, gain=22, **mx):
         if not notes: return
         s._reg(name, notes, 30); s.k += 1
         if DRY: return
-        s.mix(name, dsp.chug(notes, s.spb, s.N, s.loop, gain, seed=s.seed * 13 + s.k), lvl, group=mx.pop('group', 'gtr'), **mx)
+        s.mix(name, dsp.chug(s.perf(notes), s.spb, s.N, s.loop, gain, seed=s.seed * 13 + s.k), lvl, group=mx.pop('group', 'gtr'), **mx)
 
     def hits(s, name, shots, hits, lvl, pan=0.0, spread=0.0, human=.0025, gm=None, **mx):
         """One-shot percussion: hits [(beat, vel)], round-robin variants, velocity drives level."""
+        hits = accent(s.perf(hits), name, s.seed)
         if not hits or DRY: return
         x = np.zeros((2, s.N), F); rg = np.random.default_rng(s.seed * 7 + len(s.log)); last = -1
         for b, v in sorted(hits):
@@ -223,7 +272,7 @@ class Cue:
     def drums(s, name, patch, hits, pitch, lvl, **mx):
         """Sampled percussion from the soundfonts: pitch int or list (cycled)."""
         ps = pitch if isinstance(pitch, (list, tuple)) else [pitch]
-        nt = [(b, .45, ps[i % len(ps)], v) for i, (b, v) in enumerate(sorted(hits))]
+        nt = [(b, .45, ps[i % len(ps)], v) for i, (b, v) in enumerate(accent(s.perf(hits), name, s.seed))]
         if not nt or DRY: return
         s.midi.append((name, 'drum' if patch in ('orch_perc', 'march_sn') else GM.get(patch, 116), nt)); s.k += 1
         x = s.section(patch, nt, None, s.seed * 53 + s.k, human=.006, gate=1.0)
@@ -233,10 +282,12 @@ class Cue:
 
     def buf(s): return np.zeros((2, s.N), F)
 
-    def put(s, x, shot, beat, g=1.0, pan=0.0): dsp.place(x, shot, beat * s.spb, g, pan, s.loop)
+    def put(s, x, shot, beat, g=1.0, pan=0.0):
+        for b in s.places(beat): dsp.place(x, shot, b * s.spb, g, pan, s.loop)
 
     # ---- master
-    TARGET = [(25, -9), (40, -1), (63, 1.5), (100, 1), (160, -1), (250, -3), (400, -5), (630, -6.5), (1000, -8), (1600, -9.5), (2500, -11.5), (4000, -14), (6300, -17), (10000, -21), (14000, -26), (18000, -34)]
+    # long-term balance: about 3 dB less below 120 Hz and more presence than a concert mix - the sub belongs to the guns
+    TARGET = [(25, -13), (40, -4.5), (63, -1.8), (100, -1.6), (160, -2), (250, -3), (400, -4.5), (630, -6), (1000, -7), (1600, -8), (2500, -9.3), (4000, -11.5), (6300, -15), (10000, -19.5), (14000, -25), (18000, -33)]
 
     @staticmethod
     def bands(x):
@@ -247,10 +298,10 @@ class Cue:
 
     def finish(s, target=None, eqmax=6.0, eqamt=.8, glue=True, ceil=-2.5):
         lo = s.loop; stems = {}; target = s.target if target is None else target
-        ir = dsp.hall_ir()
+        ir = dsp.hall_ir(rt=s.hall[1])
         groups = {}
         s.audibility()
-        for stem in ('base', 'add'):
+        for stem in ('base', 'add', 'lead'):
             tot = None
             for (st, g), x in s.buses.items():
                 if st != stem: continue
@@ -272,7 +323,7 @@ class Cue:
         mixd = sum(stems.values())
         # corrective EQ toward the reference curve, one linear-phase filter for both stems
         c, lv = s.bands(mixd); tg = np.interp(np.log(c), *np.array([(np.log(a), b) for a, b in s.TARGET]).T)
-        w = (c > 35) & (c < 14000); e = tg - lv; e -= np.median(e[w])
+        w = (c > 35) & (c < 14000); tg = tg + (np.interp(np.log(c), np.log(sorted(s.tilt)), [s.tilt[k] for k in sorted(s.tilt)]) if s.tilt else 0); e = tg - lv; e -= np.median(e[w])
         e = np.clip(np.convolve(np.pad(e, 1, mode='edge'), [.25, .5, .25], 'valid') * eqamt, -eqmax, eqmax)
         fr = np.concatenate([[0, 20], c[c < 22000], [24000]]); gg = np.concatenate([[-20, e[0]], e[c < 22000], [e[-1]]])
         ir2 = signal.firwin2(4097, fr / 24000, db(gg)); irs = np.stack([ir2, ir2]).astype(F)
@@ -319,13 +370,31 @@ class Cue:
         os.makedirs(WORK, exist_ok=True); os.makedirs(os.path.join(HERE, 'midi'), exist_ok=True)
         full = sum(s.out.values())
         sf.write(f'{WORK}/{s.name}_full.wav', full.T, SR, 'PCM_24')
+        for old in ('base', 'add', 'lead'):
+            for f in __import__('glob').glob(f'{WORK}/{s.name}_stem_{old}_*.flac'): os.remove(f)
         if len(s.out) > 1: sf.write(f'{WORK}/{s.name}_calm.wav', s.out['base'].T, SR, 'PCM_24')
         g = db(-18 - dsp.lufs(sum(s.groups.values()), s.loop))
+        if len(s.out) > 2: sf.write(f'{WORK}/{s.name}_drive.wav', (s.out['base'] + s.out['add']).T, SR, 'PCM_24')     # calm + rhythm, no themes
         for (st, gr), x in s.groups.items():
             sf.write(f'{WORK}/{s.name}_stem_{st}_{gr}.flac', np.clip(x * g, -1, 1).T, SR, 'PCM_24')
         rec = encode(s.name, s.out, kbps, s.loop)
         write_midi(f'{HERE}/midi/{s.name}.mid', s)
         return rec
+
+
+ACCENTED = ('kick', 'kick_low', 'war', 'taiko', 'snare', 'snare_big', 'tom_hi', 'tom_mid', 'tom_lo', 'timp', 'hat', 'tick')
+
+
+def accent(hits, name, seed):
+    """Players, not a grid: the downbeat leads, beats follow, off-beats sit back, and no two strokes are equal."""
+    hits = sorted(hits)
+    if name.split('_base')[0] not in ACCENTED: return hits
+    rg = np.random.default_rng(seed * 101 + len(name)); out = []
+    for b, v in hits:
+        q = b % 4; w = 1.0 if q < .01 or abs(q - 2) < .01 and 'snare' not in name else .95 if abs(q - round(q)) < .01 else .87 if abs(q * 2 - round(q * 2)) < .01 else .79
+        if 'snare' in name: w = min(1.0, w + .05)
+        out.append((b, float(np.clip(v * w * rg.uniform(.94, 1.04), .05, 1))))
+    return out
 
 
 PRE = 24000     # the end of the loop, repeated in front (codec convergence + sample-offset safety)

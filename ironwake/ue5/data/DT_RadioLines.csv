@@ -1,0 +1,20 @@
+Name,Wave,Seconds,HoldS,SpeakerEn,SpeakerJp,TextEn,TextJp
+start,S_VO_start,6.057,6,LEDGER,レジャー,"WAKE-01, you are on the pier. Picket squad dead ahead: five walkers. Take them apart.",ウェイク01、埠頭に到達。前方にピケット部隊、五機。解体しろ。
+mt_half,S_VO_mt_half,4.174,4.5,LEDGER,レジャー,Three down. Watch your EN. Do not let it hit the red.,三機撃破。ENに注意しろ。枯らすなよ。
+relays,S_VO_relays,4.868,6,LEDGER,レジャー,Squad is scrap. Three relay generators feed the port grid. Cut them.,警備部隊は沈黙。中継ジェネレーター三基が港の防衛網を支えている。断て。
+relay_last,S_VO_relay_last,3.381,4.5,LEDGER,レジャー,One relay left. Grauwerk will not ignore this.,残るは一基。グラウヴェルクも黙ってはいないだろう。
+storm,S_VO_storm,5.383,5.5,LEDGER,レジャー,Ash front is coming in off the water. You will lose the horizon. So will they.,海から灰の前線が来る。視界は落ちるぞ。条件は向こうも同じだ。
+relay_first,S_VO_relay_first,4.238,4.5,LEDGER,レジャー,One relay down. That sector just went dark. Expect company.,一基沈黙。その区画の灯が落ちた。増援が来るぞ。
+heavy,S_VO_heavy,6.499,6.5,LEDGER,レジャー,"The grid is dead, but something out there is still drawing power. HV-9, siege class. BULWARK.",送電網は落ちた。だが、まだ電力を食っている奴がいる。HV-9、攻城型。バルワークだ。
+heavy_shield,S_VO_heavy_shield,3.294,3.8,LEDGER,レジャー,Its shield is open. Put everything you have into it.,シールドが破れた。全弾叩き込め。
+heavy_down,S_VO_heavy_down,4.305,4.8,LEDGER,レジャー,BULWARK is down. That was an expensive machine. Not ours.,バルワーク、沈黙。高い機体だったろうな。こちらの懐は痛まん。
+furnace,S_VO_furnace,6.2,6,LEDGER,レジャー,"They tapped the furnace. Slag is running under the deck. If the ground glows, do not be there.",高炉の栓を抜いたか。床下をスラグが走っている。地面が光ったら、そこに居るな。
+checkpoint,S_VO_checkpoint,5.781,5.5,LEDGER,レジャー,"Link restored. You are patched up and reloaded, WAKE-01. Same job. Do it better.",回線復旧。応急修理と補給は済ませた。仕事は同じだ、ウェイク01。今度はうまくやれ。
+boss,S_VO_boss,5.738,6.5,LEDGER,レジャー,"Fast heat signature inbound. That is Grauwerk's rig, CINDERHOUND. Do not let it corner you.",高速の熱源が接近。グラウヴェルクのリグ、シンダーハウンドだ。追い詰められるな。
+boss_stagger,S_VO_boss_stagger,1.702,3.2,LEDGER,レジャー,It is reeling. Hit it now!,体勢が崩れた。今だ、叩き込め！
+boss_half,S_VO_boss_half,2.333,4,LEDGER,レジャー,It is bleeding coolant. Stay on it.,冷却材が漏れている。押し切れ。
+low_ap,S_VO_low_ap,4.273,4.5,LEDGER,レジャー,"Your frame is coming apart, WAKE-01. Use a repair kit.",機体の損傷が深刻だ。修復キットを使え。
+complete,S_VO_complete,4.163,6,LEDGER,レジャー,Target down. Pier 7 is quiet. Good work. Payment is cleared.,目標沈黙。第7埠頭は制圧した。いい仕事だ。報酬は振り込んでおく。
+failed,S_VO_failed,4.794,6,LEDGER,レジャー,"WAKE-01, respond... Signal lost. Contract void.",ウェイク01、応答しろ……反応消失。契約は破棄だ。
+timeout,S_VO_timeout,4.119,6,LEDGER,レジャー,Out of time. Grauwerk reinforcements are on the pier. Pull out.,時間切れだ。増援が埠頭に着いた。撤退しろ。
+brief,S_VO_brief,27.482,28.08,LEDGER,レジャー,"LEDGER here. Grauwerk Consolidated Security still holds Pier 7 of the Halvard Deep Foundry. A PK-2 Picket walker squad patrols the ore yard with Gnat drones in support. Three relay generators on the far quay feed the port's defense grid. Break the squad, cut the relays, and deal with whatever answers the alarm. Intercepts mention a rival rig on standby. Payment on completion, WAKE-01.",こちらレジャー。ハルヴァルド深層鋳造港・第7埠頭は依然グラウヴェルク統合保安部の管理下にある。鉱石ヤードにはPK-2ピケット部隊と無人機ナット。奥の岸壁にある中継ジェネレーター三基が港の防衛網を支えている。警備部隊を撃破し、中継を断ち、警報に応じて現れるものを片付けろ。敵リグの待機情報もある。以上だ、ウェイク01。

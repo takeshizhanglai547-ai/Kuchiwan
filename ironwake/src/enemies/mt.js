@@ -19,7 +19,8 @@ import { Enemy } from './enemy.js';
 import { node, makeAnimator } from './models.js';
 import { Loadout } from '../weapons/weapons.js';
 import { makeContact } from '../core/physics.js';
-import { pointFree, losFrom, pathClear, wrapAngle } from './ai.js';
+import { dealDamage } from '../game/combat.js';
+import { playTell, pointFree, losFrom, pathClear, wrapAngle } from './ai.js';
 
 export const MT_STATS = {
   name: 'PK-2 PICKET',
@@ -66,6 +67,12 @@ export const MT_AI = {
   cookOff: 0.55,                                  // s after death: secondary blast
 };
 
+/**
+ * ARC RAM of the act 1 squad leader: a slow, clearly announced version of the rival's blade lunge, so that
+ * the answer (quick boost sideways at the flash) is learned here. s / m / m per s / AP.
+ */
+export const LUNGE = { first: 3.5, every: 8.5, tell: 1.05, near: 20, far: 62, speed: 56, time: 0.85, reach: 6.8, high: 9, rest: 1.3, damage: 550, impact: 700, color: [7, 1.5, 0.35] };
+
 /** Hit-volume parts (models.js node contract): each owns the meshes below it up to the next part. */
 export const MT_PARTS = ['turret', 'barrel', 'pelvis', 'thigh_L', 'shin_L', 'foot_L', 'thigh_R', 'shin_R', 'foot_R'];
 /** Hull rock on hits (spring impulse): amt = min(cap, base + impact / per) rad. */
@@ -101,6 +108,8 @@ export class MT extends Enemy {
     this.flinchT = 0;
     this.kickP = 0; this.kickR = 0; this.kickVP = 0; this.kickVR = 0;
     this.cooked = false;
+    this.lunge = { on: false, ph: 0, t: 0, cd: 0, n: 0, x: 0, z: 0, fx: 0, hit: false, beam: -1 };
+    this._ram = { damage: LUNGE.damage, impact: LUNGE.impact, direct: true, directHitMul: 1, point: new THREE.Vector3(), dir: new THREE.Vector3(), source: this, weapon: 'arc_ram' };
   }
 
   spawn(pos, yaw) {
@@ -116,6 +125,7 @@ export class MT extends Enemy {
     this._fireWinT = -9; this._fireWinN = 0;
     this.kickP = this.kickR = this.kickVP = this.kickVR = 0;
     this.hasCover = false; this.cooked = false;
+    const U = this.lunge; U.on = false; U.ph = 0; U.t = 0; U.cd = LUNGE.first; U.n = 0; U.hit = false;   // spawner.js switches it on
     this.evadeK = 1;                                 // spawner.js: a rallied leader dodges twice as often
     this.coverBias = MT_AI.cover.chance;             // spawner.js raises it for units told to dig in
     this.lastPos.copy(pos);
@@ -299,6 +309,8 @@ export class MT extends Enemy {
         if (E && E.separation && E.separation(this, A.separation, _sep) > 0) _want.addScaledVector(_sep, 6);
       }
     }
+    const ram = this.lunge.on && this._lungeStep(dt, dist, los, staggered);
+    if (ram) { speed = LUNGE.speed; accel = this.lunge.ph === 2 ? 420 : 60; }
     // accelerate toward the desired velocity (ground only)
     const dv = _want.distanceTo(this.vel);
     const k = Math.min(1, accel * dt / Math.max(1e-3, dv));
@@ -313,6 +325,7 @@ export class MT extends Enemy {
     let wantYaw = null;
     if ((this.state === 'move' || this.evadeT > 0 || this.state === 'patrol') && sp > 3 && !(this.state === 'move' && !this.goalSkate && sp < 7 && dist < 120)) wantYaw = Math.atan2(this.vel.x, this.vel.z);
     else if (t && this.alerted) wantYaw = this.yawToTarget();
+    if (ram) wantYaw = this.lunge.ph === 1 ? this.yawToTarget() : Math.atan2(this.lunge.x, this.lunge.z);
     if (wantYaw !== null && !staggered) {
       const d = wrapAngle(wantYaw - this.yaw);
       this.yaw += Math.max(-A.turnRate * dt, Math.min(A.turnRate * dt, d));
@@ -332,11 +345,62 @@ export class MT extends Enemy {
     this.hull.position.y = this.hitFlash * 0.12 * Math.sin(this.stateT * 60);
 
     // fire control (telegraphed bursts)
-    const canEngage = !!t && this.alerted && !staggered && this.flinchT <= 0 && los && dist < A.fire.range && turretErr < A.fire.facing && this.state !== 'cover';
+    const canEngage = !!t && !ram && this.alerted && !staggered && this.flinchT <= 0 && los && dist < A.fire.range && turretErr < A.fire.facing && this.state !== 'cover';
     this._trig.R = this.fireControl(dt, canEngage);
     if (this._trig.R) this.burstIdx = 0;                 // a new burst starts its bracketing pattern
     this.loadout.update(dt, this._trig);
     if (T && sp < 0.6 && this.alerted && !staggered) T.stillSteps++;
+  }
+
+  /** The leader's ram: brace + arcs (tell), a straight dash that does not turn, then a pause. true = it owns the legs. */
+  _lungeStep(dt, dist, los, staggered) {
+    const U = this.lunge, L = LUNGE, t = this.target, g = this.game;
+    if (staggered || !t || !t.alive) { this._lungeBeam(0); if (U.ph) { U.ph = 0; U.cd = L.every; } return false; }
+    if (!U.ph) {
+      if (this.alerted) U.cd -= dt;
+      if (U.cd > 0 || !los || dist < L.near || dist > L.far || t.pos.y - this.pos.y > L.high * 1.5 || t.staggered) return false;
+      U.ph = 1; U.t = 0; U.fx = 0; U.hit = false; this.fcCancel();
+      playTell(g, 'boss_blade', this.pos);
+      _p.set(this.pos.x, this.pos.y + 3.6, this.pos.z); g.fx.spawn('iw_boss_overload', _p, null, 0.6);
+      if (U.n++ === 0) g.hud.callout('LEADER CHARGING: QUICK BOOST SIDEWAYS', '隊長機が突進：横へクイックブースト', 'warn', 2.2);
+    }
+    U.t += dt; U.fx -= dt;
+    if (U.ph === 1) {
+      _want.set(0, 0, 0);
+      this._lungeBeam(0.35 + 0.65 * U.t / L.tell);            // the lane he is about to take, drawn on the ground
+      if (U.fx <= 0) { U.fx = 0.09; _p.set(this.pos.x, this.pos.y + 3.6, this.pos.z); g.fx.spawn('arc_spark', _p, null, 0.8 + 1.6 * U.t / L.tell); }
+      if (U.t >= L.tell) {
+        U.ph = 2; U.t = 0; U.x = _dir.x; U.z = _dir.z; this._lungeBeam(0);
+        g.fx.spawn('dust_kick', this.pos, null, 2); g.audio.play('qb', { pos: this.pos, pitch: 0.8 });
+      }
+    } else if (U.ph === 2) {
+      _want.set(U.x * L.speed, 0, U.z * L.speed);
+      if (U.fx <= 0) { U.fx = 0.05; _p.set(this.pos.x + U.x * 2, this.pos.y + 3, this.pos.z + U.z * 2); g.fx.spawn('arc_spark', _p, null, 2); g.fx.spawn('iw_skid', this.pos, null, 1); }
+      if (!U.hit && dist < L.reach && Math.abs(t.pos.y - this.pos.y) < L.high) {
+        U.hit = true;
+        t.aimPoint(this._ram.point); this._ram.dir.set(U.x, 0, U.z);
+        dealDamage(g, t, this._ram);
+        g.audio.play('blade_hit', { pos: this.pos, pitch: 0.8 });
+      }
+      if (U.t >= L.time || U.hit) { U.ph = 3; U.t = 0; }
+    } else {
+      _want.set(0, 0, 0);
+      if (U.t >= L.rest) { U.ph = 0; U.cd = L.every; this.plan(); return false; }
+    }
+    return true;
+  }
+
+  /** Warning lane of the ram: k = brightness, 0 gives the beam back. */
+  _lungeBeam(k) {
+    const U = this.lunge, S = this.game.enemies && this.game.enemies.sights;
+    if (!S) return;
+    if (k <= 0) { if (U.beam >= 0) { S.release(U.beam); U.beam = -1; } return; }
+    if (U.beam < 0) U.beam = S.acquire();
+    if (U.beam < 0) return;
+    const len = LUNGE.speed * LUNGE.time;
+    _c.set(this.pos.x + _dir.x * 2, this.pos.y + 0.7, this.pos.z + _dir.z * 2);
+    _p.set(this.pos.x + _dir.x * len, this.pos.y + 0.7, this.pos.z + _dir.z * len);
+    S.set(U.beam, _c, _p, k, 1.5, LUNGE.color, 3);
   }
 
   onBurstDone() { if (this.state === 'peek') this._peekShot = true; }
@@ -406,7 +470,8 @@ export class MT extends Enemy {
     }
   }
 
-  despawn() { super.despawn(); }
+  onDeath(by) { super.onDeath(by); this._lungeBeam(0); }
+  despawn() { this._lungeBeam(0); super.despawn(); }
 }
 
 const PEEK_SIDES = [1, -1];

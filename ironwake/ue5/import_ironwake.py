@@ -1,4 +1,8 @@
 """
+OLD SCRIPT (first hand-off, three-phase version of the game). USE import_overhaul.py INSTEAD.
+It writes into /Game/Ironwake, REPLACES assets of the same name there and places actors into the open level, so it
+can overwrite work of a newer prototype. It stops at once unless I_WANT_THE_OLD_IMPORT below is set to True.
+
 IRONWAKE -> Unreal Engine 5: import ue5/assets into /Game/Ironwake and build simple materials.
 
 !!! UNVERIFIED !!!  This script was written in a Linux container WITHOUT Unreal Engine. It has
@@ -41,6 +45,7 @@ import os
 import unreal
 
 # ------------------------------------------------------------------------------ settings
+I_WANT_THE_OLD_IMPORT = False # True only in an empty project: this script overwrites /Game/Ironwake
 GAME_ROOT = '/Game/Ironwake'
 IMPORT_RIGS = True            # player rig, rival rig, enemies
 IMPORT_ARENA = True           # arena kit + one-off structures
@@ -142,6 +147,7 @@ def fbx_options(combine, collision, vertex_colors, lightmap_uvs=True):
         setp(sm, 'vertex_color_import_option', unreal.VertexColorImportOption.REPLACE)
     setp(sm, 'import_uniform_scale', 1.0)
     setp(sm, 'convert_scene', True)
+    setp(sm, 'convert_scene_unit', True)    # the files say 1 unit = 1 m
     return ui
 
 
@@ -546,6 +552,9 @@ def place_level(layout, pieces, uniques, rig_meshes):
 
 # ------------------------------------------------------------------------------ main
 def main():
+    if not I_WANT_THE_OLD_IMPORT:
+        err('This is the OLD import script; it would overwrite /Game/Ironwake. Nothing was changed. Run import_overhaul.py.')
+        return
     root = find_assets_dir()
     if root is None:
         err('ue5/assets not found. Set ASSETS_DIR at the top of this script to the full path of the '

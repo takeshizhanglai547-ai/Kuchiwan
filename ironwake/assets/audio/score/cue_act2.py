@@ -15,6 +15,10 @@ SEC = [('pulse', 0), ('signal', 8), ('pressure', 20), ('theme Gm', 28), ('storm 
 def build():
     c = Cue('act2', 124, 76, (7, 'G minor'), seed=22, title='BLACKOUT'); B = lambda n: n * 4
     c.sections = [(n, B(b)) for n, b in SEC]
+    c.arrange('pulse', 'theme Gm', 'pressure', 'storm wall', 'blackout', 'theme Bbm', 'eye', 'fallout', 'signal'); c.split = True
+    # the electric act: sequencers, cold lead, bowed metal and storm noise in front; the brass keeps its distance
+    c.trim = {'drums': -2.5, 'horns': -1.5, 'bones': -4, 'tpt': -2, 'taiko': -2, 'cold': 3.5, 'glass': 2, 'seq': 3.5, 'drive_seq': 5, 'storm': 4, 'foundry_bowed': 6, 'foundry_grains': 4, 'trem': 1.5, 'choir': -2}
+    c.hall = (1.2, (3.8, 2.9, 1.5)); c.tilt = {40: 1, 80: 1, 160: -1.5, 400: -2.5, 1000: -.5, 2500: 1, 5000: 2.5, 10000: 4, 15000: 3}
     H = Harmony('Gm | Gm | Ebm/Gb | Ebm/Gb | Gm | Gm | Abm | D | Gm | Ebm | Ab | Ab | Bbm | Gb | Ebm | D | Gm | Eb | Cm | D | Gm | Gm | Ebm | Ebm | Cm | Ab | Gm | D')
     H = H + theme_h(tr=5, end=1) + Harmony('Gm | Cm | Cm | Fm | Fm | Bbm | Bbm | D') + Harmony('Gm | Gm | Abm | Abm | Gm | Gm | Ebm | F') + theme_h(tr=8, end=2) + lift_h(5, 1) + Harmony('Gb | Ebm | Cm | Ab | Gm | Ebm | Ab | D')
     c.H = H; assert H.t1 == c.beats, H.t1

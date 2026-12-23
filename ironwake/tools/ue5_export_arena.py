@@ -11,8 +11,9 @@ gitignored export folder assets/ue5/arena/:
   SM_Arena_Unique.fbx   the one-off structures (halls, stockhouse, carrier, ground pieces...), already
                         at their world position (object transform = identity).
   arena_layout.json     every kit instance (piece name + UE transform: cm, quaternion, scale), the
-                        markers (SPAWN_player / SPAWN_mt_n / SPAWN_drone_n / SPAWN_boss_n / OBJ_relay_n,
-                        FX_*), the collider boxes (COL_*) and the material list.
+                        markers (SPAWN_player / SPAWN_mt_n / SPAWN_drone_n / SPAWN_boss_n / OBJ_relay_n),
+                        the effect markers (fx: FX_pour falling slag, FX_melt molten channels, FX_glare
+                        emergency beacons, FX_light lamps, FX_shore ...; game extras + UE fields), the collider boxes (COL_*) and the material list.
                         ue5/import_ironwake.py reads it to rebuild the level in Unreal.
 
 FBX settings follow blender/iwkit/export.py (metres -> centimetres, -Z forward / Y up, smoothing
@@ -54,6 +55,26 @@ def ue_transform(M):
     return {'loc': [round(loc.x * 100, 3), round(loc.y * 100, 3), round(loc.z * 100, 3)],
             'quat': [round(rot.x, 6), round(rot.y, 6), round(rot.z, 6), round(rot.w, 6)],
             'scale': [round(scale.x, 5), round(scale.y, 5), round(scale.z, 5)]}
+
+
+def extras(e):
+    """Custom properties as plain JSON values (IDPropertyArray -> list). GAME units: metres, +Y up."""
+    return {k: (v if isinstance(v, (int, float, str)) else [round(float(c), 5) for c in v]) for k, v in e.items()}
+
+
+def fx_ue(e):
+    """Marker data in Unreal units, so nobody has to convert the game-space extras by hand.
+    Game (x, y up, z) m -> Unreal (x, z, y) cm. Keys: end_cm + width_cm (FX_melt line light),
+    bottom_z_cm + radius_cm (FX_pour stream), radius_cm (FX_light, FX_glare, ...)."""
+    kind, out = e.name.split('_')[1], {}
+    if kind == 'melt':
+        out = {'end_cm': [round(e['x2'] * 100, 2), round(e['z2'] * 100, 2), round(e['y2'] * 100, 2)],
+               'width_cm': round(e['w'] * 100, 2), 'power': e['p']}
+    elif kind == 'pour':
+        out = {'bottom_z_cm': round(e['y0'] * 100, 2), 'radius_cm': round(e['r'] * 100, 2)}
+    elif kind in ('light', 'glare') and 'r' in e.keys():
+        out = {'radius_cm': round(e['r'] * 100, 2)}
+    return out
 
 
 def tri_count(me):
@@ -136,7 +157,7 @@ def export_ue(_out, pack=True):
             t['size_cm'] = [round(abs(s) * 200, 2) for s in t['scale']]
             layout['colliders'].append(t)
         elif e.name.startswith('FX_'):
-            layout['fx'].append(dict(name=e.name, extras={k: (v if isinstance(v, (int, float, str)) else str(v)) for k, v in e.items()}, **t))
+            layout['fx'].append(dict(name=e.name, extras=extras(e), **fx_ue(e), **t))
         else:
             layout['markers'].append(dict(name=e.name, **t))
     with open(LAYOUT, 'w') as f:

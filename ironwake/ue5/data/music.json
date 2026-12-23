@@ -1,0 +1,608 @@
+{
+ "_note": "Every WAV holds exactly one loop: loop from sample 0 to loop_end (= file length). Full and Calm of a cue are the same length and tempo: start both together and only move their volumes.",
+ "rules": {
+  "act_to_cue": {
+   "mt_squad": "act1",
+   "relays": "act2",
+   "heavy": "act3",
+   "boss": "act4"
+  },
+  "act_card_hit": {
+   "mt_squad": "act_title",
+   "relays": "act_title_g"
+  },
+  "bulwark_music_downbeat_after_intro_s": 0.5,
+  "boss_music": "act4 enters section 3 on the hit of boss_stinger (0.85 s); boss2 replaces act4 when CINDERHOUND falls below its phase threshold",
+  "score_settings": {
+   "gain": 1.5,
+   "calmGain": 1.2,
+   "chunk": 6,
+   "xfade": 0.02,
+   "ahead": 16,
+   "late": 0.25,
+   "parallel": 3,
+   "entry": 10,
+   "preroll": 4,
+   "idle": 14,
+   "lead": 0.3,
+   "actLead": 0.75,
+   "menuFade": 1.6,
+   "resultsAt": 7.5
+  },
+  "mixer": {
+   "master": 0.85,
+   "bus": {
+    "sfx": 0.9,
+    "impact": 0.95,
+    "ui": 0.62,
+    "stinger": 0.85,
+    "voice": 0.8,
+    "music": 0.3,
+    "bed": 0.34,
+    "amb": 0.3
+   },
+   "bedEQ": {
+    "hp": 42,
+    "shelfF": 140,
+    "shelfDb": -3.5
+   },
+   "reverbReturn": 0.62,
+   "maxVoices": 44,
+   "cull": 0.01,
+   "air": {
+    "d0": 60,
+    "pow": 1.1,
+    "near": 19000,
+    "min": 900
+   },
+   "distSend": {
+    "from": 30,
+    "per100": 0.12,
+    "max": 0.45
+   },
+   "delay": {
+    "from": 70,
+    "c": 343,
+    "max": 0.6
+   },
+   "duckWorldShare": 0.72,
+   "alertDuck": [
+    0.62,
+    0.35,
+    0.6
+   ],
+   "voiceDuck": 0.5,
+   "voiceWorld": 0.8,
+   "emitters": 4,
+   "emitRange": 160,
+   "rockets": 3,
+   "rocketRange": 170,
+   "occlusion": {
+    "cut": 0.22,
+    "gain": 0.55,
+    "send": 0.3
+   },
+   "sampleSend": 0.7,
+   "mask": {
+    "duck": 0.5,
+    "level": 0.05,
+    "prio": 3
+   }
+  },
+  "ambience_per_mood": {
+   "dusk": {
+    "loop": "amb_dusk",
+    "synth": 0.25
+   },
+   "storm": {
+    "loop": "amb_storm",
+    "synth": 0
+   },
+   "night": {
+    "loop": "amb_night",
+    "synth": 0.15
+   },
+   "furnace": {
+    "loop": "amb_furnace",
+    "synth": 0.1
+   }
+  }
+ },
+ "cues": [
+  {
+   "Name": "title",
+   "Title": "PIER SEVEN",
+   "Full": "S_MUS_title_Full",
+   "Calm": "",
+   "Bpm": 76,
+   "BeatsPerBar": 4,
+   "Bars": 24,
+   "BarSeconds": 3.157895,
+   "Key": "D minor",
+   "Loop": true,
+   "LoopStartSample": 0,
+   "LoopEndSample": 3637895,
+   "SampleRate": 48000,
+   "Seconds": 75.789479,
+   "LoudnessLufs": -18,
+   "CalmLufs": "",
+   "Sections": [
+    {
+     "name": "harbour",
+     "bar": 0,
+     "second": 0
+    },
+    {
+     "name": "theme",
+     "bar": 4,
+     "second": 12.6316
+    },
+    {
+     "name": "LIFT",
+     "bar": 12,
+     "second": 37.8947
+    },
+    {
+     "name": "tide",
+     "bar": 20,
+     "second": 63.1579
+    }
+   ]
+  },
+  {
+   "Name": "briefing",
+   "Title": "LEDGER",
+   "Full": "S_MUS_briefing_Full",
+   "Calm": "",
+   "Bpm": 80,
+   "BeatsPerBar": 4,
+   "Bars": 12,
+   "BarSeconds": 3,
+   "Key": "D minor",
+   "Loop": true,
+   "LoopStartSample": 0,
+   "LoopEndSample": 1728000,
+   "SampleRate": 48000,
+   "Seconds": 36,
+   "LoudnessLufs": -21.5,
+   "CalmLufs": "",
+   "Sections": [
+    {
+     "name": "intel",
+     "bar": 0,
+     "second": 0
+    },
+    {
+     "name": "risk",
+     "bar": 8,
+     "second": 24
+    }
+   ]
+  },
+  {
+   "Name": "act1",
+   "Title": "SLACK TIDE",
+   "Full": "S_MUS_act1_Full",
+   "Calm": "S_MUS_act1_Calm",
+   "Bpm": 134,
+   "BeatsPerBar": 4,
+   "Bars": 64,
+   "BarSeconds": 1.791045,
+   "Key": "D minor",
+   "Loop": true,
+   "LoopStartSample": 0,
+   "LoopEndSample": 5502090,
+   "SampleRate": 48000,
+   "Seconds": 114.626875,
+   "LoudnessLufs": -18,
+   "CalmLufs": -23.34,
+   "Sections": [
+    {
+     "name": "approach",
+     "bar": 0,
+     "second": 0
+    },
+    {
+     "name": "calls",
+     "bar": 8,
+     "second": 14.3284
+    },
+    {
+     "name": "theme",
+     "bar": 16,
+     "second": 28.6567
+    },
+    {
+     "name": "theme2",
+     "bar": 24,
+     "second": 42.9851
+    },
+    {
+     "name": "undertow",
+     "bar": 32,
+     "second": 57.3134
+    },
+    {
+     "name": "build",
+     "bar": 40,
+     "second": 71.6418
+    },
+    {
+     "name": "theme Fm",
+     "bar": 48,
+     "second": 85.9701
+    },
+    {
+     "name": "ebb",
+     "bar": 56,
+     "second": 100.2985
+    }
+   ]
+  },
+  {
+   "Name": "act2",
+   "Title": "BLACKOUT",
+   "Full": "S_MUS_act2_Full",
+   "Calm": "S_MUS_act2_Calm",
+   "Bpm": 124,
+   "BeatsPerBar": 4,
+   "Bars": 76,
+   "BarSeconds": 1.935484,
+   "Key": "G minor",
+   "Loop": true,
+   "LoopStartSample": 0,
+   "LoopEndSample": 7060645,
+   "SampleRate": 48000,
+   "Seconds": 147.096771,
+   "LoudnessLufs": -18,
+   "CalmLufs": -22.69,
+   "Sections": [
+    {
+     "name": "pulse",
+     "bar": 0,
+     "second": 0
+    },
+    {
+     "name": "signal",
+     "bar": 8,
+     "second": 15.4839
+    },
+    {
+     "name": "pressure",
+     "bar": 20,
+     "second": 38.7097
+    },
+    {
+     "name": "theme Gm",
+     "bar": 28,
+     "second": 54.1935
+    },
+    {
+     "name": "storm wall",
+     "bar": 36,
+     "second": 69.6774
+    },
+    {
+     "name": "blackout",
+     "bar": 44,
+     "second": 85.1613
+    },
+    {
+     "name": "theme Bbm",
+     "bar": 52,
+     "second": 100.6452
+    },
+    {
+     "name": "eye",
+     "bar": 60,
+     "second": 116.129
+    },
+    {
+     "name": "fallout",
+     "bar": 68,
+     "second": 131.6129
+    }
+   ]
+  },
+  {
+   "Name": "act3",
+   "Title": "BULWARK",
+   "Full": "S_MUS_act3_Full",
+   "Calm": "S_MUS_act3_Calm",
+   "Bpm": 96,
+   "BeatsPerBar": 4,
+   "Bars": 72,
+   "BarSeconds": 2.5,
+   "Key": "C minor",
+   "Loop": true,
+   "LoopStartSample": 0,
+   "LoopEndSample": 8640000,
+   "SampleRate": 48000,
+   "Seconds": 180,
+   "LoudnessLufs": -18,
+   "CalmLufs": -23.84,
+   "Sections": [
+    {
+     "name": "footfall",
+     "bar": 0,
+     "second": 0
+    },
+    {
+     "name": "bulwark",
+     "bar": 8,
+     "second": 20
+    },
+    {
+     "name": "siege",
+     "bar": 16,
+     "second": 40
+    },
+    {
+     "name": "hull",
+     "bar": 28,
+     "second": 70
+    },
+    {
+     "name": "column",
+     "bar": 36,
+     "second": 90
+    },
+    {
+     "name": "breach Ebm",
+     "bar": 48,
+     "second": 120
+    },
+    {
+     "name": "LIFT Cm",
+     "bar": 56,
+     "second": 140
+    },
+    {
+     "name": "aftershock",
+     "bar": 64,
+     "second": 160
+    }
+   ]
+  },
+  {
+   "Name": "act4",
+   "Title": "CINDERHOUND",
+   "Full": "S_MUS_act4_Full",
+   "Calm": "S_MUS_act4_Calm",
+   "Bpm": 156,
+   "BeatsPerBar": 4,
+   "Bars": 88,
+   "BarSeconds": 1.538462,
+   "Key": "D minor",
+   "Loop": true,
+   "LoopStartSample": 0,
+   "LoopEndSample": 6498462,
+   "SampleRate": 48000,
+   "Seconds": 135.384625,
+   "LoudnessLufs": -18,
+   "CalmLufs": -24.69,
+   "Sections": [
+    {
+     "name": "draw",
+     "bar": 0,
+     "second": 0
+    },
+    {
+     "name": "verse",
+     "bar": 4,
+     "second": 6.1538
+    },
+    {
+     "name": "verse 2",
+     "bar": 12,
+     "second": 18.4615
+    },
+    {
+     "name": "LIFT",
+     "bar": 20,
+     "second": 30.7692
+    },
+    {
+     "name": "chase",
+     "bar": 28,
+     "second": 43.0769
+    },
+    {
+     "name": "duel",
+     "bar": 36,
+     "second": 55.3846
+    },
+    {
+     "name": "ash",
+     "bar": 44,
+     "second": 67.6923
+    },
+    {
+     "name": "build",
+     "bar": 52,
+     "second": 80
+    },
+    {
+     "name": "verse Fm",
+     "bar": 56,
+     "second": 86.1538
+    },
+    {
+     "name": "LIFT Gm",
+     "bar": 64,
+     "second": 98.4615
+    },
+    {
+     "name": "LIFT Gm 2",
+     "bar": 72,
+     "second": 110.7692
+    },
+    {
+     "name": "turn",
+     "bar": 80,
+     "second": 123.0769
+    }
+   ]
+  },
+  {
+   "Name": "boss2",
+   "Title": "LIMITER RELEASE",
+   "Full": "S_MUS_boss2_Full",
+   "Calm": "",
+   "Bpm": 166,
+   "BeatsPerBar": 4,
+   "Bars": 72,
+   "BarSeconds": 1.445783,
+   "Key": "E minor",
+   "Loop": true,
+   "LoopStartSample": 0,
+   "LoopEndSample": 4996627,
+   "SampleRate": 48000,
+   "Seconds": 104.096396,
+   "LoudnessLufs": -18,
+   "CalmLufs": "",
+   "Sections": [
+    {
+     "name": "release",
+     "bar": 0,
+     "second": 0
+    },
+    {
+     "name": "theme Em",
+     "bar": 8,
+     "second": 11.5663
+    },
+    {
+     "name": "theme Gm",
+     "bar": 16,
+     "second": 23.1325
+    },
+    {
+     "name": "furnace",
+     "bar": 24,
+     "second": 34.6988
+    },
+    {
+     "name": "chorale",
+     "bar": 32,
+     "second": 46.2651
+    },
+    {
+     "name": "climb",
+     "bar": 40,
+     "second": 57.8313
+    },
+    {
+     "name": "theme F#m",
+     "bar": 44,
+     "second": 63.6145
+    },
+    {
+     "name": "LIFT Am",
+     "bar": 52,
+     "second": 75.1807
+    },
+    {
+     "name": "theme Am",
+     "bar": 60,
+     "second": 86.747
+    },
+    {
+     "name": "turn",
+     "bar": 68,
+     "second": 98.3133
+    }
+   ]
+  },
+  {
+   "Name": "victory",
+   "Title": "SEVEN STANDS",
+   "Full": "S_MUS_victory_Full",
+   "Calm": "",
+   "Bpm": 100,
+   "BeatsPerBar": 4,
+   "Bars": null,
+   "BarSeconds": 2.4,
+   "Key": "D major",
+   "Loop": false,
+   "LoopStartSample": 0,
+   "LoopEndSample": 552000,
+   "SampleRate": 48000,
+   "Seconds": 11.5,
+   "LoudnessLufs": -18,
+   "CalmLufs": "",
+   "Sections": [
+    {
+     "name": "turn",
+     "bar": 0,
+     "second": 0
+    },
+    {
+     "name": "stand",
+     "bar": 2,
+     "second": 4.8
+    }
+   ]
+  },
+  {
+   "Name": "defeat",
+   "Title": "SIGNAL LOST",
+   "Full": "S_MUS_defeat_Full",
+   "Calm": "",
+   "Bpm": 72,
+   "BeatsPerBar": 4,
+   "Bars": null,
+   "BarSeconds": 3.333333,
+   "Key": "D minor",
+   "Loop": false,
+   "LoopStartSample": 0,
+   "LoopEndSample": 552000,
+   "SampleRate": 48000,
+   "Seconds": 11.5,
+   "LoudnessLufs": -18,
+   "CalmLufs": "",
+   "Sections": [
+    {
+     "name": "fall",
+     "bar": 0,
+     "second": 0
+    }
+   ]
+  },
+  {
+   "Name": "results",
+   "Title": "LOW WATER",
+   "Full": "S_MUS_results_Full",
+   "Calm": "",
+   "Bpm": 84,
+   "BeatsPerBar": 4,
+   "Bars": 20,
+   "BarSeconds": 2.857143,
+   "Key": "D minor",
+   "Loop": true,
+   "LoopStartSample": 0,
+   "LoopEndSample": 2742857,
+   "SampleRate": 48000,
+   "Seconds": 57.142854,
+   "LoudnessLufs": -21,
+   "CalmLufs": "",
+   "Sections": [
+    {
+     "name": "ebb",
+     "bar": 0,
+     "second": 0
+    },
+    {
+     "name": "still",
+     "bar": 6,
+     "second": 17.1429
+    },
+    {
+     "name": "LIFT",
+     "bar": 12,
+     "second": 34.2857
+    }
+   ]
+  }
+ ]
+}

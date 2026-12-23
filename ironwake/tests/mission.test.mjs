@@ -1,7 +1,7 @@
 // tests/mission.test.mjs — objective state machine + rank (src/game/missionLogic.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MissionLogic, computeRank, computePayout, radioCueForProgress, stageIndex, STAGES, PAYOUT, PAR_TIME, TIME_LIMIT } from '../src/game/missionLogic.js';
+import { MissionLogic, computeRank, computeActRank, ACT_MARKS, CREDIT, computePayout, radioCueForProgress, stageIndex, STAGES, PAYOUT, PAR_TIME, TIME_LIMIT } from '../src/game/missionLogic.js';
 import { RADIO } from '../src/ui/radio.js';
 
 /** Clear acts up to (not including) `id`. */
@@ -72,6 +72,31 @@ test('rank cap: a checkpoint run never gets S, lower ranks are untouched, result
   assert.equal(res.rank, 'A'); assert.equal(res.rankCapped, true); assert.equal(res.checkpointsUsed, 1);
   const clean = advanceTo(new MissionLogic(), 'boss'); clean.onKill('boss');
   assert.equal(clean.result(10000).rank, 'S'); assert.equal(clean.result(10000).rankCapped, false);
+});
+
+test('acts are marked one by one: a hard last act does not eat three clean ones, aggression pays back', () => {
+  const run = (d, kits = [0, 0, 0, 0], extra = {}) => computeActRank({ acts: STAGES.map((s, i) => ({ id: s.id, time: 80, damage: d[i], kits: kits[i] })), kitsUsed: kits.reduce((a, b) => a + b, 0), ...extra });
+  assert.ok(Math.abs(Object.values(ACT_MARKS).reduce((a, m) => a + m.par, 0) - 1) < 1e-9, 'the par shares cover the whole par time');
+  assert.equal(run([0, 0, 0, 0]).rank, 'S');
+  const late = run([1000, 2500, 2500, 19000], [0, 0, 0, 2]);
+  assert.deepEqual(late.perAct.map((a) => a.id), STAGES.map((s) => s.id));
+  assert.ok(late.perAct[0].score > 85 && late.perAct[3].score < 55, JSON.stringify(late.perAct));
+  assert.ok(late.score >= 55, `one bad act still leaves a B (${late.score})`);
+  const base = run([1000, 4000, 2500, 8000], [0, 0, 0, 1]), hot = run([1000, 4000, 2500, 8000], [0, 0, 0, 1], { staggers: 10, weakDamage: 9000, drones: 10 });
+  assert.ok(hot.score > base.score && hot.creditScore <= CREDIT.max && hot.dmgScore <= 40);
+  assert.equal(hot.score, Math.round(hot.timeScore + hot.dmgScore + hot.kitScore));
+  assert.equal(run([0, 0, 0, 0], [0, 0, 0, 0], { staggers: 99, checkpoints: 1 }).rank, 'A');
+  assert.ok(run([9e4, 9e4, 9e4, 9e4], [1, 1, 1, 0]).score < 55);
+});
+
+test('the books are kept per act and rewind with the checkpoint', () => {
+  const m = new MissionLogic(); m.tick(30); m.onDamageTaken(500); m.onStagger();
+  advanceTo(m, 'heavy'); const cp = m.snapshot();
+  m.tick(10); m.onDamageTaken(900); m.onRepairUsed(); m.onWeakHit(2000); m.onPlayerDestroyed(); m.restore(cp);
+  assert.deepEqual(m.acts[0], { id: 'mt_squad', time: 30, damage: 500, kits: 0 });
+  assert.deepEqual(m.acts[2], { id: 'heavy', time: 0, damage: 0, kits: 0 });
+  assert.equal(m.staggers, 1); assert.equal(m.weakDamage, 0);
+  assert.equal(m.result(10000).acts.length, 4);
 });
 
 test('player destruction fails the mission (once)', () => {

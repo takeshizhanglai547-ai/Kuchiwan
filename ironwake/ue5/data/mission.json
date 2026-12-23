@@ -1,0 +1,694 @@
+{
+ "_note": "Four-act mission: goals, timing, waves. Spawn rows are in DT_Spawns.csv. A group appears when \"when\" is met; ONE of its sites is used.",
+ "how_to_read_when": {
+  "t": "seconds after the act starts",
+  "after": "needs that group: `kills` of it dead, then `delay` s; `max` = latest, seconds after that group appeared",
+  "near": "player within r metres of relay number near+1",
+  "relaysDown": "that many relays destroyed",
+  "signal": "named event (leader:rally = squad leader at 50 % AP; heavy:phase = BULWARK phase change)"
+ },
+ "site_choice": {
+  "band_m": {
+   "min": 60,
+   "max": 185,
+   "ideal": 110
+  },
+  "note": "the first site of the list whose distance to the player lies in the band is used; if none does, the one closest to `ideal` (pickSite in src/game/encounters.js)"
+ },
+ "mission": {
+  "time_limit_s": 1200,
+  "par_time_s": 420,
+  "first_act_title_at_s": 0.7,
+  "results_after_s": 3.2
+ },
+ "acts": [
+  {
+   "act": 1,
+   "card": "SLACK TIDE",
+   "cardJp": "凪",
+   "id": "mt_squad",
+   "mood": "dusk",
+   "target": "mt",
+   "count": 5,
+   "title": "DESTROY THE PICKET SQUAD",
+   "jp": "ピケット部隊を撃破せよ",
+   "objective": "DESTROY THE PICKET SQUAD",
+   "objectiveJp": "ピケット部隊を撃破せよ",
+   "music": "act1",
+   "mood_crossfade_s": 4,
+   "slag_level": 0.25,
+   "port_dark": false,
+   "radio_on_start": [],
+   "lightning": [],
+   "attack_tokens": {
+    "mt": 2,
+    "drone": 2,
+    "turret": 2,
+    "dive": 1
+   },
+   "earlier_enemies_power_down": false,
+   "supply_pod": null,
+   "retry": {
+    "location_cm": [
+     0,
+     -20500,
+     0
+    ],
+    "yaw_ue_deg": 90
+   }
+  },
+  {
+   "act": 2,
+   "card": "BLACKOUT",
+   "cardJp": "灯火管制",
+   "id": "relays",
+   "mood": "storm",
+   "target": "turret",
+   "count": 3,
+   "title": "DESTROY RELAY GENERATORS",
+   "jp": "中継ジェネレーターを破壊せよ",
+   "objective": "DESTROY RELAY GENERATORS",
+   "objectiveJp": "中継ジェネレーターを破壊せよ",
+   "music": "act2",
+   "mood_crossfade_s": 5,
+   "slag_level": 0.25,
+   "port_dark": false,
+   "radio_on_start": [
+    {
+     "t": 0.2,
+     "key": "storm"
+    },
+    {
+     "t": 0.3,
+     "key": "relays"
+    }
+   ],
+   "lightning": [
+    [
+     1.6,
+     0.8
+    ],
+    [
+     3.4,
+     1
+    ],
+    [
+     3.75,
+     0.5
+    ]
+   ],
+   "attack_tokens": {
+    "mt": 2,
+    "drone": 2,
+    "turret": 2,
+    "dive": 1,
+    "sniper": 1
+   },
+   "earlier_enemies_power_down": false,
+   "supply_pod": null,
+   "retry": {
+    "location_cm": [
+     0,
+     -6000,
+     0
+    ],
+    "yaw_ue_deg": 90
+   }
+  },
+  {
+   "act": 3,
+   "card": "BULWARK",
+   "cardJp": "城塞",
+   "id": "heavy",
+   "mood": "night",
+   "target": "heavy",
+   "count": 1,
+   "title": "DESTROY SIEGE WALKER \"BULWARK\"",
+   "jp": "攻城機「バルワーク」を撃破せよ",
+   "objective": "DESTROY SIEGE WALKER \"BULWARK\"",
+   "objectiveJp": "攻城機「バルワーク」を撃破せよ",
+   "music": "act3",
+   "mood_crossfade_s": 5,
+   "slag_level": 0.4,
+   "port_dark": true,
+   "radio_on_start": [
+    {
+     "t": 3.2,
+     "key": "heavy"
+    }
+   ],
+   "lightning": [],
+   "attack_tokens": {
+    "mt": 1,
+    "drone": 1,
+    "turret": 2,
+    "dive": 1,
+    "sniper": 1
+   },
+   "earlier_enemies_power_down": true,
+   "supply_pod": 3,
+   "retry": {
+    "location_cm": [
+     -2000,
+     -6000,
+     0
+    ],
+    "yaw_ue_deg": 90
+   }
+  },
+  {
+   "act": 4,
+   "card": "CINDERHOUND",
+   "cardJp": "燼の猟犬",
+   "id": "boss",
+   "mood": "furnace",
+   "target": "boss",
+   "count": 1,
+   "title": "DESTROY RIVAL RIG \"CINDERHOUND\"",
+   "jp": "敵リグ「シンダーハウンド」を撃破せよ",
+   "objective": "DESTROY RIVAL RIG \"CINDERHOUND\"",
+   "objectiveJp": "敵リグ「シンダーハウンド」を撃破せよ",
+   "music": "act4",
+   "mood_crossfade_s": 5,
+   "slag_level": 1,
+   "port_dark": true,
+   "radio_on_start": [
+    {
+     "t": 0.2,
+     "key": "heavy_down"
+    },
+    {
+     "t": 0.4,
+     "key": "furnace"
+    },
+    {
+     "t": 8.7,
+     "key": "boss"
+    }
+   ],
+   "lightning": [],
+   "attack_tokens": {
+    "mt": 2,
+    "drone": 2,
+    "turret": 2,
+    "dive": 1,
+    "sniper": 1
+   },
+   "earlier_enemies_power_down": true,
+   "supply_pod": 2,
+   "retry": {
+    "location_cm": [
+     0,
+     -6000,
+     0
+    ],
+    "yaw_ue_deg": 90
+   }
+  }
+ ],
+ "groups": [
+  {
+   "act": 1,
+   "id": "contact",
+   "when": {
+    "t": 0
+   },
+   "callout": null,
+   "mortar": null,
+   "sites": 1
+  },
+  {
+   "act": 1,
+   "id": "scouts",
+   "when": {
+    "after": "contact",
+    "kills": 2,
+    "delay": 1.2,
+    "max": 40
+   },
+   "callout": {
+    "en": "DRONES OVERHEAD",
+    "jp": "上空にドローン"
+   },
+   "mortar": null,
+   "sites": 2
+  },
+  {
+   "act": 1,
+   "id": "silo_flank",
+   "when": {
+    "after": "scouts",
+    "kills": 3,
+    "delay": 1.5,
+    "max": 22
+   },
+   "callout": {
+    "en": "PICKETS ON THE FLANK",
+    "jp": "側面に敵ピケット"
+   },
+   "mortar": null,
+   "sites": 2
+  },
+  {
+   "act": 1,
+   "id": "leader",
+   "when": {
+    "after": "silo_flank",
+    "kills": 2,
+    "delay": 4,
+    "max": 60
+   },
+   "callout": {
+    "en": "SQUAD LEADER INBOUND",
+    "jp": "隊長機 接近"
+   },
+   "mortar": null,
+   "sites": 2
+  },
+  {
+   "act": 1,
+   "id": "last_stand",
+   "when": {
+    "signal": "leader:rally",
+    "delay": 0.3
+   },
+   "callout": {
+    "en": "LEADER CALLING THE BATTERY",
+    "jp": "隊長機が砲撃を要請"
+   },
+   "mortar": {
+    "salvo": {
+     "n": 6,
+     "every": 0.85,
+     "spread": 14
+    }
+   },
+   "sites": 1
+  },
+  {
+   "act": 2,
+   "id": "relays",
+   "when": {
+    "t": 1
+   },
+   "callout": null,
+   "mortar": null,
+   "sites": 1
+  },
+  {
+   "act": 2,
+   "id": "west_overwatch",
+   "when": {
+    "t": 1
+   },
+   "callout": null,
+   "mortar": null,
+   "sites": 1
+  },
+  {
+   "act": 2,
+   "id": "east_guard",
+   "when": {
+    "t": 1
+   },
+   "callout": null,
+   "mortar": null,
+   "sites": 1
+  },
+  {
+   "act": 2,
+   "id": "west_battery",
+   "when": {
+    "near": 0,
+    "r": 130
+   },
+   "callout": {
+    "en": "SPOTTER ON THE DEPOT ROOF",
+    "jp": "倉庫屋上に観測機"
+   },
+   "mortar": {
+    "every": 8.5,
+    "first": 1.5,
+    "range": 260,
+    "salvo": {
+     "n": 3,
+     "every": 0.9,
+     "spread": 11
+    }
+   },
+   "sites": 1
+  },
+  {
+   "act": 2,
+   "id": "north_hive",
+   "when": {
+    "near": 2,
+    "r": 125
+   },
+   "callout": {
+    "en": "DRONE HIVE ACTIVE",
+    "jp": "ドローンの巣が起動"
+   },
+   "mortar": null,
+   "sites": 1
+  },
+  {
+   "act": 2,
+   "id": "counter_1",
+   "when": {
+    "relaysDown": 1,
+    "delay": 3
+   },
+   "callout": {
+    "en": "ENEMY REINFORCEMENTS",
+    "jp": "敵増援"
+   },
+   "mortar": null,
+   "sites": 3
+  },
+  {
+   "act": 2,
+   "id": "counter_2",
+   "when": {
+    "relaysDown": 2,
+    "delay": 3
+   },
+   "callout": {
+    "en": "ENEMY REINFORCEMENTS",
+    "jp": "敵増援"
+   },
+   "mortar": null,
+   "sites": 3
+  },
+  {
+   "act": 3,
+   "id": "bulwark",
+   "when": {
+    "t": 7
+   },
+   "callout": {
+    "en": "WARNING: SIEGE CLASS HV-9",
+    "jp": "警告：攻城型HV-9"
+   },
+   "mortar": null,
+   "sites": 4
+  },
+  {
+   "act": 3,
+   "id": "escort",
+   "when": {
+    "t": 24
+   },
+   "callout": {
+    "en": "ESCORT WALKERS",
+    "jp": "護衛ピケット"
+   },
+   "mortar": null,
+   "sites": 3
+  },
+  {
+   "act": 3,
+   "id": "gnats",
+   "when": {
+    "signal": "heavy:phase",
+    "delay": 9
+   },
+   "callout": null,
+   "mortar": null,
+   "sites": 1
+  },
+  {
+   "act": 4,
+   "id": "cinderhound",
+   "when": {
+    "t": 9
+   },
+   "callout": {
+    "en": "WARNING: RIVAL RIG INBOUND",
+    "jp": "警告：敵リグ接近"
+   },
+   "mortar": null,
+   "sites": 1
+  }
+ ],
+ "special_units": {
+  "leader": {
+   "ap": 5,
+   "name": "PK-2L SQUAD LEADER"
+  },
+  "sniper": {
+   "ap": 0.8,
+   "name": "PK-2S MARKSMAN"
+  },
+  "sniper_fire_control": {
+   "slot": "R",
+   "group": "sniper",
+   "aimTime": 1.15,
+   "glintAt": 0.24,
+   "errStart": 9,
+   "errEnd": 0.2,
+   "errTau": 0.3,
+   "sight": true,
+   "sightColor": [
+    7.5,
+    0.5,
+    0.3
+   ],
+   "sightWidth": 0.1,
+   "sightPx": 1.7,
+   "glintFx": "iw_glint",
+   "glintScale": 1.9,
+   "tell": "relay",
+   "retry": 0.8,
+   "holdSight": 0.15,
+   "range": 230,
+   "facing": 0.14
+  },
+  "drop_entry": {
+   "height": 74,
+   "fall": 36,
+   "brakeAt": 19,
+   "brake": 13,
+   "flareLead": 1.1
+  }
+ },
+ "retry": {
+  "minimum_ap_fraction": 0.6,
+  "repair_kits": 1,
+  "best_rank": "A"
+ },
+ "supply_pod": {
+  "from": 90,
+  "speed": 62,
+  "reach": 9.5,
+  "repair": 0.25,
+  "beam": 46,
+  "dist": [
+   34,
+   62
+  ],
+  "low_ammo_call": {
+   "frac": 0.22,
+   "cooldown": 35,
+   "far": 110
+  }
+ },
+ "rank": {
+  "table": [
+   {
+    "rank": "S",
+    "min_score": 85
+   },
+   {
+    "rank": "A",
+    "min_score": 70
+   },
+   {
+    "rank": "B",
+    "min_score": 55
+   },
+   {
+    "rank": "C",
+    "min_score": 40
+   },
+   {
+    "rank": "D",
+    "min_score": 0
+   }
+  ],
+  "payout": {
+   "reward": 760000,
+   "repairPerAp": 12,
+   "ammo": {
+    "rifle_ar": 45,
+    "missile_pod": 380,
+    "cannon_heavy": 2600
+   }
+  },
+  "formula": "computeRank / computePayout in src/game/missionLogic.js; sample values below (no repair kit used)",
+  "samples": [
+   {
+    "time_s": 300,
+    "damage_taken": 0,
+    "result": {
+     "score": 100,
+     "rank": "S",
+     "timeScore": 40,
+     "dmgScore": 40,
+     "kitScore": 20,
+     "capped": false
+    }
+   },
+   {
+    "time_s": 420,
+    "damage_taken": 3000,
+    "result": {
+     "score": 94,
+     "rank": "S",
+     "timeScore": 40,
+     "dmgScore": 34,
+     "kitScore": 20,
+     "capped": false
+    }
+   },
+   {
+    "time_s": 420,
+    "damage_taken": 10000,
+    "result": {
+     "score": 80,
+     "rank": "A",
+     "timeScore": 40,
+     "dmgScore": 20,
+     "kitScore": 20,
+     "capped": false
+    }
+   },
+   {
+    "time_s": 700,
+    "damage_taken": 10000,
+    "result": {
+     "score": 67,
+     "rank": "B",
+     "timeScore": 26.666667,
+     "dmgScore": 20,
+     "kitScore": 20,
+     "capped": false
+    }
+   },
+   {
+    "time_s": 1200,
+    "damage_taken": 20000,
+    "result": {
+     "score": 23,
+     "rank": "D",
+     "timeScore": 2.857143,
+     "dmgScore": 0,
+     "kitScore": 20,
+     "capped": false
+    }
+   }
+  ]
+ },
+ "markers": {
+  "SPAWN_player": [
+   0,
+   -20500,
+   40
+  ],
+  "SPAWN_mt_1": [
+   -4000,
+   -4000,
+   0
+  ],
+  "SPAWN_mt_2": [
+   -500,
+   -2200,
+   0
+  ],
+  "SPAWN_mt_3": [
+   3000,
+   -5800,
+   0
+  ],
+  "SPAWN_mt_4": [
+   6200,
+   -1800,
+   0
+  ],
+  "SPAWN_mt_5": [
+   -7200,
+   -9200,
+   0
+  ],
+  "SPAWN_drone_1": [
+   -6000,
+   6000,
+   3000
+  ],
+  "SPAWN_drone_2": [
+   9500,
+   8000,
+   3000
+  ],
+  "SPAWN_drone_3": [
+   0,
+   11800,
+   3400
+  ],
+  "SPAWN_drone_4": [
+   -4000,
+   20000,
+   3400
+  ],
+  "SPAWN_drone_5": [
+   6000,
+   20000,
+   3600
+  ],
+  "SPAWN_boss_1": [
+   0,
+   -6000,
+   0
+  ],
+  "SPAWN_boss_2": [
+   9000,
+   -15000,
+   0
+  ],
+  "SPAWN_boss_3": [
+   -8000,
+   -15000,
+   0
+  ],
+  "SPAWN_boss_4": [
+   -2000,
+   6000,
+   0
+  ],
+  "SPAWN_boss_5": [
+   13000,
+   10000,
+   0
+  ],
+  "SPAWN_boss_6": [
+   -8000,
+   17000,
+   0
+  ],
+  "OBJ_relay_1": [
+   -12000,
+   14000,
+   0
+  ],
+  "OBJ_relay_2": [
+   18500,
+   -10000,
+   0
+  ],
+  "OBJ_relay_3": [
+   1600,
+   17800,
+   0
+  ]
+ }
+}

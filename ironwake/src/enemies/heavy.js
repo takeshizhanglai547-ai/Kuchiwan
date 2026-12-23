@@ -34,37 +34,45 @@ import { makeContact } from '../core/physics.js';
 import { dealDamage, dealSplash } from '../game/combat.js';
 import { TEAM_ENEMY } from '../game/actor.js';
 
-// AP is the final value (the encounter table adds nothing): 50-65 s for the plain bot in the act.
+// AP is the final value (the encounter table adds nothing): 60-90 s for the bots in the act.
 export const HEAVY_STATS = {
   name: 'HV-9 BULWARK', nameJp: 'バルワーク',
-  ap: 23000, acs: { max: 4400, decayDelay: 1.4, decayRate: 0.09, staggerTime: 3.4 },
-  shield: 5200,                      // strength of the mantlet (raw damage it soaks before it is torn off)
+  ap: 30000, acs: { max: 4400, decayDelay: 1.4, decayRate: 0.09, staggerTime: 3.4 },
+  shield: 8000,                      // strength of the mantlet (raw damage it soaks before it is torn off)
   radius: 6, height: 14, aimHeight: 7.5,
   blade: 0.7,                        // the hull is too thick for a full cut
   // damage / impact multipliers per zone
+  // `braced` = the hull while the mantlet still hangs: rounds skip off it. Two ways in: shoot the mantlet
+  // off, or bait the ram into something solid and hit the burst radiator
   zones: {
-    hull: [0.6, 0.75], shield: [0.1, 0.2], furnace: [0.95, 1.0], radiator: [1.08, 1.6],
+    hull: [0.6, 0.75], braced: [0.25, 0.5], shield: [0.1, 0.2], furnace: [0.95, 1.0], radiator: [1.08, 1.6],
   },
 };
 export const HEAVY_AI = {
   phases: [
-    { walk: 7, turn: 0.62, range: [34, 74], gap: [1.3, 2.3],
-      w: { sweep: 3, mortar: 2, ram: 6, stomp: 7, swarm: 0 }, cd: { sweep: 5, mortar: 8, ram: 8, stomp: 5.5, swarm: 99 } },
-    { walk: 9.5, turn: 0.85, range: [26, 60], gap: [0.8, 1.5],
-      w: { sweep: 3, mortar: 2, ram: 7, stomp: 7, swarm: 2.8 }, cd: { sweep: 4.5, mortar: 7.5, ram: 6.5, stomp: 4, swarm: 9 } },
+    { walk: 9, turn: 0.95, range: [28, 58], gap: [0.35, 0.8],
+      w: { sweep: 4, mortar: 2, ram: 6, stomp: 6, swarm: 0 }, cd: { sweep: 5, mortar: 7, ram: 7, stomp: 5, swarm: 7 } },
+    { walk: 11, turn: 0.95, range: [24, 52], gap: [0.25, 0.6],
+      w: { sweep: 4, mortar: 2, ram: 7, stomp: 6, swarm: 2.8 }, cd: { sweep: 4.5, mortar: 6.5, ram: 6, stomp: 4, swarm: 8 } },
   ],
   tell: { sweep: [1.05, 0.85], mortar: [1.1, 0.9], ram: [1.25, 1.0], stomp: [0.85, 0.72], swarm: [0.9, 0.9] },
   intro: 3.6, phaseT: 2.1, phase2At: 0.5,
-  sweep: { time: [2.5, 2.3], arc: 0.46, track: 0.34, rps: 11, range: 175, close: 0.9 },
-  mortar: { shells: [5, 8], every: [0.34, 0.24], flight: 1.95, radius: 8.5, damage: 700, impact: 480, spread: 17, min: 26 },
-  ram: { speed: [40, 50], accel: 70, steer: 0.32, over: 22, min: 24, max: 125, brake: 46, half: 8.0, front: 12.5, top: 9.5,
+  // two passes: the first at the height he had, the second at the height he has. `under` = mortar rounds
+  // that fall behind the curtain, so stepping out of one means looking at the other
+  sweep: { time: [1.75, 1.6], arc: 0.42, track: 0.6, rps: 12, range: 175, close: 0.8, under: [3, 4] },
+  mortar: { shells: [5, 8], every: [0.34, 0.24], flight: 1.35, radius: 10, damage: 700, impact: 480, spread: 17, min: 26,
+    lead: [1, 0.45, 0.85, 0.2], leadMax: 115, burn: 2.6 },   // `lead`: share of the flight time, round by round; burn = s the crater stays on fire
+  ram: { speed: [48, 58], accel: 85, steer: 0.36, lead: 0.55, over: 22, min: 24, max: 125, brake: 46, half: 8.0, front: 12.5, top: 9.5,
     damage: 1450, impact: 1350, push: 46, recover: [1.7, 1.25], crash: 1500 },
-  stomp: { range: 27, speed: 46, reach: [46, 56], band: 3.2, clear: 2.3, damage: 950, impact: 900, foot: 12, footDamage: 700, again: 0.42, recover: 0.9 },
+  stomp: { range: 62, speed: 58, reach: [84, 92], band: 3.2, clear: 2.3, damage: 650, impact: 900, foot: 12, footDamage: 700, again: 0.42, recover: 0.9 },
   swarm: { recover: 0.5 },
   // P2: chance of the second ram, its longer tell (it has to turn round first)
   backhand: { chance: 0.6, tell: 1.75, turn: 2.3, lock: 0.45, min: 26, max: 105 },
   // radiator housing burst open by a crash: seconds, AP damage multiplier, mantlet strength lost
-  exposed: { time: 5, mul: 1.45, shield: 1700 },
+  exposed: { time: 5, mul: 1.67, shield: 2600 },
+  // a rig hanging above `high` m draws the shoulder cells in either phase
+  flak: { high: 34, weight: 9 },
+  blockedHint: 1000,                 // raw damage wasted on the armour before LEDGER says how to get through
   hullR: 7.2, hullTop: 10.5,         // the player is pushed out of this cylinder
   lampLag: 0.55, turnBehind: 1.35,
   stuck: { every: 2.4, min: 1.8, detour: 3 },
@@ -88,7 +96,7 @@ const _splash = { damage: 0, impact: 0, source: null, weapon: 'heavy_mortar' };
 function newLog() {
   const z = () => ({ sweep: 0, mortar: 0, ram: 0, stomp: 0, swarm: 0 });
   return { engagedAt: -1, time: 0, attacks: z(), connected: z(), hits: z(), dmg: z(), tellLead: z(), shieldBrokenAt: -1, phase2At: -1, staggers: [], crashes: 0,
-    stucks: 0, maxStill: 0, zone: { hull: 0, shield: 0, furnace: 0, radiator: 0 }, walked: 0, distSum: 0, steps: 0, timeline: [] };
+    stucks: 0, maxStill: 0, zone: { hull: 0, braced: 0, shield: 0, furnace: 0, radiator: 0 }, walked: 0, distSum: 0, steps: 0, timeline: [] };
 }
 
 export class Heavy extends Enemy {
@@ -109,8 +117,8 @@ export class Heavy extends Enemy {
     // broadphase capsule wide enough for the mantlet; splash and fuses measure from the hull (body.surface)
     this.setupHitVolumes(this.model, PARTS, template, { radius: 11, height: 18, offsetY: 9 });
     this.body.surface = 6.8;
-    this.loadout = new Loadout(game, this, { LB: 'heavy_missile' });
-    this._trig = { LB: false };
+    this.loadout = new Loadout(game, this, { LB: 'heavy_missile', RB: 'heavy_flak' });
+    this._trig = { LB: false, RB: false };
     this._one = [null];
     this.contact = makeContact();
     this.home = new THREE.Vector3();
@@ -143,6 +151,8 @@ export class Heavy extends Enemy {
     this.stuckT = 0; this.detourT = 0; this.stuckPos = this.stuckPos || new THREE.Vector3(); this.wantMove = false; this.stillT = 0;
     this.gunT = 0; this.gunN = 0; this.sweepA = 0; this.sweepDir = 1; this.sweepB = 0; this.sweepN = 0; this.rotT = 0; this.sightK2 = 0;
     this.exposeT = 0; this.again = false;
+    this.usedAt = { sweep: 0, mortar: 0, ram: 0, stomp: 0, swarm: 0 };
+    this.under = 0; this.underT = 0; this.volN = 0; this.blocked = 0; this.dullT = 0; this.salvo = 'LB';
     this.ramDir = this.ramDir || new THREE.Vector3(); this.ramDone = false; this.ramLeft = 0; this.ramYaw = 0; this.skidYaw = 0; this.laneK = 0; this.laneLen = 0;
     this.behindT = 0; this.fxT = 0; this.steamT = 0; this.deflectT = 0; this.stage = 0; this.smokeT = 0; this.heat = 0; this.transT = 0; this._noLos = 0;
     for (const s of this.shells) s.on = false;
@@ -175,6 +185,7 @@ export class Heavy extends Enemy {
 
   // ---------------------------------------------------------------- weapon owner
   getMuzzle(key, outPos, outDir) {
+    if (key === 'RB') return super.getMuzzle(this.loadout.slots.RB.shots & 1 ? 'S1' : 'LB', outPos, outDir);
     if (key === 'LB' && (this.loadout.slots.LB.shots & 1)) return super.getMuzzle('S1', outPos, outDir);
     return super.getMuzzle(key, outPos, outDir);
   }
@@ -189,14 +200,15 @@ export class Heavy extends Enemy {
       if (part === 'radiator') return 'radiator';
       if (part === 'shield_L' || part === 'shield_R') return 'shield';
       if (this.isOpen && (part === 'vents' || part === 'body') && hit.point && this._bearing(hit.point) > 0.6) return 'furnace';
-      return 'hull';
+      return this.shieldGone || this.staggered ? 'hull' : 'braced';
     }
     const from = blade && hit.source ? hit.source.pos : hit.point;
-    if (!from) return 'hull';
+    const hull = this.shieldGone || this.staggered ? 'hull' : 'braced';
+    if (!from) return hull;
     const c = this._bearing(from);
     if (c < -0.55) return 'radiator';
     if (c > 0.62 && from.y - this.pos.y < 11) return this.isOpen ? 'furnace' : this.shieldGone ? 'hull' : 'shield';
-    return 'hull';
+    return hull;
   }
   /** cos of the angle between our heading and the direction to a point (1 = dead ahead). */
   _bearing(p) {
@@ -210,7 +222,8 @@ export class Heavy extends Enemy {
       if (!this.invulnerable) {
         const before = this._apSeen, ap = Math.max(0, before - Math.round(raw * z[0] * (zone === 'radiator' && this.exposeT > 0 ? HEAVY_AI.exposed.mul : 1) * (hit.weapon && hit.weapon.indexOf('blade') === 0 ? S.blade : 1)));
         this.ap = ap; res.damage = before - ap; res.killed = ap <= 0;
-        this.log.zone[zone] += res.damage;
+        this.log.zone[zone] += res.damage; this.weakHit = zone === 'radiator' || zone === 'furnace';
+        if (zone === 'braced' || zone === 'shield') this._blockedBy(raw - res.damage);
         const imp = hit.impact * (hit.splashFrac === undefined ? 1 : hit.splashFrac);
         if (!res.killed && this.state !== 'phase') res.staggered = this._addImpact(imp * z[1]);
         if (zone === 'shield') this._shieldDamage(raw, hit);
@@ -233,6 +246,13 @@ export class Heavy extends Enemy {
     if (zone === 'shield') {
       if (this.hitVol.lastPart === 'shield_L') this.anim.joltShield(0, Math.min(1.2, imp / 420)); else this.anim.joltShield(1, Math.min(1.2, imp / 420));
       if (this.deflectT <= 0) { this.deflectT = 0.09; _n.set(Math.sin(this.yaw), 0.25, Math.cos(this.yaw)); FX.spawn('hv_deflect', hit.point, _n, 1); }
+    } else if (zone === 'braced' && hit.splashFrac === undefined) {   // the round skips off: sparks fly on past the hull, a dull knock
+      if (this.deflectT <= 0) {
+        this.deflectT = 0.08;
+        if (hit.dir) _n.set(hit.dir.x, 0.55, hit.dir.z).normalize(); else _n.set(0, 1, 0);
+        FX.spawn('hv_deflect', hit.point, _n, 0.8);
+      }
+      if (this.dullT <= 0) { this.dullT = 0.16; this._sound('impact_metal', hit.point, 0.62, 0.7); }
     } else if ((zone === 'radiator' || zone === 'furnace') && this.deflectT <= 0) {
       this.deflectT = 0.07;
       const g = zone === 'radiator' ? -1 : 1;
@@ -240,6 +260,14 @@ export class Heavy extends Enemy {
       FX.spawn('hv_core_hit', hit.point, _n, Math.min(1.6, 0.8 + imp / 1200));
       this.heat = Math.min(1, this.heat + 0.05 + imp / 3000);
     }
+  }
+
+  /** Damage the armour ate: after the first thousand, say how to get through (once). */
+  _blockedBy(n) {
+    const lim = HEAVY_AI.blockedHint;
+    if (this.blocked >= lim) return;
+    this.blocked += n;
+    if (this.blocked >= lim) this.game.hud.callout('ARMOR HOLDS: BREAK THE MANTLET OR BAIT THE RAM', '装甲が弾く：前面盾を壊すか、突進を壁へ誘え', 'warn', 3.2);
   }
 
   _shieldDamage(raw, hit) {
@@ -274,7 +302,7 @@ export class Heavy extends Enemy {
       g.hitstop(0.08);
       if (!this.staggered && this._addImpact(900)) this._selfStagger();
     }
-    this._emit('heavy:shield-break');
+    this._emit('heavy:shield-break', this.phase, torn);
   }
   _selfStagger() { this.onStagger(null); this.game.events.emit('actor:stagger', { target: this, source: this }); }
 
@@ -295,7 +323,7 @@ export class Heavy extends Enemy {
   /** enemies.js: one of our weapons hurt (or would have hurt) the player. */
   onPlayerHit(hit, res) {
     const w = hit.weapon || '', L = this.log;
-    const k = w === 'heavy_rotary' ? 'sweep' : w === 'heavy_missile' ? 'swarm' : w.indexOf('heavy_') === 0 ? w.slice(6) : null;
+    const k = w === 'heavy_rotary' ? 'sweep' : w === 'heavy_missile' || w === 'heavy_flak' ? 'swarm' : w === 'heavy_fire' ? 'mortar' : w.indexOf('heavy_') === 0 ? w.slice(6) : null;
     if (!(k in L.hits)) return;
     L.hits[k]++; L.dmg[k] += (res && res.damage) || hit.damage * (hit.splashFrac === undefined ? 1 : hit.splashFrac);
     if (this._connected[k] !== L.attacks[k]) { this._connected[k] = L.attacks[k]; L.connected[k]++; }
@@ -303,7 +331,7 @@ export class Heavy extends Enemy {
   _connected = { sweep: 0, mortar: 0, ram: 0, stomp: 0, swarm: 0 };
 
   // ---------------------------------------------------------------- small helpers
-  _emit(name, phase) { this.game.events.emit(name, { enemy: this, phase }); }
+  _emit(name, phase, torn = false) { this.game.events.emit(name, { enemy: this, phase, torn }); }
   _event(n) { const T = this.log.timeline; if (T.length < 600) T.push([+this.fightTime.toFixed(2), Math.round(this.distanceToTarget()), Math.round(this.ap), n]); }
   _sound(id, pos, pitch = 1, volume = 1) { _sfx.pos = pos; _sfx.pitch = pitch; _sfx.volume = volume; this.game.audio.play(id, _sfx); }
   /** 1 beside the player .. 0 at r metres (camera shake falloff). */
@@ -334,6 +362,7 @@ export class Heavy extends Enemy {
     const F = this.fx3;
     if (F) F.begin();
     if (this.deflectT > 0) this.deflectT -= dt;
+    if (this.dullT > 0) this.dullT -= dt;
     const ox = this.pos.x, oz = this.pos.z, oyaw = this.yaw;
     if (!this.alive) this._deadStep(dt);
     else {
@@ -377,6 +406,7 @@ export class Heavy extends Enemy {
     this.behindT = Math.abs(err) > HEAVY_AI.turnBehind ? this.behindT + dt : Math.max(0, this.behindT - dt * 2);
     p.headYaw = Math.max(-1.2, Math.min(1.2, err)); p.headPitch = Math.max(-0.25, Math.min(0.2, Math.atan2(this.pos.y + 9 - t.pos.y - 5, Math.max(12, dist))));
     this._idleGuns(dt, err);
+    this._battery(dt);
     if (this.atk) { this.atkT += dt; this._runAttack(dt, dist); return; }
     this._locomotion(dt, dist, err, P);
     this.gapT -= dt;
@@ -577,15 +607,19 @@ export class Heavy extends Enemy {
       else if (k === 'sweep') { if (dist > A.sweep.range || !this.los || aErr > 0.55 || dist < 14) v = 0; }
       else if (k === 'ram') { if (dist < A.ram.min || dist > A.ram.max || !this.los || aErr > 0.5) v = 0; else if (v > 0) { const free = this._freeRun(this.yawToTarget(), dist); if (free < 20) v = 0; else if (free < dist - 14) v *= 0.7; } }   // a prop in the lane does not stop it: that is the crash the player can bait
       else if (k === 'mortar') { if (dist < A.mortar.min) v = 0; else if (this._noLos > 1) v *= 3; }
-      else if (k === 'swarm' && dist < 18) v = 0;
+      else if (k === 'swarm') { if (dist < 18) v = 0; else if (this._high() && this.cd.swarm <= 0) v = A.flak.weight; }
       if (k === this.lastAtk) v *= 0.35;
+      v *= 1 + Math.min(3, (this.fightTime - (this.usedAt[k] || 0)) / 7);   // what he has not seen for a while comes next
       w[k] = v; sum += v;
     }
     if (sum <= 0) { this.gapT = 0.15; return; }
     let r = R.range(0, sum);
     for (const k of ATTACKS) { if (w[k] <= 0) continue; r -= w[k]; if (r <= 0) { this._start(k); return; } }
   }
+  /** The player hangs well above the slab. */
+  _high() { const t = this.target; return !!t && t.pos.y - this.pos.y > HEAVY_AI.flak.high; }
   _start(k) {
+    this.usedAt[k] = this.fightTime;
     this.atk = k; this.lastAtk = k; this.atkStage = 'tell'; this.atkT = 0; this.atkN = 0;
     this.log.attacks[k]++;
     const T = this.tele; if (T) { T.tells++; T.bursts++; }
@@ -593,7 +627,7 @@ export class Heavy extends Enemy {
     playTell(this.game, 'heavy_' + k, this.pos);
     if (k === 'sweep') { this.sweepN = 0; this._sweepSetup(); }
     if (k === 'ram') { this.again = false; this.ramYaw = this.yawToTarget(); this.laneK = 0; this._steam(2); }
-    if (k === 'swarm') this.loadout.reset();
+    if (k === 'swarm') { this.loadout.reset(); this.salvo = this._high() ? 'RB' : 'LB'; }
     this._flare();
   }
   /** Sensor flare: "something is coming" (size-capped, on the red bar). */
@@ -608,6 +642,7 @@ export class Heavy extends Enemy {
       this.cd[this.atk] = P.cd[this.atk];
       if (gap) this.gapT = this.rng.range(P.gap[0], P.gap[1]);
     }
+    if (!gap) this.under = 0;
     this.atk = null; this.atkStage = ''; this.atkT = 0;
     this.p.tracks = false; this.p.rear = 0;
     this._hideSights();
@@ -633,8 +668,8 @@ export class Heavy extends Enemy {
           if (this.atkT % 0.18 < dt) { this.getMuzzle(this.atkN++ & 1 ? 'S1' : 'LB', _v, _d); _o.scale = 1.6; _o.vel = this.vel; this.game.fx.spawn('iw_glint', _v, _d, _o); }
           if (this.atkT >= tell) this._stageTo('fire');
         } else if (this.atkStage === 'fire') {
-          this._trig.LB = this.atkT < 0.05;
-          if (this.atkT > 0.1 && !this.loadout.slots.LB.busy) this._stageTo('recover');
+          this._trig[this.salvo] = this.atkT < 0.05;
+          if (this.atkT > 0.1 && !this.loadout.slots[this.salvo].busy) this._stageTo('recover');
         } else if (this.atkT >= HEAVY_AI.swarm.recover) this._endAttack();
         return;
       }
@@ -661,13 +696,13 @@ export class Heavy extends Enemy {
     // the curtain's centre follows the player's bearing, far slower than he can boost
     const e = wrapAngle(this.yawToTarget() - this.sweepB), m = W.track * (this.atkStage === 'tell' ? 3 : 1) * dt;
     this.sweepB = wrapAngle(this.sweepB + Math.max(-m, Math.min(m, e)));
-    this.gunAim.y += (t.pos.y + 5 - this.gunAim.y) * (1 - Math.exp(-dt / 0.7));
-    if (this.atkStage === 'tell') { if (this.atkT >= tell) this._stageTo('fire'); }
+    this.gunAim.y += (t.pos.y + 5 - this.gunAim.y) * (1 - Math.exp(-dt / (this.sweepN ? 0.18 : 0.7)));
+    if (this.atkStage === 'tell') { if (this.atkT >= tell) { this._stageTo('fire'); this._volley(W.under[ph]); } }
     else if (this.atkStage === 'fire') {
       const u = Math.min(1, this.atkT / T);
       this.sweepA = -this.sweepDir * W.arc * (1 - 2 * u);
       if (u >= 1) {
-        if (ph === 1 && this.sweepN === 0) { this.sweepN = 1; this.sweepDir = -this.sweepDir; this.sweepA = -this.sweepDir * W.arc; this._stageTo('turn'); } else this._stageTo('close');
+        if (this.sweepN === 0) { this.sweepN = 1; this.sweepDir = -this.sweepDir; this.sweepA = -this.sweepDir * W.arc; this._stageTo('turn'); } else this._stageTo('close');
       }
     } else if (this.atkStage === 'turn') { if (this.atkT > 0.3) this._stageTo('fire'); }
     else {                                    // guns run down with the leaves still open
@@ -757,25 +792,45 @@ export class Heavy extends Enemy {
     }
     if (this.atkStage === 'fire') {
       if (this.atkT >= this.atkN * M.every[ph]) {
-        const i = this.atkN & 1, g = this.game;
-        this.getMuzzle(i ? 'M1' : 'M0', _v, _d);
-        g.fx.spawn('hv_mortar_blast', _v, _d, 1);
-        this._sound('mortar_launch', _v, 1, 1);
-        this.anim.recoil[i] = 1; this.anim.kick(i ? 0.12 : -0.12, -0.25, -2.4);
-        // where: the first round on him, then a pattern around his predicted path
-        const s = this.shells.find((q) => !q.on);
-        if (s && t) {
-          const lead = M.flight * (this.atkN === 0 ? 0 : this.rng.range(0.25, 0.95));
-          let x = t.pos.x + this.trackVel.x * lead, z = t.pos.z + this.trackVel.z * lead;
-          if (this.atkN > 0) { const a = this.rng.range(0, Math.PI * 2), r = Math.sqrt(this.rng.range(0.05, 1)) * M.spread; x += Math.sin(a) * r; z += Math.cos(a) * r; }
-          const B = g.physics.bounds;
-          x = Math.max(B.minX + 4, Math.min(B.maxX - 4, x)); z = Math.max(B.minZ + 4, Math.min(B.maxZ - 4, z));
-          s.on = true; s.x = x; s.z = z; s.y = this._ground(x, z); s.t = 0; s.r = M.radius; s.fx = 0;
-        }
-        const T = this.tele; if (T) T.shots++;
+        this._lob(this.atkN);
         if (++this.atkN >= M.shells[ph]) this._stageTo('recover');
       }
     } else if (this.atkT > 0.8) this._endAttack();
+  }
+  /** Queue `n` rounds that fall while something else is going on (the rings on the slab are the warning). */
+  _volley(n) {
+    if (this.cd.mortar > 0 || !(n > 0)) return;
+    this.under = n; this.underT = 0.15; this.volN = 0;
+    this.cd.mortar = HEAVY_AI.phases[this.phase].cd.mortar * 0.6;
+    this.log.attacks.mortar++; this._event('volley');
+    playTell(this.game, 'heavy_mortar', this.pos);
+  }
+  _battery(dt) {
+    if (this.under <= 0) return;
+    this.underT -= dt;
+    if (this.underT > 0) return;
+    this.underT = HEAVY_AI.mortar.every[0] * 1.5; this.under--;
+    this._lob(this.volN++);
+  }
+  /**
+   * One mortar round. Where: a pattern along his predicted path. The leading rounds land where a steady
+   * strafe will be, the short ones behind him; turning or stopping short beats the first, keeping on beats the second.
+   */
+  _lob(n) {
+    const M = HEAVY_AI.mortar, g = this.game, t = this.target, i = n & 1;
+    this.getMuzzle(i ? 'M1' : 'M0', _v, _d);
+    g.fx.spawn('hv_mortar_blast', _v, _d, 1);
+    this._sound('mortar_launch', _v, 1, 1);
+    this.anim.recoil[i] = 1; this.anim.kick(i ? 0.12 : -0.12, -0.25, -2.4);
+    const T = this.tele; if (T) T.shots++;
+    let s = null;
+    for (let k = 0; k < SHELLS; k++) if (!this.shells[k].on) { s = this.shells[k]; break; }
+    if (!s || !t) return;
+    const lead = M.flight * M.lead[n % M.lead.length], v = Math.hypot(this.trackVel.x, this.trackVel.z), cap = v * lead > M.leadMax ? M.leadMax / (v * lead) : 1;
+    const a = this.rng.range(0, Math.PI * 2), r = Math.sqrt(this.rng.range(0.05, 1)) * M.spread * (n === 0 ? 0.15 : n < 3 ? 0.35 : 1), B = g.physics.bounds;
+    s.x = Math.max(B.minX + 4, Math.min(B.maxX - 4, t.pos.x + this.trackVel.x * lead * cap + Math.sin(a) * r));
+    s.z = Math.max(B.minZ + 4, Math.min(B.maxZ - 4, t.pos.z + this.trackVel.z * lead * cap + Math.cos(a) * r));
+    s.on = true; s.y = this._ground(s.x, s.z); s.t = 0; s.r = M.radius; s.fx = 0;
   }
   _shells(dt) {
     const M = HEAVY_AI.mortar, F = this.fx3, g = this.game;
@@ -796,6 +851,7 @@ export class Heavy extends Enemy {
         this._sound('explosion_large', _v, 1.05, 0.9);
         _splash.damage = M.damage; _splash.impact = M.impact; _splash.source = this; _splash.weapon = 'heavy_mortar';
         dealSplash(g, _v, M.radius, _splash, TEAM_ENEMY, null);
+        if (s.y < 1 && g.hazards && g.hazards.fire) g.hazards.fire(s.x, s.z, M.burn, this);
       }
     }
   }
@@ -809,7 +865,7 @@ export class Heavy extends Enemy {
       // lower the mantlet, claws up, rev on the spot; heading locks for the last 0.3 s
       p.crouch = 0.95; p.pitch = 0.075; p.vents = 0.4 + 2 * this.atkT / tell; p.tracks = this.atkT > 0.25;
       this.turnRate = this.again ? BH.turn : 1.5;
-      if (this.atkT < tell - (this.again ? BH.lock : 0.3)) this.ramYaw = this.yawToTarget();
+      if (this.atkT < tell - (this.again ? BH.lock : 0.3)) this.ramYaw = this._ramHeading(dist, R);
       this.turnWant = this.ramYaw;
       this.laneLen = Math.min(150, dist + R.over + 10);
       this.fxT -= dt;
@@ -858,6 +914,12 @@ export class Heavy extends Enemy {
       if (this.atkStage === 'tell') { this.laneX = this.pos.x + s * (this.laneLen * 0.5 + 9); this.laneZ = this.pos.z + c * (this.laneLen * 0.5 + 9); this.laneYaw = this.yaw; }
       F.mark(MARK.lane, this.laneX, this._ground(this.laneX, this.laneZ), this.laneZ, R.half, this.laneLen * 0.5, this.laneYaw, this.atkStage === 'tell' ? this.atkT / tell : 1, this.laneK * 0.42, this.laneLen / (R.half * 2));
     }
+  }
+  /** Heading of the charge: part of the way toward where a steady strafe will be when the hull arrives. */
+  _ramHeading(dist, R) {
+    const t = this.target; if (!t) return this.yaw;
+    const k = R.lead * Math.min(1.6, dist / R.speed[this.phase]);
+    return Math.atan2(t.pos.x + this.trackVel.x * k - this.pos.x, t.pos.z + this.trackVel.z * k - this.pos.z);
   }
   _ramHit() {
     const p = this.target, R = HEAVY_AI.ram;
@@ -927,7 +989,7 @@ export class Heavy extends Enemy {
         this.anim.kick(0, 0.8, -6);
         const t = this.target;
         if (t && this.distanceToTarget() < Q.foot && t.pos.y - y < 7) { this._strike(t, 'heavy_stomp', Q.footDamage, Q.impact, this.pos); if (t.motor) { _w.set(_dmg.dir.x * 40, 12, _dmg.dir.z * 40); t.motor.push(_w); } }
-        this._wave(0); if (ph === 1) this._wave(Q.again);
+        this._wave(0); if (ph === 1) { this._wave(Q.again); this._volley(HEAVY_AI.sweep.under[1]); }
       }
     } else {
       p.rear = 0; p.crouch = 0.8;
@@ -967,7 +1029,7 @@ export class Heavy extends Enemy {
     }
   }
 
-  _weapons(dt) { this.loadout.update(dt, this._trig); this._trig.LB = false; }
+  _weapons(dt) { this.loadout.update(dt, this._trig); this._trig.LB = this._trig.RB = false; }
 
   // ---------------------------------------------------------------- searchlights
   _lights(dt) {

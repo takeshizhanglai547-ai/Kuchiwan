@@ -300,8 +300,9 @@ export class Enemy extends Actor {
     out.set(-_d.z * side + _d.x * along, up, _d.x * side + _d.z * along).multiplyScalar(mag);
   }
   _takeToken(group) {
+    const E = this.game.enemies, M = this.game.mission;
+    if (M && M.ceaseFire) return false;            // act 1: nobody shoots before the player has had a look
     if (!group) return true;
-    const E = this.game.enemies;
     if (!E || !E.tokens || E.tokens.take(group)) { this.fcToken = group; return true; }
     return false;
   }

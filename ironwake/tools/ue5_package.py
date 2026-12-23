@@ -7,11 +7,16 @@ Blender exports in assets/ue5/ (gitignored).
 Sources (all produced by the Blender build scripts; nothing here re-bakes anything):
     assets/ue5/SM_mech_player.fbx + T_mech_player_*     blender/mech/build_player.py   (full build)
     assets/ue5/SM_mech_boss.fbx   + T_mech_boss_*       blender/mech/build_boss.py
-    assets/ue5/SM_enemy_{mt,drone,relay}.fbx + T_*      blender/enemies/build_{mt,drone,relay}.py
+    assets/ue5/SM_enemy_{heavy,mt,drone,relay}.fbx + T_* blender/enemies/build_{heavy,mt,drone,relay}.py
     assets/ue5/arena/*                                  tools/ue5_export_arena.py
     assets/arena/tex/*.webp                             the arena's tiling texture sets
 
-Output ue5/assets/{Player,Rival,Enemies,Arena}/ + ue5/assets/MANIFEST.json, kept under 40 MB:
+A model whose Blender export is not in assets/ue5 (it is gitignored) is CARRIED OVER from the committed
+ue5/assets; tools/ue5_check_fbx.py proves that a carried file still matches the GLB in the game.
+
+Output ue5/assets/{Player,Rival,Enemies,Arena}/ + ue5/assets/MANIFEST.json, kept under LIMIT:
+  * Wreck pieces (debris_*) are parked beside the model in the build files. They go to their own
+    SM_<name>_Debris.fbx, otherwise "Combine Meshes" in Unreal would weld them to the walker.
   * FBX: tangent + binormal layers removed (55 % of each file; Unreal recomputes MikkTSpace
     tangents on import, the same basis Blender baked the normal maps with), texture references
     reduced to bare file names next to the FBX (the exporter wrote absolute container paths).
@@ -24,7 +29,7 @@ Output ue5/assets/{Player,Rival,Enemies,Arena}/ + ue5/assets/MANIFEST.json, kept
     flipped to DirectX), T_Arena_<Set>_ORM (PNG) or a documented _M mask where the web build packs
     other data.
 --check            only verify the FBX round-trip and print the plan (writes nothing).
---arena-textures   also write ue5/assets/Arena/Textures/T_Arena_* (~11 MB; NOT committed: the 40 MB cap).
+--arena-textures   also write ue5/assets/Arena/Textures/T_Arena_* (~11 MB; NOT committed).
 """
 import io
 import json
@@ -44,16 +49,18 @@ except ImportError:
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 SRC = os.path.join(ROOT, 'assets', 'ue5')
-OUT = os.path.join(ROOT, 'ue5', 'assets')
-LIMIT = 40e6
-JPEG_Q = 85      # 4:4:4; PSNR >= 38.4 dB (mean 40) vs the lossless bakes; needed for the 40 MB cap
+PREV = os.path.join(ROOT, 'ue5', 'assets')      # the committed package
+OUT = PREV + '.new'                              # built here, then swapped in
+LIMIT = 56e6    # six models at 2048 px + the arena; the largest single file stays far below GitHub's 50 MB warning
+JPEG_Q = 85      # 4:4:4; PSNR >= 38 dB vs the lossless bakes
 
 GROUPS = {   # source asset name -> (output folder, display name)
     'mech_player': ('Player', 'RIG-07 IRONWAKE (player rig)'),
     'mech_boss': ('Rival', 'GC-X1 CINDERHOUND (rival rig / boss)'),
+    'enemy_heavy': ('Enemies', 'HV-9 BULWARK (siege walker, act 3)'),
     'enemy_mt': ('Enemies', 'PK-2 PICKET (sentry walker)'),
     'enemy_drone': ('Enemies', 'GNAT (drone)'),
-    'enemy_relay': ('Enemies', 'Relay generator (stage 2 objective)'),
+    'enemy_relay': ('Enemies', 'Relay generator (act 2 objective)'),
 }
 
 
@@ -220,6 +227,43 @@ def fbx_recompress(top, level=9):
     return saved
 
 
+def fbx_keep(top, keep):
+    """Remove every mesh Model for which keep(name) is False, with its Geometry and connections. Returns the names."""
+    objects = next(e for e in top if e.id == b'Objects')
+    conns = next(e for e in top if e.id == b'Connections')
+    uid = lambda raw: struct.unpack('<q', raw)[0]
+    gone, names = set(), []
+    for e in objects.kids:
+        if e.id == b'Model' and e.string(2) == b'Mesh':
+            name = e.string(1).split(b'\x00\x01')[0].decode()
+            if not keep(name):
+                gone.add(uid(e.props[0][1]))
+                names.append(name)
+    links = [(uid(c.props[1][1]), uid(c.props[2][1])) for c in conns.kids if c.id == b'C']
+    # a geometry goes with its last user; a removed mesh may not own a node that stays
+    geo = {uid(e.props[0][1]) for e in objects.kids if e.id == b'Geometry'}
+    models = {uid(e.props[0][1]) for e in objects.kids if e.id == b'Model'}
+    orphans = {c for c, par in links if c in models and par in gone and c not in gone}
+    if orphans:
+        raise SystemExit(f'[ue5] {len(orphans)} nodes hang below removed meshes; refusing to split')
+    for g in geo:
+        users = {par for c, par in links if c == g}
+        if users and users <= gone:
+            gone.add(g)
+    attrs = {uid(e.props[0][1]) for e in objects.kids if e.id == b'NodeAttribute'}
+    gone |= {c for c, par in links if c in attrs and par in gone}
+    objects.kids = [e for e in objects.kids if uid(e.props[0][1]) not in gone]
+    conns.kids = [c for c in conns.kids if c.id != b'C' or not ({uid(c.props[1][1]), uid(c.props[2][1])} & gone)]
+    count = {}
+    for e in objects.kids:
+        count[e.id] = count.get(e.id, 0) + 1
+    defs = next((e for e in top if e.id == b'Definitions'), None)
+    for t in defs.kids if defs else []:
+        if t.id == b'ObjectType' and t.string(0) in count and t.kid(b'Count') is not None:
+            t.kid(b'Count').props[0] = (b'I', struct.pack('<i', count[t.string(0)]))
+    return names
+
+
 def fbx_models(top):
     objects = next((e for e in top if e.id == b'Objects'), None)
     out = []
@@ -252,13 +296,67 @@ def save_png(src_or_img, dst, flip_green=False, mode='RGB'):
 
 
 # ============================================================================ packaging
+def split_debris(name, ver, top, dst_dir):
+    """Take the wreck pieces out of `top` into SM_<name>_Debris.fbx. Returns the manifest entries."""
+    if not any(m.startswith('debris_') and t == 'Mesh' for m, t in fbx_models(top)):
+        return []
+    path = os.path.join(dst_dir, f'SM_{name}_Debris.fbx')
+    import copy
+    wreck = copy.deepcopy(top)
+    n = fbx_keep(wreck, lambda m: m.startswith('debris_'))
+    fbx_write(path, ver, wreck)
+    out = fbx_keep(top, lambda m: not m.startswith('debris_'))
+    print(f'[ue5] {name}: {len(out)} wreck pieces split off ({len(n)} body meshes stay)')
+    return [{'file': f'{os.path.basename(dst_dir)}/SM_{name}_Debris.fbx', 'bytes': os.path.getsize(path),
+             'note': f'{len(out)} wreck pieces (import WITHOUT Combine Meshes; throw them when the unit dies)'}]
+
+
+def glb_decals(name):
+    path = os.path.join(ROOT, 'assets', 'mech' if name.startswith('mech') else 'enemies', f'{name}.glb')
+    if not os.path.exists(path):
+        return None
+    b = open(path, 'rb').read()
+    n = struct.unpack_from('<I', b, 12)[0]
+    j = json.loads(b[20:20 + n])
+    for im in j.get('images', []):
+        if im.get('name', '').endswith('_decals'):
+            bv = j['bufferViews'][im['bufferView']]
+            o = 20 + n + 8 + bv.get('byteOffset', 0)
+            return Image.open(io.BytesIO(b[o:o + bv['byteLength']]))
+    return None
+
+
+def carry_over(name, folder, title, check, manifest, warnings):
+    """No fresh Blender export: keep the files of the previous package (checked by tools/ue5_check_fbx.py)."""
+    old = os.path.join(PREV, folder)
+    mine = sorted(f for f in os.listdir(old) if f.startswith((f'SM_{name}.', f'SM_{name}_', f'T_{name}_'))) if os.path.isdir(old) else []
+    if f'SM_{name}.fbx' not in mine:
+        warnings.append(f'SM_{name}.fbx is neither in assets/ue5 nor in ue5/assets: run the full Blender build of {name}')
+        return
+    if check:
+        print(f'[ue5] {name}: carried over from ue5/assets ({len(mine)} files)')
+        return
+    dst_dir = os.path.join(OUT, folder)
+    os.makedirs(dst_dir, exist_ok=True)
+    for f in mine:
+        shutil.copyfile(os.path.join(old, f), os.path.join(dst_dir, f))
+    ver, top = fbx_read(os.path.join(dst_dir, f'SM_{name}.fbx'))
+    if split_debris(name, ver, top, dst_dir):
+        fbx_write(os.path.join(dst_dir, f'SM_{name}.fbx'), ver, top)
+    mine = sorted(f for f in os.listdir(dst_dir) if f.startswith((f'SM_{name}.', f'SM_{name}_', f'T_{name}_')))
+    note = 'carried over from the previous package (the model has not changed)'
+    manifest['assets'].append({'name': name, 'title': title, 'folder': folder, 'fbx': f'SM_{name}.fbx',
+                               'nodes': [m for m, _ in fbx_models(top)],
+                               'files': [{'file': f'{folder}/{f}', 'bytes': os.path.getsize(os.path.join(dst_dir, f)), 'note': note} for f in mine]})
+
+
 def package_rig(name, check, manifest, warnings):
     folder, title = GROUPS[name]
     fbx_src = os.path.join(SRC, f'SM_{name}.fbx')
-    if not os.path.exists(fbx_src):
-        warnings.append(f'{fbx_src} missing: run the full (non --quick) Blender build of {name}')
-        return
     dst_dir = os.path.join(OUT, folder)
+    if not os.path.exists(fbx_src):
+        carry_over(name, folder, title, check, manifest, warnings)
+        return
     ver, top = fbx_read(fbx_src)
     raw = open(fbx_src, 'rb').read()
     if fbx_write(None, ver, top) != raw:
@@ -296,8 +394,9 @@ def package_rig(name, check, manifest, warnings):
     fbx_recompress(top)
     os.makedirs(dst_dir, exist_ok=True)
     fbx_dst = os.path.join(dst_dir, f'SM_{name}.fbx')
+    debris = split_debris(name, ver, top, dst_dir)
     fbx_write(fbx_dst, ver, top)
-    files = [{'file': f'{folder}/SM_{name}.fbx', 'bytes': os.path.getsize(fbx_dst),
+    files = debris + [{'file': f'{folder}/SM_{name}.fbx', 'bytes': os.path.getsize(fbx_dst),
               'note': f'{len(fbx_models(top))} nodes; tangent/binormal layers removed ({st["layers"]}), {st["paths"]} texture paths relinked'}]
     for src_name, out_name in plan.items():
         src, dst = os.path.join(SRC, src_name), os.path.join(dst_dir, out_name)
@@ -308,6 +407,14 @@ def package_rig(name, check, manifest, warnings):
             save_png(src, dst, mode=Image.open(src).mode if Image.open(src).mode in ('RGB', 'RGBA') else 'RGB')
             note = 'PNG (lossless)'
         files.append({'file': f'{folder}/{out_name}', 'bytes': os.path.getsize(dst), 'note': note})
+    if not extra and f'T_{name}_Decal_BC.png' not in plan:
+        im = glb_decals(name)          # the Blender work dir is gone: take the atlas out of the shipped GLB
+        if im is not None:
+            dst = os.path.join(dst_dir, f'T_{name}_Decal_BC.png')
+            save_png(im, dst, mode='RGBA')
+            files.append({'file': f'{folder}/T_{name}_Decal_BC.png', 'bytes': os.path.getsize(dst),
+                          'note': 'decal atlas, decoded from the WebP inside the game GLB'})
+            warnings[:] = [w for w in warnings if not w.startswith(f'{name}: decal atlas')]
     for base, src in extra.items():
         out_name = f'T_{name}_Decal_BC.png'
         dst = os.path.join(dst_dir, out_name)
@@ -364,7 +471,7 @@ def package_arena(check, manifest, warnings):
              'instances': len(layout['instances']), 'texture_notes': tex_notes, 'files': files}
     manifest['assets'].append(entry)
     if not ARENA_TEXTURES:
-        entry['textures'] = ('not included (40 MB cap): run  python3 tools/ue5_package.py --arena-textures  to write '
+        entry['textures'] = ('not included (size): run  python3 tools/ue5_package.py --arena-textures  to write '
                              'ue5/assets/Arena/Textures/T_Arena_* from assets/arena/tex/*.webp')
         return
     dst_dir = os.path.join(dst_dir, 'Textures')
@@ -430,7 +537,7 @@ def main():
                    'MikkTSpace tangents.',
         'assets': [],
     }
-    if not check and os.path.isdir(OUT):
+    if os.path.isdir(OUT):
         shutil.rmtree(OUT)
     for name in GROUPS:
         package_rig(name, check, manifest, warnings)
@@ -447,8 +554,14 @@ def main():
         print(f'[ue5] {a["folder"]:8s} {a["name"]:12s} {sum(f["bytes"] for f in a["files"]) / 1e6:6.2f} MB  ({len(a["files"])} files)')
     print(f'[ue5] ue5/assets total {total / 1e6:.2f} MB (limit {LIMIT / 1e6:.0f} MB)  {time.time() - t0:.1f} s')
     if total > LIMIT and not ARENA_TEXTURES:
-        print('[ue5] ERROR: over the size limit')
+        print(f'[ue5] ERROR: over the size limit; ue5/assets was left as it was (see {OUT})')
         sys.exit(1)
+    if len(manifest['assets']) != len(GROUPS) + 1:
+        print(f'[ue5] ERROR: incomplete package; ue5/assets was left as it was (see {OUT})')
+        sys.exit(1)
+    if os.path.isdir(PREV):
+        shutil.rmtree(PREV)
+    os.rename(OUT, PREV)
     if ARENA_TEXTURES:
         print('[ue5] note: --arena-textures output is for local use; the committed package excludes Arena/Textures')
     print('UE5 PACKAGE PASSED' if not warnings else 'UE5 PACKAGE PASSED (with warnings)')

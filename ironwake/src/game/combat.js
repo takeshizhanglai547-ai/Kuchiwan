@@ -20,6 +20,7 @@ const _splashHit = { damage: 0, impact: 0, direct: false, splashFrac: 1, point: 
 /** Apply a hit to an actor. Returns the (reused) result or null if the target can't be hit. */
 export function dealDamage(game, target, hit) {
   if (!target || !target.alive) return null;
+  if (target.preHit) target.preHit(hit);          // position-dependent armour (relay shroud)
   const res = applyHit(target, hit, _res);
   target.lastHitBy = hit.source || null;
   target.onHit(hit, res);

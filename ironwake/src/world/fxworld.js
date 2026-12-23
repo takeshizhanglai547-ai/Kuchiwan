@@ -4,7 +4,7 @@
 //        towers and furnace bleeders. ONE draw call: camera-facing puffs animated entirely in
 //        the vertex shader from uTime (deterministic, no per-frame CPU work).
 //        list: [{pos:Vector3, r, h, kind: 0 smoke | 1 steam | 2 hot smoke | 3 sea spray}]
-//   createGlares(list, W)    {pos, kind 0 floodlight head | 1 red emergency beacon}: haze halo of a lamp.
+//   createGlares(list, W)    {pos, kind 0 floodlight head | 1 red emergency beacon | 2 the lit air under a mast}
 //                            One additive draw; follows sector power, thicker in rain (IW_WET)
 //   createLightPools(list, W)                 sodium / furnace light pools (dst x (1 + light)) on the
 //        ground under floodlights, doors and slag (fake bounce light). ONE draw call.
@@ -24,6 +24,8 @@ attribute float aKind;
 attribute vec4 aVar;      // per plume: wind multiplier, wind angle offset (rad), turbulence, lean phase
 attribute vec4 aVar2;     // per plume (r3): rise-rate mult, density mult, lean exponent, height mult
 varying float vDens;
+varying vec2 vRot;         // cos, sin of the quad: the fragment shader lights the puff upright
+varying float vFlame;      // 1 = flame tongue of a small ground fire
 uniform float uTime;
 uniform vec2 uWind;
 varying vec2 vUv;
@@ -54,11 +56,23 @@ void main() {
   // steam from cooling towers (R ~ 20 m) grows slowly; stack steam / smoke billows out ~9x
   float grow = aKind > 0.5 && aKind < 1.5 ? mix(9.0, 3.2, smoothstep(6.0, 16.0, R)) : (spray > 0.5 ? 2.4 : 9.0);
   float size = R * (1.6 + pow(life, 0.8) * grow) * (0.75 + 0.5 * aSeed.y);
+  vFlame = 0.0;
+  if (aKind > 1.5 && aKind < 2.5 && R < 2.0) {       // burning debris: thin smoke off a few licking flames
+    size = R * (0.55 + pow(life, 0.8) * 4.2) * (0.75 + 0.5 * aSeed.y);
+    if (fract(aSeed.x * 11.0) < 0.42) {
+      vFlame = 1.0;
+      life = fract(aSeed.x * 7.0 + uTime * (0.9 + 0.7 * aSeed.y));
+      c = aBase + vec3(cos(sp) * R * 0.9 * (1.0 - 0.6 * life), life * R * (1.4 + 1.2 * aSeed.y) - 0.2, sin(sp) * R * 0.9 * (1.0 - 0.6 * life));
+      size = R * (0.62 - 0.3 * life);
+    }
+  }
   if (spray > 0.5) c.y -= life * life * H * 0.8;   // spray falls back
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  float rot = sp + uTime * 0.05 * (aSeed.y - 0.5);
+  float rot = vFlame > 0.5 ? 0.0 : sp + uTime * 0.05 * (aSeed.y - 0.5);
+  vRot = vec2(cos(rot), sin(rot));
   vec2 k = vec2(cos(rot) * aCorner.x - sin(rot) * aCorner.y, sin(rot) * aCorner.x + cos(rot) * aCorner.y);
+  if (vFlame > 0.5) k.y *= 1.9;
   vec3 p = c + (right * k.x + up * k.y) * size;
   vUv = aCorner * 0.5 + 0.5;
   vLife = life; vSeed = aSeed.y; vKind = aKind;
@@ -76,6 +90,8 @@ uniform vec3 uSun;
 uniform vec3 uSunCol;
 uniform float uSlag;
 varying vec2 vUv;
+varying vec2 vRot;
+varying float vFlame;
 varying float vLife;
 varying float vSeed;
 varying float vKind;
@@ -88,6 +104,21 @@ varying float vDens;
 void main() {
   vec2 q = vUv - 0.5;
   float r = length(q) * 2.0;
+  if (vFlame > 0.5) {       // flame tongue: rounded foot, torn tip, white-yellow heart to red edge
+    float y = vUv.y, n = texture2D(uNoise, vec2(vUv.x * 0.35 + vSeed * 3.1, y * 0.3 - uTime * 0.55 + vSeed)).r;
+    float w = 0.36 * sqrt(clamp(y * 6.0, 0.0, 1.0)) * pow(1.0 - y, 0.8);
+    float d = abs(vUv.x - 0.5 + (n - 0.5) * 0.5 * y) / max(w, 1e-3);
+    float t = (1.0 - d) * (1.15 - y * 0.6) + (n - 0.5) * 1.1;
+    float fa = smoothstep(0.02, 0.35, t) * smoothstep(0.0, 0.1, vLife) * (1.0 - smoothstep(0.5, 1.0, vLife));
+    if (fa < 0.01) discard;
+    vec3 fc = mix(vec3(1.1, 0.13, 0.012), vec3(2.6, 0.8, 0.1), smoothstep(0.1, 0.55, t));
+    fc = mix(fc, vec3(3.4, 1.9, 0.6), smoothstep(0.6, 1.0, t));
+    #ifdef USE_FOG
+      fa *= exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+    #endif
+    gl_FragColor = vec4(fc, fa * 0.85);
+    return;
+  }
   float n1 = texture2D(uNoise, vUv * 0.32 + vec2(vSeed * 3.7, vSeed * 1.3 - uTime * 0.006)).r;
   float n2 = texture2D(uNoise, vUv * 0.8 + vec2(vSeed * 5.1, uTime * 0.009)).r;
   float shape = 1.0 - smoothstep(0.3, 1.0, r + (n1 - 0.5) * 1.1 + (n2 - 0.5) * 0.45);
@@ -99,6 +130,7 @@ void main() {
   float a = shape * fadeIn * fadeOut * mix(0.72, 0.5, steam) * vDens;
   a *= 1.0 - spray * (0.45 + 0.4 * smoothstep(0.2, 0.9, vLife));
   if (a < 0.004) discard;
+  q = vec2(vRot.x * q.x - vRot.y * q.y, vRot.y * q.x + vRot.x * q.y);      // screen-upright from here on
   // puff lighting: pseudo sphere normal, wrapped sun + dark core
   vec3 nrm = normalize(vRight * q.x * 2.0 + vUp * q.y * 2.0 + vFwd * sqrt(max(0.0, 1.0 - r * r)));
   float sunL = clamp(dot(nrm, uSun) * 0.6 + 0.4, 0.0, 1.0);
@@ -192,12 +224,25 @@ const GLARE_VS = /* glsl */`
 attribute vec3 aQ;       // corner xy, kind
 uniform float uTime;
 ${SECTOR_GLSL}
-varying vec2 vUv; varying vec4 vC;
+varying vec2 vUv; varying vec4 vC; varying float vKind;
 #include <fog_pars_vertex>
 void main() {
   vUv = aQ.xy;
   float ph = fract(sin(dot(floor(position.xz), vec2(12.99, 78.23))) * 43758.5);
   float red = aQ.z, s, e;
+  if (red > 1.5) {          // cone of lit haze from the head down to the slab: turns about the mast, widens downward
+    e = iwLampOn(position, 0.4); vC = vec4(1.0, 0.6, 0.27, e); vKind = 1.0;
+    float dn = 0.5 - 0.5 * aQ.y;
+    vec3 side = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
+    vec4 mv = viewMatrix * vec4(position - vec3(0.0, dn * 30.0, 0.0) + side * aQ.x * mix(1.6, 15.0, dn), 1.0);
+    gl_Position = projectionMatrix * mv;
+    vC.a *= smoothstep(8.0, 30.0, length(viewMatrix * vec4(position - vec3(0.0, 15.0, 0.0), 1.0)));
+    if (e < 0.005) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    vec4 mvPosition = mv;
+    #include <fog_vertex>
+    return;
+  }
+  vKind = 0.0;
   if (red > 0.5) { e = iwSect(position, uEmerg) * (0.25 + 1.5 * smoothstep(0.55, 0.95, sin(uTime * 4.4 + ph * 6.2831853))); s = 4.5; vC = vec4(1.0, 0.03, 0.045, e * 0.8); }
   else { e = iwLampOn(position, ph); s = 9.0; vC = vec4(1.0, 0.72, 0.4, e * 0.42); }
   vec4 mvPosition = viewMatrix * vec4(position, 1.0);
@@ -209,7 +254,7 @@ void main() {
   #include <fog_vertex>
 }`;
 const GLARE_FS = /* glsl */`
-varying vec2 vUv; varying vec4 vC;
+varying vec2 vUv; varying vec4 vC; varying float vKind;
 #include <fog_pars_fragment>
 void main() {
   float r = length(vUv), k = max(0.0, 1.0 - r);
@@ -218,6 +263,13 @@ void main() {
   #ifdef USE_FOG
     air = (0.45 + 0.9 * IW_WET) * exp(-fogDensity * fogDensity * vFogDepth * vFogDepth * 0.5);
   #endif
+  if (vKind > 0.5) {
+    float dn = 0.5 - 0.5 * vUv.y, x = abs(vUv.x);
+    g = pow(1.0 - x, 1.6) * exp(-dn * 1.9) * smoothstep(0.0, 0.03, dn) * (1.0 - smoothstep(0.82, 1.0, dn)) * 0.075;
+    #ifdef USE_FOG
+      g *= 0.15 + 1.4 * IW_WET;
+    #endif
+  }
   gl_FragColor = vec4(vC.rgb * vC.a * g * air, 0.0);
 }`;
 export function createGlares(list, W) {
@@ -232,7 +284,7 @@ export function createGlares(list, W) {
   g.setAttribute('aQ', new THREE.BufferAttribute(q, 3));
   g.setIndex(index);
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]);
-  for (const k of ['uPower', 'uEmerg']) uniforms[k] = W.uniforms[k];
+  for (const k of ['uPower', 'uEmerg', 'uRelayA', 'uRelayB']) uniforms[k] = W.uniforms[k];
   const mat = new THREE.ShaderMaterial({
     name: 'glares', uniforms, vertexShader: GLARE_VS, fragmentShader: GLARE_FS, fog: true, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
@@ -322,7 +374,7 @@ export function createLightPools(list, W) {
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingSphere();
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]);
-  for (const k of ['uPower', 'uEmerg', 'uSlag']) uniforms[k] = W.uniforms[k];
+  for (const k of ['uPower', 'uEmerg', 'uSlag', 'uRelayA', 'uRelayB']) uniforms[k] = W.uniforms[k];
   const mat = new THREE.ShaderMaterial({
     name: 'lightpools', uniforms, vertexShader: POOL_VS, fragmentShader: POOL_FS, fog: true,
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,

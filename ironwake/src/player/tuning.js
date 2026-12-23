@@ -21,6 +21,10 @@
 // EN is expressed in % (max 100).
 import { DEFAULT_EN } from '../mech/energy.js';
 
+/** Soft combat ceiling (player.js): above `from` m the climb dies away and hovering costs more, at `to` m the
+ *  rig sinks. A jump, a roof and a dodge over a shock ring stay far below it; living up there does not work. */
+export const CEILING = { from: 32, to: 52, rise: 60, sink: 5, tau: 0.18, enDrain: 26, warnEvery: 7 };
+
 export const MOVE = {
   // Body / collision capsule (feet at pos)
   radius: 2.6,
@@ -183,6 +187,12 @@ export const CAMERA = {
 
   // Framing helpers (wave B): tall lock target near the rig; steep aim (act-4 vertical fights)
   tallHeight: 12, tallNear: 45, tallFar: 95, tallPull: 7, tallFov: 4, tallShoulder: 5.5,
+  // Duel framing: a locked target close by, or well below the rig, would stand right behind / above the
+  // rig's own head. The camera slides `duelSide` m further over the right shoulder (rig ~13 % of the frame
+  // to the left) and back; the aim turns with it, so the target keeps the centre. `near` / `far` m per class;
+  // never more than `duelRatio` x the distance to the target (that is the angle the aim has to turn)
+  duelSide: 6.6, duelBack: 3.5, duelRise: 0.8, duelRatio: 0.3,
+  duelBoss: [60, 92], duelSmall: [36, 64], duelSteep: [0.1, 0.3], duelClimb: [6, 24], duelLambda: 5,
   steepFrom: 0.42, steepFov: 5, steepShoulder: 4,
   // Weapon weight (cam.recoil): spring of the view tip (rad/s; peak at 1/omega)
   recoilOmega: 18,

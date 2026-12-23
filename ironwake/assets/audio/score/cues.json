@@ -70,45 +70,46 @@
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -18.0,
-  "truePeakDb": -2.49,
+  "truePeakDb": -1.91,
   "sections": [
    {
     "name": "approach",
     "bar": 0
    },
    {
-    "name": "calls",
+    "name": "theme",
     "bar": 8
    },
    {
-    "name": "theme",
+    "name": "theme2",
     "bar": 16
    },
    {
-    "name": "theme2",
+    "name": "undertow",
     "bar": 24
    },
    {
-    "name": "undertow",
+    "name": "build",
     "bar": 32
    },
    {
-    "name": "build",
+    "name": "theme Fm",
     "bar": 40
    },
    {
-    "name": "theme Fm",
+    "name": "ebb",
     "bar": 48
    },
    {
-    "name": "ebb",
+    "name": "calls",
     "bar": 56
    }
   ],
-  "calmLufs": -23.34,
+  "calmLufs": -23.51,
   "files": {
    "base": "act1_base.ogg",
-   "add": "act1_add.ogg"
+   "add": "act1_add.ogg",
+   "lead": "act1_lead.ogg"
   }
  },
  "act2": {
@@ -122,101 +123,99 @@
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -18.0,
-  "truePeakDb": -2.4,
+  "truePeakDb": -2.22,
   "sections": [
    {
     "name": "pulse",
     "bar": 0
    },
    {
-    "name": "signal",
+    "name": "theme Gm",
     "bar": 8
    },
    {
     "name": "pressure",
-    "bar": 20
-   },
-   {
-    "name": "theme Gm",
-    "bar": 28
+    "bar": 16
    },
    {
     "name": "storm wall",
-    "bar": 36
+    "bar": 24
    },
    {
     "name": "blackout",
-    "bar": 44
+    "bar": 32
    },
    {
     "name": "theme Bbm",
-    "bar": 52
+    "bar": 40
    },
    {
     "name": "eye",
-    "bar": 60
+    "bar": 48
    },
    {
     "name": "fallout",
-    "bar": 68
+    "bar": 56
+   },
+   {
+    "name": "signal",
+    "bar": 64
    }
   ],
-  "calmLufs": -22.69,
+  "calmLufs": -21.96,
   "files": {
    "base": "act2_base.ogg",
-   "add": "act2_add.ogg"
+   "add": "act2_add.ogg",
+   "lead": "act2_lead.ogg"
   }
  },
  "act3": {
   "title": "BULWARK",
   "bpm": 96,
-  "bars": 72,
+  "bars": 60,
   "key": "C minor",
   "loop": true,
-  "seconds": 180.0,
-  "samples": 8640000,
+  "seconds": 150.0,
+  "samples": 7200000,
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -18.0,
-  "truePeakDb": -2.0,
+  "truePeakDb": -1.92,
   "sections": [
    {
     "name": "footfall",
     "bar": 0
    },
    {
-    "name": "bulwark",
-    "bar": 8
-   },
-   {
     "name": "siege",
-    "bar": 16
-   },
-   {
-    "name": "hull",
-    "bar": 28
+    "bar": 4
    },
    {
     "name": "column",
-    "bar": 36
+    "bar": 16
    },
    {
     "name": "breach Ebm",
-    "bar": 48
+    "bar": 28
    },
    {
     "name": "LIFT Cm",
-    "bar": 56
+    "bar": 36
    },
    {
     "name": "aftershock",
-    "bar": 64
+    "bar": 44
+   },
+   {
+    "name": "hull",
+    "bar": 52
    }
   ],
-  "calmLufs": -23.84,
+  "calmLufs": -24.3,
   "files": {
    "base": "act3_base.ogg",
-   "add": "act3_add.ogg"
+   "add": "act3_add.ogg",
+   "lead": "act3_lead.ogg"
   }
  },
  "act4": {
@@ -230,7 +229,7 @@
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -18.0,
-  "truePeakDb": -2.65,
+  "truePeakDb": -3.07,
   "sections": [
    {
     "name": "draw",
@@ -281,10 +280,11 @@
     "bar": 80
    }
   ],
-  "calmLufs": -24.69,
+  "calmLufs": -26.27,
   "files": {
    "base": "act4_base.ogg",
-   "add": "act4_add.ogg"
+   "add": "act4_add.ogg",
+   "lead": "act4_lead.ogg"
   }
  },
  "boss2": {
@@ -298,46 +298,46 @@
   "beatsPerBar": 4,
   "start": 24000,
   "lufs": -18.0,
-  "truePeakDb": -3.32,
+  "truePeakDb": -3.89,
   "sections": [
    {
-    "name": "release",
+    "name": "theme F#m",
     "bar": 0
    },
    {
-    "name": "theme Em",
+    "name": "LIFT Am",
     "bar": 8
    },
    {
-    "name": "theme Gm",
+    "name": "theme Am",
     "bar": 16
    },
    {
-    "name": "furnace",
+    "name": "turn",
     "bar": 24
    },
    {
-    "name": "chorale",
-    "bar": 32
+    "name": "release",
+    "bar": 28
    },
    {
-    "name": "climb",
-    "bar": 40
+    "name": "theme Em",
+    "bar": 36
    },
    {
-    "name": "theme F#m",
+    "name": "theme Gm",
     "bar": 44
    },
    {
-    "name": "LIFT Am",
+    "name": "furnace",
     "bar": 52
    },
    {
-    "name": "theme Am",
+    "name": "chorale",
     "bar": 60
    },
    {
-    "name": "turn",
+    "name": "climb",
     "bar": 68
    }
   ],
