@@ -30,7 +30,7 @@ from recipes import SOUNDS  # noqa: E402
 WORK = os.path.join(HERE, 'work')
 TABLE = os.path.join(ROOT, 'src', 'audio', 'sfx_table.js')
 LOOP_PAD = 0.1
-RATE = 1.85          # recipes give the relative bit rate per sound (it was tuned to the old 1.5 MB budget); this scales all of them
+RATE = 1.5           # recipes give the relative bit rate per sound; this scales all of them (budget: 3 MB)
 
 
 def kbps(D):

@@ -17,6 +17,17 @@ SOUNDS = {}
 # density (dBFS of the loudest 50 ms under a 0 dBFS peak; loops ignore it).
 TONE = {
     'rifle': ((9, 33, 25, 18, 10, 5), -9.5), 'rifle_tail': ((8, 36, 32, 18, 5, 1), -10),
+    'enemy_gun_far': ((4, 24, 40, 26, 5, 1), -11), 'explosion_far': ((22, 32, 29, 14.5, 2.3, .2), -9),
+    'tell_walker': ((1, 9, 38, 38, 11, 3), -10), 'tell_sniper': ((1, 6, 18, 48, 22, 5), -11), 'tell_leader': ((6, 24, 34, 26, 8, 2), -9),
+    'tell_drone': ((1, 5, 30, 46, 15, 3), -11), 'tell_relay': ((4, 26, 32, 25, 10, 3), -10), 'tell_call': ((1, 10, 42, 38, 8, 1), -10),
+    'tell_rifle': ((1, 14, 40, 34, 9, 2), -10), 'tell_missiles': ((5, 26, 32, 27, 8, 2), -9), 'tell_blade': ((2, 16, 28, 34, 15, 5), -9),
+    'tell_drop': ((3, 20, 38, 29, 8, 2), -9), 'tell_fissure': ((14, 34, 28, 17, 5, 2), -9), 'tell_mortar': ((8, 30, 34, 21, 5, 2), -9),
+    'tell_sweep': ((2, 24, 38, 26, 8, 2), -9), 'tell_ram': ((5, 34, 38, 18, 4, 1), -8), 'tell_stomp': ((10, 32, 30, 20, 6, 2), -9),
+    'shield_hit': ((10, 38, 32, 14, 5, 1), -9), 'weak_hit': ((8, 24, 26, 26, 12, 4), -8.5),
+    'walker_down': ((16, 30, 28, 18, 6, 2), -8.5), 'drone_down': ((3, 18, 34, 32, 10, 3), -9), 'relay_down': ((16, 32, 27, 17, 6, 2), -8.5),
+    'player_down': ((26, 32, 24, 13, 4, 1), -8), 'barrier_down': ((6, 22, 30, 28, 11, 3), -9),
+    'dry_fire': ((2, 16, 34, 34, 11, 3), -12), 'resupply': ((8, 26, 30, 25, 8, 3), -11), 'limiter': ((22, 28, 24, 18, 6, 2), -8), 'cut_hit': ((34, 30, 19, 11, 4, 2), -7.5),
+    'melt_loop': ((3, 14, 26, 30, 18, 9), 0),
     'enemy_gun': ((2, 29, 33, 21, 10, 5), -10.5), 'enemy_laser': ((1, 22, 24, 29, 16, 8), -11),
     'cannon': ((40, 29, 15, 9, 4.5, 2.5), -6.5), 'cannon_tail': ((30, 37, 21, 9.5, 2, .5), -9),
     'missile_launch': ((6, 30, 26, 22, 11, 5), -10), 'blade': ((8, 24, 22, 24, 14, 8), -9.5),
@@ -32,7 +43,7 @@ TONE = {
     'act_title': ((46, 28, 14, 7.5, 3, 1.5), -8), 'boss_stinger': ((40, 28, 17, 10, 4, 1), -8),
     'mission_complete': ((38, 30, 21, 8, 2.5, .5), -9), 'mission_failed': ((38, 33, 19, 7.5, 2, .5), -9),
     'checkpoint': ((6, 24, 32, 29, 8, 1), -12),
-    'thunder_near': ((34, 31, 18, 11, 4, 2), -7.5), 'thunder_far': ((48, 40, 11, 1, .01, .01), -10),
+    'thunder_near': ((34, 31, 18, 11, 4, 2), -7.5), 'thunder_far': ((36, 38, 20, 5.9, .1, .01), -10),
     'slag_warn': ((18, 25, 30, 14, 9, 4), -10), 'slag_erupt': ((32, 27, 17, 13, 7, 4), -7.5),
     'power_down': ((26, 36, 22, 11, 4, 1), -9.5),
     'steel_collapse': ((36, 28, 19, 11, 4.5, 1.5), -8),
@@ -196,18 +207,30 @@ def _(r, k):
     return squash(x, -14, 2.2, 0.002, 0.07, 2)
 
 
+def slaps(r, T, src, taps, f):
+    """Discrete canyon echoes of a distant shot: taps = [(s, gain)], each darker than the last (f Hz, falling)."""
+    y = buf(T)
+    for i, (d, g) in enumerate(taps):
+        e = norm(lp(src, f * 0.78 ** i, 1))
+        n = r.n(N(0.018)) * np.exp(-tt(0.018) / 0.005)        # a rough facade smears it
+        add(y, norm(np.convolve(e, n)), d * r.u(0.9, 1.1), g)
+    return y
+
+
 def far_shot(r, T, heavy):
-    # gun heard from > 120 m: the crack is a dull tap, the ground wave and echoes carry it
+    # gun heard from > 120 m: the thump arrives first in the ground, then a flat crack and the pier's slaps
     s = buf(0.5)
-    add(s, nwave(1.6 if not heavy else 4.5, 0.9), 0, 0.7)
-    add(s, blast_noise(r, 0.45, 1500, 240, 0.05, 0.08 if not heavy else 0.16, -4), 0, 0.8)
-    add(s, thump(0.45, 130, 52 if not heavy else 38, 0.03, 0.09 if not heavy else 0.17), 0.001, 0.9)
+    add(s, nwave(1.1 if not heavy else 3.0, 0.9), 0, 0.9)
+    add(s, blast_noise(r, 0.3, 3800, 420, 0.03, 0.045 if not heavy else 0.1, -2, 0.5, 90, 0.8, 200), 0, 1.0)
+    add(s, blast_noise(r, 0.45, 1500, 240, 0.05, 0.08 if not heavy else 0.16, -4), 0, 0.6)
+    add(s, thump(0.45, 150, 62 if not heavy else 42, 0.03, 0.07 if not heavy else 0.15), 0.001, 0.6)
     d = np.concatenate([s, np.zeros(N(T - 0.5))])
     w = norm(conv(d, ir_canyon(r, T, 1)))
-    return lp(d * 0.75 + w * 0.8, 1900, 1)
+    e = slaps(r, T, bp(s[:N(0.12)], 350, 3000, 1), ((0.15, 0.42), (0.27, 0.3), (0.41, 0.2)), 3200)
+    return lp(norm(d) * 0.8 + w * 0.5 + e, 3400, 1)
 
 
-@sound('enemy_gun_far', 2, 24, thr=-48)
+@sound('enemy_gun_far', 2, 26, thr=-48)
 def _(r, k):
     return far_shot(r, 1.5, False)
 
@@ -499,18 +522,20 @@ def _(r, k):
     return squash(tail_mix(r, x, 4.0, 0.2, 0.42), -13, 2.8, 0.008, 0.28, 4)
 
 
-@sound('explosion_far', 3, 20, thr=-50, lo=20)
+@sound('explosion_far', 3, 24, thr=-50, lo=20)
 def _(r, k):
-    # > 150 m: no crack left, a pressure thud and a long roll across the water
+    # > 150 m: a torn flat crack, the pressure thud, facades answering, a long roll across the water
     T = 3.4
     s = buf(1.2)
-    add(s, lp(nwave(6, 0.9), 900, 1), 0, 0.8)
-    add(s, thump(1.1, 85, r.u(34, 40), 0.07, 0.3, 0.008, 2), 0.002, 1)
-    add(s, blast_noise(r, 1.1, 700, 120, 0.16, 0.24, -5, 0.8, 16, 0.6, 30, 0.006), 0.002, 0.8)
+    add(s, lp(nwave(3.2, 0.9), 3500, 1), 0, 0.8)
+    add(s, blast_noise(r, 0.9, 3000, 380, 0.09, 0.13, -2.5, 0.8, 40, 1.0, 180, 0.002), 0, 1.0)
+    add(s, blast_noise(r, 1.1, 900, 140, 0.16, 0.24, -4.5, 0.8, 16, 0.6, 40, 0.006), 0.002, 0.7)
+    add(s, thump(1.1, 95, r.u(38, 44), 0.07, 0.26, 0.008, 2.4), 0.002, 0.75)
     d = np.concatenate([s, np.zeros(N(T - 1.2))])
     w = norm(conv(d, ir_canyon(r, T, 1, 1.4)))
-    roll = norm(hp(lp(turb(r, T, -5, 0.9, 6), 260), 32) * pts(T, (0, 0), (0.3, 0.8), (0.8, 1), (2.0, 0.35), (T, 0)))
-    return lp(d * 0.8 + w * 0.7 + roll * 0.4, 1300, 1)
+    e = slaps(r, T, bp(s[:N(0.3)], 300, 2600, 1), ((0.19, 0.45), (0.33, 0.34), (0.52, 0.24), (0.8, 0.14)), 2600)
+    roll = norm(hp(lp(turb(r, T, -4, 0.9, 6), 520), 45) * pts(T, (0, 0), (0.3, 0.8), (0.8, 1), (2.0, 0.35), (T, 0)))
+    return lp(norm(d) * 0.8 + w * 0.6 + e + roll * 0.3, 3000, 1)
 
 
 # ================================================================== MOVEMENT
@@ -1268,6 +1293,434 @@ def _(r, k):
     return squash(y + w * 0.45, -14, 2.4, 0.008, 0.3, 3)
 
 
+# ================================================================== ENEMY TELLS
+# One voice per attack class, spatial, each with its own contour and material, all ending on (or rising into) the shot:
+# walker = rising charge, marksman = quickening thin pings, leader = saw-toothed horn over an arc, relay = capacitor ticks,
+# rival = clean fast servo / hatch / plasma, BULWARK = big slow hardware. None shares a pitch gesture with the cockpit.
+def charge(r, T, f0, f1, parts=((1, 1), (1.5, .5), (2.01, .45), (3.02, .25)), rough=0.25, drive=2.0, bend=2.0):
+    """Coil whine climbing f0 -> f1 (geometric, later = faster), grain on its amplitude, cut off at T."""
+    t = tt(T)
+    f = f0 * (f1 / f0) ** ((t / T) ** bend) * (1 + 0.004 * smooth(r, T, 60))
+    ph = TAU * np.cumsum(f) / SR
+    x = sum(a * np.sin(ph * m + 0.7 * m) for m, a in parts)
+    x = np.tanh(drive * x) * (1 + rough * smooth(r, T, 90))
+    return norm(x * pts(T, (0, 0), (0.03, 0.35), (T - 0.03, 1), (T, 0)))
+
+
+def ping(f, sec, tau, r):
+    return bell(sec, f, ((1, 1, 1), (2.76, .35, .5), (5.4, .2, .3)), tau, r) * exp_env(sec, 9, 0.0006)
+
+
+@sound('tell_walker', 3, 40, thr=-46, lo=60)
+def _(r, k):
+    # PK-2 fire control: relay clack, then the gun coil winds up (0.5 s)
+    T = 0.62
+    x = buf(T + 0.1)
+    add(x, clack(r, 900 * r.cents(80), 0.06, 0.2), 0, 0.55)
+    add(x, charge(r, T, 310 * r.cents(60), 940 * r.cents(60)), 0.02, 0.8)
+    n = svf(noise(r, T), pts(T, (0, 1100), (T, 3600), curve='exp'), 5, 'bp') * pts(T, (0, 0.1), (T - 0.03, 1), (T, 0))
+    add(x, norm(n), 0.02, 0.35)
+    return tail_mix(r, x, len(x) / SR, 0.14, 0.16)
+
+
+@sound('tell_sniper', 2, 44, thr=-46, lo=100)
+def _(r, k):
+    # marksman: rangefinder pings that close up like a fuse, over a thin glassy laser tone. Heard across the pier
+    T = 1.15
+    x = buf(T + 0.12)
+    t0, gap = 0.0, 0.21
+    while t0 < T - 0.05:
+        add(x, ping(2350 * (1 + 0.16 * t0 / T), 0.16, 0.03, r), t0, 0.55 + 0.4 * t0 / T)
+        t0 += gap
+        gap = max(0.045, gap * 0.8)
+    t = tt(T)
+    ph = TAU * np.cumsum(pts(T, (0, 1180), (T, 1570), curve='exp') * (1 + 0.012 * np.sin(TAU * 29 * t))) / SR
+    add(x, norm((np.sin(ph) + 0.4 * np.sin(1.5 * ph)) * pts(T, (0, 0), (T - 0.04, 1), (T, 0)) ** 1.5), 0, 0.34)
+    return tail_mix(r, x, len(x) / SR, 0.1, 0.3)
+
+
+@sound('tell_leader', 2, 44, thr=-48, lo=45)
+def _(r, k):
+    # squad leader braces for the ram: two horn barks, an arc spitting faster and faster, hydraulics loading
+    T = 1.05
+    x = buf(T + 0.1)
+    for i, t0 in enumerate((0, 0.3)):
+        d = 0.24
+        ph = TAU * np.cumsum(np.full(N(d), 233 * (1 + 0.06 * i))) / SR
+        h = np.tanh(3 * (np.sin(ph) + 0.6 * np.sin(1.26 * ph) + 0.4 * np.sin(2 * ph))) * pts(d, (0, 0), (0.012, 1), (d - 0.04, 0.9), (d, 0))
+        add(x, norm(h), t0, 0.65)
+    a = arc(r, T, pts(T, (0, 45), (T, 330)), 0.35) * pts(T, (0, 0.15), (T - 0.05, 1), (T, 0))
+    add(x, norm(a), 0, 0.75)
+    add(x, charge(r, 0.75, 120, 410, rough=0.4), 0.3, 0.5)
+    add(x, strike(r, 0.4, 'plate', 190, 40, 0.24, 0.5, 0.7, 2), 0.02, 0.35)
+    return tail_mix(r, x, len(x) / SR, 0.16, 0.18)
+
+
+@sound('tell_drone', 2, 36, thr=-46, lo=120)
+def _(r, k):
+    # Gnat: quick insect-like trill rising to the shot
+    T = 0.42
+    t = tt(T)
+    ph = TAU * np.cumsum(pts(T, (0, 1250), (T, 2250), curve='exp') * r.cents(80)) / SR
+    x = np.tanh(1.8 * (np.sin(ph) + 0.5 * np.sin(2.02 * ph))) * (0.45 + 0.55 * np.sign(np.sin(TAU * (26 + 20 * t / T) * t))) * pts(T, (0, 0), (0.03, 0.6), (T - 0.03, 1), (T, 0))
+    x = lp(x, 6000, 1)
+    add(x, clack(r, 2100, 0.03, 0.1), 0, 0.4)
+    return tail_mix(r, np.concatenate([x, np.zeros(N(0.08))]), T + 0.08, 0.12, 0.14)
+
+
+@sound('tell_relay', 2, 40, thr=-48, lo=50)
+def _(r, k):
+    # relay turret: capacitor bank steps up in five thuds, mains hum swelling with it
+    T = 0.8
+    x = buf(T + 0.12)
+    t = tt(T)
+    hum = np.tanh(2.2 * (np.sin(TAU * 100 * t) + 0.6 * np.sin(TAU * 200 * t + 1) + 0.5 * np.sin(TAU * 600 * t))) * pts(T, (0, 0.05), (T - 0.03, 1), (T, 0))
+    add(x, norm(hum), 0, 0.5)
+    for i in range(5):
+        t0 = 0.04 + 0.145 * i
+        add(x, clack(r, 520 * 1.17 ** i, 0.09, 0.25), t0, 0.45 + 0.1 * i)
+        add(x, norm(arc(r, 0.07, 300, 0.5) * exp_env(0.07, 0.02)), t0, 0.2 + 0.08 * i)
+        add(x, thump(0.12, 200, 95, 0.012, 0.03), t0, 0.4)
+    return tail_mix(r, x, len(x) / SR, 0.14, 0.2)
+
+
+@sound('tell_call', 1, 40, thr=-46, lo=80)
+def _(r, k):
+    # relay calls the mortars: a burst of data over a dirty carrier, three falling tones
+    T = 0.95
+    x = buf(T + 0.1)
+    for i, f in enumerate((1318, 988, 740)):
+        d = 0.2
+        ph = TAU * f * tt(d)
+        add(x, norm(np.tanh(2 * np.sin(ph) + 0.8 * np.sin(1.01 * ph)) * pts(d, (0, 0), (0.006, 1), (d - 0.02, 0.8), (d, 0))), 0.22 * i, 0.55)
+    add(x, norm(crackle(r, T, 300, 0.0007, (900, 4500)) * pts(T, (0, 1), (0.6, 0.8), (T, 0))), 0, 0.3)
+    return tail_mix(r, bp(x, 250, 5200, 1), len(x) / SR, 0.12, 0.25)
+
+
+@sound('tell_rifle', 2, 40, thr=-46, lo=70)
+def _(r, k):
+    # rival shoulders the rifle: two short precise servos and the bolt
+    T = 0.4
+    x = buf(T)
+    add(x, servo(r, 0.13, 520, 1250), 0, 0.7)
+    add(x, servo(r, 0.1, 900, 1700), 0.1, 0.6)
+    add(x, clack(r, 1500, 0.06, 0.15), 0.19, 0.95)
+    add(x, thump(0.1, 190, 100, 0.01, 0.025), 0.19, 0.5)
+    return tail_mix(r, x, T, 0.14, 0.18)
+
+
+@sound('tell_missiles', 2, 40, thr=-48, lo=45)
+def _(r, k):
+    # hatches bang open one after another, then the seekers warble
+    T = 0.85
+    x = buf(T + 0.1)
+    for i in range(4):
+        t0 = 0.075 * i
+        add(x, strike(r, 0.3, 'plate', (300 + 60 * i) * r.cents(60), 36, 0.17, 0.3, 0.6, 1), t0, 0.7)
+        add(x, thump(0.12, 180, 85, 0.012, 0.03), t0, 0.5)
+    d = 0.5
+    t = tt(d)
+    f = 1050 + 330 * np.sign(np.sin(TAU * (9 + 14 * t / d) * t))
+    ph = TAU * np.cumsum(f) / SR
+    add(x, norm(lp(np.tanh(2 * np.sin(ph)) * pts(d, (0, 0.2), (d - 0.03, 1), (d, 0)), 4200, 1)), 0.33, 0.5)
+    return tail_mix(r, x, len(x) / SR, 0.16, 0.2)
+
+
+@sound('tell_blade', 2, 44, thr=-48, lo=50)
+def _(r, k):
+    # plasma blade lights and is drawn back: contactor, the arc opens, its hum bends up
+    T = 0.72
+    x = buf(T + 0.12)
+    add(x, clack(r, 760, 0.08, 0.25, chatter=1), 0, 0.6)
+    a = arc(r, T, pts(T, (0, 380), (0.12, 150), (T, 260)), 0.3, (600, 11000), (460, 1240, 2500)) * pts(T, (0, 0.8), (0.08, 0.45), (T - 0.05, 1), (T, 0))
+    add(x, norm(a), 0.01, 0.8)
+    add(x, charge(r, T, 165, 520, rough=0.15, bend=1.6), 0.02, 0.6)
+    z = svf(turb(r, T, -1, 0.5, 120, 0.8), pts(T, (0, 700), (T, 4200), curve='exp'), 2.2, 'bp') * pts(T, (0, 0), (T - 0.04, 1), (T, 0))
+    add(x, norm(z), 0, 0.45)
+    return tail_mix(r, x, len(x) / SR, 0.14, 0.18)
+
+
+@sound('tell_drop', 1, 40, thr=-48, lo=45)
+def _(r, k):
+    # rival cuts his jets above you: turbine scream turning over and falling
+    T = 0.8
+    x = buf(T + 0.1)
+    t = tt(T)
+    f = pts(T, (0, 760), (0.2, 1500), (T, 420), curve='exp')
+    ph = TAU * np.cumsum(f * (1 + 0.01 * smooth(r, T, 40))) / SR
+    s = np.tanh(2 * (np.sin(ph) + 0.6 * np.sin(1.33 * ph) + 0.4 * np.sin(2.02 * ph))) * pts(T, (0, 0), (0.05, 0.8), (0.25, 1), (T - 0.05, 0.75), (T, 0))
+    add(x, norm(s), 0, 0.6)
+    j = svf(turb(r, T, -2, 0.6, 90, 1.2), f * 2, 1.2, 'bp') * pts(T, (0, 0), (0.1, 1), (T - 0.05, 0.9), (T, 0))
+    add(x, norm(j), 0, 0.75)
+    return tail_mix(r, x, len(x) / SR, 0.12, 0.2)
+
+
+@sound('tell_fissure', 1, 40, thr=-48, lo=30)
+def _(r, k):
+    # blade driven toward the slab: growl climbing under cracking concrete
+    T = 0.95
+    x = buf(T + 0.1)
+    add(x, charge(r, T, 72, 290, ((1, 1), (2, .7), (3.01, .5), (5.02, .35), (7.05, .2)), 0.5, 3.0, 1.5), 0, 0.8)
+    add(x, norm(grains(r, T, 40, 0.05, T - 0.08, chip, 0.6, fall=-0.6)), 0, 0.45)
+    a = arc(r, T, pts(T, (0, 60), (T, 420)), 0.5) * pts(T, (0, 0), (T - 0.04, 1), (T, 0)) ** 1.5
+    add(x, norm(a), 0, 0.55)
+    return tail_mix(r, x, len(x) / SR, 0.16, 0.2)
+
+
+@sound('tell_mortar', 2, 40, thr=-48, lo=40)
+def _(r, k):
+    # BULWARK elevates the tubes: two heavy latches, a slow ratchet, breeches shut
+    T = 1.05
+    x = buf(T + 0.12)
+    for t0, f in ((0, 210), (0.17, 250)):
+        add(x, strike(r, 0.5, 'plate', f * r.cents(50), 50, 0.34, 0.6, 0.6, 2, 1900), t0, 0.8)
+        add(x, thump(0.25, 150, 62, 0.02, 0.06), t0, 0.7)
+    for i in range(7):
+        add(x, clack(r, 620 + 26 * i, 0.05, 0.25), 0.36 + 0.072 * i, 0.5)
+    add(x, servo(r, 0.55, 130, 330), 0.33, 0.5)
+    add(x, strike(r, 0.4, 'beam', 330, 10, 0.24, 0.4, 0.5, 1), 0.92, 0.95)
+    add(x, thump(0.2, 160, 70, 0.015, 0.05), 0.92, 0.7)
+    return tail_mix(r, sat(x, 1.4), len(x) / SR, 0.18, 0.22)
+
+
+@sound('tell_sweep', 2, 40, thr=-48, lo=45)
+def _(r, k):
+    # rotary cannon spins up: barrels ticking faster until they blur into a whine
+    T = 1.0
+    x = buf(T + 0.1)
+    rate = pts(T, (0, 7), (T, 74), curve='exp')
+    ph = np.cumsum(rate) / SR
+    k0 = np.flatnonzero(np.diff(np.floor(ph)) > 0)
+    e = clack(r, 720, 0.045, 0.25)
+    for i in k0:
+        add(x, e, i / SR, 0.35 + 0.4 * i / N(T))
+    add(x, charge(r, T, 85, 620, ((1, 1), (2, .6), (3, .5), (6.02, .3)), 0.2, 2.2, 1.2), 0, 0.8)
+    return tail_mix(r, x, len(x) / SR, 0.14, 0.18)
+
+
+@sound('tell_ram', 2, 44, thr=-50, lo=40)
+def _(r, k):
+    # BULWARK lowers its head: one long ship's horn bending up, tracks biting, engine overrevving
+    T = 1.2
+    x = buf(T + 0.15)
+    t = tt(T)
+    f = pts(T, (0, 104), (0.12, 116), (0.8, 116), (T, 131), curve='exp') * r.cents(15)
+    ph = TAU * np.cumsum(f * (1 + 0.003 * smooth(r, T, 25))) / SR
+    h = sum(np.sin(ph * m + r.u(0, 6.28)) / m ** 0.55 for m in range(1, 15)) + 0.7 * sum(np.sin(ph * 1.4983 * m + r.u(0, 6.28)) / m ** 0.6 for m in range(1, 10))
+    add(x, norm(np.tanh(1.2 * h) * pts(T, (0, 0), (0.06, 1), (T - 0.08, 1), (T, 0))), 0, 0.85)
+    add(x, norm(svf(turb(r, T, -3, 0.6, 38, 0.8), pts(T, (0, 250), (T, 1300), curve='exp'), 0.9) * pts(T, (0, 0.2), (T - 0.05, 1), (T, 0))), 0, 0.5)
+    add(x, res_steel(r, 0.8, 240, 0.3, 1, 40, 0.4), 0.3, 0.25)
+    return tail_mix(r, x, len(x) / SR, 0.16, 0.25)
+
+
+@sound('tell_stomp', 1, 40, thr=-48, lo=35)
+def _(r, k):
+    # a leg leaves the ground: pressure dump, steel groaning as the weight shifts
+    T = 0.8
+    x = buf(T + 0.1)
+    add(x, hydraulic(r, 0.7, 1500, 0.3), 0, 0.7)
+    add(x, groan(r, 0.75, 95, 150, 44), 0.03, 0.8)
+    add(x, charge(r, 0.7, 70, 190, rough=0.4), 0.05, 0.5)
+    add(x, strike(r, 0.4, 'plate', 160, 40, 0.3, 0.7, 0.6, 1), 0, 0.5)
+    return tail_mix(r, x, len(x) / SR, 0.16, 0.2)
+
+
+# ================================================================== WHO / WHAT WAS HIT
+@sound('shield_hit', 3, 36, thr=-46, lo=35)
+def _(r, k):
+    # the round is eaten: dead slab thud, short boxy knock, no ring, no sparkle
+    T = 0.45
+    x = buf(T)
+    add(x, thump(0.3, 170, r.u(68, 80), 0.02, 0.07, 0.001, 2.4), 0, 1)
+    m = plate_modes(r, r.u(150, 190), 26, 1.3, 0.05, 1900)
+    add(x, norm(modal(r, 0.3, m, contact(r, 0.9, 0.3), 0.07, 700, -2.5)), 0, 0.75)
+    add(x, norm(lp(blast_noise(r, 0.15, 2600, 500, 0.012, 0.02, -3), 2600, 1)), 0, 0.5)
+    return tail_mix(r, sat(x, 1.8), T, 0.12, 0.03)
+
+
+@sound('weak_hit', 3, 40, thr=-46, lo=35)
+def _(r, k):
+    # the round goes IN: punch, plating tears, something inside bursts and sizzles
+    T = 0.75
+    x = buf(T)
+    add(x, crack(r, 0.3, 0.0012, 0.5, 0.02), 0, 0.8)
+    add(x, thump(0.3, 200, 62, 0.022, 0.08, 0.001, 2.6), 0, 0.9)
+    add(x, res_steel(r, 0.4, r.u(380, 520), 0.07, 1, 40, 0.2), 0.002, 0.7)
+    a = arc(r, 0.5, pts(0.5, (0, 320), (0.5, 90)), 0.5) * exp_env(0.5, 0.11)
+    add(x, norm(a), 0.02, 0.6)
+    add(x, norm(grains(r, 0.6, 9, 0.02, 0.4, lambda q, u: strike(q, 0.2, 'plate', q.u(1100, 2800), 12, 0.09, 0.08, 0.4, 1, 6000, -1))), 0, 0.4)
+    return tail_mix(r, sat(x, 1.7, 0.1), T, 0.14, 0.06)
+
+
+@sound('walker_down', 2, 36, thr=-50, lo=28)
+def _(r, k):
+    # PK-2: gyro winding down, knees folding, hull hits the deck (0.62 s)
+    T = 1.7
+    x = buf(T)
+    f = pts(0.75, (0, 620), (0.75, 70), curve='exp') * r.cents(80)
+    ph = TAU * np.cumsum(f) / SR
+    g = np.tanh(1.8 * (np.sin(ph) + 0.6 * np.sin(2.01 * ph) + 0.35 * np.sin(5.03 * ph))) * pts(0.75, (0, 0), (0.03, 1), (0.5, 0.6), (0.75, 0))
+    add(x, norm(g), 0, 0.5)
+    add(x, res_steel(r, 0.7, r.u(150, 190), 0.3, 1, 40, 0.5), 0.12, 0.45)
+    H = 0.62
+    add(x, thump(0.6, 130, 48, 0.04, 0.13, 0.002, 2.6), H, 1.0)
+    add(x, strike(r, 1.0, 'plate', r.u(115, 145), 70, 0.6, 0.8, 0.8, 4, 1700, -2), H, 0.8)
+    add(x, norm(grains(r, 1.0, 10, 0.05, 0.75, scrap)), H, 0.35)
+    add(x, norm(grains(r, 0.9, 26, 0.0, 0.6, chip, 1.5)), H, 0.25)
+    return squash(tail_mix(r, sat(x, 1.6, 0.1), T, 0.18, 0.18), -14, 2.2, 0.004, 0.14, 2)
+
+
+@sound('drone_down', 2, 36, thr=-46, lo=60)
+def _(r, k):
+    # Gnat: sharp pop, one rotor howling down in a spiral, plastic and wire on concrete
+    T = 1.1
+    x = buf(T)
+    add(x, crack(r, 0.3, 0.0012, 0.5), 0, 0.8)
+    add(x, blast_noise(r, 0.25, 8000, 900, 0.02, 0.035, -1.5), 0, 0.8)
+    t = tt(0.8)
+    f = pts(0.8, (0, 980), (0.8, 190), curve='exp') * (1 + 0.09 * np.sin(TAU * (9 + 5 * t) * t))
+    ph = TAU * np.cumsum(f) / SR
+    add(x, norm(np.tanh(2.5 * (np.sin(ph) + 0.5 * np.sin(2.03 * ph))) * pts(0.8, (0, 0), (0.03, 1), (0.6, 0.5), (0.8, 0))), 0.03, 0.5)
+    add(x, norm(grains(r, 0.4, 9, 0.0, 0.3, lambda q, u: clack(q, q.u(900, 2400), 0.05, 0.15))), 0.7, 0.5)
+    return tail_mix(r, x, T, 0.16, 0.2)
+
+
+@sound('relay_down', 1, 36, thr=-50, lo=28)
+def _(r, k):
+    # generator: insulators shatter, the core arcs over, mains tone dies in three gulps
+    T = 2.2
+    x = buf(T)
+    t = tt(1.6)
+    h = np.tanh(2.4 * (np.sin(TAU * np.cumsum(pts(1.6, (0, 100), (1.6, 46), curve='exp')) / SR * 1.0) + 0.8 * np.sin(TAU * np.cumsum(pts(1.6, (0, 300), (1.6, 138), curve='exp')) / SR)))
+    gulp = pts(1.6, (0, 1), (0.28, 0.9), (0.33, 0.1), (0.42, 0.8), (0.72, 0.6), (0.78, 0.05), (0.9, 0.5), (1.3, 0.2), (1.6, 0))
+    add(x, norm(h * gulp), 0.03, 0.6)
+    add(x, norm(arc(r, 1.3, pts(1.3, (0, 420), (1.3, 60)), 0.5) * gulp[:N(1.3)]), 0.02, 0.7)
+    add(x, thump(0.8, 130, 44, 0.05, 0.2, 0.002, 2.6), 0, 1.0)
+    add(x, norm(grains(r, 1.4, 30, 0.0, 0.9, lambda q, u: strike(q, 0.3, 'plate', q.u(1200, 3200), 14, q.u(0.05, 0.2), 0.07, 0.3, 1, 7000, -1), 1.8)), 0.01, 0.4)
+    return squash(tail_mix(r, x, T, 0.16, 0.26), -14, 2.2, 0.005, 0.18, 2)
+
+
+@sound('barrier_down', 1, 40, thr=-48, lo=40)
+def _(r, k):
+    # relay loses its screen: glassy field collapses downward, one hollow pop
+    T = 1.3
+    x = buf(T)
+    f = pts(0.9, (0, 1900), (0.9, 150), curve='exp')
+    ph = TAU * np.cumsum(f) / SR
+    add(x, norm(np.sin(ph + 2.2 * np.sin(ph * 1.51)) * pts(0.9, (0, 0), (0.01, 1), (0.9, 0))), 0, 0.6)
+    add(x, norm(arc(r, 0.8, pts(0.8, (0, 500), (0.8, 60)), 0.5) * exp_env(0.8, 0.25)), 0, 0.6)
+    add(x, thump(0.5, 190, 60, 0.05, 0.12), 0.04, 0.8)
+    add(x, norm(grains(r, 0.9, 26, 0.0, 0.7, lambda q, u: ping(q.u(1500, 3600), 0.12, 0.03, q), 1.4)), 0.02, 0.3)
+    return tail_mix(r, x, T, 0.12, 0.3)
+
+
+@sound('player_down', 1, 44, 2, thr=-52, lo=20)
+def _(r, k):
+    # YOUR rig dies, from inside: hull burst, every system winding down at once, three failing alarm chirps, a breath, nothing
+    T = 4.4
+    y = buf(T, 2)
+    add(y, norm(explosion(r, 2.6, 0.7, 1.0)), 0, 1.0)
+    add(y, strike(r, 2.0, 'plate', 78, 90, 1.3, 0.9, 0.9, 4, 1200, -2), 0.02, 0.5)
+    f = pts(2.6, (0, 760), (2.6, 34), curve='exp')
+    ph = TAU * np.cumsum(f) / SR
+    w = np.tanh(1.8 * (np.sin(ph) + 0.6 * np.sin(2.01 * ph) + 0.4 * np.sin(5.03 * ph))) * pts(2.6, (0, 0), (0.1, 1), (1.6, 0.6), (2.6, 0))
+    for p, d in ((-0.4, 0), (0.4, 0.012)):
+        add(y, pan(norm(lp(w, 2400)), p), 0.25 + d, 0.26)
+    for i, (t0, g) in enumerate(((0.75, 1), (1.3, 0.7), (2.05, 0.4))):
+        d = 0.2 + 0.05 * i
+        c = pts(d, (0, 880 - 90 * i), (d, 700 - 170 * i))
+        s = np.tanh(2 * np.sin(TAU * np.cumsum(c) / SR)) * pts(d, (0, 0), (0.005, 1), (d - 0.03, 0.8), (d, 0))
+        add(y, pan(lp(s, 3000), 0.1 * i), t0, 0.3 * g)
+    add(y, pan(norm(hydraulic(r, 1.2, 1400, 0.4)), -0.2), 2.5, 0.12)
+    add(y, pan(groan(r, 1.5, 52, 80, 18), 0.2), 1.5, 0.22)
+    return fade(squash(y, -14, 2.2, 0.006, 0.25, 2), 0.0001, 0.7)
+
+
+# ================================================================== COCKPIT: STATE OF YOUR OWN MACHINE
+@sound('dry_fire', 2, 44, thr=-46, lo=60)
+def _(r, k):
+    # trigger on an empty weapon: solenoid, dead latch
+    x = buf(0.22)
+    add(x, clack(r, 1250 * r.cents(60), 0.04, 0.16), 0, 0.9)
+    add(x, clack(r, 560 * r.cents(60), 0.06, 0.3), 0.055, 0.7)
+    return cockpit(r, x, 0.12)
+
+
+@sound('en_low', 1, 44, thr=-46, lo=80)
+def _(r, k):
+    # energy nearly gone: a dull double tick, repeated by the game while it lasts
+    x = buf(0.24)
+    add(x, pip(784, 0.08, 0.025, None, 0.4), 0, 0.6)
+    add(x, pip(659, 0.1, 0.03, None, 0.4), 0.09, 0.6)
+    add(x, clack(r, 1500, 0.02, 0.1), 0, 0.3)
+    return cockpit(r, x, 0.1)
+
+
+@sound('resupply', 1, 44, thr=-50, lo=30)
+def _(r, k):
+    # pod docks: clamps, three magazines ram home left to right, feed belts, one bright latch
+    T = 1.7
+    x = buf(T)
+    add(x, strike(r, 0.4, 'plate', 170, 50, 0.3, 0.6, 0.7, 2), 0, 0.8)
+    add(x, thump(0.25, 140, 58, 0.02, 0.06), 0, 0.8)
+    for i in range(3):
+        t0 = 0.28 + 0.24 * i
+        add(x, norm(bp(noise(r, 0.1), 900, 3400, 1) * pts(0.1, (0, 0.2), (0.08, 1), (0.1, 0))), t0 - 0.09, 0.2)
+        add(x, strike(r, 0.35, 'plate', 230 * 1.13 ** i, 44, 0.22, 0.45, 0.6, 1), t0, 0.8)
+        add(x, thump(0.15, 160, 72, 0.012, 0.035), t0, 0.6)
+    for i in range(9):
+        add(x, clack(r, 1700, 0.025, 0.1), 0.98 + 0.028 * i, 0.22)
+    add(x, clack(r, 1050, 0.14, 0.25), 1.26, 0.8)
+    add(x, bell(0.4, 1174.7, ((1, 1, 1), (2.003, .3, .6)), 0.09, r), 1.26, 0.16)
+    return cockpit(r, x, 0.14)
+
+
+# ================================================================== SCORE IMPACTS (unpitched: they cover a cut in any key)
+@sound('cut_hit', 1, 46, 2, thr=-52, lo=22)
+def _(r, k):
+    # 0.55 s of breath in, then a rack of drums, sheet steel and air exactly on the bar line
+    T = 2.8
+    H = 0.55
+    y = buf(T, 2)
+    add(y, norm(swell(r, H, (260, 7500))), 0, 0.55)
+    m = buf(T - H)
+    add(m, crack(r, 0.9, 0.003, 0.5, 0.05), 0, 0.6)
+    for d, f in ((0, 58), (0.004, 74), (0.011, 96)):                       # three drum players, not one sample
+        add(m, thump(0.9, f * 2.3, f, 0.02, 0.2, 0.0015, 1.8), d, 0.6)
+        add(m, norm(bp(noise(r, 0.25), f * 5, f * 18, 1) * exp_env(0.25, 0.035)), d, 0.35)
+    m = sat(m, 1.6, 0.05)
+    add(y, m, H, 0.9)
+    for c in range(2):                                                      # crash: dense inharmonic shimmer
+        z = hp(noise(r, T - H, 0), 2600) * exp_env(T - H, 0.5, 0.002) * (1 + 0.3 * smooth(r, T - H, 30))
+        add(y[:, c], norm(z), H, 0.16)
+    add(y, pan(strike(r, 1.6, 'plate', 230, 80, 0.8, 0.5, 0.8, 0, 3500, -1.5), 0.4), H, 0.22)
+    add(y, norm(conv(np.concatenate([np.zeros(N(H)), m]), ir_canyon(r, 2.4, 2, 1.2), T)), 0, 0.4)
+    return fade(y, 0.0001, 0.5)
+
+
+@sound('limiter', 1, 48, 2, thr=-52, lo=20)
+def _(r, k):
+    # LIMITER RELEASE: contactors drop out one by one into a hole, a surge climbs out of it, detonates at 1.55 s
+    T = 3.4
+    H = 1.55
+    y = buf(T, 2)
+    for i, (t0, p) in enumerate(((0, -0.6), (0.13, 0.5), (0.24, -0.2), (0.33, 0.7))):
+        s = strike(r, 0.5, 'plate', 150 * 1.2 ** i, 50, 0.3, 0.5, 0.8, 2)
+        add(s, thump(0.3, 140, 55, 0.03, 0.08), 0, 0.8)
+        add(y, pan(s, p), t0, 0.6)
+    d = H - 0.62
+    up = charge(r, d, 60, 960, ((1, 1), (1.5, .6), (2.01, .6), (3.02, .4), (5.05, .3)), 0.3, 2.6, 2.2)
+    add(y, up, 0.62, 0.5)
+    for c in range(2):
+        add(y[:, c], norm(arc(r, d, pts(d, (0, 50), (d, 520)), 0.4) * pts(d, (0, 0.05), (d - 0.02, 1), (d, 0)) ** 1.6), 0.62, 0.5)
+    add(y, norm(swell(r, d, (150, 8000))), 0.62, 0.4)
+    m = norm(explosion(r, T - H, 0.55, 0.4))
+    add(y, m, H, 1.0)
+    add(y, thump(1.3, 110, 34, 0.06, 0.4, 0.002, 2.6), H, 0.7)
+    add(y, norm(conv(np.concatenate([np.zeros(N(H)), m]), ir_canyon(r, 2.6, 2, 1.3), T)), 0, 0.35)
+    return fade(y, 0.0001, 0.6)
+
+
 # ================================================================== LOOPS (rendered loop + crossfade, exact length)
 def wind(r, T, lo, hi, gust, rate, q=1.1):
     g = smooth(r, T, rate)
@@ -1419,3 +1872,19 @@ def _(r, k):
     tb = sum(a * np.sin(TAU * f * m * t) for m, a in ((1, .5), (2, .3), (3, .3), (6, .16)))
     y = norm(x) + tb * 0.09
     return y[N(T):N(2 * T)]
+
+
+@sound('melt_loop', 1, 40, loop=(2.5, 0.6), lo=40)
+def _(r, k):
+    # standing in slag: fat bubbles, frying armour, spit
+    T = 3.1
+
+    def bub(q, u):
+        d = q.u(0.03, 0.08)
+        ph = TAU * np.cumsum(pts(d, (0, q.u(140, 320)), (d, q.u(420, 900)), curve='exp')) / SR
+        return np.sin(ph) * exp_env(d, d * 0.3, 0.003)
+    x = norm(grains(r, T, 60, 0.0, 3.0, bub, 1.0, fall=0)) * 0.6
+    fry = hp(noise(r, T, 0), 1400) * np.exp(0.55 * smooth(r, T, 32))
+    x += norm(fry) * 0.4 + norm(crackle(r, T, 420, 0.0009, (900, 8000), 1.9)) * 0.8
+    x += norm(lp(turb(r, T, -4, 0.7, 14), 420)) * 0.45
+    return x

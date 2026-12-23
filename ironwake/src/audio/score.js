@@ -1,8 +1,16 @@
 // src/audio/score.js — runtime of the recorded score "PIER SEVEN" (owner: music).
 //
-// The cues are rendered offline (assets/audio/score/*.py) to Ogg Opus. Combat cues are two additive
-// stems of identical length: base = the calm version, add = what the full-intensity version puts on top
-// (full = base + add), so calm <-> full is a gain move and can never drift.
+// The cues are rendered offline (assets/audio/score/*.py) to Ogg Opus. Combat cues are three additive stems of
+// identical length: base = the calm version, add = drums, bass and driving strings, lead = themes, brass, choir
+// (full = base + add + lead), so every change of intensity is a gain move and can never drift.
+//
+// INTENSITY. `heat` (0..1) follows the fight: enemies alive and how near, hits dealt and taken in the last
+// seconds, a staggered or nearly dead boss. add comes in first, lead on top of it; with nobody left alive the music is
+// back to the calm stem within 3-4 s. A cut to a climax holds everything open.
+//
+// PLAN. The climax is not left to the clock: PLAN names the section each act cuts to (on a bar line, onto an impact)
+// when its story gets there: the last two walkers, a relay falling, the mantlet breaking, a boss below a quarter AP.
+// The rival's limiter release cuts the music dead; phase 2 opens on its downbeat when he comes back.
 //
 // STREAMING. Decoding a whole two-minute stem would cost 45 MB, so nothing is ever decoded whole: the
 // Opus packets are cut into CHUNK-second pieces, re-wrapped as small Ogg files, decoded by
@@ -20,7 +28,7 @@
 // Stingers are decoded whole, the results are scheduled together with the stinger, and the next act's opening
 // is decoded long before it is due.
 //
-// FORM. The cue follows mission.logic.current.id (mt_squad / relays / heavy / boss) and the boss phase;
+// CUES. The cue follows mission.logic.current.id (mt_squad / relays / heavy / boss) and the boss phase;
 // changes land on a bar line of the running cue, or exactly at the time given to jump() (a stage
 // stinger's hit). mission:complete / mission:failed play a stinger, then the results cue.
 //
@@ -31,7 +39,15 @@ import { gain } from './dsp.js';
 
 export const SCORE = {
   gain: 1.5,              // make-up: the cues are mastered at -18 LUFS, the synth score sat at about -14
-  calmGain: 1.2,          // base stem while the add stem is out
+  calmGain: 1.2,          // base stem while the others are out
+  layer: { add: [0.16, 0.4], lead: [0.42, 0.68] },     // heat over which a stem opens
+  rise: 0.35, fall: 2.2,  // s time constants of the heat
+  climaxHold: 13,         // s all stems stay open after a cut
+  cutLead: 0.6,           // minimum s between a trigger and its cut (the impact needs its swell)
+  cutGap: 8,              // s between cuts
+  nearCut: 4,             // s: a section that comes by itself this soon is not cut to
+  winPause: 0.95,         // s the last blast rings alone before the victory cue
+  release: 1.55,          // s from the rival's limiter release to the downbeat of phase 2 (boss.js transitionT)
   chunk: 6,               // s per decoded piece
   xfade: 0.02,            // s crossfade between pieces
   ahead: 16,              // s of audio kept scheduled
@@ -47,6 +63,11 @@ export const SCORE = {
 };
 /** def.id -> cue. */
 export const CUE_OF = { mt_squad: 'act1', relays: 'act2', heavy: 'act3', boss: 'act4' };
+/** cue -> story beat -> section it cuts to. */
+export const PLAN = {
+  act1: { last: 'theme Fm' }, act2: { relay1: 'storm wall', relay2: 'theme Bbm' },
+  act3: { shield: 'breach Ebm', phase: 'LIFT Cm', low: 'LIFT Cm' }, act4: { low: 'LIFT Gm' }, boss2: { low: 'LIFT Am' },
+};
 const NEXT = { title: 'briefing', briefing: 'act1', act1: 'act2', act2: 'act3', act3: 'act4', act4: 'boss2' };
 const BY_STATE = { title: 'title', briefing: 'briefing', aftermath: 'results', explore: 'act1', combat: 'act1', explore2: 'act2', combat2: 'act2', boss: 'act4' };
 const CALM = { explore: true, explore2: true };
@@ -140,19 +161,21 @@ export const cueGrid = (cue) => pieceGrid(cue.samples / 48000, cue.loop ? SCORE.
 
 // ------------------------------------------------------------------ one playing cue
 export class Voice {
-  constructor(pl, name, cue, streams, t0, fadeIn) {
-    this.pl = pl; this.name = name; this.cue = cue; this.streams = streams; this.t0 = t0;
+  /** t0 = context time of the first sound, k0 = the piece it opens with. */
+  constructor(pl, name, cue, streams, t0, fadeIn, k0 = 0) {
+    this.pl = pl; this.name = name; this.cue = cue; this.streams = streams; this.start = t0;
     this.D = cue.samples / 48000; this.bar = (60 / cue.bpm) * cue.beatsPerBar;
-    this.grid = cueGrid(cue);
+    this.grid = cueGrid(cue); this.k0 = k0;
+    this.t0 = t0 - this.grid[k0].a;                    // where bar 1 of the cue lies on the clock
     this.jobs = new Map();      // piece number -> decode in progress
     this.safe = null; this.guards = []; this.guardAt = Infinity; // opening piece kept for the guard; its sources; when it starts
     this.rescues = 0; this.prev = null; // times the guard was heard; the cue this one takes over from
-    this.k = 0;                 // next piece to schedule (counts on through the loops)
+    this.k = k0;                // next piece to schedule (counts on through the loops)
     this.busy = false; this.dead = false; this.stopAt = this.endAt = Infinity; this.live = [];
     this.g = gain(pl.ctx, fadeIn > 0 ? 0 : 1); this.g.connect(pl.out);
     if (fadeIn > 0) { this.g.gain.setValueAtTime(0, t0); this.g.gain.linearRampToValueAtTime(1, t0 + fadeIn); }
     this.stem = {};
-    for (const k in streams) { const s = gain(pl.ctx, k === 'add' && streams.base ? pl.addGain() : pl.baseGain(streams)); s.connect(this.g); this.stem[k] = s; }
+    for (const k in streams) { const s = gain(pl.ctx, pl.stemGain(k, streams)); s.connect(this.g); this.stem[k] = s; }
   }
   /** Context time of piece k. */
   at(k) { const n = this.grid.length; return this.t0 + Math.floor(k / n) * this.D + this.grid[k % n].a; }
@@ -194,7 +217,7 @@ export class Voice {
     for (const s in this.safe) {
       const { buf, offset } = this.safe[s], src = ctx.createBufferSource(), g = gain(ctx, 0);
       src.buffer = buf; src.loop = true; src.loopStart = offset; src.loopEnd = offset + len;
-      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + (this.k ? X : 0.002));
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + (this.k !== this.k0 ? X : 0.002));
       src.connect(g); g.connect(this.stem[s]); src.start(at, offset);
       this.guards.push(this._keep(src, g, 0));
     }
@@ -218,7 +241,7 @@ export class Voice {
     for (const s in bufs) {
       const { buf, offset } = bufs[s];
       const src = ctx.createBufferSource(); src.buffer = buf;
-      const g = gain(ctx, 0), f = k === 0 && !late ? 0.002 : X;
+      const g = gain(ctx, 0), f = k === this.k0 && !late ? 0.002 : X;
       g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when + f);
       if (this.cue.loop || k < this.grid.length - 1) { g.gain.setValueAtTime(1, when + len - late); g.gain.linearRampToValueAtTime(0, when + len - late + X); }
       src.connect(g); g.connect(this.stem[s]);
@@ -267,7 +290,10 @@ export class ScorePlayer {
     this.voices = []; this.cur = null; this.sting = null; this.stingT = -99;
     this.pending = 0;             // request token (a newer cue request wins)
     this.want = null;
-    this.full = true; this.activity = 0;
+    this.full = true; this.heat = 1; this.heatT = ctx.currentTime; this.mixed = -1;   // see _heatWanted
+    this.activity = this.shots = this.hurt = -99;      // game time of the last hit / shot / hit taken
+    this.beats = new Set(); this.cutT = -99; this.holdT = -99; this.cutId = 0;
+    this.onCut = null;                                 // (time) => play the impact that covers a cut
     this.ended = false;           // mission over: only the stinger and the results may play
     this.entry = { act3: 0, act4: 0 };   // context time until which the act waits for its boss's stinger (0 = not asked yet)
     this.form = [];               // cue history (debug)
@@ -283,11 +309,16 @@ export class ScorePlayer {
     this.game = game;
     const on = (n, f) => { const off = game.events.on(n, f); if (typeof off === 'function') this.offs.push(off); };
     const act = () => { this.activity = game.rawTime || 0; };
-    on('weapon:fired', act); on('actor:hit', act); on('mission:stage', () => { this.ended = false; act(); }); on('mission:act', act);
+    on('weapon:fired', () => { this.shots = game.rawTime || 0; });
+    on('actor:hit', (e) => { act(); if (e && e.target && e.target === game.player) this.hurt = this.activity; });
+    on('mission:progress', (e) => { if (e.id === 'mt_squad' && e.progress >= e.count - 2) this.beat('last'); });
+    on('mission:relay-down', (e) => { if (e.remaining === 2) this.beat('relay1'); else if (e.remaining === 1) this.beat('relay2'); });
+    on('heavy:shield-break', () => this.beat('shield')); on('heavy:phase', () => this.beat('phase'));
+    on('mission:stage', () => { this.ended = false; this.beats.clear(); this.holdT = -99; act(); }); on('mission:act', act);
     on('boss:intro', (e) => { if (e && e.boss) this.boss = e.boss; act(); });
     on('heavy:intro', act);
     on('enemy:spawned', (e) => { if (e && e.type === 'boss') this.boss = e.enemy; });
-    on('session:start', () => { this.boss = null; this.ended = false; this.entry.act3 = this.entry.act4 = 0; act(); }); // a stinger still ringing fades when the act's cue is ready (_goto)
+    on('session:start', () => { this.boss = null; this.ended = false; this.beats.clear(); this.hurt = this.shots = -99; this.entry.act3 = this.entry.act4 = 0; act(); }); // a stinger still ringing fades when the act's cue is ready (_goto)
     on('mission:complete', () => this._sting('victory'));
     on('mission:failed', () => this._sting('defeat'));
     this._load().catch((e) => this.fail(e));
@@ -330,7 +361,8 @@ export class ScorePlayer {
   }
   /** Piece i of every stem (the first one usually sits in `primed`). */
   async piece(name, cue, streams, i) {
-    if (i === 0 && this.primed.has(name)) { const p = this.primed.get(name); this.primed.delete(name); return (await p).bufs; }
+    const key = i ? `${name}/${i}` : name, p = this.primed.get(key);
+    if (p) { this.primed.delete(key); return (await p).bufs; }
     return this._decode(name, cue, streams, i);
   }
   async _decode(name, cue, streams, i) {
@@ -344,16 +376,17 @@ export class ScorePlayer {
     }));
     return out;
   }
-  /** Load a cue and decode its first piece ahead of time. */
-  prime(name) {
+  /** Load a cue and decode its first piece (or piece i) ahead of time. */
+  prime(name, i = 0) {
     if (!this.table || !this.table[name]) return Promise.resolve(null);
-    if (!this.primed.has(name)) {
-      if (this.primed.size > 5) this.primed.delete(this.primed.keys().next().value);
-      const job = (async () => { const streams = await this._streams(name); return { streams, bufs: await this._decode(name, this.table[name], streams, 0) }; })();
+    const key = i ? `${name}/${i}` : name;
+    if (!this.primed.has(key)) {
+      if (this.primed.size > 7) this.primed.delete(this.primed.keys().next().value);
+      const job = (async () => { const streams = await this._streams(name); return { streams, bufs: await this._decode(name, this.table[name], streams, i) }; })();
       job.catch((e) => this.fail(e));
-      this.primed.set(name, job);
+      this.primed.set(key, job);
     }
-    return this.primed.get(name);
+    return this.primed.get(key);
   }
 
   // ---------------------------------------------------------------- form
@@ -364,7 +397,7 @@ export class ScorePlayer {
     if (s === 'silent') return null;
     const g = this.game, L = g && g.mission && g.mission.logic, id = L && L.current && L.current.id;
     let cue = CUE_OF[id] || BY_STATE[s] || 'act1';
-    if (cue === 'act4' && this.boss && this.boss.phase >= 1) cue = 'boss2';
+    if (cue === 'act4' && this.boss && (this.boss.phase >= 1 || this.boss.state === 'transition')) cue = 'boss2';
     // the act opens on its boss's stinger (jump()); until then the running act plays on, for `entry` s at most
     if (cue in this.entry && this.cur && this.cur.name !== cue && /^act/.test(this.cur.name)) {
       const now = this.ctx.currentTime;
@@ -373,56 +406,103 @@ export class ScorePlayer {
     }
     return cue;
   }
-  _isFull() {
-    if (CALM[this.state]) return false;
-    if (this.state === 'boss' && this.game) return (this.game.rawTime || 0) - this.activity < SCORE.idle;
+  /** 0..1: how hard the fight is right now. */
+  _heatWanted() {
+    const g = this.game, list = g && g.enemies && g.enemies.list, p = g && g.player, now = (g && g.rawTime) || 0;
+    const quiet = Math.min(now - this.activity, now - this.shots + 2);  // shooting at nothing keeps the drums, not the themes
+    if (CALM[this.state]) return 0;
+    if (!list || !p) return this.state === 'boss' && quiet >= SCORE.idle ? 0 : 1;
+    if (this.ctx.currentTime < this.holdT) return 1;
+    let n = 0, near = 1e9, big = null;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i]; if (!e.alive || !e.pos) continue;
+      n++; near = Math.min(near, Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z));
+      if (e.type === 'boss' || e.type === 'heavy') big = e;
+    }
+    if (!n) return 0.05;
+    let h = 0.26 + Math.min(0.16, 0.04 * n) + (near < 70 ? 0.18 : near < 130 ? 0.1 : 0) + (quiet < 1.5 ? 0.26 : quiet < 5 ? 0.16 : 0) + (now - this.hurt < 5 ? 0.08 : 0);
+    if (big) {
+      if (quiet >= SCORE.idle) return 0.1;
+      if (big.staggered || big.ap < big.apMax * 0.25) return 1;
+      h = Math.max(h, 0.5);
+    }
+    return Math.min(1, h);
+  }
+  /** Gain of a stem at the present heat. */
+  stemGain(k, streams) {
+    if (!streams.base || !streams.add) return 1;
+    const L = SCORE.layer, r = (q) => { const x = Math.max(0, Math.min(1, (this.heat - q[0]) / (q[1] - q[0]))); return x * x * (3 - 2 * x); };
+    return k === 'add' ? r(L.add) : k === 'lead' ? r(L.lead) : SCORE.calmGain + (1 - SCORE.calmGain) * r(L.add);
+  }
+
+  // ---------------------------------------------------------------- the plan
+  /** A story beat: cut to its section of the running cue (once per act). */
+  beat(id) {
+    const v = this.cur, sec = v && PLAN[v.name] && PLAN[v.name][id];
+    if (!sec || this.synth || this.ended || this.beats.has(id) || this.want !== v.name) return false;
+    this.beats.add(id);
+    const now = this.ctx.currentTime;
+    if (now < v.start + 4 || now - this.cutT < SCORE.cutGap) return false;
+    const S = v.cue.sections, i = S.findIndex((x) => x.name === sec); if (i < 0) return false;
+    const from = S[i].bar * v.bar, to = (i + 1 < S.length ? S[i + 1].bar : v.cue.bars) * v.bar, pos = (now - v.t0) % v.D;
+    this.holdT = now + SCORE.climaxHold;
+    if (pos > from - SCORE.nearCut && pos < to - 2) return false;       // it is there, or as good as there
+    this.cutT = now;
+    this._goto(v.name, null, Math.round(from / v.grid[0].b));
     return true;
   }
-  addGain() { return this.full ? 1 : 0; }
-  baseGain(streams) { return streams.base && streams.add && !this.full ? SCORE.calmGain : 1; }
+  /** Piece of the first section this cue may have to cut to. */
+  _planPiece(name) {
+    const P = PLAN[name], c = this.table[name]; if (!P || !c) return 0;
+    for (const id in P) if (!this.beats.has(id)) { const x = c.sections.find((y) => y.name === P[id]); return x ? Math.round((x.bar * 240 / c.bpm) / cueGrid(c)[0].b) : 0; }
+    return 0;
+  }
 
   /** Time of the first bar line of the running cue at or after `after`. */
   nextBar(after) {
     if (this.synth) return this.synth.nextBar(after);
     const v = this.cur; if (!v) return after;
-    if (after <= v.t0) return v.t0;
+    if (after <= v.start) return v.start;
     const pos = (after - v.t0) % v.D, bar = Math.ceil(pos / v.bar - 1e-4) * v.bar;
     return after - pos + Math.min(bar, v.D);
   }
-  /** Start `name` at context time `at` (null = next bar line / right away). */
-  async _goto(name, at = null) {
+  /** Start `name` at context time `at` (null = next bar line / right away), opening with piece `k0`. */
+  async _goto(name, at = null, k0 = 0) {
     const tok = ++this.pending; this.want = name;
     if (!name) { if (this.cur) { this.cur.stop(this.ctx.currentTime + 0.02, Math.max(0.6, this.fade)); this.cur = null; } return; }
     let data;
     const same = this.cur;
-    if (same && same.name === name && same.safe && !same.dead) data = { streams: same.streams, bufs: same.safe }; // re-timed: nothing to decode
-    else try { data = await this.prime(name); } catch (e) { return; }
+    if (same && same.name === name && same.k0 === k0 && same.safe && !same.dead) data = { streams: same.streams, bufs: same.safe }; // re-timed: nothing to decode
+    else try { data = await this.prime(name, k0); } catch (e) { return; }
     if (tok !== this.pending || this.disposed || this.synth || !data) return;
     const ctx = this.ctx, now = ctx.currentTime, old = this.cur, cue = this.table[name];
+    const cut = !!old && old.name === name && k0 > 0, limiter = name === 'boss2' && !!old && old.name === 'act4';
     const menu = !/^(act|boss)/.test(name) || !old || !/^(act|boss)/.test(old.name);
     let t = at, fadeIn = 0;
     if (t === null || t < now + 0.02) {
-      if (menu) { t = now + (old && /^act/.test(name) ? SCORE.actLead : 0.06); fadeIn = old || name === 'results' ? SCORE.menuFade : 0.4; } else t = this.nextBar(now + SCORE.lead);
+      if (menu) { t = now + (old && /^act/.test(name) ? SCORE.actLead : 0.06); fadeIn = old || name === 'results' ? SCORE.menuFade : 0.4; } else if (limiter) t = now + SCORE.release; else t = this.nextBar(now + (cut ? SCORE.cutLead : SCORE.lead));
     }
     if (/^act|^boss/.test(name)) fadeIn = 0;           // the acts open on a hit
     if (name === 'results' && this.stingT > 0) t = Math.max(t, this.stingT + SCORE.resultsAt);
     const out = menu ? SCORE.menuFade : 0.35;
     let prev = old;
-    if (old && old.t0 > now) {                         // re-timed before it was heard: the one before it plays on until t
+    if (old && old.start > now) {                       // re-timed before it was heard: the one before it plays on until t
       prev = old.prev; old.kill(); this.voices.splice(this.voices.indexOf(old), 1);
       if (prev && !prev.resume(t, out)) prev = null;
-    } else if (old) old.stop(t, out);
+    } else if (old) old.stop(limiter ? now + 0.02 : t, limiter ? 0.5 : out);    // the limiter takes the music with it
     for (const s of this.voices) if (!s.cue.loop) s.stop(Math.max(now + 0.02, t), name === 'results' ? 4 : 0.8);
     if (name !== 'results') { this.sting = null; this.stingT = -99; }
-    const v = new Voice(this, name, cue, data.streams, t, fadeIn);
+    const v = new Voice(this, name, cue, data.streams, t, fadeIn, k0);
     v.prev = prev; v.safe = cue.loop ? data.bufs : null;
-    this.primed.set(name, Promise.resolve(data));      // its first piece, consumed by the first pump
+    this.primed.set(k0 ? `${name}/${k0}` : name, Promise.resolve(data));      // its first piece, consumed by the first pump
     v._guard();
     this.voices.push(v); this.cur = v;
-    this.form.push(name); if (this.form.length > 24) this.form.shift();
+    if ((cut || limiter) && this.onCut) this.onCut(t, limiter);
+    this.form.push(cut ? `${name}/${k0}` : name); if (this.form.length > 24) this.form.shift();
     await v.pump(now);
     // decode the openings ahead: the next cue, both endings and what follows them
     for (const n of [NEXT[name], /^act|^boss/.test(name) && 'defeat', /^act|^boss/.test(name) && 'results', /^act4|^boss/.test(name) && 'victory']) if (n) this.prime(n);
+    const pp = this._planPiece(name); if (pp && this.cur === v) this.prime(name, pp);
   }
   async _sting(name) {
     if (this.synth || !this.table || !this.table[name]) return;
@@ -433,7 +513,7 @@ export class ScorePlayer {
     let data; try { data = await this.prime(name); } catch (e) { return; }
     if (this.disposed || this.synth || !data || tok !== this.pending) return;
     if (this.cur) { this.cur.stop(this.ctx.currentTime + 0.05, 0.7); this.cur = null; } // only now: the stinger is ready
-    const v = new Voice(this, name, this.table[name], data.streams, this.ctx.currentTime + 0.05, 0);
+    const v = new Voice(this, name, this.table[name], data.streams, this.ctx.currentTime + (name === 'victory' ? SCORE.winPause : 0.05), 0);
     this.stingT = v.t0;
     this.primed.set(name, Promise.resolve(data));
     this.voices.push(v); this.sting = v; this.form.push(name);
@@ -449,37 +529,45 @@ export class ScorePlayer {
     if (!this.table) { if (!this.game && now > this.bindBy) this.fail(new Error('not bound to a game')); return; }
     const w = this._wanted();
     if (w !== this.want && !(w === null && this.sting)) this._goto(w);
-    const full = this._isFull();
-    if (full !== this.full) { this.full = full; this._mix(full ? 1.2 : 4); }
+    this._follow(now);
     for (let i = this.voices.length - 1; i >= 0; i--) {
       const v = this.voices[i];
-      if ((v.killAt && now > v.killAt) || (!v.cue.loop && now > v.t0 + v.D + 0.5)) { v.kill(); this.voices.splice(i, 1); if (this.sting === v) this.sting = null; } else v.pump(now);
+      if ((v.killAt && now > v.killAt) || (!v.cue.loop && now > v.start + v.D + 0.5)) { v.kill(); this.voices.splice(i, 1); if (this.sting === v) this.sting = null; } else v.pump(now);
     }
   }
-  _mix(fade) {
-    const now = this.ctx.currentTime, v = this.cur;
-    if (!v || !v.stem.base || !v.stem.add) return;
-    v.stem.add.gain.setTargetAtTime(this.addGain(), now, fade / 3);
-    v.stem.base.gain.setTargetAtTime(this.baseGain(v.streams), now, fade / 3);
+  /** Heat and stem gains after the game, five times a second. */
+  _follow(now) {
+    const want = this._heatWanted(), dt = Math.max(0, Math.min(1, now - this.heatT)); this.heatT = now;
+    this.heat += (want - this.heat) * (1 - Math.exp(-dt / (want > this.heat ? SCORE.rise : SCORE.fall)));
+    this.full = this.heat >= SCORE.layer.add[1];
+    const b = this.game && this.game.enemies && this.game.enemies.list && this.cur && (this.cur.name === 'act3' || this.cur.name === 'act4' || this.cur.name === 'boss2') ? this.game.enemies.list : null;
+    if (b) for (let i = 0; i < b.length; i++) if (b[i].alive && (b[i].type === 'boss' || b[i].type === 'heavy') && b[i].ap < b[i].apMax * 0.25) this.beat('low');
+    if (Math.abs(this.heat - this.mixed) > 0.01) this._mix(0.25);
   }
+  _mix(tau) {
+    const now = this.ctx.currentTime, v = this.cur; this.mixed = this.heat;
+    if (!v || !v.stem.base || !v.stem.add) return;
+    for (const k in v.stem) v.stem[k].gain.setTargetAtTime(this.stemGain(k, v.streams), now, tau);
+  }
+
+  /** Sink to `v` before an entrance (engine.setHush). */
+  setHush(v, tau) { this.out.gain.setTargetAtTime(SCORE.gain * v, this.ctx.currentTime, tau); }
 
   // ---------------------------------------------------------------- MusicPlayer interface
   setState(state, fade = 2) {
     if (state === this.state) return;
     this.state = state; this.fade = fade;
     if (this.synth) { this.synth.setState(state, fade); return; }
-    const full = this._isFull();
-    if (full !== this.full) { this.full = full; this._mix(fade); }
     this.tick();
   }
-  /** A stinger hits at time `at`: a cue change that is due lands exactly there (section index is ignored).
+  /** A stinger hits at time `at`: a cue change that is due lands exactly there (section index is for the synth score).
    *  `act` = the act cue whose boss has just made its entrance. */
   jump(sec, at, act = '') {
     if (this.synth) return this.synth.jump(sec, at);
     if (this.disposed || !this.table) return at;
     if (act) this.entry[act] = 1;                      // its boss is here: stop waiting
     const w = this._wanted();
-    if (w && (w !== this.want || !this.cur || this.cur.name !== w || Math.abs(at - this.cur.t0) < 12)) this._goto(w, at);
+    if (w && (w !== this.want || !this.cur || this.cur.name !== w || Math.abs(at - this.cur.start) < 12)) this._goto(w, at);
     return at;
   }
   /** Synth layers are rendered only if the recorded score turned out to be unusable. */
@@ -496,11 +584,12 @@ export class ScorePlayer {
   get sectionsReady() { return this.synth ? this.synth.sectionsReady : this.ready ? 3 : 0; }
   /** Debug: what is playing, where, and how much decoded audio is alive. */
   info() {
-    const v = this.cur, now = this.ctx.currentTime; let bytes = 0;
+    const v = this.cur, now = this.ctx.currentTime, on = v && now >= v.start; let bytes = 0;
     for (const x of this.voices) for (const r of x.live) bytes += r.bytes;
     return {
-      mode: this.mode, cue: this.sting && !(v && now >= v.t0) ? this.sting.name : v ? v.name : null, full: this.full,
-      bar: v && now >= v.t0 ? Math.floor(((now - v.t0) % v.D) / v.bar) : -1, voices: this.voices.length,
+      mode: this.mode, cue: this.sting && !on ? this.sting.name : v ? v.name : null, full: this.full, heat: +this.heat.toFixed(2),
+      section: on ? v.cue.sections.reduce((a, x) => (((now - v.t0) % v.D) / v.bar >= x.bar - 0.01 ? x.name : a), '') : '',
+      bar: on ? Math.floor(((now - v.t0) % v.D) / v.bar) : -1, voices: this.voices.length,
       pieces: this.voices.reduce((n, x) => n + x.live.length, 0), decodedMB: +(bytes / 1e6).toFixed(1), form: this.form.join(' '), rescues: this.voices.reduce((n, x) => n + x.rescues + (x.guardAt < now ? 1 : 0), 0),
       ahead: v ? +(v.at(v.k) - now).toFixed(1) : 0, primed: [...this.primed.keys()].join(' '),
     };

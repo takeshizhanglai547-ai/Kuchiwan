@@ -28,11 +28,11 @@ TARGETS = {
     'qb': [('attack', '<', 8), ('hf', '>', 2), ('t20', '<', 0.6)],
     'explosion_large': [('sub', '>', 35), ('f_sub', '<', 50), ('dur', '>', 3.0)],
     'explosion_small': [('sub', '>', 12), ('attack', '<', 8)],
-    'explosion_far': [('hf', '<', 1)],
+    'explosion_far': [('hf', '<', 6)],
     'heavy_stomp': [('sub', '>', 45), ('f_sub', '<', 45)],
     'land': [('sub', '>', 30), ('f_sub', '<', 55)],
     'thunder_near': [('dur', '>', 3.5), ('attack', '<', 90)],
-    'thunder_far': [('hf', '<', 1), ('dur', '>', 4)],
+    'thunder_far': [('hf', '<', 1), ('dur', '>', 4), ('small', '>', -12)],
     'whiz': [('attack', '<', 4), ('sub', '<', 6)],
     'ricochet': [('sub', '<', 6)],
     'blade': [('attack', '<', 180), ('hf', '>', 4)],
@@ -48,6 +48,7 @@ def bands_of(m):
     lo = (f > 18) & (f < 85)      # where the sub sits
     b['f_sub'] = float(np.sum(X[lo] * f[lo]) / (np.sum(X[lo]) + 1e-20))
     b['hf'] = b['pres'] + b['air']
+    b['small'] = 10 * float(np.log10(np.sum(X[(f >= 200) & (f < 20000)]) / tot + 1e-9))      # what a laptop speaker keeps (dB)
     return b
 
 
@@ -105,7 +106,7 @@ def main(out, ids):
             q = measure(x, bool(D['loop']))
             res[f'{id}_{k + 1}'] = {a: round(b, 2) for a, b in q.items()}
             vs.append(x if x.ndim == 1 else x.mean(1))
-            t = [('dc', '<', -55)]
+            t = [('dc', '<', -55)] + ([] if any(m == 'small' for m, _, _ in TARGETS.get(id, [])) else [('small', '>', -8.5)])
             t += [('seam', '<', 1.6), ('seam_db', '<', 0)] if D['loop'] else [('end', '<', -50), ('start', '<', -20)] + ([('ticks', '<', 1)] if 'ticks' in q else [])
             for m, op, v in t + TARGETS.get(id, []):
                 if not (q[m] > v if op == '>' else q[m] < v):
@@ -117,7 +118,7 @@ def main(out, ids):
                 if c > 0.97:
                     bad.append(f'{id}: variants {b + 1} / {a + 1} nearly identical (r = {c:.2f})')
     json.dump(res, open(os.path.join(out, 'qc.json'), 'w'), indent=0)
-    keys = ['dur', 'crest', 'attack', 't20', 'sub', 'low', 'lomid', 'mid', 'pres', 'air', 'f_sub']
+    keys = ['dur', 'crest', 'attack', 't20', 'sub', 'low', 'lomid', 'mid', 'pres', 'air', 'f_sub', 'small']
     print(f'{"":20s}' + ''.join(f'{k:>8s}' for k in keys))
     for n, q in res.items():
         print(f'{n:20s}' + ''.join(f'{q.get(k, 0):8.1f}' for k in keys) + (f'  seam {q["seam"]:.2f} / {q["seam_db"]:+.1f} dB, range {q["lufs_range"]:.1f}' if 'seam' in q else ''))

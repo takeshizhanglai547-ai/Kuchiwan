@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MANIFEST } from '../src/manifest.js';
-import { parseOpus, buildOgg, pieceRange, pieceGrid, CUE_OF, SCORE, ScorePlayer } from '../src/audio/score.js';
+import { parseOpus, buildOgg, pieceRange, pieceGrid, CUE_OF, SCORE, PLAN, ScorePlayer } from '../src/audio/score.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (id) => { const b = fs.readFileSync(path.join(root, MANIFEST[id].url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
@@ -24,7 +24,7 @@ test('every cue exists, is in the manifest and covers its loop with wrapped audi
     }
     if (c.loop) assert.ok(Math.abs(c.samples - (c.bars * c.beatsPerBar * 60 / c.bpm) * 48000) < 1, `${n}: whole bars`);
   }
-  for (const id of Object.values(CUE_OF)) assert.ok(T[id].files.base && T[id].files.add, `${id} has calm + full stems`);
+  for (const id of Object.values(CUE_OF)) assert.ok(T[id].files.base && T[id].files.add && T[id].files.lead, `${id} has calm, drive and lead stems`);
 });
 
 test('the score stays inside its 13 MB', () => {
@@ -137,4 +137,44 @@ test('act 3 waits for the BULWARK and drops exactly on its stinger, or comes in 
     }
     pl.dispose();
   }
+});
+
+test('every planned climax lies on the piece grid of its cue', () => {
+  for (const cue in PLAN) for (const beat in PLAN[cue]) {
+    const c = T[cue], sec = c.sections.find((x) => x.name === PLAN[cue][beat]); assert.ok(sec, `${cue}: no section ${PLAN[cue][beat]}`);
+    const g = pieceGrid(c.samples / 48000, SCORE.chunk, c.bars), at = sec.bar * 240 / c.bpm;
+    assert.ok(g.some((p) => Math.abs(p.a - at) < 1e-4), `${cue}/${beat} at bar ${sec.bar}`);
+  }
+});
+
+test('the stems follow the fight and the climax lands on a bar line without a gap', async () => {
+  const r = rigUp(), pl = r.pl, far = { alive: true, type: 'mt', pos: { x: 300, z: 0 } }, near = { alive: true, type: 'mt', pos: { x: 30, z: 0 } };
+  pl.game.player = { pos: { x: 0, z: 0 } }; pl.game.enemies = { list: [] };
+  const cuts = []; pl.onCut = (t) => cuts.push(t);
+  pl.setState('combat'); await r.run(12);
+  assert.ok(pl.heat < 0.15 && pl.stemGain('lead', pl.cur.streams) === 0 && pl.stemGain('add', pl.cur.streams) < 0.05, `calm ${pl.heat}`);
+  pl.game.enemies.list.push(far); await r.run(6);
+  assert.ok(pl.stemGain('add', pl.cur.streams) > 0.3 && pl.stemGain('lead', pl.cur.streams) < 0.2, `approach ${pl.heat}`);
+  pl.game.enemies.list.push(near, near, near); for (let i = 0; i < 20; i++) { r.emit('actor:hit', { target: near }); await r.run(0.2); }
+  assert.ok(pl.stemGain('lead', pl.cur.streams) > 0.9, `fight ${pl.heat}`);
+  const v = pl.cur, sec = T.act1.sections.find((x) => x.name === PLAN.act1.last);
+  r.emit('mission:progress', { id: 'mt_squad', progress: 6, count: 8 });
+  assert.ok(await r.run(4) < 0.15, 'the cut has no gap');
+  assert.equal(cuts.length, 1); assert.equal(pl.info().section, sec.name);
+  const k = (cuts[0] - v.t0) / v.bar; assert.ok(Math.abs(k - Math.round(k)) < 1e-4, 'on a bar line');
+  assert.ok(Math.abs(((cuts[0] - pl.cur.t0) % pl.cur.D) - sec.bar * v.bar) < 1e-4);
+  r.emit('mission:progress', { id: 'mt_squad', progress: 7, count: 8 }); await r.run(2); assert.equal(cuts.length, 1, 'once per act');
+  assert.ok(await r.run(120) < 0.15, 'and it loops from there');
+  pl.game.enemies.list.length = 0; await r.run(4); assert.ok(pl.stemGain('lead', pl.cur.streams) < 0.05, `after the last one ${pl.heat}`);
+  pl.dispose();
+});
+
+test('the limiter release cuts the music dead, phase 2 opens on its hit', async () => {
+  const r = rigUp(), pl = r.pl, boss = { alive: true, type: 'boss', phase: 0, state: 'fight', ap: 1, apMax: 1, pos: { x: 30, z: 0 } };
+  pl.game.player = { pos: { x: 0, z: 0 } }; pl.game.enemies = { list: [boss] }; pl.game.mission.logic.current.id = 'boss';
+  let at = 0; pl.onCut = (t, limiter) => { if (limiter) at = t; };
+  r.emit('boss:intro', { boss }); pl.setState('boss'); pl.jump(0, r.t + 0.9, 'act4'); await r.run(10); assert.equal(pl.cur.name, 'act4');
+  boss.state = 'transition'; const t0 = r.t, gap = await r.run(3);
+  assert.equal(pl.cur.name, 'boss2'); assert.ok(at > t0 + 1.4 && at < t0 + 2, `hit ${at - t0}`); assert.ok(gap > 0.5 && gap < 1.7, `hole ${gap}`);
+  boss.phase = 1; boss.state = 'fight'; assert.ok(await r.run(20) < 0.15); pl.dispose();
 });

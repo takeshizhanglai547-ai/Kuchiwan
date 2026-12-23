@@ -157,11 +157,12 @@ export function createServoBed(ac, dest) {
   for (const o of [a, b, wob]) o.start(t);
   let lastA = -1, lastS = -1;
   return {
-    set(amount, speed, tt) {
+    /** amount, speed 0..1; tune = pitch factor of the rig's actuators. */
+    set(amount, speed, tt, tune = 1) {
       if (Math.abs(amount - lastA) > 0.004) { lastA = amount; g.gain.setTargetAtTime(amount * 0.11, tt, 0.05); }
-      if (Math.abs(speed - lastS) > 0.01) {
-        lastS = speed;
-        const f = 380 + speed * 520;
+      if (Math.abs(speed * tune - lastS) > 0.01) {
+        lastS = speed * tune;
+        const f = (380 + speed * 520) * tune;
         a.frequency.setTargetAtTime(f, tt, 0.07); b.frequency.setTargetAtTime(f * 2, tt, 0.07); bp.frequency.setTargetAtTime(f * 2.1, tt, 0.07);
       }
     },

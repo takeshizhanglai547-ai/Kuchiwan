@@ -70,6 +70,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import * as P from './postfx.js';
 import { softwareRendererName, atmosGLSL } from './atmosphere.js';
+import { ACTOR_LIGHT } from '../world/worldstate.js';
 
 const QUALITY = {
   low: { msaa: 0, aa: 'fxaa', ao: 0, shafts: 0, bloomMips: 5, mblur: 0, vol: 0, speckle: 0, streak: 0 },
@@ -85,8 +86,9 @@ const LOOK = {
   bloom: { threshold: 1.35, knee: 0.55, intensity: 0.24, clamp: 16, weights: [1.0, 0.72, 0.48, 0.3, 0.18, 0.1] }, // tight: small mips dominate
   streak: { threshold: 2.2, intensity: 0.05, tint: '#FFC890' },
   sharpen: 0.55,                  // contrast-adaptive sharpening after the AA (0 = off)
-  // actor separation: gain on rigs / enemies + key-side and opposite-side silhouette rims
-  actor: { gain: 1.1, player: 1.3, playerRim: 0.42 /* the player's rig has its own value (< 1 = darker than its surroundings) and rim scale */, down: 0.75, flip: 0.26 /* value of a unit in front of a background brighter than flip..2.1 flip */, near: 0.16, rim: '#FFD0A0', rimI: 0.1, rimCool: '#9CC0E0', rimCoolI: 0.05, width: 0.085 },
+  // actor separation: value of rigs / enemies, the back light shaded in their materials (rim x rimI), the haze taken
+  // off them (defog), the rival's own fixed value (0 = like the others) and the dust pool behind dark units (haze)
+  actor: { gain: 1.1, player: 1.3 /* the player's rig has its own value (< 1 = darker than its surroundings) */, rival: 0, defog: 0.4, haze: '#FFFFFF', hazeI: 0, down: 0.75, flip: 0.26 /* value of a unit in front of a background brighter than flip..2.1 flip */, near: 0.16, rim: '#FFD0A0', rimI: 0.1 },
   // gap = share of the source taken from ash-deck gaps (crepuscular rays, r4)
   shafts: { threshold: 0.45, radius: 0.5, length: 0.96, decay: 0.975, intensity: 2.4, tint: '#FFB27A', gap: 0.8 },
   // volumetric sun scattering: lit = boost of sun-lit in-scatter, occ = removal in shadow
@@ -119,8 +121,8 @@ const MOOD_LOOK = [
   ['grade.gain', 'gain'], ['grade.gainAmt', 'gainAmt'], ['grade.hiLift', 'hiLift'], ['vignette', 'vignette'], ['aerial', 'aerial'],
   ['bloom.threshold', 'bloomT'], ['bloom.intensity', 'bloomI'], ['streak.intensity', 'streakI'], ['streak.tint', 'streakTint'],
   ['shafts.intensity', 'shaftI'], ['shafts.tint', 'shaftTint'], ['volume.dust', 'dust'], ['volume.lit', 'volLit'], ['volume.occ', 'volOcc'],
-  ['actor.gain', 'actorGain'], ['actor.rim', 'rim'], ['actor.rimI', 'rimI'], ['actor.rimCool', 'rimCool'], ['actor.rimCoolI', 'rimCoolI'],
-  ['actor.player', 'actorPlayer'], ['actor.down', 'actorDown'], ['actor.flip', 'actorFlip'], ['actor.playerRim', 'playerRim'],
+  ['actor.gain', 'actorGain'], ['actor.rim', 'rim'], ['actor.rimI', 'rimI'], ['actor.haze', 'hazeCol'], ['actor.hazeI', 'hazeI'],
+  ['actor.player', 'actorPlayer'], ['actor.down', 'actorDown'], ['actor.flip', 'actorFlip'], ['actor.rival', 'actorRival'], ['actor.defog', 'actorDefog'],
 ];
 
 const SOFT_LAYER = 1;
@@ -478,7 +480,7 @@ export default function pipelineSystem(game) {
   // shading); the shader flips it to `down` against a bright sky.
   const actD = new Float32Array(P.MAX_ACTOR_LIGHTS);
   function gatherActors(u, cam) {
-    const A = u.uActA.value, B = u.uActB.value, C = u.uActC.value, G = api.look.actor, N = P.MAX_ACTOR_LIGHTS, list = game.actors || [];
+    const A = u.uActA.value, B = u.uActB.value, C = u.uActC.value, D = u.uActD.value, G = api.look.actor, N = P.MAX_ACTOR_LIGHTS, list = game.actors || [];
     let n = 0;
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
@@ -487,18 +489,31 @@ export default function pipelineSystem(game) {
       if (d > 320 * 320) continue;
       if (n === N && actD[N - 1] <= d) continue; // full: insertion by distance, farthest dropped
       let j = n < N ? n++ : N - 1;
-      while (j > 0 && actD[j - 1] > d) { actD[j] = actD[j - 1]; A[j].copy(A[j - 1]); B[j].copy(B[j - 1]); C[j].copy(C[j - 1]); j--; }
+      while (j > 0 && actD[j - 1] > d) { actD[j] = actD[j - 1]; A[j].copy(A[j - 1]); B[j].copy(B[j - 1]); C[j].copy(C[j - 1]); D[j].copy(D[j - 1]); j--; }
       const h = Math.max(a.height || 4, 3), oy = a.body && a.body.kind === 'sphere' ? 0 : h * 0.5;
       actD[j] = d;
       A[j].set(p.x, p.y + oy, p.z, Math.max((a.radius || 2) * 1.7, h * 0.62));
       const g = (G.gain - 1) * (G.near + (1 - G.near) * THREE.MathUtils.smoothstep(Math.sqrt(d), 18, 45));
       B[j].set(h * 0.78, a.body && a.body.kind === 'sphere' ? p.y - h * 2 : p.y, a === game.player ? G.player : 1 + g,
-        a === game.player ? -G.playerRim : a.body && a.body.kind === 'sphere' ? 1 : 0);
+        a.body && a.body.kind === 'sphere' ? 1 : 0);
+      const far = Math.sqrt(d), rival = a.type === 'boss' && G.rival > 0, mine = a === game.player;
       _c.set(p.x, p.y + oy, p.z).project(cam);
-      C[j].set(_c.x * 0.5 + 0.5, _c.y * 0.5 + 0.5);
+      C[j].set(_c.x * 0.5 + 0.5, _c.y * 0.5 + 0.5, Math.max(0.03, (h * 0.5) / (Math.max(far, 1) * u.uTan.value.y * 2)));
+      D[j].set(G.defog * THREE.MathUtils.smoothstep(far, 12, 40), rival ? THREE.MathUtils.lerp(1, G.rival, THREE.MathUtils.smoothstep(far, 8, 18)) : 0,
+        mine || _c.z > 1 ? 0 : THREE.MathUtils.smoothstep(far, 14, 30) * (rival ? 1 : 0.7) * G.hazeI, far);
     }
     for (let i = n; i < N; i++) A[i].w = 0;
     u.uActN.value = n;
+  }
+
+  /** The back light of every unit: from the key's side of the screen, above and behind the unit (view space -> world). */
+  function actorLight(cam) {
+    const A = api.look.actor;
+    ACTOR_LIGHT.uActLC.value.copy(col(A.rim)).multiplyScalar(A.rimI);
+    if (!game.env) return;
+    _sun.copy(game.env.sunDir).transformDirection(cam.matrixWorldInverse);
+    _sun.set(_sun.x, Math.max(_sun.y, 0) + 0.45, 0).normalize(); _sun.z = -0.55;   // (view -z = away from the camera)
+    ACTOR_LIGHT.uActLD.value.copy(_sun.normalize()).transformDirection(cam.matrixWorld);
   }
 
   const api = {
@@ -614,6 +629,7 @@ export default function pipelineSystem(game) {
       if (!sceneRT) buildTargets();
       if (game.env && game.env.preRender) game.env.preRender(cam);
       if (game.env && game.env.moodState && game.env.moodVersion !== moodSeen) applyMood(game.env);
+      cam.updateMatrixWorld(); actorLight(cam);
       frameNo++;
       if (frameNo === 1) { try { r.compile(scene, cam); } catch (e) { /* optional */ } } // actors spawned after init
       const calls0 = r.info.render.calls, tris0 = r.info.render.triangles; // excludes one-off bakes
@@ -675,13 +691,7 @@ export default function pipelineSystem(game) {
       const tc = u.uActTint.value.copy(col(L.actor.rim)), tl = tc.r * 0.2126 + tc.g * 0.7152 + tc.b * 0.0722;
       tc.multiplyScalar(1 / Math.max(tl, 1e-4));
       u.tLum.value = aeTex ? aeLum.texture : null;
-      u.uRim.value.copy(col(L.actor.rim)).multiplyScalar(L.actor.rimI);
-      u.uRimCool.value.copy(col(L.actor.rimCool)).multiplyScalar(L.actor.rimCoolI);
-      if (game.env) { // key direction on screen, biased upward (sky light from above)
-        _sun.copy(game.env.sunDir).transformDirection(cam.matrixWorldInverse);
-        const rx = _sun.x, ry = Math.max(_sun.y, 0) + 0.45, rl = Math.hypot(rx, ry) || 1;
-        u.uRimDir.value.set(rx / rl, ry / rl, (L.actor.width * 0.5 * size.y) / u.uTan.value.y, 1.35 * Math.max(0.75, size.y / 1080));
-      }
+      u.uActHaze.value.copy(col(L.actor.haze));
       if (game.scene.fog) { u.uFogColor.value.copy(game.scene.fog.color); u.uFogD0.value = game.scene.fog.density; }
       u.uAerial.value = game.scene.fog && q.vol ? L.aerial : 0; // (medium/high; low skips the per-pixel fog evaluation)
       u.uShaftTint.value.copy(col(L.shafts.tint)).multiplyScalar(shaftI);

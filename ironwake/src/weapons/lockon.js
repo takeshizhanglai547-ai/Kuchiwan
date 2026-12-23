@@ -67,6 +67,7 @@ export default function lockonSystem(game) {
       const cosCone = Math.cos(THREE.MathUtils.degToRad(AIM.fcsConeDeg));
       const cosKeep = Math.cos(THREE.MathUtils.degToRad(AIM.fcsConeDeg * 1.35));
       let keepCurrent = false;
+      const lockTime = p.missileLockTime || AIM.missileLockTime;      // per rig (player/rigs.js)
 
       for (const a of game.actors) {
         if (a.team === TEAM_PLAYER || !a.alive || !a.targetable) { a.lockProgress = 0; continue; }
@@ -80,7 +81,7 @@ export default function lockonSystem(game) {
         if (a === api.target && visible) keepCurrent = true;
         if (visible && cos > cosCone) {
           cands.push(a);
-          a.lockProgress = Math.min(1, (a.lockProgress || 0) + dt / AIM.missileLockTime);
+          a.lockProgress = Math.min(1, (a.lockProgress || 0) + dt / lockTime);
         } else {
           a.lockProgress = Math.max(0, (a.lockProgress || 0) - dt * 3);
         }

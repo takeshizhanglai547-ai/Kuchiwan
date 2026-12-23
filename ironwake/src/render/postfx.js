@@ -643,17 +643,19 @@ uniform float uContact;   // contact shadow strength
 uniform sampler2D tStreak;
 uniform vec3 uStreakTint; // tint x intensity (0 = off)
 // ACTOR SEPARATION (moods): rigs and enemies are readable against any background. Per actor an
-// ellipsoid (world space) selects its own pixels from the depth buffer; they get a small gain and
-// a screen-space rim (a depth silhouette facing the key light / the opposite side).
+// ellipsoid (world space) selects its own pixels from the depth buffer: they lose part of the haze in front of
+// them and are lifted or held dark as a VALUE; a dark unit in front of an equally dark place gets a soft pool of
+// lit dust behind it. No screen-space contour (critic ART-01): the edge light is shaded in the materials
+// (world/worldstate.js ACTOR_LIGHT).
 uniform vec4 uActA[MAX_ACTORS];   // centre xyz, horizontal radius (0 = unused)
-uniform vec4 uActB[MAX_ACTORS];   // half height, feet y, gain, 1 = airborne unit (seen against sky / haze), < 0 = the player's rig (-rim scale)
+uniform vec4 uActB[MAX_ACTORS];   // half height, feet y, gain, 1 = airborne unit (seen against sky / haze)
+uniform vec4 uActD[MAX_ACTORS];   // haze taken off its pixels 0..1, fixed value (> 0: the rival, dark at any background), backing haze, view depth
 uniform float uActN;
 uniform sampler2D tLum;           // 64x36 log2 luminance grid (eye adaptation) = local background
-uniform vec2 uActC[MAX_ACTORS];   // screen position (uv) of the actor centre
+uniform vec3 uActC[MAX_ACTORS];   // screen position (uv) of the actor centre, screen half height (uv)
+uniform vec3 uActHaze;            // colour of the lit dust behind a unit that is darker than its background needs
 uniform vec3 uActTint;            // key-light hue at unit luminance
 uniform vec3 uActDown;           // gain against a bright background (silhouette)
-uniform vec3 uRim, uRimCool;
-uniform vec4 uRimDir;             // screen direction to the key (unit, aspect-corrected), rim width px at 1 m, min px
 varying vec2 vUv;
 // depth-aware (bilateral) 4-tap upsample of the quarter-res volumetric buffer
 vec3 iwVolume(vec2 uv) {
@@ -753,6 +755,7 @@ void main() {
     float mu = dot(dw, IW_SUN_DIR);
     col += uSunCol * (uVolDust * (uDustIso + (1.0 - uDustIso) * min(iwHG(mu, IW_DUST_G) * 12.566371, 14.0))) * vol.z;
   }
+  float iwActM = 0.0;
   if (uAerial > 0.0 || uActN > 0.5) {
     // aerial perspective (chroma): with distance a surface's hue shifts toward the haze hue at
     // CONSTANT luminance, on top of the fog mix -> far rust/paint loses saturation without the
@@ -764,31 +767,36 @@ void main() {
       vec3 cp = uCamWorld[3].xyz;
       vec3 wv = mat3(uCamWorld) * vp;
       float L = length(wv);
-      if (uAerial > 0.0) {
-        float F = 1.0 - exp(-iwFogOD(cp, cp + wv, uFogD0));
-        vec3 hz = iwFogInscatter(wv / max(L, 1e-3), L, uFogColor);
-        const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
-        col = mix(col, hz * (dot(col, LW) / max(dot(hz, LW), 1e-5)), uAerial * F);
-      }
       vec3 wp = cp + wv;
-      float m = 0.0, rimK = 1.0; vec3 g = vec3(1.0);
+      float m = 0.0; vec3 g = vec3(1.0); vec2 own = vec2(0.0);
       for (int i = 0; i < MAX_ACTORS; i++) {
         vec4 A = uActA[i];
         if (A.w <= 0.0) break;
         vec3 q = vec3(wp.xz - A.xz, wp.y - A.y) / vec3(A.w, A.w, uActB[i].x);
         float k = (1.0 - smoothstep(0.72, 1.0, dot(q, q))) * smoothstep(0.1, 0.45, wp.y - uActB[i].y);
         if (k > m) {
-          m = k; float ga = uActB[i].z, fly = max(uActB[i].w, 0.0);
-          rimK = uActB[i].w < 0.0 ? -uActB[i].w : mix(0.45, 1.0, smoothstep(28.0, 70.0, -zc));   // near rigs and the player's own: a thin rim accent, not an outline glow
+          m = k; own = uActD[i].xy; float ga = uActB[i].z, fly = uActB[i].w;
           // against bright sky / haze the unit goes DARK instead (read around it, not on it)
           if (uHasAE > 0.5 && ga > 1.0) {
-            vec2 c = uActC[i]; float ox = max(0.03, 0.75 * A.w / max(-zc * uTan.x, 1.0));
+            vec2 c = uActC[i].xy; float ox = max(0.03, 0.75 * A.w / max(-zc * uTan.x, 1.0));
             float bl = 0.5 * (texture2D(tLum, c + vec2(ox, 0.0)).r + texture2D(tLum, c - vec2(ox, 0.0)).r);
             ga = mix(ga, mix(mix(max(uActDown.x, 0.55), uActDown.x, smoothstep(20.0, 55.0, -zc)), 0.34, fly), smoothstep(mix(uActDown.y, 0.012, fly), mix(uActDown.z, 0.032, fly), exp2(bl) * uExposure * exp2(texture2D(tAE, vec2(0.5)).r)));
           }
+          if (own.y > 0.0) ga = own.y;
           // the extra light takes the key's hue (sun-lit steel, not white paint)
           g = ga * mix(vec3(1.0), uActTint, clamp((ga - 1.0) * 0.45, 0.0, 0.6));
         }
+      }
+      iwActM = m;
+      if (uAerial > 0.0) {
+        float F = 1.0 - exp(-iwFogOD(cp, cp + wv, uFogD0));
+        vec3 hz = iwFogInscatter(wv / max(L, 1e-3), L, uFogColor);
+        // units: part of the haze between them and the camera comes off again (same fog model as the materials)
+        float dk = m * own.x;
+        col = mix(col, max(col - hz * F, vec3(0.0)) / max(1.0 - F, 0.2), dk);
+        F *= 1.0 - dk;
+        const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
+        col = mix(col, hz * (dot(col, LW) / max(dot(hz, LW), 1e-5)), uAerial * F);
       }
       if (m > 0.0) {
         // the gain is a SHADOW LIFT, not an exposure: it fades out on surfaces that are already lit, so sunlit
@@ -797,15 +805,24 @@ void main() {
         vec3 gk = mix(g, min(g, vec3(1.0)), smoothstep(0.02, 0.16, lit));
         gk = mix(gk, max(gk, vec3(1.0)), smoothstep(0.3, 0.9, lit));   // eyes, lamps and nozzle cores of a darkened unit stay hot
         col *= mix(vec3(1.0), gk, m);
-        // silhouette test: is the scene behind this pixel's neighbour (toward the light) far away?
-        vec2 wpx = uRimDir.xy * clamp(uRimDir.z / -zc, uRimDir.w, uRimDir.w * 3.5) / uRes;
-        float a1 = -iwViewZ(uv + wpx) + zc, a2 = -iwViewZ(uv + wpx * 0.5) + zc;
-        float b1 = -iwViewZ(uv - wpx) + zc;
-        float e = 0.6 * smoothstep(1.5, 4.0, a1) + 0.4 * smoothstep(1.5, 4.0, a2);
-        // close rigs get a soft rim light shaped by their own shading, far ones a readable edge
-        float far = mix(0.3 + 1.2 * smoothstep(0.0, 0.12, dot(col, vec3(0.2126, 0.7152, 0.0722)) * uExposure), 1.8, smoothstep(22.0, 60.0, -zc));
-        col += (uRim * e + uRimCool * smoothstep(1.5, 4.0, b1) * (1.0 - e)) * (m * far * rimK);
       }
+    }
+  }
+ 
+  // the dust a dark unit stands in front of: a wide, soft, grounded patch, only where the place behind is too dark
+  if (uActN > 0.5 && uActHaze.g > 0.0 && iwActM < 1.0) {
+    float zb = texture2D(tDepth, uv).x; zb = zb >= 0.999999 ? 1.0e5 : -iwViewZ(uv);
+    float hs = 0.0;
+    for (int i = 0; i < MAX_ACTORS; i++) {
+      if (uActA[i].w <= 0.0) break;
+      if (uActD[i].z <= 0.0) continue;
+      vec2 d = (uv - uActC[i].xy) * vec2(uTan.x / uTan.y, 1.0) / uActC[i].z;
+      d.x *= 0.62; d.y *= d.y < 0.0 ? 1.0 : 0.72;
+      hs = max(hs, uActD[i].z * exp(-dot(d, d) * 0.85) * smoothstep(1.0, 5.0, (zb - uActD[i].w) / uActA[i].w));
+    }
+    if (hs > 0.0) {
+      float ex = uExposure * (uHasAE > 0.5 ? exp2(texture2D(tAE, vec2(0.5)).r) : 1.0);
+      col += uActHaze / ex * hs * (1.0 - iwActM) * (1.0 - smoothstep(0.03, 0.3, dot(col, vec3(0.2126, 0.7152, 0.0722)) * ex));
     }
   }
   if (uHasShafts > 0.5) col += texture2D(tShafts, uv).r * uShaftTint;
@@ -829,7 +846,7 @@ void main() {
   float l = dot(t, vec3(0.2126, 0.7152, 0.0722));
   float sw = 1.0 - smoothstep(0.0, 0.3, l);
   t = mix(t, vec3(l), sw * uShadowDesat);          // warm albedo in shade loses its orange ...
-  t *= mix(vec3(1.0), uShadowTint, sw * uShadowAmt); // ... and takes the cool sky tint
+  t *= mix(vec3(1.0), uShadowTint, sw * uShadowAmt * (1.0 - 0.75 * iwActM)); // ... and takes the cool sky tint (units keep their own paint)
   float hw = smoothstep(0.2, 0.9, l) * uGainAmt;
   t = mix(t, l * uGain, hw);
   l = dot(t, vec3(0.2126, 0.7152, 0.0722));
@@ -873,8 +890,7 @@ void main() {
     tStreak: { value: null }, uStreakTint: { value: new THREE.Color(0, 0, 0) },
     uActA: { value: Array.from({ length: MAX_ACTOR_LIGHTS }, () => new THREE.Vector4()) },
     uActB: { value: Array.from({ length: MAX_ACTOR_LIGHTS }, () => new THREE.Vector4()) },
-    uActC: { value: Array.from({ length: MAX_ACTOR_LIGHTS }, () => new THREE.Vector2()) }, tLum: { value: null }, uActDown: { value: new THREE.Vector3(0.75, 0.26, 0.55) }, uActTint: { value: new THREE.Color(1, 1, 1) },
-    uActN: { value: 0 }, uRim: { value: new THREE.Color(0, 0, 0) }, uRimCool: { value: new THREE.Color(0, 0, 0) },
-    uRimDir: { value: new THREE.Vector4(0, 1, 100, 1) },
+    uActC: { value: Array.from({ length: MAX_ACTOR_LIGHTS }, () => new THREE.Vector3()) }, uActD: { value: Array.from({ length: MAX_ACTOR_LIGHTS }, () => new THREE.Vector4()) }, uActHaze: { value: new THREE.Color(0, 0, 0) }, tLum: { value: null }, uActDown: { value: new THREE.Vector3(0.75, 0.26, 0.55) }, uActTint: { value: new THREE.Color(1, 1, 1) },
+    uActN: { value: 0 },
   }, { MAX_ACTORS: MAX_ACTOR_LIGHTS, AGX_POWER: '1.15', AGX_SAT: '1.22', IW_DUST_G: '0.72' });
 }

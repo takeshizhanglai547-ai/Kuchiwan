@@ -54,6 +54,8 @@ export class AcsGauge {
  * Apply a hit to a damageable {ap, apMax, acs: AcsGauge, invulnerable?}.
  * hit = { damage, impact, direct (bool), directHitMul? , splashFrac? (0..1 falloff multiplier) }
  * target.damageMul (optional) scales AP damage only: difficulty on the player, a relay's barrier.
+ * target.guardAp / guardAcs (optional, set per hit by target.preHit): a raised shield's share of the AP damage /
+ * of the impact that still gets through (the CARACAL's gate shield, player/player.js).
  * Returns a result object (reuse `out` to avoid allocations).
  */
 export function applyHit(target, hit, out = { damage: 0, staggered: false, killed: false, wasStaggered: false }) {
@@ -63,7 +65,8 @@ export function applyHit(target, hit, out = { damage: 0, staggered: false, kille
   const scale = hit.splashFrac === undefined ? 1 : hit.splashFrac;
   let dmg = hit.damage * scale;
   if (hit.direct && target.acs.staggered) dmg *= (hit.directHitMul || DAMAGE.directHitMul);
-  out.staggered = target.acs.addImpact(hit.impact * scale);
+  if (target.guardAp !== undefined) dmg *= target.guardAp;
+  out.staggered = target.acs.addImpact(target.guardAcs === undefined ? hit.impact * scale : hit.impact * scale * target.guardAcs);
   if (!target.invulnerable) {
     dmg = Math.round(target.damageMul === undefined ? dmg : dmg * target.damageMul);
     target.ap = Math.max(0, target.ap - dmg);

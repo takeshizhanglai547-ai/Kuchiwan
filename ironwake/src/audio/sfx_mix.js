@@ -7,6 +7,7 @@
 //   LOUD      target loudness (max momentary LUFS at the source, before the bus). The gain follows from
 //             the measured loudness in sfx_table.js, so re-rendering a sound never moves the mix
 //   FAR       distance layers: past `from` m the near sample hands over to a far one (equal power)
+//   META      corrections of sfx.js metadata (distances for the chase camera)
 //   MOOD_AMB  ambience bed per env mood: [loop id, level dB], plus how much synth ambience stays under it
 import { SFX } from './sfx.js';
 import { SFX_TABLE } from './sfx_table.js';
@@ -36,7 +37,7 @@ export const EXT = {
   heavy_rotary: { bus: 'sfx', ref: 34, send: 0.28, prio: 5, max: 8, gap: 0.035, pv: 50, vv: 1.2, dur: 0.42, alt: ['enemy_gun', 0.72, 1] },
   rotary_tail: { bus: 'sfx', ref: 40, send: 0.3, prio: 3, max: 1, gap: 0.4, pv: 40, vv: 1, dur: 2.2 },
   heavy_death: { ...TWO_D, bus: 'impact', prio: 10, max: 1, gap: 4, duck: [0.2, 4.4, 2.2], dur: 8.2, alt: ['explosion_large', 0.6, 1] },
-  boss_death: { ...TWO_D, bus: 'impact', prio: 10, max: 1, gap: 4, duck: [0.2, 1.8, 2], dur: 5.6, alt: ['explosion_large', 0.75, 1] },
+  boss_death: { ...TWO_D, bus: 'impact', prio: 10, max: 1, gap: 4, duck: [0.2, 0.6, 0.6], dur: 5.6, alt: ['explosion_large', 0.75, 1] },
   // mission
   act_title: { ...TWO_D, bus: 'stinger', prio: 10, max: 1, gap: 2, send: 0.15, duck: [0.55, 0.9, 1.4], dur: 5.2, alt: ['stage_stinger', 1, 1] },
   act_title_g: { ...TWO_D, bus: 'stinger', prio: 10, max: 1, gap: 2, send: 0.15, duck: [0.55, 0.9, 1.4], dur: 5.2, alt: ['stage_stinger', 1.33, 1] }, // same hit on G (act 2)
@@ -45,6 +46,36 @@ export const EXT = {
   siren: { bus: 'amb', prio: 3 }, heavy_engine: { bus: 'sfx', ref: 30, prio: 3 },
   amb_dusk: { bus: 'amb' }, amb_storm: { bus: 'amb' }, amb_night: { bus: 'amb' }, amb_furnace: { bus: 'amb' },
 };
+/** Enemy telegraphs: one voice per attack class, in space, audible across the pier (gentle curve), never on the UI bus. */
+const tell = (o) => ({ bus: 'sfx', ref: 70, send: 0.18, prio: 8, max: 3, gap: 0.06, pv: 25, vv: 0.5, dur: 1, ...o });
+Object.assign(EXT, {
+  tell_walker: tell({ max: 3, ref: 60, prio: 7, pv: 60, alt: ['lock', 0.5, 0.8] }), tell_sniper: tell({ ref: 95, max: 2, alt: ['missile_lock', 0.55, 1] }),
+  tell_leader: tell({ ref: 80, alt: ['blade', 0.5, 1] }), tell_drone: tell({ max: 3, prio: 6, ref: 50, pv: 60, alt: ['enemy_laser', 0.42, 0.7] }),
+  tell_relay: tell({ alt: ['lock_switch', 0.45, 0.9] }), tell_call: tell({ ref: 90, max: 1, alt: ['objective_tick', 0.5, 1] }),
+  tell_rifle: tell({ max: 2, alt: ['lock', 1.6, 0.35] }), tell_missiles: tell({ alt: ['lock', 1.25, 1] }), tell_blade: tell({ prio: 9, ref: 80, alt: ['blade', 0.5, 1] }),
+  tell_drop: tell({ prio: 9, ref: 90, alt: ['ab_start', 1.15, 1] }), tell_fissure: tell({ prio: 9, ref: 80, alt: ['ab_start', 0.8, 1] }),
+  tell_mortar: tell({ ref: 90, max: 2, alt: ['reload', 0.6, 1] }), tell_sweep: tell({ ref: 80, max: 1, alt: ['ab_start', 0.8, 0.7] }),
+  tell_ram: tell({ prio: 9, ref: 95, max: 1, alt: ['stagger', 0.6, 0.8] }), tell_stomp: tell({ ref: 60, max: 2, alt: ['stagger', 0.8, 0.6] }),
+  // what a round did: eaten by a shield, gone into a weak spot
+  shield_hit: { bus: 'sfx', ref: 40, send: 0.15, prio: 5, max: 3, gap: 0.05, pv: 90, vv: 1.5, dur: 0.45, alt: ['impact_metal', 0.6, 1] },
+  weak_hit: { bus: 'sfx', ref: 45, send: 0.2, prio: 6, max: 3, gap: 0.06, pv: 80, vv: 1, dur: 0.75, alt: ['impact_metal', 0.85, 1.2] },
+  // deaths
+  walker_down: { bus: 'impact', ref: 45, send: 0.3, prio: 7, max: 3, gap: 0.08, pv: 80, vv: 1, dur: 1.7, alt: ['stagger', 1, 0.6] },
+  drone_down: { bus: 'sfx', ref: 45, send: 0.25, prio: 6, max: 3, gap: 0.05, pv: 120, vv: 1, dur: 1.1, alt: ['ricochet', 0.6, 1] },
+  relay_down: { bus: 'impact', ref: 70, send: 0.35, prio: 8, max: 2, gap: 0.3, pv: 0, vv: 0, duck: [0.5, 0.4, 0.9], dur: 2.2, alt: ['stagger', 0.8, 1] },
+  barrier_down: { bus: 'impact', ref: 70, send: 0.35, prio: 9, max: 2, gap: 0.2, pv: 0, vv: 0, duck: [0.62, 0.15, 0.5], dur: 1.3, alt: ['stagger', 1.2, 1] },
+  player_down: { ...TWO_D, bus: 'impact', prio: 10, max: 1, gap: 3, duck: [0.12, 3.2, 1.5], dur: 4.2, alt: ['explosion_large', 0.8, 1] },
+  // your own machine
+  dry_fire: { ...TWO_D, bus: 'ui', prio: 5, max: 1, gap: 0.22, dur: 0.22, alt: ['lock_switch', 0.6, 1] },
+  en_low: { ...TWO_D, bus: 'ui', prio: 5, max: 1, gap: 0.4, dur: 0.24, alt: ['lock_switch', 0.7, 1] },
+  resupply: { ...TWO_D, bus: 'ui', prio: 6, max: 1, gap: 1, dur: 1.7, alt: ['repair', 1, 1] },
+  melt_loop: { bus: 'sfx', prio: 6 },
+  // score impacts
+  cut_hit: { ...TWO_D, bus: 'stinger', prio: 9, max: 1, gap: 1, send: 0.1, dur: 2.8, alt: ['stage_stinger', 1, 0.6] },
+  limiter: { ...TWO_D, bus: 'stinger', prio: 10, max: 1, gap: 3, duck: [0.3, 1.2, 0.3], dur: 3.4, alt: ['boss_stinger', 1.1, 1] },
+});
+/** Mix-side corrections of the synth metadata, for the camera that hangs 37 m behind the rig. */
+export const META = { whiz: { ref: 44, prio: 6 }, impact_metal: { ref: 24 }, impact_ground: { ref: 22, max: 3 }, ricochet: { ref: 24 } };
 export const metaOf = (id) => SFX[id] || EXT[id] || null;
 
 /** Loudness ranking, loudest first. The cannon and the big blasts own the top; a rifle round sits
@@ -52,12 +83,16 @@ export const metaOf = (id) => SFX[id] || EXT[id] || null;
 export const LOUD = {
   heavy_death: -14.5, explosion_large: -15, boss_death: -15, cannon: -15, shield_break: -15.5, act_title: -16, act_title_g: -16, boss_stinger: -16,
   heavy_ram: -16, blade_hit: -16.5, heavy_intro: -16.5, mortar_launch: -17, heavy_stomp: -17, slag_erupt: -17, steel_collapse: -18, thunder_near: -18,
-  mission_complete: -18, mission_failed: -18, ab_start: -18, qb: -18.5, cannon_tail: -19, blade: -19, stagger: -18.5, explosion_small: -19, power_down: -18.5,
-  land: -20.5, explosion_far: -20, rifle: -21.5, jump: -22.5, damage_taken: -21, missile_launch: -21.5, slag_warn: -20, mortar_whistle: -20.5,
-  heavy_rotary: -23, enemy_gun: -24.5, enemy_laser: -24.5, enemy_gun_far: -25, rotary_tail: -25, rifle_tail: -26, boost_ignite: -24.5,
-  footstep: -24.5, footstep_steel: -24, impact_metal: -26, impact_ground: -27, ricochet: -27.5, whiz: -26, reload: -27.5, thunder_far: -25, distant_clang: -25,
+  mission_complete: -18, mission_failed: -18, ab_start: -18, qb: -18.5, cannon_tail: -19, blade: -19, stagger: -18.5, explosion_small: -20.5, power_down: -18.5,
+  land: -20.5, explosion_far: -23, rifle: -22, jump: -22.5, damage_taken: -21, missile_launch: -21.5, slag_warn: -20, mortar_whistle: -20.5,
+  heavy_rotary: -23, enemy_gun: -25.5, enemy_laser: -25.5, enemy_gun_far: -28, rotary_tail: -26, rifle_tail: -28, boost_ignite: -24.5,
+  footstep: -24.5, footstep_steel: -24, impact_metal: -29, impact_ground: -31, ricochet: -31, whiz: -26, reload: -27.5, thunder_far: -25, distant_clang: -25,
   alarm: -23, missile_alert: -22, ap_warning: -25, en_depleted: -22.5, repair: -23.5, objective: -24, kill_confirm: -27.5, lock: -29, lock_switch: -31, missile_lock: -31,
   hit_confirm: -34, objective_tick: -31, checkpoint: -24, ui_confirm: -27, ui_select: -40, radio_open: -31, radio_close: -31,
+  tell_walker: -23, tell_sniper: -20, tell_leader: -18.5, tell_drone: -24, tell_relay: -20.5, tell_call: -21, tell_rifle: -23.5, tell_missiles: -20, tell_blade: -18.5,
+  tell_drop: -18.5, tell_fissure: -18.5, tell_mortar: -19.5, tell_sweep: -19.5, tell_ram: -17, tell_stomp: -19.5,
+  shield_hit: -25, weak_hit: -23.5, walker_down: -20.5, drone_down: -23.5, relay_down: -17, barrier_down: -17, player_down: -14.5,
+  dry_fire: -29, en_low: -31, resupply: -22, melt_loop: -23, cut_hit: -16.5, limiter: -14.5,
   siren: -19, heavy_engine: -26, amb_dusk: -20, amb_storm: -16.5, amb_night: -22, amb_furnace: -18.5,
 };
 const GAIN = {};
@@ -87,6 +122,8 @@ export const MOOD_AMB = {
 
 /** Decode order: what the player hears first; everything not listed follows in table order. */
 export const DECODE_FIRST = ['ui_confirm', 'ui_select', 'rifle', 'qb', 'boost_ignite', 'boost_loop', 'ab_loop', 'footstep', 'land', 'jump', 'enemy_gun',
-  'hit_confirm', 'impact_metal', 'impact_ground', 'explosion_small', 'missile_launch', 'cannon', 'cannon_tail', 'explosion_large', 'act_title', 'act_title_g', 'whiz', 'rifle_tail'];
+  'hit_confirm', 'impact_metal', 'impact_ground', 'explosion_small', 'missile_launch', 'cannon', 'cannon_tail', 'explosion_large', 'act_title', 'act_title_g', 'whiz', 'rifle_tail',
+  'tell_walker', 'tell_sniper', 'tell_leader', 'shield_hit', 'weak_hit', 'walker_down', 'drone_down', 'cut_hit', 'explosion_far', 'enemy_gun_far'];
 /** Long mood beds are decoded on demand and dropped afterwards (decoded-audio memory budget). */
 export const LAZY = new Set(Object.values(MOOD_AMB).map((m) => m.loop));
+for (const id in META) if (SFX[id]) Object.assign(SFX[id], META[id]);

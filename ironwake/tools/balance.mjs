@@ -2,7 +2,7 @@
 // tools/balance.mjs — how long the acts take and who wins (owner: stage lane).
 //
 //   node tools/balance.mjs [--bots skilled,passive] [--seeds 1,2,3] [--acts all | mt_squad,heavy] [--difficulty normal]
-//                          [--god] [--mission] [--out dir] [--verbose]
+//                          [--rig nightjar|ironwake|caracal] [--god] [--mission] [--out dir] [--verbose]
 //
 //   default      every act on its own, from its checkpoint state (full AP, 3 kits)
 //   --mission    the whole mission in one go (AP, kits and ammo carry over), no checkpoint
@@ -21,6 +21,7 @@ const arg = (n, d) => { const i = argv.indexOf(n); return i >= 0 && argv[i + 1] 
 const ALL = ['mt_squad', 'relays', 'heavy', 'boss'];
 const BOTS = arg('--bots', 'skilled,passive').split(','), SEEDS = arg('--seeds', '1,2,3').split(',').map(Number);
 const ACTS = arg('--acts', 'all') === 'all' ? ALL : arg('--acts', 'all').split(','), DIFF = arg('--difficulty', 'normal');
+const RIG = arg('--rig', '');
 const GOD = argv.includes('--god'), MISSION = argv.includes('--mission'), OUT = path.resolve(arg('--out', path.join(ROOT, '.shots')));
 
 /** One run in the page: an act on its own, or the acts in a row. */
@@ -52,7 +53,7 @@ const errors = [], rows = [];
 page.on('console', (e) => { if (e.type() === 'error') errors.push(e.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message)));
 try {
-  await page.goto(`${server.url}index.html?test=1&seed=1`, { waitUntil: 'load', timeout: PAGE_TIMEOUT_MS });
+  await page.goto(`${server.url}index.html?test=1&seed=1${RIG ? '&rig=' + RIG : ''}`, { waitUntil: 'load', timeout: PAGE_TIMEOUT_MS });
   await page.waitForFunction(() => window.__iw && window.__iw.ready === true, null, { timeout: PAGE_TIMEOUT_MS + 60000 });
   await page.evaluate(installBots);
   for (const kind of BOTS) for (const seed of SEEDS) for (const acts of MISSION ? [ACTS] : ACTS.map((a) => [a])) {
@@ -65,7 +66,7 @@ try {
   if (argv.includes('--verbose')) console.log((await page.evaluate(() => window.__bots.trace)).join('\n'));
 } catch (e) { errors.push(e.stack || e.message); } finally { await browser.close(); await server.stop(); }
 const med = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[Math.floor((b.length - 1) / 2)] : 0; };
-console.log(`\nBALANCE (${DIFF}${GOD ? ', godmode' : ''}${MISSION ? ', whole mission' : ', act by act'}): won / runs, seconds and damage as min-median-max`);
+console.log(`\nBALANCE (${RIG || 'ironwake'}, ${DIFF}${GOD ? ', godmode' : ''}${MISSION ? ', whole mission' : ', act by act'}): won / runs, seconds and damage as min-median-max`);
 for (const kind of BOTS) for (const act of ACTS) {
   const R = rows.filter((r) => r.kind === kind && r.act === act); if (!R.length) continue;
   const f = (k) => `${Math.min(...R.map((r) => r[k]))}-${med(R.map((r) => r[k]))}-${Math.max(...R.map((r) => r[k]))}`;
@@ -73,5 +74,5 @@ for (const kind of BOTS) for (const act of ACTS) {
 }
 if (MISSION) for (const kind of BOTS) console.log(`${kind}: finished the mission ${rows.filter((r) => r.kind === kind && r.act === 'boss' && r.won).length}/${SEEDS.length}`);
 fs.mkdirSync(OUT, { recursive: true });
-fs.writeFileSync(path.join(OUT, 'balance.json'), JSON.stringify({ difficulty: DIFF, god: GOD, mission: MISSION, rows, errors }, null, 1));
+fs.writeFileSync(path.join(OUT, 'balance.json'), JSON.stringify({ rig: RIG || 'ironwake', difficulty: DIFF, god: GOD, mission: MISSION, rows, errors }, null, 1));
 if (errors.length) { console.log('ERRORS:\n' + errors.slice(0, 8).join('\n')); process.exit(1); }

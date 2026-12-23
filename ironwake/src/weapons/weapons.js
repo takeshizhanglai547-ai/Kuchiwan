@@ -18,6 +18,7 @@
 //   owner.getLockTarget()        actor or null (blade lunge, missiles fallback)
 //   owner.getMissileTargets()    array of actors (may be empty)
 //   owner.onWeaponFired?(slotKey, def)     recoil/shake hooks
+//   A map value may also be a def object: a rig's variant of a weapon class (same `id`, other name / numbers).
 //   owner.motor?                 MechMotor (blade lunge); absent => blade slashes in place
 import * as THREE from 'three';
 import { dealDamage } from '../game/combat.js';
@@ -169,7 +170,7 @@ export class Loadout {
     this.owner = owner;
     this.slots = {};
     for (const key in map) {
-      const def = WEAPONS[map[key]];
+      const def = typeof map[key] === 'string' ? WEAPONS[map[key]] : map[key];   // an id, or a rig's own variant (player/rigs.js)
       if (!def) { console.error(`[weapons] unknown weapon "${map[key]}"`); continue; }
       this.slots[key] = new WeaponSlot(def, key);
     }

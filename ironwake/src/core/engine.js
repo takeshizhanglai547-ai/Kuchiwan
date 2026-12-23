@@ -63,6 +63,7 @@ export function parseParams(search) {
     skip: q.get('skip') === '1',          // skip menus, start mission immediately
     quality: q.get('quality') || 'high',  // 'low' | 'medium' | 'high'
     debug: q.get('debug') === '1',
+    rig: q.get('rig') || null,            // nightjar | ironwake | caracal (player/rigs.js; wins over the saved choice)
   };
 }
 

@@ -141,6 +141,8 @@ function collectRigExtremes(p) {
   });
   return out;
 }
+/** Height of the orbit point over the feet: just above the head of the rig in play (fit.js). */
+const pivotH = (p) => (p.fit ? p.fit.pivotHeight : C.pivotHeight);
 function damp(cur, target, lambda, dt) { return cur + (target - cur) * (1 - Math.exp(-lambda * dt)); }
 /** Exact critically damped spring toward 0: returns [x, v] through the out array. */
 function critToZero(x, v, omega, dt, out) {
@@ -352,7 +354,7 @@ export default function cameraSystem(game) {
     estimateCameraPos(out) {
       const p = game.player;
       p.getAimDir(_aim);
-      out.set(p.pos.x, p.pos.y + C.pivotHeight + C.heightOffset, p.pos.z).addScaledVector(_aim, -C.distance - C.duelBack * duelK);
+      out.set(p.pos.x, p.pos.y + pivotH(p) + C.heightOffset, p.pos.z).addScaledVector(_aim, -C.distance - C.duelBack * duelK);
       const yaw = p.controller.aimYaw, s = C.shoulder + api.side;
       out.x += -Math.cos(yaw) * s; out.z += Math.sin(yaw) * s;
       return out;
@@ -412,7 +414,7 @@ export default function cameraSystem(game) {
       rumble = damp(rumble, m.mode === 'ab' && !m.abCharging ? C.abFlightShake : m.abCharging ? C.abFlightShake * m.abCharge : 0, 6, dt);
 
       // --- lagged orbit point (critically damped per camera axis)
-      _target.set(p.pos.x, p.pos.y + C.pivotHeight, p.pos.z);
+      _target.set(p.pos.x, p.pos.y + pivotH(p), p.pos.z);
       if (needSnap) { lagOff.set(0, 0, 0); lagVel.set(0, 0, 0); }
       else {
         lagOff.x -= _target.x - prevTarget.x; lagOff.y -= _target.y - prevTarget.y; lagOff.z -= _target.z - prevTarget.z;
@@ -438,7 +440,7 @@ export default function cameraSystem(game) {
       pivot.y += dip;
 
       // keep the orbit point out of geometry (e.g. under a conveyor): ray from the chest
-      _o.set(p.pos.x, p.pos.y + 5.5, p.pos.z);
+      _o.set(p.pos.x, p.pos.y + 5.5 * (p.fit ? p.fit.k : 1), p.pos.z);
       _dir.subVectors(pivot, _o);
       let pl = _dir.length();
       if (pl > 1e-3) {
@@ -537,8 +539,7 @@ export default function cameraSystem(game) {
       if (game.env) game.env.focus.copy(p.pos);
 
       // --- metrics (telemetry): distance to the rig, lag, projected rig height
-      if (!rigHeight && p.rig) rigHeight = measureRigHeight(p);   // once (vertex-precise)
-      if (p.rig && rigExtOf !== p.rig) { rigExtOf = p.rig; rigExt = collectRigExtremes(p); }   // once per rig
+      if (p.rig && rigExtOf !== p.rig) { rigExtOf = p.rig; rigExt = collectRigExtremes(p); rigHeight = measureRigHeight(p); }   // once per rig (vertex-precise)
       const H = rigHeight || 10;
       const th = Math.tan(THREE.MathUtils.degToRad(fov) * 0.5);
       _qi.copy(curQuat).invert();

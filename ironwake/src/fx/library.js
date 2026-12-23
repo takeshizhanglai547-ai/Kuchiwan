@@ -22,6 +22,7 @@
 //   offset   m along dir before emission (muzzle side-flash past the rig silhouette)
 // Non-particle parts: { kind: 'light' | 'decal' | 'pool' | 'chunks' | 'distort' | 'shake', ... }
 //   light = {color, intensity, range, dur, linger?, decay? (2 = physical; <2 = broad blast flash)}
+//   jets = {name, count, reach [min,max], cone}: spawns effect `name` along that many random directions, scale = reach
 //   pool = brief additive warm light pool on the ground (fx/decals.js addPool): size m, life s, intensity
 //
 // Colours are LINEAR. Palette (docs/AC6_BENCHMARK.md s5): combustion core #FFF4D6 -> #FFB04A ->
@@ -105,20 +106,23 @@ export const EFFECTS = {
   ],
 
   // ------------------------------------------------------------------ impacts
-  impact_sparks: [  // metal (actor hit): legible at range — hot flash, white star, ricochet streaks that
-                    // leave the target's footprint, molten spray along the normal, a light that relights the hull
-    { shape: 'glow', count: [1, 1], life: [0.05, 0.065], size: [3.2, 1.4], color0: [6, 3.4, 1.4], alpha: [1, 0], heat: [1, 1], legible: 1.4, nosoft: true },
-    { shape: 'star', count: [1, 1], life: [0.035, 0.042], size: [2.8, 3.2], color0: [5, 3, 1.3], variant: [0, 3], legible: 1.3, nosoft: true },
-    { shape: 'glow', count: [1, 1], life: [0.09, 0.12], size: [5, 3], color0: [1.6, 0.6, 0.14], alpha: [0.5, 0], legible: 1.2, nosoft: true },
+  impact_sparks: [  // metal (actor hit). GC-06: a hit is a tight hot point and short chips, never a starburst wider than the
+                    // machine. Rays stay under ~3 m (25 % of an HV-9), gone in 0.12 s. A target that keeps being hit gets
+                    // this full burst 3x a second, `impact_chips` in between (particles.js impactName)
+    { shape: 'glow', hit: true, count: [1, 1], life: [0.045, 0.06], size: [2.0, 0.9], color0: [6, 3.4, 1.4], alpha: [1, 0], heat: [1, 1], legible: 1.0, nosoft: true },
     // molten afterglow on the hull: keeps a sustained burst readable between rounds (3.4 shots/s)
-    { shape: 'glow', count: [1, 1], life: [0.18, 0.26], size: [2.0, 0.7], color0: [2.6, 1.0, 0.22], alpha: [0.75, 0], heat: [0.5, 0.2], legible: 1.0, nosoft: true },
-    { shape: 'spark', count: [14, 20], life: [0.18, 0.55], speed: [18, 70], dirMode: 'hemi', size: [0.16, 0.05], sizeVar: 0.55, stretch: 0.035, color0: HOT, color1: HOT_D, heat: [1, 0.3], gravity: 24, drag: 1.4, collide: true, bounce: 0.4 },
-    { shape: 'spark', count: [8, 12], life: [0.12, 0.24], speed: [110, 180], dirMode: 'ricochet', cone: 24, size: [0.28, 0.1], sizeVar: 0.45, stretch: 0.04, color0: [5, 2.6, 0.7], color1: HOT_D, heat: [1, 0.5], gravity: 10, legible: 0.9 },
+    { shape: 'glow', hit: true, count: [1, 1], life: [0.16, 0.24], size: [1.3, 0.5], color0: [2.6, 1.0, 0.22], alpha: [0.7, 0], heat: [0.5, 0.2], legible: 0.9, nosoft: true },
+    { shape: 'spark', hit: true, count: [9, 13], life: [0.08, 0.13], speed: [26, 62], dirMode: 'hemi', size: [0.2, 0.06], sizeVar: 0.6, stretch: 0.02, color0: HOT, color1: HOT_D, heat: [1, 0.4], gravity: 14, drag: 2.5, legible: 0.6 },
+    { shape: 'spark', hit: true, count: [4, 6], life: [0.09, 0.13], speed: [70, 110], dirMode: 'ricochet', cone: 20, size: [0.24, 0.08], sizeVar: 0.45, stretch: 0.022, color0: [5, 2.6, 0.7], color1: HOT_D, heat: [1, 0.5], gravity: 10, legible: 0.7 },
+    { shape: 'spark', hit: true, count: [4, 6], life: [0.3, 0.6], speed: [8, 22], dirMode: 'hemi', size: [0.12, 0.04], sizeVar: 0.5, stretch: 0.03, color0: HOT, color1: HOT_D, heat: [1, 0.3], gravity: 28, drag: 1, collide: true, bounce: 0.4 },
     { shape: 'chunk', count: [2, 4], life: [0.5, 0.9], speed: [8, 22], dirMode: 'hemi', size: [0.28, 0.22], color0: [0.12, 0.11, 0.1], variant: [0, 11], gravity: 30, collide: true, bounce: 0.3, spin: [-20, 20] },
-    { shape: 'puff', count: [1, 2], life: [0.08, 0.14], speed: [3, 8], dirMode: 'hemi', cone: 40, size: [0.9, 2.4], sizePow: 2, color0: SOOT, alpha: [0.9, 0], heat: [1, 0.5], add: [1, 0.8], erode: [0.1, 0.8], legible: 0.7, spin: [-4, 4] },
-    { shape: 'puff', count: [2, 3], life: [1.0, 1.8], speed: [2, 7], dirMode: 'hemi', size: [0.9, 4.2], sizePow: 2.2, sizeVar: 0.3, color0: [0.22, 0.21, 0.2], alpha: [0.34, 0], fadeIn: 0.06, erode: [0.12, 0.66], heat: [0.3, 0], coolPow: 4, drag: 3, rise: 1.2, turb: 1, lit: true, spin: [-1, 1] },
-    { shape: 'glow', count: [3, 5], life: [0.35, 0.7], speed: [4, 14], dirMode: 'hemi', size: [0.3, 0.12], color0: [4, 1.6, 0.35], alpha: [1, 0], heat: [1, 0.4], gravity: 16, drag: 1.5, collide: true, bounce: 0.3 },
+    { shape: 'puff', count: [1, 2], life: [0.5, 0.9], speed: [2, 6], dirMode: 'hemi', size: [0.7, 2.8], sizePow: 2.2, sizeVar: 0.3, color0: [0.22, 0.21, 0.2], alpha: [0.2, 0], fadeIn: 0.06, erode: [0.14, 0.7], heat: [0.3, 0], coolPow: 4, drag: 3, rise: 1.6, turb: 1, lit: true, spin: [-1, 1] },
     { kind: 'light', color: [1, 0.6, 0.3], intensity: 420, range: 16, dur: 0.06 },
+  ],
+  impact_chips: [   // the rounds between two full bursts on the same hull: a point and a few chips
+    { shape: 'glow', hit: true, count: [1, 1], life: [0.035, 0.045], size: [1.1, 0.6], color0: [5, 2.8, 1.1], alpha: [0.85, 0], heat: [1, 1], legible: 0.9, nosoft: true },
+    { shape: 'spark', hit: true, count: [3, 5], life: [0.07, 0.11], speed: [22, 50], dirMode: 'hemi', size: [0.16, 0.05], sizeVar: 0.5, stretch: 0.018, color0: HOT, color1: HOT_D, heat: [1, 0.4], gravity: 14, drag: 2.5, legible: 0.6 },
+    { shape: 'chunk', count: [0, 1], life: [0.4, 0.7], speed: [8, 18], dirMode: 'hemi', size: [0.22, 0.18], color0: [0.12, 0.11, 0.1], variant: [0, 11], gravity: 30, collide: true, bounce: 0.3, spin: [-20, 20] },
   ],
   hull_flash: [     // fx/status.js on a player hit: the struck hull flashes white-orange for ~3 frames
     { shape: 'glow', count: [1, 1], life: [0.05, 0.065], size: [6, 4.5], color0: [2.4, 1.5, 0.75], alpha: [0.38, 0], heat: [0.4, 0.4], nosoft: true },
@@ -152,14 +156,17 @@ export const EFFECTS = {
   // ------------------------------------------------------------------ explosions
   explosion_small: [ // missile warhead: hot star, flipbook fireball, lingering smoke, sparks, embers, scorch
     { shape: 'glow', count: [2, 2], life: [0.026, 0.034], speed: [20, 35], dirMode: 'sphere', size: [3.6, 2.2], sizeVar: 0.3, stretch: 0.14, color0: [4.6, 2.2, 0.7], alpha: [0.7, 0.2], heat: [1, 1], jitter: 1.2, legible: 0.8, nosoft: true, scaleCount: false },
-    { shape: 'star', count: [1, 1], life: [0.03, 0.035], size: [9, 10], color0: [5, 3, 1.3], variant: [0, 3], legible: 0.8, nosoft: true },
-    { shape: 'fire', count: [1, 1], life: [0.16, 0.2], size: [5, 10], sizePow: 0.6, color0: FB_SOOT, alpha: [1, 0], heat: [1.25, 1.0], add: [1, 0.7], erode: [0.0, 0.14], nosoft: true },
-    { shape: 'fire', count: [2, 3], life: [1.0, 1.35], speed: [2, 6], dirMode: 'sphere', size: [11, 15], sizePow: 1.5, sizeVar: 0.25, color0: FB_SOOT, alpha: [1, 0], alphaPow: 1.8, heat: [1.0, 0.95], erode: [0.0, 0.8], drag: 2.5, rise: 4, jitter: 1.0, lit: true },
+    // flash: soft uneven streaks for two or three frames (critic: the star card printed hard triangular spokes)
+    { shape: 'spark', count: [5, 8], life: [0.03, 0.06], speed: [55, 143], dirMode: 'sphere', size: [0.6, 0.24], sizeVar: 0.6, stretch: 0.03, color0: [3.6, 1.8, 0.6], color1: [2.0, 0.6, 0.1], heat: [1, 0.7], alpha: [0.6, 0], drag: 4, nosoft: true, scaleCount: false },
+    { shape: 'fire', count: [1, 1], life: [0.16, 0.2], size: [4, 8], sizePow: 0.6, color0: FB_SOOT, alpha: [1, 0], heat: [1.25, 1.0], add: [1, 0.7], erode: [0.0, 0.14], nosoft: true },
+    { shape: 'fire', count: [1, 2], life: [0.6, 0.85], speed: [2, 6], dirMode: 'sphere', size: [8, 11], sizePow: 1.5, sizeVar: 0.25, color0: FB_SOOT, alpha: [0.9, 0], alphaPow: 1.6, heat: [1.0, 0.95], erode: [0.0, 0.55], drag: 2.5, rise: 4, jitter: 1.0, lit: true },
     { shape: 'fire', count: [4, 6], life: [0.5, 0.8], speed: [8, 18], dirMode: 'sphere', size: [3.5, 7], sizePow: 1.4, sizeVar: 0.35, color0: FB_SOOT, alpha: [1, 0], alphaPow: 2, heat: [1.0, 0.9], erode: [0.02, 0.8], drag: 4, rise: 2, jitter: 1.2, lit: true },
+    // burning cores that outlive the soot round them
+    { shape: 'fire', count: [3, 4], life: [0.5, 0.8], speed: [3, 9], dirMode: 'up', cone: 80, size: [3.4, 6], sizeVar: 0.45, color0: FB_SOOT, alpha: [1, 0], alphaPow: 2.6, heat: [1.2, 1.05], add: [0.35, 0.15], erode: [0.03, 0.2], drag: 3, rise: 5, jitter: 1.6, lit: true, delay: [0.05, 0.16] },
     // smoke (combat r4: a compact black ball): a looser column of mixed-size, lighter soot puffs
     // rising ~3 m/s and drifting apart
-    { shape: 'fire', count: [2, 2], life: [2.8, 4.0], speed: [3, 7], dirMode: 'up', cone: 40, size: [9, 17], sizePow: 1.3, sizeVar: 0.4, color0: [0.13, 0.122, 0.112], alpha: [0.5, 0], alphaPow: 1.4, fadeIn: 0.1, heat: [0, 0], erode: [0.5, 1.0], drag: 1.2, rise: 3.0, turb: 1.6, jitter: 2.2, lit: true, delay: [0.18, 0.35] },
-    { shape: 'puff', count: [5, 7], life: [2.6, 4.0], speed: [3, 9], dirMode: 'sphere', size: [2.2, 9.5], sizePow: 2, sizeVar: 0.6, color0: [0.16, 0.15, 0.14], alpha: [0.3, 0], fadeIn: 0.1, coolPow: 3, erode: [0.08, 0.68], drag: 1.8, rise: 3.0, turb: 2.0, jitter: 2.4, lit: true, spin: [-0.3, 0.3], delay: [0.1, 0.35], variant: [0, 7] },
+    { shape: 'fire', count: [2, 2], life: [2.8, 4.0], speed: [3, 7], dirMode: 'up', cone: 40, size: [9, 17], sizePow: 1.3, sizeVar: 0.4, color0: [0.13, 0.122, 0.112], alpha: [0.32, 0], alphaPow: 1.4, fadeIn: 0.1, heat: [0, 0], erode: [0.5, 1.0], drag: 1.2, rise: 3.0, turb: 1.6, jitter: 2.2, lit: true, delay: [0.18, 0.35] },
+    { shape: 'puff', count: [5, 7], life: [2.6, 4.0], speed: [3, 9], dirMode: 'sphere', size: [2.2, 9.5], sizePow: 2, sizeVar: 0.6, color0: [0.16, 0.15, 0.14], alpha: [0.2, 0], fadeIn: 0.1, coolPow: 3, erode: [0.08, 0.68], drag: 1.8, rise: 3.0, turb: 2.0, jitter: 2.4, lit: true, spin: [-0.3, 0.3], delay: [0.1, 0.35], variant: [0, 7] },
     { shape: 'spark', count: [18, 24], life: [0.5, 0.85], speed: [22, 40], dirMode: 'up', cone: 80, size: [0.18, 0.05], sizeVar: 0.6, stretch: 0.035, color0: HOT, color1: HOT_D, heat: [1, 0.3], gravity: 20, drag: 0.6, collide: true, bounce: 0.35, delay: [0, 0.04] },
     { shape: 'glow', count: [3, 5], life: [0.8, 1.6], speed: [8, 22], dirMode: 'sphere', size: [0.35, 0.15], sizeVar: 0.4, color0: [4, 1.5, 0.3], alpha: [1, 0], heat: [1, 0.4], gravity: 9, drag: 1, collide: true, bounce: 0.3 },
     { shape: 'puff', count: [12, 14], life: [0.9, 1.6], speed: [16, 26], dirMode: 'ring', size: [1.5, 5], sizePow: 2.4, sizeVar: 0.35, stretch: 0.03, color0: DUST, alpha: [0.22, 0], fadeIn: 0.03, erode: [0.18, 0.7], drag: 3.5, rise: 0.6, lit: true, spin: [-1, 1], ground: 5, scaleCount: false, variant: WISP },
@@ -179,25 +186,31 @@ export const EFFECTS = {
                      // fire tongues, smoke column, debris, dust ring, lingering fire, scorch, light pool
     // flash: 2 frames, three offset anisotropic glows (combat r2: one round dome read as a halo sprite)
     { shape: 'glow', count: [3, 3], life: [0.022, 0.03], speed: [30, 50], dirMode: 'sphere', size: [4.5, 3], sizeVar: 0.35, stretch: 0.16, color0: [4.2, 2.0, 0.6], alpha: [0.6, 0.2], heat: [1, 1], jitter: 2.2, legible: 0.5, nosoft: true, scaleCount: false },
-    { shape: 'star', count: [1, 1], life: [0.03, 0.034], size: [14, 16], color0: [4.0, 2.3, 1.0], variant: [0, 3], legible: 0.5, nosoft: true },
+    // flash: soft uneven streaks for two or three frames (critic: the star card printed hard triangular spokes)
+    { shape: 'spark', count: [7, 10], life: [0.03, 0.06], speed: [90, 234], dirMode: 'sphere', size: [1.0, 0.4], sizeVar: 0.6, stretch: 0.03, color0: [3.6, 1.8, 0.6], color1: [2.0, 0.6, 0.1], heat: [1, 0.7], alpha: [0.6, 0], drag: 4, nosoft: true, scaleCount: false },
     { shape: 'flare', count: [1, 1], life: [0.03, 0.036], size: [22, 16], color0: [1.3, 0.75, 0.34], alpha: [0.4, 0], nosoft: true },
     // ignition core: white-hot, collapses into the fireball within ~0.25 s
     { shape: 'fire', count: [2, 3], life: [0.13, 0.18], size: [6, 14], sizePow: 0.6, sizeVar: 0.3, color0: FB_SOOT, alpha: [1, 0], alphaPow: 1.5, heat: [1.0, 0.82], add: [0.9, 0.45], erode: [0.0, 0.14], jitter: 1.8, nosoft: true, scaleCount: false },
     // fireball: a few big volumetric flipbook billows (ignition -> roll -> soot) + delayed upper lobes
     // (combat r4: 3-4 billows read as 2-3 discrete popcorn lobes) 8-10 overlapping billows of
     // mixed size at staggered flipbook phases (erodeVar) merge into one rolling mass
-    { shape: 'fire', count: [8, 10], life: [1.0, 1.85], speed: [3, 13], dirMode: 'sphere', size: [16, 24], sizePow: 1.5, sizeVar: 0.55, turb: 5, color0: FB_SOOT, alpha: [1, 0], alphaPow: 1.45, heat: [1.0, 0.95], erode: [0.0, 0.8], erodeVar: 0.12, drag: 2.2, rise: 8, jitter: 3.4, lit: true, scaleCount: false },
-    { shape: 'fire', count: [2, 3], life: [1.6, 2.1], speed: [7, 14], dirMode: 'up', cone: 55, size: [17, 24], sizePow: 1.4, sizeVar: 0.2, color0: FB_SOOT, alpha: [1, 0], alphaPow: 1.8, heat: [0.9, 0.85], erode: [0.03, 0.82], drag: 2.2, rise: 10, jitter: 3, lit: true, delay: [0.04, 0.12] },
+    { shape: 'fire', count: [6, 8], life: [0.9, 1.6], speed: [3, 13], dirMode: 'sphere', size: [9, 17], sizePow: 1.5, sizeVar: 0.6, turb: 5, color0: FB_SOOT, alpha: [0.85, 0], alphaPow: 1.2, heat: [1.0, 0.95], erode: [0.0, 0.62], erodeVar: 0.12, drag: 2.2, rise: 8, jitter: 3.4, lit: true, scaleCount: false },
+    { shape: 'fire', count: [2, 2], life: [1.4, 1.9], speed: [9, 18], dirMode: 'up', cone: 40, size: [15, 24], sizePow: 1.4, sizeVar: 0.3, color0: FB_SOOT, alpha: [0.72, 0], alphaPow: 1.4, heat: [0.95, 0.9], erode: [0.02, 0.7], drag: 2.2, rise: 10, jitter: 3, lit: true, delay: [0.04, 0.12] },
     // fire tongues: a FEW large flipbook billows thrown out and rolling (combat r2: 10-14 small
     // ones read as popcorn at 200%)
     { shape: 'fire', count: [4, 5], life: [0.6, 1.05], speed: [12, 26], dirMode: 'sphere', size: [7, 13], sizePow: 1.3, sizeVar: 0.4, color0: FB_SOOT, alpha: [1, 0], alphaPow: 2, heat: [0.95, 0.85], erode: [0.01, 0.75], erodeVar: 0.1, drag: 4.5, rise: 3, jitter: 2.5, lit: true, scaleCount: false },
+    // burning cores: small billows held at the hot end of the flipbook for 0.6-0.9 s. They glow through the gaps in the
+    // soot around them, climb with it and light it from inside (ART-06: the fire used to be dead at 0.3 s)
+    { shape: 'fire', count: [7, 9], life: [0.6, 0.95], speed: [5, 16], dirMode: 'up', cone: 85, size: [5, 9.5], sizePow: 1.3, sizeVar: 0.5, color0: FB_SOOT, alpha: [1, 0], alphaPow: 2.8, heat: [1.25, 1.08], add: [0.35, 0.12], erode: [0.02, 0.2], erodeVar: 0.05, drag: 3, rise: 9, turb: 6, jitter: 3.8, lit: true, delay: [0.05, 0.26], scaleCount: false },
+    // directional jets of different reach and delay break the dome
+    { kind: 'jets', name: 'explosion_jet', count: [4, 6], reach: [0.5, 1.5], cone: 82 },
     // smoke COLUMN (wave B: the soot used to sit on the slab as a black dome): the head billows leave
     // with the fireball, then a narrow stem keeps being fed from the seat of the fire. Every puff
     // climbs, so the ground is clear again after ~1.5 s; the ember glow lights the column from below
-    { shape: 'fire', count: [4, 5], life: [3.6, 5.6], speed: [14, 20], dirMode: 'up', cone: 16, size: [15, 34], sizePow: 1.3, sizeVar: 0.3, color0: [0.1, 0.092, 0.086], alpha: [0.66, 0], alphaPow: 1.3, fadeIn: 0.12, heat: [0, 0], erode: [0.5, 1.0], drag: 0.9, rise: 8, turb: 2.4, jitter: 2.5, lit: true, delay: [0.3, 0.6] },
-    { shape: 'puff', count: [22, 26], life: [2.8, 4.8], speed: [7, 13], dirMode: 'up', cone: 12, size: [3.2, 15], sizePow: 1.5, sizeVar: 0.35, color0: [0.105, 0.098, 0.092], alpha: [0.7, 0], alphaPow: 1.0, fadeIn: 0.12, erode: [0.06, 0.66], drag: 0.7, rise: 7, turb: 3.2, wind: 1.5, jitter: 1.3, lit: true, spin: [-0.5, 0.5], delay: [0.4, 3.6], variant: BILLOW },
+    { shape: 'fire', count: [4, 5], life: [3.6, 5.6], speed: [14, 20], dirMode: 'up', cone: 16, size: [15, 34], sizePow: 1.3, sizeVar: 0.3, color0: [0.1, 0.092, 0.086], alpha: [0.4, 0], alphaPow: 1.3, fadeIn: 0.12, heat: [0, 0], erode: [0.5, 1.0], drag: 0.9, rise: 8, turb: 2.4, jitter: 2.5, lit: true, delay: [0.3, 0.6] },
+    { shape: 'puff', count: [22, 26], life: [2.8, 4.8], speed: [7, 13], dirMode: 'up', cone: 12, size: [3.2, 15], sizePow: 1.5, sizeVar: 0.35, color0: [0.105, 0.098, 0.092], alpha: [0.42, 0], alphaPow: 1.0, fadeIn: 0.12, erode: [0.06, 0.66], drag: 0.7, rise: 7, turb: 3.2, wind: 1.5, jitter: 1.3, lit: true, spin: [-0.5, 0.5], delay: [0.4, 3.6], variant: BILLOW },
     { shape: 'glow', count: [22, 28], life: [1.6, 3.6], speed: [4, 13], dirMode: 'up', cone: 38, size: [0.32, 0.1], sizeVar: 0.5, color0: [4.4, 1.5, 0.28], color1: [1.5, 0.25, 0.03], alpha: [1, 0], heat: [1, 0.3], drag: 0.9, rise: 6, turb: 8, collide: false, jitter: 2, delay: [0.25, 3.4] },
-    { kind: 'glow', color: [1, 0.4, 0.11], intensity: 230, range: 55, dur: 4.6, rise: 1.5 },
+    { kind: 'glow', color: [1, 0.4, 0.11], intensity: 420, range: 55, dur: 4.6, rise: 0.6 },
     { shape: 'puff', count: [22, 26], life: [1.4, 2.4], speed: [28, 46], dirMode: 'ring', size: [3, 10], sizePow: 2.4, sizeVar: 0.4, stretch: 0.025, color0: DUST, alpha: [0.24, 0], fadeIn: 0.05, erode: [0.2, 0.72], drag: 3.2, rise: 0.8, turb: 1.2, lit: true, spin: [-1, 1], ground: 6, scaleCount: false, variant: WISP },
     { shape: 'spark', count: [34, 42], life: [0.6, 0.9], speed: [25, 40], dirMode: 'up', cone: 75, size: [0.22, 0.07], sizeVar: 0.6, stretch: 0.035, color0: HOT, color1: HOT_D, heat: [1, 0.3], gravity: 20, drag: 0.5, collide: true, bounce: 0.35, delay: [0, 0.05] },
     { shape: 'spark', count: [8, 10], life: [0.25, 0.5], speed: [60, 100], dirMode: 'sphere', size: [0.2, 0.06], sizeVar: 0.5, stretch: 0.035, color0: HOT, color1: HOT_D, heat: [1, 0.3], gravity: 20, drag: 1.8, collide: true, bounce: 0.35 },
@@ -213,8 +226,13 @@ export const EFFECTS = {
     { kind: 'decal', size: [11, 15], life: 40, glow: 0.8, ground: 10 },
     { kind: 'pool', size: 32, life: 0.34, intensity: 0.85, ground: 12 },
     { kind: 'distort', shape: 'ring', size: [4, 40], life: 0.45, strength: 0.65 },
-    { kind: 'light', color: [1, 0.44, 0.14], intensity: 950, range: 110, dur: 0.22, linger: 0.9, decay: 1.2 },
+    { kind: 'light', color: [1, 0.44, 0.14], intensity: 950, range: 110, dur: 0.3, linger: 1.1, decay: 1.2 },
     { kind: 'shake', amount: 0.85, range: 170 },
+  ],
+  explosion_jet: [   // one torn jet of the blast (kind 'jets': its own direction, reach = scale): lit head, soot tail
+    { shape: 'fire', count: [5, 6], life: [0.45, 0.8], speed: [16, 58], dirMode: 'dir', cone: 7, size: [2.4, 6.5], sizePow: 1.3, sizeVar: 0.4, color0: FB_SOOT, alpha: [0.95, 0], alphaPow: 1.8, heat: [1.15, 1.0], add: [0.25, 0.05], erode: [0.02, 0.36], erodeVar: 0.06, drag: 3.6, rise: 3, turb: 4, lit: true, delay: [0, 0.1], scaleCount: false },
+    { shape: 'puff', count: [3, 4], life: [1.0, 2.0], speed: [22, 52], dirMode: 'dir', cone: 5, size: [1.6, 6], sizePow: 1.6, sizeVar: 0.4, stretch: 0.02, color0: [0.12, 0.112, 0.105], alpha: [0.34, 0], fadeIn: 0.12, erode: [0.1, 0.7], drag: 3.2, rise: 2, turb: 2, lit: true, spin: [-1, 1], delay: [0.05, 0.18], scaleCount: false },
+    { shape: 'spark', count: [2, 3], life: [0.7, 1.3], speed: [40, 75], dirMode: 'dir', cone: 6, size: [0.42, 0.12], sizeVar: 0.4, stretch: 0.07, color0: HOT, color1: HOT_D, heat: [1, 0.25], gravity: 22, drag: 0.5, collide: true, bounce: 0.3, scaleCount: false },
   ],
   shockwave: [       // ground pressure wave (boss death)
     { shape: 'ring', count: [1, 1], life: [0.35, 0.35], size: [3, 46], sizePow: 2, color0: [1.4, 1.0, 0.7], alpha: [0.3, 0], add: [1, 1], orient: 'up', erode: [0.7, 0.9], ground: 9, scaleCount: false },
@@ -354,8 +372,8 @@ export const EFFECTS = {
     { shape: 'fire', count: [1, 1], life: [0.6, 1.1], speed: [3, 8], dirMode: 'up', cone: 20, size: [3, 8], sizeVar: 0.35, color0: FB_SOOT, alpha: [0.95, 0], alphaPow: 1.6, fadeIn: 0.12, heat: [1.1, 0.7], erode: [0.08, 0.5], rise: 4, turb: 3, jitter: 2.5, lit: true },
   ],
   sp_power_surge: [  // relay core failing: blue-white overload before the fire
-    { shape: 'glow', count: [1, 1], life: [0.1, 0.14], size: [14, 6], color0: [1.4, 2.4, 4.4], alpha: [0.85, 0], heat: [1, 1], nosoft: true },
-    { shape: 'star', count: [1, 1], life: [0.05, 0.06], size: [13, 15], color0: [1.4, 2.2, 3.8], variant: [0, 3], nosoft: true },
+    { shape: 'glow', count: [1, 1], life: [0.1, 0.14], size: [10, 5], color0: [1.4, 2.4, 4.4], alpha: [0.7, 0], heat: [1, 1], nosoft: true },
+    { shape: 'spark', count: [6, 9], life: [0.04, 0.08], speed: [60, 150], dirMode: 'sphere', size: [0.8, 0.3], sizeVar: 0.6, stretch: 0.03, color0: [1.6, 2.8, 5.0], color1: [0.5, 1.1, 2.6], heat: [1, 0.8], alpha: [0.6, 0], drag: 4, nosoft: true, scaleCount: false },
     { shape: 'flare', count: [1, 1], life: [0.08, 0.1], size: [40, 24], color0: [0.6, 1.2, 2.4], alpha: [0.6, 0], nosoft: true },
     { shape: 'spark', count: [34, 42], life: [0.3, 1.1], speed: [14, 60], dirMode: 'up', cone: 85, size: [0.28, 0.07], sizeVar: 0.7, stretch: 0.04, color0: [4, 5.4, 8], color1: E_RIM, heat: [1, 0.3], gravity: 22, drag: 0.8, collide: true, bounce: 0.35 },
     { shape: 'ring', count: [1, 1], life: [0.28, 0.28], size: [4, 46], sizePow: 1.7, color0: [0.7, 1.5, 3.0], alpha: [0.35, 0], add: [1, 1], orient: 'up', erode: [0.5, 0.8], scaleCount: false },
@@ -363,8 +381,53 @@ export const EFFECTS = {
     { kind: 'light', color: [0.5, 0.75, 1], intensity: 1500, range: 120, dur: 0.3, decay: 1.4 },
     { kind: 'shake', amount: 0.3, range: 160 },
   ],
+  sp_relay_breach: [ // relay shot through: the hull vents, the charge has nowhere to go yet (ART-12: the big flash comes later)
+    { shape: 'glow', count: [2, 2], life: [0.05, 0.08], speed: [8, 16], dirMode: 'sphere', size: [5, 2.5], stretch: 0.1, color0: [2.4, 2.8, 3.8], alpha: [0.55, 0], heat: [1, 1], nosoft: true },
+    { shape: 'fire', count: [3, 4], life: [0.35, 0.6], speed: [4, 12], dirMode: 'sphere', size: [3, 6.5], sizeVar: 0.4, color0: FB_SOOT, alpha: [0.9, 0], alphaPow: 2, heat: [1.05, 0.95], erode: [0.03, 0.5], drag: 3, rise: 4, jitter: 2.2, lit: true },
+    { shape: 'spark', count: [20, 26], life: [0.3, 0.9], speed: [12, 42], dirMode: 'sphere', size: [0.22, 0.06], sizeVar: 0.6, stretch: 0.04, color0: [4, 5.4, 8], color1: E_RIM, heat: [1, 0.3], gravity: 22, drag: 0.8, collide: true, bounce: 0.35 },
+    { kind: 'light', color: [0.6, 0.78, 1], intensity: 300, range: 60, dur: 0.12, decay: 1.6 },
+    { kind: 'shake', amount: 0.25, range: 140 },
+  ],
+  sp_core_blast: [   // the capacitor column lets go: blue-white, bigger than anything before it, a ring racing over the slab
+    { shape: 'glow', count: [3, 3], life: [0.05, 0.08], speed: [20, 40], dirMode: 'sphere', size: [16, 9], stretch: 0.12, color0: [2.4, 3.6, 6.0], alpha: [0.7, 0], heat: [1, 1], jitter: 3, nosoft: true, scaleCount: false },
+    { shape: 'spark', count: [14, 18], life: [0.05, 0.09], speed: [120, 320], dirMode: 'sphere', size: [1.5, 0.4], sizeVar: 0.7, stretch: 0.03, color0: [2.4, 4.0, 7.0], color1: [0.6, 1.4, 3.2], heat: [1, 0.8], alpha: [0.6, 0], drag: 4, nosoft: true, scaleCount: false },
+    { shape: 'ring', count: [1, 1], life: [0.55, 0.55], size: [6, 110], sizePow: 1.5, color0: [0.9, 1.9, 3.8], alpha: [0.6, 0], add: [1, 1], orient: 'up', erode: [0.55, 0.85], ground: 14, scaleCount: false },
+    { shape: 'spark', count: [46, 58], life: [0.6, 1.6], speed: [26, 78], dirMode: 'up', cone: 88, size: [0.34, 0.08], sizeVar: 0.7, stretch: 0.045, color0: [4, 5.4, 8], color1: E_RIM, heat: [1, 0.3], gravity: 24, drag: 0.6, collide: true, bounce: 0.35, scaleCount: false },
+    { kind: 'distort', shape: 'ring', size: [6, 90], life: 0.6, strength: 0.8 },
+    { kind: 'light', color: [0.55, 0.76, 1], intensity: 4200, range: 190, dur: 0.4, linger: 0.6, decay: 1.2 },
+    { kind: 'shake', amount: 0.7, range: 240 },
+  ],
+  sp_fire_column: [  // HV-9 magazine: a mast-high flame torch (setpieces.js feeds it for ~1.9 s)
+    { shape: 'fire', count: [2, 3], life: [0.7, 1.05], speed: [22, 40], dirMode: 'up', cone: 7, size: [6, 14], sizePow: 1.2, sizeVar: 0.35, color0: FB_SOOT, alpha: [1, 0], alphaPow: 2.2, heat: [1.2, 1.02], add: [0.3, 0.05], erode: [0.02, 0.32], erodeVar: 0.05, drag: 0.8, rise: 6, turb: 7, jitter: 2.2, lit: true, scaleCount: false },
+    { shape: 'spark', count: [2, 4], life: [0.8, 1.6], speed: [30, 60], dirMode: 'up', cone: 22, size: [0.36, 0.1], sizeVar: 0.5, stretch: 0.06, color0: HOT, color1: HOT_D, heat: [1, 0.3], gravity: 18, drag: 0.5, collide: true, bounce: 0.3 },
+    { shape: 'puff', count: [1, 1], life: [2.2, 3.4], speed: [22, 32], dirMode: 'up', cone: 9, size: [6, 20], sizePow: 1.4, sizeVar: 0.3, color0: [0.1, 0.092, 0.085], alpha: [0.4, 0], fadeIn: 0.2, erode: [0.06, 0.66], drag: 0.6, rise: 8, turb: 3, wind: 1.5, lit: true, spin: [-0.4, 0.4], delay: [0.3, 0.6], variant: BILLOW },
+  ],
+  sp_dust_wave: [    // the pressure front of a big death racing over the slab
+    { shape: 'puff', count: [34, 40], life: [1.1, 2.2], speed: [38, 62], dirMode: 'ring', size: [3, 12], sizePow: 1.6, sizeVar: 0.4, stretch: 0.02, color0: DUST, alpha: [0.34, 0], fadeIn: 0.06, erode: [0.12, 0.72], drag: 1.7, rise: 1.5, turb: 1.6, lit: true, jitter: 3, spin: [-1, 1], variant: WISP, scaleCount: false },
+  ],
+  sp_fire_light: [   // flicker of a big fire on everything round it (cue every 0.1 s)
+    { kind: 'light', color: [1, 0.46, 0.16], intensity: 5200, range: 150, dur: 0.2, decay: 1.2 },
+  ],
+  sp_ember_light: [  // a burning wreck keeps lighting its own hull and the slab
+    { kind: 'light', color: [1, 0.42, 0.13], intensity: 1100, range: 60, dur: 0.34, decay: 1.4 },
+  ],
+  sp_fire_pool: [    // warm light lying on the slab round a fire that burns for 20 s
+    { kind: 'pool', size: 30, life: 24, intensity: 0.34, ground: 14 },
+  ],
+  sp_wreck_fire: [   // one seat of fire on a wreck / on the slab, fed every ~0.14 s (scale 1 = 4 m flames)
+    { shape: 'fire', count: [1, 1], life: [0.5, 0.9], speed: [1.5, 5], dirMode: 'up', cone: 16, size: [2.6, 4.4], sizeVar: 0.4, color0: FB_SOOT, alpha: [1, 0], alphaPow: 2.4, fadeIn: 0.1, heat: [1.2, 0.95], add: [0.3, 0.1], erode: [0.03, 0.34], rise: 6, turb: 5, jitter: 0.9, lit: true, scaleCount: false },
+    { shape: 'glow', count: [0, 1], life: [0.9, 2.2], speed: [3, 9], dirMode: 'up', cone: 24, size: [0.26, 0.08], sizeVar: 0.5, color0: [4.4, 1.5, 0.28], color1: [1.4, 0.22, 0.03], alpha: [1, 0], heat: [1, 0.3], drag: 0.7, rise: 5, turb: 8, collide: false, jitter: 1.2 },
+  ],
+  sp_rival_vent: [   // CINDERHOUND's mark: open furnace slits on chest, back and shoulder (setpieces.js, every step)
+    { shape: 'glow', count: [1, 1], life: [0.018, 0.018], size: [1, 1], color0: [5.2, 1.7, 0.26], alpha: [0.95, 0.95], heat: [0.6, 0.6], nosoft: true },
+    { shape: 'glow', count: [1, 1], life: [0.018, 0.018], size: [2.3, 2.3], color0: [1.6, 0.3, 0.03], alpha: [0.3, 0.3], nosoft: true },
+  ],
+  sp_rival_mane: [   // ... and the ember trail torn off its shoulders when it moves
+    { shape: 'fire', count: [1, 1], life: [0.3, 0.5], speed: [0.5, 3], dirMode: 'up', cone: 30, size: [1.1, 2.6], sizeVar: 0.35, color0: FB_SOOT, alpha: [0.9, 0], alphaPow: 1.6, heat: [1.2, 0.9], add: [0.7, 0.4], erode: [0.03, 0.3], rise: 5, turb: 6, jitter: 0.3, lit: true },
+    { shape: 'glow', count: [1, 1], life: [0.4, 1.0], speed: [1, 5], dirMode: 'up', cone: 50, size: [0.3, 0.08], sizeVar: 0.4, color0: [4.6, 1.5, 0.25], color1: [1.6, 0.22, 0.02], alpha: [1, 0], heat: [1, 0.3], drag: 1, rise: 4, turb: 7, collide: false, jitter: 0.6 },
+  ],
   sp_kill: [         // kill confirm: one hard white-hot pop on the hull + plate sparks (muzzle-flash short)
-    { shape: 'star', count: [1, 1], life: [0.04, 0.05], size: [6, 7], color0: [5, 3.2, 1.6], variant: [0, 3], legible: 0.8, nosoft: true },
+    { shape: 'glow', count: [1, 1], life: [0.04, 0.05], size: [4.5, 2.5], color0: [5, 3.2, 1.6], alpha: [0.9, 0], legible: 0.8, nosoft: true },
     { shape: 'spark', count: [16, 20], life: [0.3, 0.8], speed: [30, 80], dirMode: 'sphere', size: [0.28, 0.07], sizeVar: 0.6, stretch: 0.045, color0: HOT, color1: HOT_D, heat: [1, 0.3], gravity: 22, drag: 0.9, collide: true, bounce: 0.35 },
   ],
   tracer: [

@@ -44,6 +44,7 @@
 //   Wrecks: every template material maps to a scorched variant of ITSELF (BURNT_OF; not in
 //   userData: Object3D.clone() JSON-copies userData),
 //   material, so a wreck keeps its panel detail); Enemy.onDeath uses it.
+import { litShader } from '../world/worldstate.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { metalTexture, hazardTexture } from '../render/proctex.js';
@@ -249,7 +250,9 @@ function detailTexture() {
 export const ENEMY_RIM = { strength: 0.34, pow: 3.0, color: [0.5, 0.54, 0.6], albedo: 0.6, lift: 0.07,
   // r3 (critic: walkers at 77-110 m vanish under the HUD): the rim grows with view distance, so a
   // 20-30 px unit keeps a cool outline against the ash-grey yard; close-ups are unchanged
-  near: 45, far: 140, farMul: 2.65, farPow: 2.2, farLift: 2.1 };   // r3 (enemy-ai): 0.34 -> 0.9 rim, lift 0.07 -> 0.15 at range
+  // r5 (critic ART-01: every unit traced by a closed bright contour): the growth with distance is gone. Separation at
+  // range comes from the value blocks (FAR_BLOCK), the actor back light (worldstate.js litShader) and the composite
+  near: 45, far: 140, farMul: 1.0, farPow: 3.0, farLift: 1.0 };
 /** Specular anti-sparkle (see SPEC_AA_GLSL below): kernel roughness gain / cap, grazing rim cap. */
 export const SPEC_AA = { kernel: 2.0, max: 0.2, rimCap: 0.5 };
 const RIM_GLSL = (() => {
@@ -323,6 +326,25 @@ const HIT_FRAG = (() => {
 })();
 
 /**
+ * FAR BLOCKS (r5, critic ART-11: at 87-118 m a PICKET is a pale noisy cluster like the scrap around it): with distance
+ * the paint collapses into two flat blocks - a dark maroon body and the bone hood - read from a blurred mip of the
+ * albedo; micro contrast, metal and gloss go with it, so a 25 px unit is two clean shapes.
+ */
+export const FAR_BLOCK = { near: 42, far: 85, body: [0.085, 0.017, 0.015], bone: [0.52, 0.45, 0.33], cut0: 0.1, cut1: 0.2, amount: 0.85 };
+function farBlockShader(fs, hasMap) {
+  const F = FAR_BLOCK, v = (a) => a.map((x) => x.toFixed(4)).join(', ');
+  return fs.replace('#include <roughnessmap_fragment>', `float iwFb = smoothstep( ${F.near.toFixed(1)}, ${F.far.toFixed(1)}, length( vViewPosition ) );
+  if ( iwFb > 0.0 ) {
+    vec3 iwBl = ${hasMap ? 'texture2D( map, vMapUv, 0.8 ).rgb * diffuse' : 'diffuseColor.rgb'};
+    float iwBn = smoothstep( ${F.cut0.toFixed(2)}, ${F.cut1.toFixed(2)}, dot( iwBl, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( ${v(F.body)} ), vec3( ${v(F.bone)} ), iwBn ), iwFb * ${F.amount.toFixed(2)} );
+  }
+  #include <roughnessmap_fragment>
+  roughnessFactor = mix( roughnessFactor, max( roughnessFactor, 0.72 ), iwFb );`)
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor *= 1.0 - 0.8 * iwFb;');
+}
+
+/**
  * Lit shading for enemy GLB materials: NaN guards (same fix as src/mech/rig.js: degenerate
  * normals / HDR overflow), the rim term above and the tiling micro-detail above (only with a
  * normal map). Applied to every material an enemy uses, clones included (Material.clone()
@@ -352,6 +374,7 @@ function enemyShading(material, detailScale = 0, detailStr = DETAIL.strength) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + HIT_FRAG)
       .replace('#include <opaque_fragment>', RIM_GLSL + 'if ( any( isnan( outgoingLight ) ) || any( isinf( outgoingLight ) ) ) outgoingLight = vec3( 0.0 );\noutgoingLight = min( outgoingLight, vec3( 512.0 ) );\n#include <opaque_fragment>');
     if (material.isMeshStandardMaterial) fs = specAAShader(fs);   // r4: kernel roughness (SPEC_AA)
+    if (material.isMeshStandardMaterial && !material.transparent) fs = farBlockShader(fs, !!material.map);
     if (useDetail) {
       shader.uniforms.iwDetail = { value: tex };
       shader.uniforms.iwDetailScale = { value: detailScale };
@@ -362,6 +385,7 @@ function enemyShading(material, detailScale = 0, detailStr = DETAIL.strength) {
         .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale;\n\tmapN.xy += ( iwD.rg * 2.0 - 1.0 ) * ( 0.55 * iwDetailStr );');
     }
     shader.fragmentShader = fs;
+    if (material.isMeshStandardMaterial) litShader(shader, 1.25);   // melt, floodlights, searchlight, back light
   };
   material.customProgramCacheKey = () => (useDetail ? 'iw-enemy-detail-rim-hit-aa' : 'iw-enemy-nansafe-rim-hit-aa');
   material.needsUpdate = true;
@@ -693,10 +717,10 @@ export const RELAY_FX = {
 
 /** Long-range signature: sensor-iris and beacon glow sprites that keep the red point legible. */
 export const SIGNATURE = {
-  eyeNear: 40, eyeFar: 115,          // m: sprite fades in over this range (the lenses carry close-ups and mid range)
+  eyeNear: 30, eyeFar: 70,           // m: sprite fades in over this range (the lenses carry close-ups and mid range)
   // (render r3: ~4-5 px at 150 m @720p instead of 7-8 px: the red point stays legible but no
   // longer swallows a 25-30 px walker silhouette)
-  eyeSize: 0.0062, eyeMin: 0.35, eyeMax: 1.1,   // sprite diameter = distance x eyeSize, clamped (m) (r3: min 0.16 -> 0.35)
+  eyeSize: 0.0078, eyeMin: 0.3, eyeMax: 1.8,   // sprite diameter = distance x eyeSize, clamped (m): the hot core stays >= 3-4 px at 720p
   eyeLead: 0.45,                                // m ahead of the lens along its axis (clears the brow)
   beaconSize: 0.008, beaconMin: 0.3, beaconMax: 1.6,
   beaconPeriod: 1 / 0.6, beaconOn: 0.22,        // 0.6 Hz strobe
@@ -726,7 +750,7 @@ const MODEL_FX = {
     { shape: 'glow', count: [1, 1], life: [0.025, 0.025], size: [1.5, 1.5], color0: [1.2, 0.45, 0.1], alpha: [0.35, 0.35], nosoft: true },
   ],
   iw_wreck_column: [   // tall rising smoke column over a burning wreck (20-30 m)
-    { shape: 'puff', count: [1, 1], life: [6, 8], speed: [1.5, 3], dirMode: 'up', cone: 12, size: [2.2, 11], sizePow: 1.3, color0: [0.04, 0.038, 0.036], alpha: [0.92, 0], fadeIn: 0.06, erode: [0.0, 0.55], drag: 0.5, rise: 3.4, turb: 1.3, lit: true, spin: [-0.4, 0.4] },
+    { shape: 'puff', count: [1, 1], life: [6, 8], speed: [1.5, 3], dirMode: 'up', cone: 12, size: [2.2, 11], sizePow: 1.3, color0: [0.04, 0.038, 0.036], alpha: [0.6, 0], fadeIn: 0.08, erode: [0.04, 0.62], drag: 0.5, rise: 3.4, turb: 1.3, lit: true, spin: [-0.4, 0.4] },
   ],
   iw_shard_smoke: [
     { shape: 'puff', count: [1, 1], life: [0.8, 1.5], speed: [0, 1.2], dirMode: 'sphere', size: [0.4, 2.0], sizePow: 2, color0: [0.07, 0.066, 0.062], alpha: [0.6, 0], fadeIn: 0.05, erode: [0.02, 0.64], heat: [0.35, 0], coolPow: 5, rise: 1.2, turb: 1.0, lit: true, spin: [-1, 1] },
@@ -1456,10 +1480,14 @@ class DroneAnimator {
   }
 }
 
+/** Relay collapse: core blast at `at` s (= fx/setpieces.js CORE_T, worldstate SURGE), then the head's ballistic fall. */
+const RELAY_BREAK = { at: 1.1, land: 1.25, out: 8.2, up: 6.5, g: 22, tilt: 2.15, coreY: 8.1 };
+
 class TurretAnimator {
   constructor(model, enemy) {
     this.enemy = enemy;
     this.barrel = model.getObjectByName('barrel');
+    this.headNode = model.getObjectByName('head');
     this.barrelRest = this.barrel ? this.barrel.position.clone() : null;
     this.coreMats = [];
     const core = model.getObjectByName('core');
@@ -1513,11 +1541,42 @@ class TurretAnimator {
       game.fx.spawn('arc_spark', _v, null, 1.6);
     }
   }
+  /** ART-12 collapse: the charge runs away in the open core (blue-white, brighter every beat), then the core blast tears
+   *  the gun head off its column: it tips over the edge of the housing and lies beside it, barrel in the slab. */
+  _break(t) {
+    const e = this.enemy, B = RELAY_BREAK, H = this.headNode;
+    if (!H) return;
+    if (t < B.at) {
+      if (!e.game.fx.freeze) {
+        const k = t / B.at, beat = 0.55 + 0.45 * Math.sin(t * (30 + 50 * k));
+        _v.set(e.pos.x, e.pos.y + B.coreY, e.pos.z);
+        _sprite.scale = (1.0 + 4.2 * k * k) * (0.7 + 0.5 * beat);
+        e.game.fx.spawn('iw_core_glow', _v, null, _sprite);
+      }
+      this.fallT = -1;
+      return;
+    }
+    if (this.fallT === undefined || this.fallT < 0) {   // capture the pose the blast found it in
+      this.fallT = 0; this.fallQ = H.quaternion.clone(); this.fallP = H.position.clone();
+      this.fallA = H.rotation.y + 0.7 + ((e.id || 0) % 5) * 0.5;
+    }
+    const s = Math.min(t - B.at, B.land), a = this.fallA, u = s / B.land;
+    H.position.set(this.fallP.x + Math.sin(a) * B.out * s, this.fallP.y + B.up * s - 0.5 * B.g * s * s, this.fallP.z + Math.cos(a) * B.out * s);
+    _c.set(Math.cos(a), 0, -Math.sin(a));
+    H.quaternion.setFromAxisAngle(_c, B.tilt * u * (0.6 + 0.4 * u)).multiply(this.fallQ);
+    if (u >= 1 && !this.landed) {
+      this.landed = true;
+      H.getWorldPosition(_v); _v.y = e.pos.y + 0.4;
+      if (!e.game.fx.freeze) { e.game.fx.spawn('dust_kick', _v, null, 2); e.game.fx.spawn('explosion_small', _v, null, 0.9); }
+      e.game.audio.play('explosion_small', { pos: _v, pitch: 0.7 });
+    }
+  }
   fired() { this.recoil = 0.35; }
   dispose() { for (const m of this.coreMats) m.dispose(); if (this.glass) this.glass.dispose(); this.beacon.dispose(); this.eye.dispose(); }
   update(dt) {
     const e = this.enemy;
     this.t += dt;
+    if (!e.alive) this._break(e.deadTime);
     if (!e.alive && e.deadTime < 30) {   // burning relay wreck: smoke from the broken core cage
       this.smokeT = (this.smokeT || 0) - dt;
       if (this.smokeT <= 0) {

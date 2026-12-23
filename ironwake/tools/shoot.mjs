@@ -11,6 +11,7 @@
 //        [--contact]           also tile multi-frame shots into <shot>_contact.png (python3 + PIL)
 //        [--dist]              shoot the single-file build (dist/ironwake.html via file://)
 //        [--fresh]             reload the page for every shot (slower, fully isolated)
+//        [--rig nightjar|ironwake|caracal]   the player's rig (default in tests: ironwake, the art baselines)
 //        [--params "a=1&b=2"]  extra URL params, e.g. "asset.mech_player=assets/mech/wip.glb"
 // Writes <shot>.json next to the PNGs: renderer stats, console errors/warnings, sim state.
 // Exits NON-ZERO on any page error / console error / unknown shot / shot that fails twice.
@@ -77,6 +78,7 @@ function parseArgs(argv) {
       case '--fresh': a.fresh = true; break;
       case '--fxfreeze': a.fxfreeze = true; break;
       case '--params': a.params = v; i++; break;
+      case '--rig': a.rig = v; i++; break;
       case '-h': case '--help': a.help = true; break;
       default: throw new Error(`unknown argument ${k}`);
     }
@@ -93,7 +95,7 @@ async function openPage(browser, baseUrl, args, log) {
     else if (t === 'warning') log.warnings.push(msg.text());
   });
   page.on('pageerror', (err) => log.errors.push('pageerror: ' + (err.stack || err.message)));
-  const url = `${baseUrl}?test=1&seed=${args.seed}&quality=${args.quality}${args.params ? '&' + args.params : ''}`;
+  const url = `${baseUrl}?test=1&seed=${args.seed}&quality=${args.quality}${args.rig ? '&rig=' + args.rig : ''}${args.params ? '&' + args.params : ''}`;
   try {
     await page.goto(url, { waitUntil: 'load', timeout: PAGE_TIMEOUT_MS });
     await page.waitForFunction(() => window.__iw && window.__iw.ready === true, null, { timeout: PAGE_TIMEOUT_MS + 60000 });

@@ -63,6 +63,8 @@ const WIND_X = 0.862, WIND_Z = 0.506;
 const _up = new THREE.Vector3(0, 1, 0), _t1 = new THREE.Vector3(), _t2 = new THREE.Vector3(), _d = new THREE.Vector3();
 const _side = new THREE.Vector3(), _camPos = new THREE.Vector3(), _camFwd = new THREE.Vector3(), _sv = new THREE.Vector3();
 const _v = { x: 0, y: 0, z: 0 };
+const JD = [], JR = new Float32Array(8);          // jets of one blast (kind 'jets')
+for (let k = 0; k < 8; k++) JD.push(new THREE.Vector3());
 const _defaultOpts = { scale: 1, normal: null, yaw: 0, vel: null, incoming: null };
 const _autoOpts = { scale: 1, normal: null, yaw: 0, vel: null, incoming: null };
 const INHERIT_PLAYER = { boost_flame: true, ab_trail: true, qb_burst: true };
@@ -109,7 +111,7 @@ export default function particlesSystem(game) {
   for (let k = 0; k < 4; k++) glows.push({ pos: new THREE.Vector3(), color: new THREE.Color(), peak: 0, now: 0, range: 1, t: 0, dur: 1, rise: 0, seed: k * 1.7 });
   const boost = { on: false, k: 0, I: 0, range: 20, pos: new THREE.Vector3(), color: [1, 0.6, 0.3] };
   // mood response of the ground effects (0..1), refreshed once per step
-  let wet = 0, furnace = 0;
+  let wet = 0, furnace = 0, hitLevel = 1, jetSpeed = 1;
   function readMood() {
     const env = game.env, ms = env && env.moodState;
     let w = ms && ms.get ? ms.get('wet') : 0;
@@ -117,6 +119,20 @@ export default function particlesSystem(game) {
     wet = Math.min(1, w > 0.25 ? w * 1.2 : 0);
     const f = env && env.mood === 'furnace' ? 1 : 0;
     furnace += (f - furnace) * 0.05; if (furnace < 0.01) furnace = 0;
+    hitLevel = env && env.mood === 'night' ? 0.55 : 1;          // the dark act: a hit must not outshine the machine's own lamps
+  }
+
+  // GC-06: a hull under continuous fire gets a FULL hit burst at most 3x a second, small chips in between
+  const HITS = []; for (let k = 0; k < 6; k++) HITS.push({ t: -9, x: 0, y: 0, z: 0 });
+  function impactName(pos) {
+    let slot = HITS[0];
+    for (const h of HITS) {
+      const dx = h.x - pos.x, dy = h.y - pos.y, dz = h.z - pos.z;
+      if (simTime - h.t < 0.34 && simTime >= h.t && dx * dx + dy * dy + dz * dz < 100) return 'impact_chips';
+      if (h.t < slot.t) slot = h;
+    }
+    slot.t = simTime; slot.x = pos.x; slot.y = pos.y; slot.z = pos.z;
+    return 'impact_sparks';
   }
 
   // ---------------------------------------------------------------- batch
@@ -298,6 +314,7 @@ export default function particlesSystem(game) {
     if (part.ember !== undefined) count = Math.round(count * part.ember * furnace);
     // dust (warm, lit, ground-coloured puffs) hardly lifts off a wet slab and is darker when it does
     let dustK = 1, colK = 1;
+    if (part.hit) colK = hitLevel;
     if (wet > 0 && isDust(part)) { dustK = 1 - 0.7 * wet; colK = 1 - 0.45 * wet; }
     if (P.n > BUSY && part.life[1] > 1.2) count = Math.ceil(count * (1 - (P.n - BUSY) / (MAX - BUSY)) * 0.5);
     if (count <= 0) return;
@@ -329,7 +346,7 @@ export default function particlesSystem(game) {
       if (P.n >= MAX) return;
       const i = P.n++, i3 = i * 3;
       pickDir(part, dir, o, k, count);
-      const sp = rng.range(part.speed ? part.speed[0] : 0, part.speed ? part.speed[1] : 0) * spScale;
+      const sp = rng.range(part.speed ? part.speed[0] : 0, part.speed ? part.speed[1] : 0) * spScale * jetSpeed;
       const j = (part.jitter || 0) * scale;
       if (part.dirMode === 'arc') {
         const r = 8 * scale;
@@ -401,6 +418,19 @@ export default function particlesSystem(game) {
       case 'chunks': debris.burst(pos, dir, part, scale); break;
       case 'distort': distortion.fromEffect(part, pos, dir, o, scale); break;
       case 'glow': api.glow(pos, part.color, part.intensity * scale, part.range * Math.sqrt(scale), part.dur, part.rise || 0); break;
+      case 'jets': {
+        const n = part.count[0] + Math.floor(rng.next() * (part.count[1] - part.count[0] + 1)), c = THREE.MathUtils.degToRad(part.cone);
+        const a0 = rng.next() * TAU;
+        for (let k = 0; k < n; k++) {          // spread round the compass, uneven in height and reach
+          const a = a0 + (k + rng.next() * 0.7) * TAU / n, e = c * (0.35 + 0.65 * rng.next());
+          JD[k].set(Math.sin(e) * Math.cos(a), Math.cos(e), Math.sin(e) * Math.sin(a)); JR[k] = part.reach[0] + (part.reach[1] - part.reach[0]) * rng.next();
+        }
+        const J = effects[part.name];          // (emitted here, not through spawn(): that would reseed the stream)
+        for (let k = 0; k < n; k++) for (let j = 0; j < J.length; j++) {
+          jetSpeed = JR[k]; emitPart(J[j], pos, JD[k], o, scale); jetSpeed = 1;
+        }
+        break;
+      }
       case 'shake': {
         // pressure falls with distance: full inside ~20% of the range, then a smooth square-law tail
         const cd = game.camera.position.distanceTo(pos), rg = part.range * Math.sqrt(Math.max(1, scale));
@@ -452,6 +482,7 @@ export default function particlesSystem(game) {
     reset() {
       api.clear(); api.freeze = false;
       baseSeed = (hashString('fx') ^ (game.rng.masterSeed >>> 0)) >>> 0; stepNo = 0; stepId++; simTime = 0;
+      for (const h of HITS) h.t = -9;
       status.reset(); pieces.reset(); furnace = 0; readMood(); nextAnchor = 0;
     },
     clear() {
@@ -467,6 +498,7 @@ export default function particlesSystem(game) {
     register(name, parts) { effects[name] = parts; },
 
     spawn(name, pos, dir = null, opts = null) {
+      if (name === 'impact_sparks') name = impactName(pos); else if (name === 'explosion_large' && pieces) name = pieces.alias(name, pos);
       const parts = effects[name];
       if (!parts) { if (!api._warned) api._warned = {}; if (!api._warned[name]) { api._warned[name] = true; console.warn(`[fx] unknown effect "${name}"`); } return; }
       let o = _defaultOpts, scale = 1;

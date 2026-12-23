@@ -6,16 +6,21 @@
 //
 // Mix graph
 //   voice -> [air-absorption LP -> Panner(equalpower, inverse)] -> bus ; send -> Convolver
-//   sfx bus + booster beds (HP 42 Hz, low shelf -3.5 dB: sub belongs to impacts) -- duckWorld --\
-//   impact bus + reverb return + ambience ------- worldSum -> pauseLP -> pre
-//   music -> EQ (sub shelf -3, 2.8 kHz -3.5 carve for UI chirps, top -3) -> duckMusic -> pre
+//   sfx bus + booster beds + ambience -- duckWorld -- hush -- dlgW --\
+//   impact bus ------------------------------- dlgI ---------------- worldSum -> dlgEQ -> pauseLP -> pre
+//   reverb return ------------------------------------------------/
+//   music -> EQ (sub shelf, 2.8 kHz carve only while a UI cue sounds) -> dlgM -> duckMusic -> pre
 //   ui / stinger / voice (+ analyser) --------------------------------------------> pre
-//   pre -> glue compressor -> brickwall limiter -> tanh soft clip -> master -> destination
-// Ducking (sidechain-style): impact-bus sounds (explosions, cannon, blade hits) and stingers
-// duck the music hard and the sfx bus / beds softly; alerts + the comm voice duck the music.
-// A duck scales with the loudness that reaches the listener (a blast 300 m away does not duck the
-// mix), and while a big one is on top, faint low-priority sounds are not started at all (HDR-style
-// masking): the cannon and close explosions get the room they need.
+//   pre (headroom) -> glue compressor -> brickwall limiter -> tanh soft clip -> master -> destination
+// LEVELS. The mix aims at about -19 LUFS with the top 6 dB kept for the cannon, shield breaks and kills. In combat the
+// music sits about 5 LU under the world (tools/audio_mix.mjs measures it over a played mission).
+// DUCKS are short (floor 0.62 for a cannon round, 0.15 s): they open a hole for the transient, not for the fight.
+// Only the big set-piece blows (priority 9 up) go deeper. A duck scales with what reaches the listener.
+// DIALOGUE has its own gain stages (dlg*), so a comm line stays 9 dB clear whatever the ducks do meanwhile: sfx, beds
+// and ambience step back, impacts lose a little and a dip opens in the speech band.
+// OWN MACHINE. The camera hangs 37 m behind the rig, but its guns, jets and feet are yours: sounds within
+// MIXER.own.radius of the player play as if heard from MIXER.own.dist metres, centred where the rig is on screen.
+// BUDGET. Only MIXER.lowMax faint sounds of low priority run at once: a ricochet more is only haze.
 // Voice limiting: global cap + per-id cap; the lowest-priority, then least audible voice is stolen.
 // Sources: rendered samples (sets: id -> variants, sfx_table.js / sfx_mix.js) > synth bank > live synth.
 import { SFX, PRERENDER_ORDER, renderSfx } from './sfx.js';
@@ -31,7 +36,8 @@ import { EXT, FAR, MOOD_AMB, metaOf, sampleGain } from './sfx_mix.js';
 /** Mixer tunables (linear gains unless noted). */
 export const MIXER = {
   master: 0.85,
-  bus: { sfx: 0.9, impact: 0.95, ui: 0.62, stinger: 0.85, voice: 0.8, music: 0.3, bed: 0.34, amb: 0.3 },
+  headroom: 0.72,             // gain into the bus compressor
+  bus: { sfx: 0.72, impact: 0.86, ui: 0.6, stinger: 0.85, voice: 1.12, music: 0.62, bed: 0.25, amb: 0.24 },
   bedEQ: { hp: 42, shelfF: 140, shelfDb: -3.5 }, // keep the sub octave for impacts: booster roar is low-mid
   reverbReturn: 0.62,
   maxVoices: 44,
@@ -40,9 +46,12 @@ export const MIXER = {
   distSend: { from: 30, per100: 0.12, max: 0.45 },    // extra reverb send with distance
   delay: { from: 70, c: 343, max: 0.6 },              // speed-of-sound delay (s) for 'delay' sounds
   duckWorldShare: 0.72,       // sfx bus / beds duck by this fraction of the music duck depth
-  alertDuck: [0.62, 0.35, 0.6],  // music duck under alarms / missile alerts / low AP
-  voiceDuck: 0.5,             // music level while the comm voice talks
-  voiceWorld: 0.8,            // sfx bus / booster beds / ambience under the comm voice (impacts stay)
+  duckFloor: 0.62, duckHold: 0.15, duckBig: 9,  // ducks below priority duckBig are no deeper / longer than this
+  alertDuck: [0.7, 0.2, 0.4],    // music duck under alarms / missile alerts / low AP
+  dialogue: { music: 0.5, world: 0.45, impact: 0.64, dip: -5, dipF: 1500, dipQ: 0.55, attack: 0.06, release: 0.3 }, // under the comm voice
+  uiCarve: { f: 2800, q: 1.1, db: -6, hold: 0.12 }, // music dip while a cockpit cue sounds
+  own: { radius: 14, dist: 7, trim: 0.7, send: 0.6 },
+  lowMax: 7, lowPrio: 3,
   emitters: 4,                // spatial machinery loops for the nearest enemies
   emitRange: 160,             // m
   rockets: 3,                 // spatial rocket-motor loops for the nearest missiles in flight
@@ -60,6 +69,8 @@ export function airCutoff(d, occl = 0) {
 }
 
 const NO_OPTS = {};
+/** Sounds of the player's own machine when they start on it. */
+const OWN = new Set(['rifle', 'cannon', 'missile_launch', 'blade', 'blade_hit', 'qb', 'jump', 'land', 'ab_start', 'reload', 'boost_ignite', 'footstep', 'footstep_steel', 'heavy_stomp']);
 
 export class AudioEngine {
   constructor(ctx, { volume = 0.8, musicVolume = 1, seed = 0xA0D10 } = {}) {
@@ -72,6 +83,7 @@ export class AudioEngine {
     this.voices = [];
     this.rng = makeRng(seed);
     this.lx = 0; this.ly = 0; this.lz = 0;   // listener position (for culling / air absorption)
+    this.own = { x: 0, y: 0, z: 0, on: false }; // the player's rig (audio.js)
     this.duckEnd = 0; this.duckTarget = 1;
     this.voiceEnd = 0;
     this.logIds = new Array(64).fill(''); this.logT = new Float32Array(64); this.logN = 0; // recent plays (debug)
@@ -83,7 +95,7 @@ export class AudioEngine {
   // ---------------------------------------------------------------- graph
   _build() {
     const c = this.ctx, B = MIXER.bus;
-    const pre = gain(c, 1);
+    const pre = gain(c, MIXER.headroom);
     const glue = c.createDynamicsCompressor();
     glue.threshold.value = -14; glue.knee.value = 8; glue.ratio.value = 2; glue.attack.value = 0.006; glue.release.value = 0.22;
     const lim = c.createDynamicsCompressor();
@@ -93,8 +105,11 @@ export class AudioEngine {
 
     const worldSum = gain(c, 1);
     this.pauseLP = filt(c, 'lowpass', 20000, 0.6);
-    chain(worldSum, this.pauseLP, pre);
-    this.duckWorld = gain(c, 1); this.duckWorld.connect(worldSum);
+    const Q = MIXER.dialogue;
+    this.dlgEQ = filt(c, 'peaking', Q.dipF, Q.dipQ, 0);
+    chain(worldSum, this.dlgEQ, this.pauseLP, pre);
+    this.duckWorld = gain(c, 1); this.hush = gain(c, 1); this.dlgW = gain(c, 1); this.dlgI = gain(c, 1); this.dlgM = gain(c, 1);
+    chain(this.duckWorld, this.hush, this.dlgW, worldSum); this.dlgI.connect(worldSum);
     this.duckMusic = gain(c, 1);
     const bus = this.bus = {
       sfx: gain(c, B.sfx), impact: gain(c, B.impact), ui: gain(c, B.ui), stinger: gain(c, B.stinger),
@@ -103,7 +118,7 @@ export class AudioEngine {
     bus.sfx.connect(this.duckWorld);
     const BE = MIXER.bedEQ;
     chain(bus.bed, filt(c, 'highpass', BE.hp, 0.7), filt(c, 'lowshelf', BE.shelfF, 0.7, BE.shelfDb), this.duckWorld);
-    bus.impact.connect(worldSum); bus.amb.connect(this.duckWorld);
+    bus.impact.connect(this.dlgI); bus.amb.connect(this.duckWorld);
     bus.ui.connect(pre); bus.stinger.connect(pre);
     this.meter = c.createAnalyser(); this.meter.fftSize = 512;
     this.meterBuf = new Float32Array(this.meter.fftSize);
@@ -111,11 +126,12 @@ export class AudioEngine {
     bus.voice.connect(this.meter); chain(bus.voice, this.voiceHold, pre);
     this.comm = null;
     this.commKind = 'off'; // 'vo' | 'synth' | 'squelch' (a cut line's closing squelch tail) - debug()
-    chain(bus.music, filt(c, 'lowshelf', 90, 0.7, -3), filt(c, 'peaking', 2800, 1.1, -3.5), filt(c, 'highshelf', 6000, 0.7, -3), this.duckMusic, pre);
+    this.carve = filt(c, 'peaking', MIXER.uiCarve.f, MIXER.uiCarve.q, 0);
+    chain(bus.music, filt(c, 'lowshelf', 70, 0.7, -2.5), this.carve, this.dlgM, this.duckMusic, pre);
     this.reverbIn = gain(c, 1);
     const conv = c.createConvolver(); conv.normalize = true; conv.buffer = makeFoundryIR(c);
     this.reverbRet = gain(c, MIXER.reverbReturn);
-    chain(this.reverbIn, filt(c, 'highpass', 90, 0.7), conv, this.reverbRet, worldSum);
+    chain(this.reverbIn, filt(c, 'highpass', 90, 0.7), conv, this.reverbRet, this.dlgI);
 
     const r = makeRng(4242);
     this.jet = createJetBed(c, bus.bed, r);
@@ -175,25 +191,32 @@ export class AudioEngine {
     if (at < this.duckEnd && depth >= this.duckTarget) return; // a deeper duck is running
     this.duckTarget = depth; this.duckEnd = at + hold + release * 0.5;
     const wd = 1 - (1 - depth) * worldShare;
-    this._duckParam(this.duckMusic.gain, depth, at, 0.012, hold, release, true);
+    this._duckParam(this.duckMusic.gain, depth, at, 0.012, hold, release);
     this._duckParam(this.duckWorld.gain, wd, at, 0.012, hold, release);
   }
   duckMusicOnly(depth, hold, release, at = this.ctx.currentTime) {
     if (at < this.duckEnd && depth >= this.duckTarget) return;
     this.duckTarget = depth; this.duckEnd = at + hold + release * 0.5;
-    this._duckParam(this.duckMusic.gain, depth, at, 0.04, hold, release, true);
+    this._duckParam(this.duckMusic.gain, depth, at, 0.04, hold, release);
   }
-  _duckParam(p, v, at, attack, hold, release, music = false) {
+  _duckParam(p, v, at, attack, hold, release) {
     // hold whatever the automation is doing at `at` (also correct for scenes scheduled ahead)
     // (setTarget starts from the value at `at`, so no dependency on earlier event times)
     if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at);
     else p.cancelScheduledValues(at);
     p.setTargetAtTime(v, at, attack / 3);
-    const back = at + attack + hold;
-    // while the comm voice talks the music recovers only to the voice-duck level
-    if (back < this.voiceEnd) { p.setTargetAtTime(Math.max(v, music ? MIXER.voiceDuck : MIXER.voiceWorld), back, release / 3); p.setTargetAtTime(1, this.voiceEnd, 0.13); }
-    else p.setTargetAtTime(1, back, release / 3);
+    p.setTargetAtTime(1, at + attack + hold, release / 3);
   }
+  /** Open / close the hole for the comm voice. */
+  _dialogue(from, to) {
+    const D = MIXER.dialogue, P = [[this.dlgM.gain, D.music, 1], [this.dlgW.gain, D.world, 1], [this.dlgI.gain, D.impact, 1], [this.dlgEQ.gain, D.dip, 0]];
+    for (const [p, v, rest] of P) {
+      if (from !== null) { p.cancelScheduledValues(from); p.setTargetAtTime(v, from, D.attack); } else p.cancelScheduledValues(this.ctx.currentTime);
+      p.setTargetAtTime(rest, to, D.release);
+    }
+  }
+  /** Hold the breath before an entrance: world (not impacts) and music sink to `v` until release. */
+  setHush(v, tau) { const t = this.ctx.currentTime; this.hush.gain.setTargetAtTime(v, t, tau); if (this.music.setHush) this.music.setHush(v, tau); }
 
   // ---------------------------------------------------------------- voices
   _purge(now) { const V = this.voices; for (let i = V.length - 1; i >= 0; i--) if (V[i].end <= now) V.splice(i, 1); }
@@ -201,6 +224,16 @@ export class AudioEngine {
     try { v.out.gain.cancelScheduledValues(now); v.out.gain.setTargetAtTime(0, now, 0.005); if (v.src) v.src.stop(now + 0.05); } catch (e) { /* stopped */ }
     v.end = now;
     const i = this.voices.indexOf(v); if (i >= 0) this.voices.splice(i, 1);
+  }
+  /** Room for one more faint low-priority sound? It has to beat the quietest one running. */
+  _budget(aud, now) {
+    this._purge(now);
+    let n = 0, low = null;
+    for (const v of this.voices) if (v.prio <= MIXER.lowPrio && v.spatial) { n++; if (!low || v.aud < low.aud) low = v; }
+    if (n < MIXER.lowMax) return true;
+    if (aud <= low.aud * 1.2) return false;
+    this._steal(low, now);
+    return true;
   }
   _acquire(D, id, now) {
     this._purge(now);
@@ -236,9 +269,11 @@ export class AudioEngine {
     const occl = spatial && o.occl ? o.occl : 0; // 0..1 line-of-sight occlusion (audio.js raycasts)
     if (occl) { vol *= 1 - (1 - MIXER.occlusion.gain) * occl; this.occluded++; }
     const ref = D.ref || 20;
-    let dist = 0, att = 1;
+    let dist = 0, att = 1, own = false;
     if (spatial) {
       dist = this.dist(o.pos);
+      const w = this.own, dx = o.pos.x - w.x, dy = o.pos.y - w.y, dz = o.pos.z - w.z, O = MIXER.own;
+      if (w.on && dx * dx + dy * dy + dz * dz < O.radius * O.radius && OWN.has(id)) { own = true; dist = O.dist; vol *= O.trim; }
       att = dist <= ref ? 1 : ref / dist;
     }
     const G = set ? sampleGain(id) : D.gain || 1;
@@ -253,6 +288,7 @@ export class AudioEngine {
     if (spatial && aud < MIXER.cull) return false;
     const M = MIXER.mask;
     if (aud < M.level && (D.prio || 0) <= M.prio && now < this.duckEnd && this.duckTarget < M.duck) return false;
+    if ((D.prio || 0) <= MIXER.lowPrio && spatial && !this._budget(aud, now)) return false;
     if (!this._acquire(D, id, now)) return false;
     this.lastPlay.set(id, now);
     const rng = this.rng;
@@ -268,7 +304,11 @@ export class AudioEngine {
     if (spatial) {
       const lp = filt(ctx, 'lowpass', airCutoff(dist, occl), 0.5);
       const pan = this._panner(ref);
-      AudioEngine.setPos(pan, o.pos.x, o.pos.y, o.pos.z);
+      if (own) {   // on the line to the rig, inside the full-volume radius
+        const k = Math.min(1, (ref * 0.9) / Math.max(0.1, this.dist(o.pos)));
+        AudioEngine.setPos(pan, this.lx + (o.pos.x - this.lx) * k, this.ly + (o.pos.y - this.ly) * k, this.lz + (o.pos.z - this.lz) * k);
+        send *= MIXER.own.send;
+      } else AudioEngine.setPos(pan, o.pos.x, o.pos.y, o.pos.z);
       chain(out, lp, pan, this.bus[D.bus] || this.bus.sfx);
       nodes.push(lp, pan);
       tail = lp;
@@ -302,11 +342,15 @@ export class AudioEngine {
       end = t + D.dur;
     }
     src.onended = () => { for (const n of nodes) { try { n.disconnect(); } catch (e) { /* gone */ } } };
-    this.voices.push({ id, prio: D.prio || 0, aud, t0: now, end, out, src });
+    this.voices.push({ id, prio: D.prio || 0, aud, spatial, t0: now, end, out, src });
     const li = this.logN++ & 63; this.logIds[li] = id; this.logT[li] = t;
     this.counts[id] = (this.counts[id] || 0) + 1;
-    if (D.duck) { const e = Math.min(1, vol * att * 1.15); if (e > 0.12) this.duck(1 - (1 - D.duck[0]) * e, D.duck[1], D.duck[2], t); }
-    else if (D.bus === 'ui' && (D.prio || 0) >= 8) this.duckMusicOnly(MIXER.alertDuck[0], MIXER.alertDuck[1], MIXER.alertDuck[2], t);
+    const big = (D.prio || 0) >= MIXER.duckBig && !own;
+    if (D.duck) {
+      const e = Math.min(1, vol * att * 1.15), d = big ? D.duck[0] : Math.max(MIXER.duckFloor, D.duck[0]);
+      if (e > 0.12) this.duck(1 - (1 - d) * e, big ? D.duck[1] : Math.min(MIXER.duckHold, D.duck[1]), big ? D.duck[2] : Math.min(0.5, D.duck[2]), t);
+    } else if (D.bus === 'ui' && (D.prio || 0) >= 8) this.duckMusicOnly(MIXER.alertDuck[0], MIXER.alertDuck[1], MIXER.alertDuck[2], t);
+    if (D.bus === 'ui') { const U = MIXER.uiCarve, p = this.carve.gain; p.cancelScheduledValues(t); p.setTargetAtTime(U.db, t, 0.008); p.setTargetAtTime(0, Math.min(end, t + 0.4) + U.hold, 0.08); }
     return true;
   }
 
@@ -390,9 +434,7 @@ export class AudioEngine {
       this.commKind = 'synth';
       this.voiceEnd = speak(this.ctx, this.bus.voice, at, Math.min(8, Math.max(0.8, seconds)), makeRng((this.rng() * 1e9) >>> 0));
     }
-    const p = this.duckMusic.gain, w = this.duckWorld.gain;
-    p.setTargetAtTime(MIXER.voiceDuck, at, 0.08); p.setTargetAtTime(1, this.voiceEnd, 0.4);
-    w.setTargetAtTime(MIXER.voiceWorld, at, 0.08); w.setTargetAtTime(1, this.voiceEnd, 0.3);
+    this._dialogue(at, this.voiceEnd);
     return true;
   }
   /** Cut the running VO transmission (squelch close). Returns when the channel is free. */
@@ -401,8 +443,7 @@ export class AudioEngine {
     this.voiceEnd = this.comm.stop(at);
     this.comm = null;
     this.commKind = 'squelch';
-    const p = this.duckMusic.gain;
-    p.setTargetAtTime(1, this.voiceEnd, 0.4); this.duckWorld.gain.setTargetAtTime(1, this.voiceEnd, 0.3);
+    this._dialogue(null, this.voiceEnd);
     return this.voiceEnd;
   }
   /** Comm channel level while paused (the pause LP does not reach the voice bus). */
@@ -425,6 +466,8 @@ export class AudioEngine {
     this.setMusicVolume(this.musicVolume, on ? 0.5 : 1);
     this.setVoiceHold(on);
   }
+  /** Fade out every running voice of one id. */
+  cut(id) { const now = this.ctx.currentTime; for (const v of this.voices.slice()) if (v.id === id) this._steal(v, now); }
   stopAll(minPrio = 99) { const now = this.ctx.currentTime; for (const v of this.voices.slice()) if (v.prio < minPrio) this._steal(v, now); }
 
   // ---------------------------------------------------------------- async rendering

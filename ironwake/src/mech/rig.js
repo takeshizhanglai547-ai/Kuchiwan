@@ -237,7 +237,7 @@ function nanSafe(material) {
         .replace('#include <lights_physical_fragment>', `roughnessFactor = max( roughnessFactor, ${f3(RIG_SHADE.paintRoughMin)} * ( 1.0 - metalnessFactor ) );\n#include <lights_physical_fragment>`);
     }
     shader.fragmentShader = fs;
-    litShader(shader);        // molten metal, floodlights and the siege walker's searchlight fall on the plates
+    litShader(shader, 2.4);   // molten metal, floodlights and the siege walker's searchlight fall on the plates
   };
   material.customProgramCacheKey = () => (material.transparent ? 'iw-rigshade' : 'iw-rigshade-detail');
   material.needsUpdate = true;

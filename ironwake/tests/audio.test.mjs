@@ -158,3 +158,19 @@ test('rendered effects: files, mix data and fallbacks line up', async () => {
   // the ranking the player should feel
   assert.ok(LOUD.cannon > LOUD.rifle + 5 && LOUD.explosion_large > LOUD.explosion_small + 3 && LOUD.rifle > LOUD.enemy_gun && LOUD.qb > LOUD.footstep + 4);
 });
+
+test('enemy telegraphs have their own spatial voices, never a cockpit beep', async () => {
+  const { TELL_SFX } = await import('../src/enemies/ai.js');
+  const { TELL_OF, RIG_VOICE } = await import('../src/audio/audio.js');
+  const { SFX_TABLE } = await import('../src/audio/sfx_table.js');
+  const { metaOf } = await import('../src/audio/sfx_mix.js');
+  const { RIG_IDS } = await import('../src/player/rigs.js');
+  const seen = new Set();
+  for (const kind in TELL_SFX) {
+    const key = TELL_SFX[kind].slice(0, 2).join('|'); assert.ok(!seen.has(key), `${kind}: ${key} is ambiguous (audio.js tells the attacks apart by id + pitch)`); seen.add(key);
+    assert.ok(TELL_OF[kind], `no voice for the telegraph ${kind}`);
+    const m = metaOf(TELL_OF[kind][0]); assert.ok(SFX_TABLE[TELL_OF[kind][0]] && m.spatial !== false && m.bus !== 'ui', `${kind} is spatial`);
+  }
+  for (const k in TELL_OF) assert.ok(TELL_SFX[k], `ai.js no longer has the telegraph ${k}`);
+  for (const id of RIG_IDS) assert.ok(RIG_VOICE[id], `no voice for ${id}`);
+});

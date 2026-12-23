@@ -17,7 +17,8 @@
 //   disposeOutline(ol)
 import * as THREE from 'three';
 
-export const OUTLINE = { near: 60, far: 76, alpha: 0.6, color: 0x1a1a1a, px: 1.25, refH: 900, minPx: 1, maxPx: 2 };
+// r5 (critic ART-01: closed contours read as stickers): only a faint contact shade beyond 90 m is left of it
+export const OUTLINE = { near: 90, far: 130, alpha: 0.22, color: 0x1a1a1a, px: 1.25, refH: 900, minPx: 1, maxPx: 2 };
 
 const SKIP = /debris|flame|decal|glass|blur|ghost|streak|contact|shadow|eye|beacon|lamp|plume|throat|glow|fanblade/i;
 const GEO_CACHE = new WeakMap();      // template root -> { geo, count }

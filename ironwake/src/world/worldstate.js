@@ -8,7 +8,8 @@
 //   W.update(dt), W.reset()             fixed step / session start; allocation-free
 //   W.uniforms                          shared uniform objects bound by materials.js, fxworld.js, slagworks.js
 //   W.setRelays(list), W.setField(tex)  relay positions (lamps die outward from them) / lamp field (lampfield.js)
-//   litShader(shader)                   adds LIT_GLSL (melt + floodlights + searchlight) to a lit rig / enemy material
+//   litShader(shader, gain, opts)       adds LIT_GLSL (melt + floodlights + searchlight) to a lit rig / enemy material,
+//                                       plus the ACTOR BACK LIGHT (ACTOR_LIGHT, set by render/pipeline.js from the mood)
 //
 // The slag level is LOGICAL (missions use 0.25 / 0.4 / 1); what is drawn is slagLook(level): the channels stay
 // crusted black until the act 4 tapping, whose front then runs down every channel (uTap, metres from the taphole).
@@ -119,12 +120,18 @@ const LIT_U = {
   uShA: { value: vecs(SHADOW_N) }, uShB: { value: vecs(SHADOW_N) },
 };
 
+/** ACTOR BACK LIGHT: a virtual key-side light standing BEHIND every unit as seen by the camera. It is shaded with the
+ *  real normals, so only plates that turn toward it catch it: form light, never a closed contour. dir = towards the
+ *  light (world), color = linear radiance (0 = off). */
+export const ACTOR_LIGHT = { uActLD: { value: new THREE.Vector3(0, 1, 0) }, uActLC: { value: new THREE.Color(0, 0, 0) } };
+
 /** Patch a lit three.js material's shader (call it inside onBeforeCompile, after your own edits). */
-export function litShader(sh, gain = 1) {
+export function litShader(sh, gain = 1, rim = 1) {
   for (const k in LIT_U) sh.uniforms[k] = LIT_U[k];
+  for (const k in ACTOR_LIGHT) sh.uniforms[k] = ACTOR_LIGHT[k];
   sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vIwLP;\nvoid main() {')
     .replace('#include <project_vertex>', '#include <project_vertex>\n\tvIwLP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vIwLP;\n' + LIT_GLSL + 'void main() {')
+  sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vIwLP;\nuniform vec3 uActLD;\nuniform vec3 uActLC;\n' + LIT_GLSL + 'void main() {')
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { vec3 iwWn = inverseTransformDirection( normal, viewMatrix );
     float iwWetL = 0.0;
@@ -132,7 +139,12 @@ export function litShader(sh, gain = 1) {
     iwWetL = IW_WET;
     #endif
     vec3 iwE = iwMelt( vIwLP, iwWn ) + iwLamps( vIwLP, iwWn, iwWetL ) + iwBeam( vIwLP, iwWn, false );
-    totalEmissiveRadiance += ( diffuseColor.rgb * 0.85 + 0.03 ) * iwE * ${gain.toFixed(2)}; }`);
+    // molten yard (act 4): the whole ground glows back at the undersides and flanks of a machine
+    iwE += vec3( 1.0, 0.3, 0.055 ) * ( 0.42 * uSlag * uSlag * ( 0.62 - 0.38 * iwWn.y ) * exp( -max( vIwLP.y, 0.0 ) * 0.05 ) );
+    totalEmissiveRadiance += ( diffuseColor.rgb * 0.85 + 0.05 ) * iwE * ${gain.toFixed(2)};
+    float iwBk = dot( iwWn, uActLD );
+    totalEmissiveRadiance += uActLC * ( smoothstep( 0.1, 0.8, iwBk ) * ( 0.25 + 0.75 * pow( 1.0 - abs( dot( iwWn, normalize( cameraPosition - vIwLP ) ) ), 1.5 ) )
+      * ${rim.toFixed(2)} ) * ( diffuseColor.rgb * 1.4 + 0.05 ); }`);
 }
 
 /** Logical slag level -> what the shaders draw (see the header). */

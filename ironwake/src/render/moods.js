@@ -44,10 +44,12 @@ const DUSK = {
   gain: '#FFCF94', gainAmt: 0.14, hiLift: 0.5, vignette: 0.26, aerial: 0.25,
   bloomT: 1.35, bloomI: 0.26, streakI: 0.05, streakTint: '#FFC890',
   shaftI: 2.4, shaftTint: '#FFB27A', dust: 0.017, volLit: 0.3, volOcc: 1.0,
-  // actor separation light (composite): gain on the rig's own pixels + screen-space rim
-  actorGain: 3.1, rim: '#FFD0A0', rimI: 0.13, rimCool: '#9CC0E0', rimCoolI: 0.05,
-  // the player's rig: own value (< 1 = held darker than the ground around it) and scale of the rims above
-  actorPlayer: 1.3, playerRim: 0.42,
+  // actor separation (composite): gain on the unit's own pixels
+  actorGain: 1.9, rim: '#FFD0A0', rimI: 1.1,          // rim = back light shaded in the units' materials (linear radiance)
+  // the player's rig: own value (< 1 = held darker than the ground around it); rival: fixed value of CINDERHOUND (0 = none)
+  actorPlayer: 1.3, actorRival: 0.0,
+  // haze taken off units; soft pool of lit dust behind them where the background is too dark for their silhouette
+  actorDefog: 0.35, hazeCol: '#FFB070', hazeI: 0.0,
   // units in front of a background brighter than actorFlip are held at actorDown: a dark shape in the haze
   actorDown: 0.75, actorFlip: 0.26,
   wet: 0.0, lightning: 0.0,
@@ -85,8 +87,8 @@ const STORM = {
   gain: '#E6EEF2', gainAmt: 0.1, hiLift: 0.55, vignette: 0.32, aerial: 0.3,
   bloomT: 1.25, bloomI: 0.32, streakI: 0.09, streakTint: '#FFC070',
   shaftI: 0.8, shaftTint: '#BFD4E0', dust: 0.012, volLit: 0.3, volOcc: 0.8,
-  actorGain: 2.0, rim: '#D6E8F4', rimI: 0.16, rimCool: '#FFB347', rimCoolI: 0.07,
-  actorPlayer: 0.5, playerRim: 1.0, actorDown: 0.24, actorFlip: 0.026,
+  actorGain: 2.0, rim: '#D6E8F4', rimI: 0.8,
+  actorPlayer: 0.6, actorDefog: 0.35, hazeCol: '#8FA8B8', hazeI: 0.1, actorDown: 0.24, actorFlip: 0.026,
   wet: 0.75, lightning: 1.0,
   sceneLight: '#C8DCEC',
   sceneLightI: 0.9,
@@ -121,8 +123,8 @@ const NIGHT = {
   gain: '#EAF2F8', gainAmt: 0.08, hiLift: 0.6, vignette: 0.34, aerial: 0.2,
   bloomT: 1.1, bloomI: 0.36, streakI: 0.11, streakTint: '#DCE8F0',
   shaftI: 1.0, shaftTint: '#9FBCDC', dust: 0.02, volLit: 0.4, volOcc: 0.9,
-  actorGain: 1.8, rim: '#A8CCF4', rimI: 0.24, rimCool: '#FF6A48', rimCoolI: 0.06,
-  actorPlayer: 1.5, playerRim: 1.15,
+  actorGain: 1.8, rim: '#A8CCF4', rimI: 0.9,
+  actorPlayer: 1.5, actorDefog: 0.3, hazeCol: '#5F7F9C', hazeI: 0.1,
   wet: 0.35, lightning: 0.0,
   sceneLight: '#8FB0D0',
   sceneLightI: 0.16,
@@ -157,8 +159,8 @@ const FURNACE = {
   gain: '#FFD27A', gainAmt: 0.16, hiLift: 0.6, vignette: 0.34, aerial: 0.15,
   bloomT: 1.2, bloomI: 0.34, streakI: 0.09, streakTint: '#FFB870',
   shaftI: 2.4, shaftTint: '#FF7A3A', dust: 0.022, volLit: 0.4, volOcc: 1.0,
-  actorGain: 2.6, rim: '#FFC890', rimI: 0.20, rimCool: '#8CC8DC', rimCoolI: 0.16,
-  actorPlayer: 0.55, playerRim: 1.0,
+  actorGain: 1.7, rim: '#FF9A50', rimI: 1.3,
+  actorPlayer: 0.85, actorRival: 0.35, actorDefog: 0.6, hazeCol: '#FF7A34', hazeI: 0.22,
   wet: 0.2, lightning: 0.0,
   sceneLight: '#FF8A58',
   sceneLightI: 0.42,

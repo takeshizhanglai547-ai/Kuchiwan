@@ -50,6 +50,7 @@ import { COMM_BRIEF } from './voice.js';
 import { STAGE_PRE } from './sfx.js';
 import { SFX_TABLE } from './sfx_table.js';
 import { DECODE_FIRST, LAZY, MOOD_AMB } from './sfx_mix.js';
+import { TELL_SFX } from '../enemies/ai.js';
 
 // subtitle text -> VO key (whitespace / case-insensitive, so a re-flowed line still matches)
 const normText = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -91,7 +92,39 @@ export const AUDIO_GAME = {
   siren: { hold: 20, level: 1 },               // s of port siren when the grid dies (heavy act)
   decodeParallel: 4,          // the browser decodes in one queue: a longer one would hold up the score's pieces
   musicFirst: 800,            // ms the effects wait at most for the first piece of the title cue
+  boostSettle: { from: 1.2, over: 1.4, to: 0.5 },   // steady thrust: full for `from` s, then down to `to`
+  hush: { level: 0.3, down: 0.25, max: 4.6, maxAct: 2.4 }, // breath before an act card / a boss entrance
+  voiceAfter: { act: 1.0, win: 2.0, loss: 1.1 },  // s: LEDGER waits for the act card's hit, the last blast, your own wreck
+  enLow: { frac: 0.22, every: 0.55 }, magLow: 0.25,
   steelAbove: 0.6,            // m: rig feet above the ground slab -> steel-deck footfalls
+};
+/** Enemy telegraphs. ai.js names a cockpit sound per attack; here each class gets its own voice in space:
+ *  kind -> [id, pitch, volume]. The cockpit's own beeps (lock, alarm, missile alert) mean the cockpit only. */
+export const TELL_OF = {
+  mt: ['tell_walker', 1, 1], drone: ['tell_drone', 1, 1], relay: ['tell_relay', 1, 1], sniper: ['tell_sniper', 1, 1], relay_call: ['tell_call', 1, 1],
+  boss_rifle: ['tell_rifle', 1, 1], boss_missiles: ['tell_missiles', 1, 1], boss_barrage: ['tell_missiles', 0.84, 1], boss_blade: ['tell_blade', 1, 1],
+  boss_charge: ['ab_start', 1.15, 1], boss_abBlade: ['tell_blade', 1.18, 1], boss_plunge: ['tell_drop', 1, 1], boss_fissure: ['tell_fissure', 1, 1], boss_posture: ['tell_rifle', 0.78, 1],
+  heavy_mortar: ['tell_mortar', 1, 1], heavy_sweep: ['tell_sweep', 1, 1], heavy_ram: ['tell_ram', 1, 1], heavy_stomp: ['tell_stomp', 1, 1], heavy_swarm: ['tell_missiles', 0.76, 1],
+};
+const COCKPIT = new Set(['lock', 'lock_switch', 'missile_lock', 'missile_alert', 'alarm', 'objective_tick', 'ap_warning', 'en_depleted']);
+/** Positional sounds re-voiced: id -> pitch -> [id, pitch, volume] | null (another cue covers it). */
+const ROUTE = new Map([
+  ['stagger', new Map([[1.2, ['barrier_down', 1, 1]]])],                                       // turret.js: the relay's screen fails
+  ['impact_metal', new Map([[0.62, ['shield_hit', 0.8, 1]], [0.5, ['shield_hit', 0.66, 1]], [0.7, ['shield_hit', 1.1, 1]]])], // mantlet, broken mantlet, the CARACAL's gate shield
+  ['alarm', new Map([[0.55, null], [0.6, null], [1.2, null]])],                                // BULWARK intro / phase 2, limiter release: they have their own stingers
+]);
+for (const k in TELL_SFX) {
+  const [id, pitch] = TELL_SFX[k], to = TELL_OF[k];
+  if (!to) continue;
+  if (!ROUTE.has(id)) ROUTE.set(id, new Map());
+  ROUTE.get(id).set(pitch, to);
+}
+const KILLED = { mt: 'walker_down', drone: 'drone_down', turret: 'relay_down', relay: 'relay_down' };
+/** How each rig sounds from inside: jet and servo pitch, footfall [pitch, volume], boost level. */
+export const RIG_VOICE = {
+  ironwake: { jet: 1, servo: 1, step: [1, 1], boost: 1, under: 0 },
+  nightjar: { jet: 1.14, servo: 1.22, step: [1.16, 0.82], boost: 0.94, under: 0 },
+  caracal: { jet: 0.86, servo: 0.8, step: [0.8, 1.15], boost: 1.08, under: 0.3 },   // under: a siege-weight layer below the step
 };
 const ACT_HIT = { mt_squad: 'act_title', relays: 'act_title_g' }; // the act card's hit, tuned to the key of the cue it opens (D, G)
 const HEAVY_HIT = 0.5;             // s: the horns enter in heavy_intro (recipes.py)
@@ -114,7 +147,7 @@ export default function audioSystem(game) {
   let visHandler = null, resumeOnShow = false;
   const FLAT = { volume: 1, pitch: 1 };   // reused opts of non-spatial plays
   const at3 = { x: 0, y: 0, z: 0 };
-  let siren = null, engine = null, lazyBusy = '';
+  let siren = null, engine = null, melt = null, lazyBusy = '';
   const shellSeen = new Map();            // heavy shell slot -> true while its whistle is scheduled
   const decoding = new Map(); // sample id -> decode promise (radio lines may arrive mid-decode)
   let radioToken = 0;
@@ -128,6 +161,7 @@ export default function audioSystem(game) {
     st = {
       lastAimYaw: null, slew: 0, stepIdx: null, lastMode: 'idle', missileNext: 0, lockCount: 0, apNext: 0, bossOccl: 0,
       activity: -99, stage: 'mt_squad', ended: false, endT: 0, boss: null, heavy: null, rifleT: 0, rotaryT: ctx ? ctx.currentTime : 0, sirenEnd: 0, clangNext: ctx ? ctx.currentTime + 3 : 0, paused: false,
+      thrustMode: '', thrustT: 0, hushEnd: 0, bigStage: false, voiceFrom: 0, dryR: false, enNext: 0, enLast: 1, magWas: 1, hitOf: null, hitKind: 0,
     };
   }
   resetState();
@@ -153,6 +187,7 @@ export default function audioSystem(game) {
     if (want !== E.music.state) E.music.setState(want, AUDIO_GAME.musicFade[want] || 2);
   }
 
+  const THRUST = { boost: 1, hover: 1, ab: 1 }, MELT_ON = { volume: 1, fade: 0.05 };
   function silence(x) { x.roar = x.hiss = x.turb = x.whine = x.wind = x.rumble = 0; return x; }
 
   function updatePlayer(now, realDt) {
@@ -164,7 +199,14 @@ export default function audioSystem(game) {
       return;
     }
     const m = p.motor;
-    E.jet.set(jetTargets(motorView(m), jt), now, m.mode === 'qb' ? 0.03 : 0.08);
+    const V = RIG_VOICE[p.rigId] || RIG_VOICE.ironwake, B = AUDIO_GAME.boostSettle;
+    jetTargets(motorView(m), jt);
+    // the ignition is the event; steady thrust steps back and leaves its octave to the fight
+    if (m.mode !== st.thrustMode) { if (!(THRUST[m.mode] && THRUST[st.thrustMode])) st.thrustT = now; st.thrustMode = m.mode; }
+    const k = V.boost * (THRUST[m.mode] ? 1 - (1 - B.to) * Math.min(1, Math.max(0, (now - st.thrustT - B.from) / B.over)) : 1);
+    jt.roar *= k; jt.boost *= k; jt.burn *= k; jt.hiss *= k; jt.turb *= k; jt.wind *= k;
+    jt.turbF *= V.jet; jt.whineF *= V.jet; jt.rate *= V.jet;
+    E.jet.set(jt, now, m.mode === 'qb' ? 0.03 : 0.08);
     // servo whine from the aim slew rate (rad/s), plus a little while walking
     const ctl = p.controller;
     if (ctl && typeof ctl.aimYaw === 'number') {
@@ -177,21 +219,43 @@ export default function audioSystem(game) {
       st.lastAimYaw = ctl.aimYaw;
     }
     const walk = m.mode === 'walk' ? 0.35 : 0;
-    E.servo.set(Math.min(1, st.slew / 3.5 + walk), Math.min(1, st.slew / 6 + walk * 0.4), now);
+    E.servo.set(Math.min(1, st.slew / 3.5 + walk), Math.min(1, st.slew / 6 + walk * 0.4), now, V.servo);
     // footfalls: a foot plants every half walk cycle (rigmotion phase); fallback by speed
     const mo = p.rig && p.rig.motion;
     if (m.mode === 'walk' && m.grounded !== false) {
       const ph = mo && typeof mo.walkPhase === 'number' ? mo.walkPhase : game.rawTime * (m.speedH || 0) * 0.9;
       const idx = Math.floor(ph / Math.PI);
       if (st.stepIdx !== null && idx !== st.stepIdx) {
-        po.pos = p.pos; po.occl = 0; po.pitch = undefined; po.volume = 0.65 + 0.35 * Math.min(1, (mo && mo.walkAmt) || 1);
+        po.pos = p.pos; po.occl = 0; po.pitch = V.step[0]; po.volume = V.step[1] * (0.65 + 0.35 * Math.min(1, (mo && mo.walkAmt) || 1));
         // standing on a structure (container stacks, gantry decks, the carrier) = steel, else slab
         E.play(p.pos.y > AUDIO_GAME.steelAbove ? 'footstep_steel' : 'footstep', po);
+        if (V.under) { po.volume *= V.under; po.pitch = 1.3; E.play('heavy_stomp', po); }
       }
       st.stepIdx = idx;
     } else st.stepIdx = null;
     if (m.mode === 'boost' && (st.lastMode === 'walk' || st.lastMode === 'idle')) { po.pos = p.pos; po.occl = 0; po.volume = po.pitch = undefined; E.play('boost_ignite', po); }
     st.lastMode = m.mode;
+    updateMachine(now, p, m);
+  }
+  /** Small state cues of the player's own machine: dead trigger, low magazine, energy nearly gone, standing in slag. */
+  function updateMachine(now, p, m) {
+    const s = p.loadout && p.loadout.slots && p.loadout.slots.R, tr = p.controller && p.controller.triggers;
+    if (s && tr) {
+      if (tr.R && !st.dryR && s.mag <= 0) flat('dry_fire', 1);
+      st.dryR = !!tr.R;
+      const f = s.magSize ? s.mag / s.magSize : 1;
+      if (f > 0 && f <= AUDIO_GAME.magLow && st.magWas > AUDIO_GAME.magLow) flat('dry_fire', 0.7, 1.5);
+      st.magWas = f;
+    }
+    const en = m.en;
+    if (en && typeof en.frac === 'number') {
+      const f = en.frac;
+      if (f > 0 && f < AUDIO_GAME.enLow.frac && f < st.enLast && now >= st.enNext) { flat('en_low', 1); st.enNext = now + AUDIO_GAME.enLow.every; }
+      st.enLast = f;
+    }
+    const H = game.hazards, c = H && H.meltContact ? H.meltContact(p) : 0;
+    if (c > 0 && !melt) melt = E.loop('melt_loop', MELT_ON);
+    else if (!(c > 0) && melt) { melt.stop(0.12); melt = null; }
   }
 
   // ---------------------------------------------------------------- occlusion
@@ -209,7 +273,15 @@ export default function audioSystem(game) {
   function playAt(id, opts) {
     if (!opts || !opts.pos) return E.play(id, opts);
     po.pos = opts.pos; po.volume = opts.volume; po.pitch = opts.pitch;
-    po.occl = occlusionAt(opts.pos, E.dist(opts.pos));
+    let soft = 1;
+    const R = ROUTE.get(id), to = R && R.get(opts.pitch);
+    if (to) {
+      id = to[0]; po.pitch = to[1]; po.volume = to[2];
+      if (id === 'tell_blade' && !(st.boss && st.boss.alive)) id = 'tell_leader';   // mt.js: the squad leader's ram
+      if (id !== 'shield_hit') soft = 0.4;          // a warning is worth hearing round a corner
+    } else if (to === null) return false;
+    else if (COCKPIT.has(id)) { id = 'tell_walker'; po.pitch = 0.8; po.volume = 1; soft = 0.4; }
+    po.occl = occlusionAt(opts.pos, E.dist(opts.pos)) * soft;
     return E.play(id, po);
   }
   /** Distance + occlusion low-pass for a looping 3D emitter (occlusion re-tested round-robin). */
@@ -227,8 +299,9 @@ export default function audioSystem(game) {
     const pt = e.point, energy = d.projectile === 'energy';
     if (e.actor) {
       const onPlayer = e.actor === game.player;      // damage_taken already plays (player.js)
-      po.pos = pt; po.occl = 0; po.volume = onPlayer ? 0.55 : 1; po.pitch = energy ? 0.62 : undefined;
-      E.play('impact_metal', po);
+      const kind = st.hitOf === e.actor ? st.hitKind : 0; st.hitOf = null;   // 1 = a shield ate it, 2 = weak spot / staggered
+      po.pos = pt; po.occl = 0; po.volume = onPlayer ? 0.55 : 1; po.pitch = energy && !kind ? 0.62 : undefined;
+      E.play(kind === 1 ? 'shield_hit' : kind === 2 ? 'weak_hit' : 'impact_metal', po);
     } else {
       po.pos = pt; po.volume = 0.9; po.pitch = energy ? 1.35 : undefined;
       po.occl = occlusionAt(pt, E.dist(pt));
@@ -358,7 +431,7 @@ export default function audioSystem(game) {
     if (game.state !== 'playing') return;
     const pr = game.projectiles;
     const inc = pr ? pr.incomingMissiles || 0 : 0;
-    if (inc > 0 && now >= st.missileNext) { E.play('missile_alert'); st.missileNext = now + AUDIO_GAME.missileAlertEvery * (inc > 2 ? 0.75 : 1); }
+    if (inc > 0 && now >= st.missileNext && game.player && game.player.alive) { E.play('missile_alert'); st.missileNext = now + AUDIO_GAME.missileAlertEvery * (inc > 2 ? 0.75 : 1); }
     const lk = game.lockon;
     const n = lk && lk.missileLocks ? lk.missileLocks.length : 0;
     if (n > st.lockCount) E.play('missile_lock');
@@ -423,8 +496,18 @@ export default function audioSystem(game) {
     } else if (engine) { engine.stop(0.3); engine = null; shellSeen.clear(); }
     // port siren while the grid dies
     const wantSiren = playing && now < st.sirenEnd;
+    if (st.hushEnd && now > st.hushEnd) unhush(0.4);
     if (wantSiren && !siren) siren = E.loop('siren', SIREN_ON);
     else if (!wantSiren && siren) { siren.stop(1.6); siren = null; }
+  }
+  /** Hold the breath: beds, guns and music sink until the entrance (or `sec` s). */
+  function hush(sec, level = AUDIO_GAME.hush.level) { E.setHush(level, AUDIO_GAME.hush.down); st.hushEnd = ctx.currentTime + sec; }
+  function unhush(tau) { if (st.hushEnd) { st.hushEnd = 0; E.setHush(1, tau); } }
+  /** The score cut to a climax (or to phase 2): the impact that carries it. H = where the hit lies in the sample (recipes.py). */
+  function onCut(t, limiter) {
+    if (!running()) return;
+    if (limiter) flat('limiter', 1, 1, Math.max(ctx.currentTime, t - 1.55));
+    else flat('cut_hit', 1, 1, Math.max(ctx.currentTime, t - 0.55));
   }
   const LOOP_SET = { volume: 1, pitch: 1, pos: null, occl: 0 }, SIREN_ON = { volume: AUDIO_GAME.siren.level, fade: 2 };
 
@@ -465,7 +548,7 @@ export default function audioSystem(game) {
   function transmit(seconds, key) {
     const id = key ? VO_TABLE[key].id : null;
     const buf = id ? E.samples.get(id) || null : null;
-    E.radio(seconds * 0.85, undefined, buf, key === 'brief' ? COMM_BRIEF : undefined);
+    E.radio(seconds * 0.85, st.voiceFrom > ctx.currentTime ? st.voiceFrom : undefined, buf, key === 'brief' ? COMM_BRIEF : undefined);
   }
 
   // ---------------------------------------------------------------- system
@@ -486,21 +569,39 @@ export default function audioSystem(game) {
       g.events.on('session:start', () => resetState());
       g.events.on('mission:stage', (e) => {
         st.stage = e.def.id; st.activity = game.rawTime; syncMusic();
-        if (running() && e.stage > 0 && e.checkpoint) flat('checkpoint', 1, 1, ctx.currentTime + 2.4);
+        if (!running()) return;
+        st.bigStage = e.def.id === 'heavy' || e.def.id === 'boss';
+        if (e.stage > 0) hush(st.bigStage ? AUDIO_GAME.hush.max : AUDIO_GAME.hush.maxAct);
+        if (e.stage > 0 && e.checkpoint) flat('checkpoint', 1, 1, ctx.currentTime + 2.4);
       });
-      g.events.on('mission:complete', () => { st.ended = true; st.endT = ctx ? ctx.currentTime : 0; });
-      g.events.on('mission:failed', () => { st.ended = true; st.endT = ctx ? ctx.currentTime : 0; });
+      g.events.on('mission:complete', () => {
+        st.ended = true; st.endT = ctx ? ctx.currentTime : 0;
+        if (running()) { unhush(0.05); st.voiceFrom = st.endT + AUDIO_GAME.voiceAfter.win; } // blast, breath, victory cue, then LEDGER
+      });
+      g.events.on('mission:failed', () => {
+        st.ended = true; st.endT = ctx ? ctx.currentTime : 0;
+        if (running()) st.voiceFrom = st.endT + AUDIO_GAME.voiceAfter.loss;
+      });
       g.events.on('weapon:fired', (e) => {
         st.activity = game.rawTime;
         if (!running() || e.owner !== game.player) return;
         if (e.weapon === 'cannon_heavy') flat('cannon_tail', 1);
         else if (e.weapon === 'rifle_ar') st.rifleT = ctx.currentTime;
       });
-      g.events.on('actor:hit', () => { st.activity = game.rawTime; });
+      g.events.on('actor:hit', (e) => {
+        st.activity = game.rawTime;
+        const h = e.hit, r = e.result, t = e.target;
+        if (!h || !r || !h.direct) return;
+        st.hitOf = t;                                   // read by the 'projectile:impact' that follows in the same call
+        st.hitKind = r.damage < h.damage * 0.6 ? 1 : t.weakHit === true || (r.wasStaggered && t !== game.player) ? 2 : 0;
+      });
+      g.events.on('player:resupply', () => { if (running()) { E.cut('repair'); flat('resupply', 1); } });
       g.events.on('enemy:spawned', (e) => { if (e && e.type === 'boss') st.boss = e.enemy; else if (e && e.type === 'heavy') st.heavy = e.enemy; });
       g.events.on('mission:act', (e) => {
         if (!running()) return;
         const now = ctx.currentTime;
+        if (!st.bigStage) unhush(0.03);
+        st.voiceFrom = now + (e.id === 'mt_squad' || e.id === 'relays' ? STAGE_PRE + AUDIO_GAME.voiceAfter.act : 0);
         // its hit lands on STAGE_PRE = the score's downbeat; the BULWARK and the ace bring their own stinger
         if (e.id !== 'heavy' && e.id !== 'boss') { flat(ACT_HIT[e.id] || 'act_title', 1, 1, now); E.music.jump(0, now + STAGE_PRE + 0.004); }
         if (e.id === 'heavy') st.sirenEnd = now + AUDIO_GAME.siren.hold;
@@ -521,6 +622,7 @@ export default function audioSystem(game) {
         if (!running() || !e.pos) return;
         const sec = e.seconds || 1.4, now = ctx.currentTime;
         if (e.kind === 'mortar') whistle(e.pos, now + sec);
+        else if (e.kind === 'melt') return;           // standing in it: the sizzle loop says so (updateMachine)
         else { spot(e.pos, 1, Math.min(1.25, Math.max(0.7, 1.35 / sec))); E.play('slag_warn', po, now); }
       });
       g.events.on('hazard:erupt', (e) => {
@@ -530,19 +632,28 @@ export default function audioSystem(game) {
       g.events.on('heavy:intro', (e) => {
         if (e.enemy) st.heavy = e.enemy;
         // the BULWARK's horns (HEAVY_HIT s into heavy_intro, tuned to C - Db - G) are the downbeat of act 3
-        if (running()) { st.stage = 'heavy'; E.music.jump(0, ctx.currentTime + HEAVY_HIT + 0.004, 'act3'); }
+        if (running()) { unhush(0.03); st.stage = 'heavy'; E.music.jump(0, ctx.currentTime + HEAVY_HIT + 0.004, 'act3'); }
       });
       g.events.on('heavy:shield-break', (e) => { if (running() && e.enemy) { spot(e.enemy.pos, 1, 1); E.play('shield_break', po); } });
       g.events.on('heavy:phase', (e) => { if (running() && e.enemy) { spot(e.enemy.pos, 0.8, 1.1); E.play('steel_collapse', po); } });
       g.events.on('boss:intro', (e) => {
         if (e && e.boss) st.boss = e.boss;
         // the boss stinger's hit (0.85 s) is the downbeat of section C (half-time drop, then the build)
-        if (running()) { const now = ctx.currentTime; E.play('boss_stinger', null, now); E.music.jump(2, now + 0.85 + 0.004, 'act4'); }
+        if (running()) { unhush(0.03); const now = ctx.currentTime; E.play('boss_stinger', null, now); E.music.jump(2, now + 0.85 + 0.004, 'act4'); }
       });
       g.events.on('weapon:reloaded', (e) => { if (running() && e.owner === game.player && game.player) { po.pos = game.player.pos; po.volume = po.pitch = undefined; po.occl = 0; E.play('reload', po); } });
       g.events.on('actor:killed', (e) => {
-        if (!running() || e.team !== 'enemy') return;
+        if (!running()) return;
+        if (e.actor === game.player) {                  // power gone: the world falls away behind the wreck
+          flat('player_down', 1); hush(AUDIO_GAME.hush.max, 0.18);
+          if (melt) { melt.stop(0.2); melt = null; }
+          return;
+        }
+        if (e.team !== 'enemy') return;
         if (e.by === game.player) E.play('kill_confirm');
+        const id = KILLED[e.type], a = e.actor, sp = game.mission && game.mission.spawner;
+        if (id && a && a.pos) { spot(a.pos, 1, 1); E.play(id, po); }
+        if (sp && sp.spotter && sp.spotter === a) flat('objective', 0.8, 1.26, ctx.currentTime + 0.35);   // the shelling stops
         if (e.type === 'boss') flat('boss_death', 1);
       });
       g.events.on('projectile:impact', onImpact);
@@ -559,6 +670,8 @@ export default function audioSystem(game) {
       if (E) { E.stopAll(10); E.cutRadio(); } // keep the stingers, cut everything else on restart
       if (engine) { engine.stop(0.05); engine = null; }
       if (siren) { siren.stop(0.3); siren = null; }
+      if (melt) { melt.stop(0.05); melt = null; }
+      if (E) E.setHush(1, 0.05);
       radioToken++;
     },
     unlock() {
@@ -568,6 +681,7 @@ export default function audioSystem(game) {
           if (!AC) return;
           ctx = new AC({ latencyHint: 'interactive' });
           E = new AudioEngine(ctx);
+          if ('onCut' in E.music) E.music.onCut = onCut;
           if (E.music.bind) E.music.bind(game); // recorded score: assets + act / boss phase (score.js)
           st.clangNext = ctx.currentTime + 3;
           syncMusic();
@@ -595,8 +709,15 @@ export default function audioSystem(game) {
     },
     play(id, opts) {
       if (!running()) return;
-      // the outcome hit lands after the kill's own detonation
-      if (id === 'mission_complete') { flat(id, 1, 1, ctx.currentTime + 1.1); return; }
+      // the outcome belongs to the score's own cue; without it the hit lands after the kill's detonation
+      if (id === 'mission_complete' || id === 'mission_failed') {
+        if (!E.music.table || E.music.synth) flat(id, 1, 1, ctx.currentTime + (id === 'mission_complete' ? 1.1 : 0));
+        return;
+      }
+      if (id === 'alarm' && opts && opts.pos && opts.pitch === 1.2) {   // boss.js: limiter released; the score answers with onCut()
+        if (!E.music.table || E.music.synth) flat('limiter', 1); else E.music.tick();
+        return;
+      }
       playAt(id, opts);
     },
     loop(id, opts) { return (running() && E.loop(id, opts)) || { set() {}, stop() {} }; },
@@ -614,7 +735,8 @@ export default function audioSystem(game) {
       }
       transmit(seconds, key);
     },
-    voDuration(line) { const k = voKey(line); return k ? VO_TABLE[k].dur : 0; },
+    /** Seconds the subtitle has to stand: the recording plus the wait for an act hit still ringing. */
+    voDuration(line) { const k = voKey(line); return k ? VO_TABLE[k].dur + (running() ? Math.max(0, st.voiceFrom - ctx.currentTime) : 0) : 0; },
     level() { return E ? E.level() : 0; },
     setVolume(v) { if (E) E.setVolume(v); },
     setMusicVolume(v) { if (E) E.setMusicVolume(v); },
@@ -630,6 +752,9 @@ export default function audioSystem(game) {
       // the camera system placed the camera this frame but the renderer refreshes matrixWorld
       // only after every system's frame(): refresh it so the listener is not a frame late
       if (game.camera) { game.camera.updateMatrixWorld(); E.setListenerMatrix(game.camera.matrixWorld.elements); }
+      const pl = game.player;
+      E.own.on = !!(pl && game.state === 'playing');
+      if (E.own.on) { E.own.x = pl.pos.x; E.own.y = pl.pos.y + 4; E.own.z = pl.pos.z; }
       updatePlayer(now, realDt || 1 / 60);
       occlSlot++;
       if (st.boss && st.boss.alive && occlSlot % 8 === 0) st.bossOccl = occlusionAt(st.boss.pos, E.dist(st.boss.pos));
@@ -648,7 +773,7 @@ export default function audioSystem(game) {
       if (E) E.dispose();
       if (ctx) ctx.close();
       pRec.clear();
-      ctx = null; E = null; engine = siren = null; shellSeen.clear();
+      ctx = null; E = null; engine = siren = melt = null; shellSeen.clear();
     },
   };
   return api;

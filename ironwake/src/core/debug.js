@@ -15,6 +15,7 @@
 //   __iw.stage(i | id)             jump to an act: 0..3 or 'mt_squad' | 'relays' | 'heavy' | 'boss'
 //   __iw.retryCheckpoint()         RETRY FROM CHECKPOINT (act start)
 //   __iw.counts()                  leak metrics (scene objects, actors, listeners, GPU memory, DOM)
+//   __iw.setRig(id)                -> Promise<state>; swap the player's rig (title state afterwards)
 //   __iw.shots()                   staged shot names
 import * as THREE from 'three';
 import { SHOTS, SHOT_NAMES, makeShotContext } from '../scenes/shots.js';
@@ -35,7 +36,7 @@ export function getState(game) {
     frame: game.frame,
     time: +game.time.toFixed(4),
     player: p ? {
-      pos: arr(p.pos), vel: arr(p.vel), speed: +Math.hypot(p.vel.x, p.vel.z).toFixed(3),
+      rigId: p.rigId, pos: arr(p.pos), vel: arr(p.vel), speed: +Math.hypot(p.vel.x, p.vel.z).toFixed(3),
       ap: p.ap, apMax: p.apMax, en: +p.motor.en.value.toFixed(2), enMax: p.motor.en.max, redline: p.motor.en.redline,
       state: p.motor.mode, grounded: p.motor.grounded, boostOn: p.motor.boostOn, abActive: p.motor.abActive,
       alive: p.alive, acs: +p.acs.value.toFixed(1), staggered: p.staggered, repairKits: p.repairKits,
@@ -165,6 +166,14 @@ export function installDebug(game) {
         domNodes: document.getElementsByTagName('*').length, enemies: game.enemies ? game.enemies.list.length : 0,
         fx: game.fx.activeCount(), projectiles: game.projectiles ? game.projectiles.activeCount() : 0,
       };
+    },
+    /** Change the player's rig ('nightjar' | 'ironwake' | 'caracal'); leaves the game on the title -> Promise<state>. */
+    async setRig(id) {
+      current = null; game.cam.clearOverride();
+      if (game.state === 'playing' || game.state === 'paused') game.startSession({ state: 'title' });
+      await game.setRig(id);
+      game.startSession({ state: 'title' });
+      return getState(game);
     },
     systems() { return game.systems.describe(); },
     game,

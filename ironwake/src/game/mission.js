@@ -188,7 +188,8 @@ export default function missionSystem(game) {
 
   function finalResult() {
     const p = game.player;
-    const r = logic.result(p ? p.apMax : 1);
+    const r = logic.result(p ? p.apMax : undefined);
+    r.rigId = p ? p.rigId : ''; r.rigName = p ? p.name : ''; r.apMax = p ? p.apMax : 0;
     r.apRemaining = p ? Math.max(0, Math.ceil(p.ap)) : 0;
     r.checkpoint = api.checkpoint ? { stage: api.checkpoint.stage, id: api.checkpoint.id } : null;
     return r;

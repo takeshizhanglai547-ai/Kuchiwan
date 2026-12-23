@@ -4,6 +4,7 @@
 //   const obj  = await game.assets.instantiate('mech_player', () => buildPlaceholder());
 //   const tex  = await game.assets.texture('tex_concrete');  // null if absent/failed
 //   const buf  = await game.assets.arrayBuffer('sfx_rifle'); // null if absent/failed
+//   await game.assets.release('mech_player')                 // free a glTF whose clones are gone
 //
 // * Only ids listed in src/manifest.js are fetched. Unknown ids resolve to null (or the
 //   placeholder factory's result) WITHOUT a network request, so missing art never logs
@@ -97,6 +98,31 @@ export class Assets {
     if (g && g.scene) return { object: skeletonClone(g.scene), source: 'asset', gltf: g };
     this.stats.placeholders++;
     return { object: placeholder ? placeholder() : new THREE.Group(), source: 'placeholder', gltf: null };
+  }
+
+  /**
+   * Drop a loaded glTF: frees its geometry, materials, textures and decoded images; the next gltf(id) loads it
+   * again. Only call it when every clone of it (instantiate) is out of the scene and disposed.
+   */
+  release(id) {
+    const p = this.cache.get(id);
+    if (!p) return Promise.resolve(false);
+    this.cache.delete(id);
+    return p.then((g) => {
+      if (!g || !g.scene) return false;
+      const tex = new Set(), mats = new Set();
+      g.scene.traverse((o) => {
+        if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+        for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) mats.add(m);
+      });
+      for (const m of mats) {
+        // (envMap is the scene's own sky light: rigs bind it to their materials)
+        for (const k in m) { const t = m[k]; if (k !== 'envMap' && t && t.isTexture && !(t.userData && t.userData.shared)) tex.add(t); }
+        m.envMap = null; m.dispose();
+      }
+      for (const t of tex) { t.dispose(); const im = t.source && t.source.data; if (im && typeof im.close === 'function') im.close(); }
+      return true;
+    });
   }
 
   /** THREE.Texture (sRGB unless opts.linear) or null. */

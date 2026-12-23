@@ -12,7 +12,7 @@
 //   * URLs are relative to index.html.
 //
 // Suggested ids (owners add them when their files land):
-//   mech_player, mech_boss        assets/mech/*.glb      (node contract: src/mech/rig.js)
+//   mech_player, mech_nightjar, mech_caracal, mech_boss    assets/mech/*.glb   (node contract: src/mech/rig.js)
 //   wpn_rifle, wpn_blade, wpn_missile, wpn_cannon   assets/mech/*.glb (optional, attached to mounts)
 //   arena                         assets/arena/arena.glb (COL_/SPAWN_/OBJ_ conventions: src/world/arena.js)
 //   enemy_mt, enemy_drone, enemy_turret   assets/enemies/*.glb
@@ -47,7 +47,9 @@ export const MANIFEST = {
   tex_arena_splat: { url: 'assets/arena/tex/splat.webp', type: 'texture' },
   tex_arena_water: { url: 'assets/arena/tex/water.webp', type: 'texture' },
   // mech lane (blender/mech/build_player.py, build_boss.py; node contract: src/mech/rig.js)
-  mech_player: { url: 'assets/mech/mech_player.glb', type: 'gltf' },
+  mech_player: { url: 'assets/mech/mech_player.glb', type: 'gltf' },       // RIG-07 IRONWAKE
+  mech_nightjar: { url: 'assets/mech/mech_nightjar.glb', type: 'gltf' },   // RIG-13 (default rig)
+  mech_caracal: { url: 'assets/mech/mech_caracal.glb', type: 'gltf' },     // RIG-21; only the chosen rig is decoded (player.js)
   mech_boss: { url: 'assets/mech/mech_boss.glb', type: 'gltf' },
   // enemies lane (blender/enemies/build_*.py; node contract: src/enemies/models.js)
   enemy_mt: { url: 'assets/enemies/enemy_mt.glb', type: 'gltf' },
@@ -93,12 +95,16 @@ export const MANIFEST = {
   music_cues: { url: 'assets/audio/score/cues.json', type: 'json' },
   music_act1_base: { url: 'assets/audio/score/act1_base.ogg', type: 'audio' },
   music_act1_add: { url: 'assets/audio/score/act1_add.ogg', type: 'audio' },
+  music_act1_lead: { url: 'assets/audio/score/act1_lead.ogg', type: 'audio' },
   music_act2_base: { url: 'assets/audio/score/act2_base.ogg', type: 'audio' },
   music_act2_add: { url: 'assets/audio/score/act2_add.ogg', type: 'audio' },
+  music_act2_lead: { url: 'assets/audio/score/act2_lead.ogg', type: 'audio' },
   music_act3_base: { url: 'assets/audio/score/act3_base.ogg', type: 'audio' },
   music_act3_add: { url: 'assets/audio/score/act3_add.ogg', type: 'audio' },
+  music_act3_lead: { url: 'assets/audio/score/act3_lead.ogg', type: 'audio' },
   music_act4_base: { url: 'assets/audio/score/act4_base.ogg', type: 'audio' },
   music_act4_add: { url: 'assets/audio/score/act4_add.ogg', type: 'audio' },
+  music_act4_lead: { url: 'assets/audio/score/act4_lead.ogg', type: 'audio' },
   music_boss2: { url: 'assets/audio/score/boss2.ogg', type: 'audio' },
   music_title: { url: 'assets/audio/score/title.ogg', type: 'audio' },
   music_briefing: { url: 'assets/audio/score/briefing.ogg', type: 'audio' },

@@ -62,6 +62,8 @@ export const ACT_MARKS = {
   mt_squad: { par: 0.18, zero: 4000 }, relays: { par: 0.27, zero: 7000 },
   heavy: { par: 0.25, zero: 9000 }, boss: { par: 0.3, zero: 14000 },
 };
+/** `zero` above is for a rig with this much AP; computeActRank scales it to the rig that was flown. */
+export const MARKS_AP = 10000;
 /** Aggressive play earns damage points back: per enemy staggered, per 1,000 AP into a weak spot, per drone. */
 export const CREDIT = { stagger: 0.25, weak: 0.2, drone: 0.1, max: 6 };
 
@@ -92,13 +94,13 @@ export function computeRank({ time, damageTaken, apMax, kitsUsed, parTime = PAR_
  * Marks of a whole run, act by act. `acts` = [{ id, time, damage, kits }]; same 40 / 40 / 20 split and
  * letters as computeRank, `perAct` carries every act's own score and letter for the results screen.
  */
-export function computeActRank({ acts, kitsUsed, parTime = PAR_TIME, checkpoints = 0, staggers = 0, weakDamage = 0, drones = 0 }) {
-  const perAct = [];
+export function computeActRank({ acts, kitsUsed, parTime = PAR_TIME, checkpoints = 0, staggers = 0, weakDamage = 0, drones = 0, apMax = MARKS_AP }) {
+  const perAct = [], armour = apMax / MARKS_AP;
   let time = 0, dmg = 0;
   for (const a of acts) {
     const M = ACT_MARKS[a.id] || { par: 1 / acts.length, zero: 10000 }, par = parTime * M.par;
     const timeScore = 40 * (1 - Math.max(0, Math.min(1, (a.time - par) / (2 * par))));
-    const dmgScore = 40 * (1 - Math.max(0, Math.min(1, a.damage / M.zero)));
+    const dmgScore = 40 * (1 - Math.max(0, Math.min(1, a.damage / (M.zero * armour))));
     const score = Math.round(timeScore + dmgScore + Math.max(0, 20 - 7 * a.kits));
     perAct.push({ id: a.id, time: a.time, damage: a.damage, kits: a.kits, score, rank: letter(score) });
     time += timeScore / acts.length; dmg += dmgScore / acts.length;
@@ -216,8 +218,8 @@ export class MissionLogic {
     return { title: c.title, jp: c.jp, progress: this.progress, count: c.count };
   }
 
-  result(apMax) {
-    const r = computeActRank({ acts: this.acts, kitsUsed: this.kitsUsed, parTime: this.parTime, checkpoints: this.checkpoints, staggers: this.staggers, weakDamage: this.weakDamage, drones: this.kills.drone || 0 });
+  result(apMax = MARKS_AP) {
+    const r = computeActRank({ acts: this.acts, kitsUsed: this.kitsUsed, parTime: this.parTime, checkpoints: this.checkpoints, staggers: this.staggers, weakDamage: this.weakDamage, drones: this.kills.drone || 0, apMax });
     return {
       status: this.status, reason: this.failReason, time: this.time, damageTaken: this.damageTaken,
       kitsUsed: this.kitsUsed, kills: { ...this.kills },
