@@ -34,7 +34,7 @@
   @keyframes bootdot { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
   @media (prefers-reduced-motion: reduce){ #boot .dots span { animation:none; } }
 </style>
-<meta name="innu-app-build" content="6dfea0aad31e72e8ca18fb5dca1f2e294a9259f3c7f5def1e5842aeabd1f1f62"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
+<meta name="innu-app-build" content="c5b02fa94074614c81de58fc2fbb06e24d29b79c49f22e7a47634d15857412ea"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
@@ -2815,7 +2815,7 @@ function open(){if(panel)return;priorFocus=document.activeElement;G.input.clear(
   node('p',n,'通常攻撃は押し直すと連携。長押しして離すとため攻撃。空中はジャンプをもう一度で２段ジャンプ、よけるは１回だけ。');
   node('p',n,'つかみ中：前＋攻撃＝小攻撃（6・保持継続）、無方向・↑・↓・後ろ＋攻撃＝原作の決め技。つかむをもう一度で解放、何もしなくても180Fで解放。原作で同じだった前入力に小攻撃を追加しました。ウォッチは原作通り、無方向／上下／後ろは盗み技です。');
   node('p',n,'ボスも原作通りつかめます。ただし登場中・無敵・変身中・空中の相手は不可。正面の近い地上の敵をねらってください。つかみ中は画面に状態と操作を表示します。');
-  if(id==='genghis'){node('p',n,'↓↑：アローレイン。波動：溜めて雷の貫通矢。昇竜：回転矢で斜め上昇。後ろ→前：弓を回して突進。↓：長距離スライディング中に攻撃を押し直すと矢を連射。空中↓は真下射ち、空中波動は地面に炎を残す火矢、空中↓↑は少し浮遊して矢の雨。');node('p',n,'必殺ボタンで10秒間だけ騎乗。移動で体当たり、攻撃で騎射、↑＋攻撃で連射、↓＋攻撃で槍の薙ぎ払い。奥義はアローボムレイン、騎乗中の奥義は画面を駆ける馬上乱射射撃。終了後12秒で再騎乗できます。被弾や敵の対空攻撃には注意。');}
+  if(id==='genghis'){node('p',n,'前：周囲を巻き込む爆弾矢。↑：山なりに落ちる矢。↓↑：3波のアローレイン。波動：溜めて雷の貫通矢。昇竜：回転矢で斜め上昇。後ろ→前：弓を回して突進。↓：スライディング中に攻撃を押し直すと矢を連射。空中↓は真下に5連射、空中波動は地面に6秒間炎を残す火矢、空中↓↑は少し浮遊して矢の雨。');node('p',n,'必殺ボタンで10秒間騎乗し、全方向へ自動連射。移動で体当たり、攻撃で騎射、↑＋攻撃で連射、↓＋攻撃で槍の薙ぎ払い。奥義はアローボムレイン、騎乗中の奥義は画面を駆ける馬上乱射射撃。終了後12秒で再騎乗できます。被弾や敵の対空攻撃には注意。');}
   node('p',n,'必殺ボタンは（チンギスワーンの騎乗を除き）地上の攻撃＋つかむ専用技と同じ（ストック消費なし、540F待機）。奥義ボタンは地上／空中の奥義（必要ストックを消費）。不足時は通常攻撃へ化けません。従来の回転＋攻撃、空中の攻撃＋つかむも残しています。');
   node('p',n,'おうぎストック：地上 '+cost.ground+' ／空中 '+cost.air+' 必要。ストック不足では発動しません。');
   node('p',n,'つよい：敵の体力はふつうと同じ。最大3体が左右から包囲し、攻撃開始は12Fずつずれます。雑魚の予告は最低18F、攻撃を避けた後は28Fの反撃機会。残機は3。奥義ストックを温存し、つかみ・投げで集団を崩しましょう。');
@@ -45209,8 +45209,8 @@ const defs={
  gwShot1:{name:'草原の一矢',dur:32,act:[13,15],shots:[13],damage:14,combo:1},
  gwShot2:{name:'つがえ返し',dur:35,act:[12,20],shots:[12,20],damage:10,combo:2},
  gwShot3:{name:'金鷹・貫き矢',dur:48,act:[23,25],shots:[23],damage:26,pierce:true,combo:3,finisher:true},
- gwPierce:{name:'疾風・遠矢',dur:43,act:[19,22],shots:[19],damage:29,pierce:true,special:true},
- gwHigh:{name:'天弓・対空射',dur:48,act:[18,24],shots:[18],damage:16,high:true,fan:3,special:true},
+ gwPierce:{name:'炸裂・爆弾矢',dur:43,act:[19,22],shots:[19],damage:34,explosive:true,special:true},
+ gwHigh:{name:'天弓・山なり射ち',dur:48,act:[18,24],shots:[18],damage:36,high:true,special:true},
  gwRain:{name:'アローレイン',dur:70,act:[21,31],rain:true,damage:14,special:true},
  gwThunder:{name:'サンダーアロー',dur:65,act:[25,28],shots:[25],damage:52,element:'thunder',pierce:true,special:true,finisher:true},
  gwRush:{name:'旋弓・突進駆け',dur:56,act:[15,37],damage:16,rush:true,special:true},
@@ -45218,7 +45218,7 @@ const defs={
  gwSpiral:{name:'旋矢・昇天弓',dur:62,act:[13,36],damage:11,spiral:true,special:true},
  gwCharged:{name:'満月弓・大鷹',dur:62,act:[31,34],shots:[31],damage:46,pierce:true,charged:true,finisher:true},
  gwAir:{name:'空翔・斜め射ち',dur:37,act:[11,19],shots:[11,19],damage:11,air:true,special:true},
- gwAirDown:{name:'落羽・真下射ち',dur:29,act:[8,10],shots:[8],damage:20,air:true,downArrow:true,gwDownward:true,special:true},
+ gwAirDown:{name:'落羽・五連射',dur:29,act:[6,22],shots:[6,10,14,18,22],damage:11,air:true,downArrow:true,gwDownward:true,special:true},
  gwAirRain:{name:'空中アローレイン',dur:66,act:[17,27],rain:true,hover:true,damage:13,air:true,special:true},
  gwFire:{name:'紅蓮・火矢散らし',dur:53,act:[18,27],shots:[18,25],damage:13,fire:true,air:true,fan:4,gwDownward:true,special:true},
  gwAirSpiral:{name:'旋矢・飛天弓',dur:57,act:[9,31],damage:11,spiral:true,air:true,special:true},
@@ -45256,18 +45256,21 @@ function step(ctx){const p=ctx.p;if(p.kind!=='genghis')return false;runtime(p);
   else if(airborne)id=ctx.keys.down?'gwAirDown':'gwAir';
   else if(p.mountT>0){const forward=p.facing>0?ctx.keys.right:ctx.keys.left;id=ctx.keys.down?'gwLance':forward?'gwLanceRush':ctx.keys.up?'gwMountedFan':'gwMounted';}
   else if(ctx.keys.down)id='gwSlide';
+   else if(ctx.keys.up)id='gwHigh';
+   else if(p.facing>0?ctx.keys.right:ctx.keys.left)id='gwPierce';
   if(id){begin(ctx,id,airborne);return true;}
  }
  const a=p.state==='attack'?p.atk:null;if(!a?.def.genghis)return false;if(a.hold>0){a.hold--;return true;}a.t++;if(p.invuln>0)p.invuln--;if(p.sgCd>0)p.sgCd--;const d=a.def,t=a.t;
  if(!a.gwInit){a.gwInit=true;a.startZ=p.z;a.startX=p.x;a.rideDir=p.facing;a.rideBounds=[ctx.left,ctx.right];a.scale=(p.atkMul||1)*(ctx.weapon?.dmg||1)*(a.evo||1);a.nextSlideShot=0;}
  if(d.rideUlt){if(t>=15&&t<=137){const [lo,hi]=a.rideBounds;if(p.x>=hi-2)a.rideDir=-1;if(p.x<=lo+2)a.rideDir=1;p.facing=a.rideDir;p.x=clamp(p.x+a.rideDir*22,lo,hi);p.vz=0;p.z=Math.max(0,Math.min(p.z,12));if((t-15)%6===0)strafe(ctx,a);}}
- else if(d.slide){if(t>=7&&t<=44){p.x=clamp(p.x+p.facing*11.6,ctx.left,ctx.right);strike(ctx,a,90,10,16);if(ctx.pressed.atk){ctx.pressed.atk=false;a.slideVolley=Math.min(42-t,22);a.nextSlideShot=t;}
+ else if(d.slide){if(t>=7&&t<=44){p.x=clamp(p.x+p.facing*6.8,ctx.left,ctx.right);strike(ctx,a,90,10,16);if(ctx.pressed.atk){ctx.pressed.atk=false;a.slideVolley=Math.min(42-t,22);a.nextSlideShot=t;}
    if(a.slideVolley>0&&t>=a.nextSlideShot){shoot(ctx,{...a,def:{...d,damage:8,low:true}});a.nextSlideShot=t+5;a.slideVolley-=5;}}
  }
  else if(d.rush){if(t>=15&&t<=37){p.x=clamp(p.x+p.facing*13.2,ctx.left,ctx.right);strike(ctx,a,114,16,11);}}
  else if(d.spiral){const launch=d.air?9:13;if(t===launch){p.vz=d.air?14.2:15.0;G.bus.emit('archerOrbit',{ent:ctx.actor,life:d.act[1]-launch+3});}if(t>=launch&&t<=d.act[1]){p.x=clamp(p.x+p.facing*4.8,ctx.left,ctx.right);strike(ctx,a,96,11,12,true);}}
  else if(p.mountT>0){const mx=ctx.keys.right?1:ctx.keys.left?-1:0;if(mx){p.facing=mx;p.x=clamp(p.x+ctx.walk(mx),ctx.left,ctx.right);}ctx.lane(airborne);}
- if((d.hover||d.bomb&&a.air)&&t<=34){p.z=Math.max(a.startZ,p.z);p.vz=0;}
+ if(d.downArrow&&t<=22){p.vz=0;}
+  else if((d.hover||d.bomb&&a.air)&&t<=34){p.z=Math.max(a.startZ,p.z);p.vz=0;}
  else if(d.air||p.z>0||d.spiral&&t>=d.act[0]){p.z+=p.vz;p.vz-=.62;if(p.z<0)p.z=p.vz=0;}
  if(d.rain&&t===d.act[0])rain(ctx,a);
  if(d.shots?.includes(t))shoot(ctx,a);
@@ -45278,48 +45281,82 @@ function strike(ctx,a,r,damage,gap,ranged=false){const p=ctx.p;a.gwHits||=new Ma
 function origin(a){return {hero:'genghis',state:'attack',move:a.type,air:!!a.air,down:!!a.def.gwDownward};}
 function spawn(ctx,x,y,vx,vy,options,kind,from){if(ctx.projectiles.length>=64)return null;const q=ctx.shoot(x,y,vx,vy,{owner:'player',r:7,life:115,noLaunch:true,nostop:true,...options});if(q){q.gwKind=kind;q._pubOrigin=from||q._pubOrigin;q.gwBorn=ctx.clock;q.gwHits=new Set();}return q;}
 function shoot(ctx,a){const p=ctx.p,d=a.def,mounted=riding(p),originZ=p.z+(mounted?88:d.low?21:55),target=ctx.enemies.filter(e=>!e.dead&&!e.protected&&(e.x-p.x)*p.facing>20&&Math.abs(e.y-p.y)<90).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
- const velocity=d.handling?.speed||(d.element==='thunder'?24:12.2),frames=target?Math.max(6,Math.abs(target.x-p.x)/velocity):20,vy=target?clamp((target.y-p.y)/frames,-2.6,2.6):0,vertical=d.downArrow?-15:d.fire?-6.8:d.high?5.2:d.air?-4.5:target?clamp((target.z+(target.target?.height*S||target.h)*.48-originZ)/frames,-3.4,3.4):0,fan=d.fan||1;
- for(let i=0;i<fan;i++){const spread=i-(fan-1)/2,kind=d.element==='thunder'?'thunder':d.fire?'fire':d.downArrow?'down':null;
-  const q=spawn(ctx,p.x+p.facing*(d.downArrow?5:34),p.y,p.facing*(d.downArrow?.3:d.fire?7.4+i*1.4:velocity),vy+spread*(d.fire?2.0:1.7),{zz:originZ,vzz:vertical+(d.high?spread*1.1:d.fire?-i*.55:0),dmg:Math.round(d.damage*(a.type==='gwAir'?.25:1)*(a.scale||(p.atkMul||1)*(ctx.weapon?.dmg||1)*(a.evo||1))),color:d.element==='thunder'?'#a2efff':d.fire?'#ffb26c':C,pierce:!!d.pierce,r:d.element==='thunder'?12:7,life:d.handling?.speed?Math.ceil((d.handling.reach-34)/velocity):d.element==='thunder'?54:100,grav:d.fire?.20:0},kind,origin(a));if(q?.gwKind==='fire')q.gwFireDamage=Math.max(2,Math.round(3*(a.scale||1)));
+ if(d.high){
+  // Integrate gravity before each step, reaching the chosen lane on descent.
+  const ticks=28,g=.82,x=p.x+p.facing*26;
+  const dx=target?clamp((target.x-x)*p.facing,0,470):336;
+  spawn(ctx,x,p.y,p.facing*dx/ticks,target?(target.y-p.y)/ticks:0,
+   {zz:originZ,vzz:g*(ticks+1)/2+((target?.z||0)-originZ)/ticks,grav:g,dmg:Math.round(d.damage*a.scale),color:C,r:10},'arc',origin(a));
+  G.bus.emit('bowRelease',{ent:ctx.actor,mounted});return;
+ }
+ const velocity=d.low?17:d.handling?.speed||(d.element==='thunder'?24:12.2),frames=target?Math.max(6,Math.abs(target.x-p.x)/velocity):20,vy=target?clamp((target.y-p.y)/frames,-2.6,2.6):0,vertical=d.downArrow?-15:d.fire?-6.8:d.air?-4.5:target?clamp((target.z+(target.target?.height*S||target.h)*.48-originZ)/frames,-3.4,3.4):0,fan=d.fan||1;
+ for(let i=0;i<fan;i++){const spread=i-(fan-1)/2,kind=d.explosive?'bomb':d.element==='thunder'?'thunder':d.fire?'fire':d.downArrow?'down':null;
+  const q=spawn(ctx,p.x+p.facing*(d.downArrow?5:34),p.y,p.facing*(d.downArrow?[0,-2,2,-1,1][d.shots.indexOf(a.t)]:d.fire?7.4+i*1.4:velocity),(d.downArrow?0:vy)+spread*(d.fire?2.0:1.7),{zz:originZ,vzz:vertical+(d.fire?-i*.55:0),dmg:Math.round(d.damage*(a.type==='gwAir'?.25:1)*(a.scale||(p.atkMul||1)*(ctx.weapon?.dmg||1)*(a.evo||1))),color:d.element==='thunder'?'#a2efff':d.fire?'#ffb26c':C,pierce:!!d.pierce,r:d.element==='thunder'?12:7,life:d.handling?.speed?Math.ceil((d.handling.reach-34)/velocity):d.element==='thunder'?54:100,grav:d.fire?.20:0},kind,origin(a));if(q&&d.explosive)q.gwBlast=144;if(q?.gwKind==='fire')q.gwFireDamage=Math.max(2,Math.round(3*(a.scale||1)));
  }
  G.bus.emit('bowRelease',{ent:ctx.actor,mounted,ultimate:!!d.ultMove,element:d.element|| (d.fire?'fire':null)});
 }
 function world(ctx,x,y,z){const a=ctx.actor;return{x:x/S,z:(a?.z||0)+(y-ctx.p.y)/S,y:(a?._publishedCtx?.floor||0)+z/S};}
 function rain(ctx,a){const p=ctx.p,s=runtime(p),o=origin(a),view=G.cam?.viewRange?.(),[left,right]=[Math.max(ctx.left,(view?.[0]??ctx.left/S)*S),Math.min(ctx.right,(view?.[1]??ctx.right/S)*S)],actor=ctx.actor,span=G.stage?.bounds?.(),z0=span?.zmin??-2.4,z1=span?.zmax??2.0;
- const job={id:++s.serial,at:ctx.clock+32,age:0,count:a.def.bomb?32:27,done:0,step:a.def.bomb?2:3,left:left/S,right:right/S,z0,z1,damage:Math.round(a.def.damage*a.scale),bomb:!!a.def.bomb,origin:o};
+ const job={id:++s.serial,at:ctx.clock+32,age:0,count:a.def.bomb?32:81,done:0,step:a.def.bomb?2:1,left:left/S,right:right/S,z0,z1,damage:Math.round(a.def.damage*a.scale),bomb:!!a.def.bomb,origin:o};
  if(s.jobs.length>=3)s.jobs.shift();s.jobs.push(job);
  for(let i=0;i<9;i++){const q=spawn(ctx,p.x+(i-4)*5,p.y+(i%3-1)*14,(i-4)*.65,0,{zz:p.z+52,vzz:17+(i%3)*1.5,dmg:1,life:23,color:a.def.bomb?'#ffd1a0':C},'signal',o);if(q)q.gwBombSignal=job.bomb;}
  G.bus.emit('archerRainLaunch',{ent:actor,bomb:job.bomb});
 }
 function jobs(ctx){const p=ctx.p,s=runtime(p),actor=ctx.actor;if(actor?.removed||actor?.dead||p.hp<=0){s.jobs.length=s.zones.length=0;return;}
- for(let j=s.jobs.length-1;j>=0;j--){const q=s.jobs[j];if(ctx.clock<q.at)continue;if(q.done>=q.count){s.jobs.splice(j,1);continue;}const i=q.done++,cols=q.bomb?8:9,lane=Math.floor(i/cols),x=q.left+(q.right-q.left)*((i%cols+.5)/cols),z=q.z0+(q.z1-q.z0)*(lane+.55)/(q.bomb?4:3),y=p.y+(z-(actor?.z||0))*S,floor=G.platforms?.floorAt(x,z,Infinity)??G.terrain?.heightAt(x,z)??0;
-  const r=spawn(ctx,x*S,y,0,0,{zz:(floor-(actor?._publishedCtx?.floor||0))*S+440+(i%3)*21,vzz:-17.5,dmg:q.damage,life:85,color:q.bomb?'#ffc581':C},q.bomb?'bomb':'rain',q.origin);if(r){r.gwScheduled=true;r.gwGroundY=floor;r.gwBlast=q.bomb?100:0;}q.at=ctx.clock+q.step;
+ for(let j=s.jobs.length-1;j>=0;j--){const q=s.jobs[j];if(ctx.clock<q.at)continue;if(q.done>=q.count){s.jobs.splice(j,1);continue;}const i=q.done++,cols=q.bomb?8:9,lane=Math.floor(i/cols)%(q.bomb?4:3),x=q.left+(q.right-q.left)*((i%cols+.5)/cols),z=q.z0+(q.z1-q.z0)*(lane+.55)/(q.bomb?4:3),y=p.y+(z-(actor?.z||0))*S,floor=G.platforms?.floorAt(x,z,Infinity)??G.terrain?.heightAt(x,z)??0;
+  const r=spawn(ctx,x*S,y,0,0,{zz:(floor-(actor?._publishedCtx?.floor||0))*S+440+(i%3)*21,vzz:-17.5,dmg:q.damage,life:85,color:q.bomb?'#ffc581':C},q.bomb?'bomb':'rain',q.origin);if(r){r.gwScheduled=true;r.gwGroundY=floor;r.gwBlast=q.bomb?100:0;
+   if(!q.bomb){
+    if(i%27===0||!q.wave)q.wave=new Set();
+    r.waveHits=q.wave;r.rx=(q.right-q.left)*S/18+10;r.ry=(q.z1-q.z0)*S/6+12;
+   }}q.at=ctx.clock+q.step;
  }
- for(let i=s.zones.length-1;i>=0;i--){const z=s.zones[i];z.age++;z.r=.52+Math.min(1,z.age/55)*.67;if(z.age>=180){s.zones.splice(i,1);continue;}if(z.age%24!==1)continue;for(const e of ctx.enemies){if(e.dead||e.protected||e.grabbedBy)continue;const w=world(ctx,e.x,e.y,e.z),height=e.target?.height||e.h/S;if(Math.hypot(w.x-z.x,(w.z-z.z)*1.2)>z.r+(e.target?.radius||.3)||w.y>z.y+1.0||w.y+height<z.y)continue;if(ctx.clock-(s.fireHit.get(e)||-999)<24)continue;s.fireHit.set(e,ctx.clock);ctx.ranged(e,z.damage,0,false,z.origin);}}
+ for(let i=s.zones.length-1;i>=0;i--){const z=s.zones[i];z.age++;z.r=.52+Math.min(1,z.age/55)*.67;if(z.age>=z.duration){s.zones.splice(i,1);continue;}if(z.age%24!==1)continue;for(const e of ctx.enemies){if(e.dead||e.protected||e.grabbedBy)continue;const w=world(ctx,e.x,e.y,e.z),height=e.target?.height||e.h/S;if(Math.hypot(w.x-z.x,(w.z-z.z)*1.2)>z.r+(e.target?.radius||.3)||w.y>z.y+1.0||w.y+height<z.y)continue;if(ctx.clock-(s.fireHit.get(e)||-999)<24)continue;s.fireHit.set(e,ctx.clock);ctx.ranged(e,z.damage,0,false,z.origin);}}
  if(s.fireHit.size>128)for(const e of s.fireHit.keys())if(e.dead||!ctx.enemies.includes(e))s.fireHit.delete(e);
  G.bus.emit('archerFireZones',{ent:actor,zones:s.zones});
 }
 function swept(q,e,old){const r=q.r,center=e.target?.radius*S||e.w*.5,h=e.target?.height*S||e.h;let lo=0,hi=1;for(const [v,a,b]of [['x',e.x-center-r,e.x+center+r],['y',e.y-30-r,e.y+30+r],['zz',e.z-r,e.z+h+r]]){const d=q[v]-old[v];if(Math.abs(d)<1e-9){if(old[v]<a||old[v]>b)return false;continue;}lo=Math.max(lo,Math.min((a-old[v])/d,(b-old[v])/d));hi=Math.min(hi,Math.max((a-old[v])/d,(b-old[v])/d));if(lo>hi)return false;}return true;}
 function projectile(q,ctx){if(!q.gwKind)return null;if(ctx.p.hp<=0||ctx.actor?.removed||ctx.actor?.dead)return 'remove';const old={x:q.x,y:q.y,zz:q.zz};q.vzz-=q.grav||0;q.x+=q.vx;q.y=ctx.laneClamp(q.y+q.vy);q.zz+=q.vzz;q.life--;q.gwAge=(q.gwAge||0)+1;
  if(q.gwKind==='signal')return q.life<=0?'remove':'skip';
- const floor=ctx.floor(q);if(q.vzz<0&&q.zz<=floor+2){const w=world(ctx,q.x,q.y,floor);if(q.gwKind==='fire'){const s=runtime(ctx.p);if(s.zones.length>=8)s.zones.shift();s.zones.push({...w,r:.52,age:0,damage:q.gwFireDamage||3,origin:q._pubOrigin,id:++s.serial});G.bus.emit('archerFireImpact',{ent:ctx.actor,...w});}
+ const floor=ctx.floor(q);
+ if(q.gwKind==='rain'){
+  // One hit per enemy per sweep, even at the boundary of two footprints.
+  for(const e of ctx.enemies){
+   if(e.dead||e.protected||e.grabbedBy||q.waveHits.has(e)||Math.abs(e.x-q.x)>q.rx||Math.abs(e.y-q.y)>q.ry)continue;
+   if(q.zz>e.z+(e.target?.height*S||e.h)||old.zz<e.z-8)continue;
+   q.waveHits.add(e);ctx.damage(e,q.dmg,0,false);
+  }
+  return q.zz<=floor+2||q.life<=0?'remove':'skip';
+ }
+ if(q.vzz<0&&q.zz<=floor+2){const w=world(ctx,q.x,q.y,floor);if(q.gwKind==='fire'){const s=runtime(ctx.p);if(s.zones.length>=8)s.zones.shift();s.zones.push({...w,r:.52,age:0,duration:360,damage:q.gwFireDamage||3,origin:q._pubOrigin,id:++s.serial});G.bus.emit('archerFireImpact',{ent:ctx.actor,...w});}
   if(q.gwKind==='bomb'){blast(q,ctx,floor);G.bus.emit('archerBombImpact',{ent:ctx.actor,...w});}return 'remove';}
- for(const e of ctx.enemies){if(e.dead||e.protected||e.grabbedBy||q.gwHits.has(e)||!swept(q,e,old))continue;q.gwHits.add(e);ctx.damage(e,q.dmg,Math.sign(q.vx)||ctx.p.facing,q.gwKind==='thunder');if(q.gwKind==='bomb'){blast(q,ctx,q.zz,e);const w=world(ctx,q.x,q.y,q.zz);G.bus.emit('archerBombImpact',{ent:ctx.actor,...w});}if(q.gwKind!=='thunder')return 'remove';}
+ for(const e of ctx.enemies){if(e.dead||e.protected||e.grabbedBy||q.gwHits.has(e)||!swept(q,e,old))continue;q.gwHits.add(e);ctx.damage(e,q.dmg,Math.sign(q.vx)||ctx.p.facing,q.gwKind==='thunder');if(q.gwKind==='bomb'){blast(q,ctx,q.zz,e);const w=world(ctx,q.x,q.y,q.zz);G.bus.emit('archerBombImpact',{ent:ctx.actor,...w});}if(q.gwKind!=='fire'&&q.gwKind!=='thunder')return 'remove';}
  return q.life<=0||q.x<ctx.left-150||q.x>ctx.right+150||q.zz<floor-30?'remove':'skip';
 }
 function blast(q,ctx,z,skip){for(const e of ctx.enemies){if(e===skip||e.dead||e.protected||e.grabbedBy||Math.abs(e.x-q.x)>(q.gwBlast||100)||Math.abs(e.y-q.y)>74||Math.abs(e.z-z)>120)continue;ctx.damage(e,Math.max(10,Math.round(q.dmg*1.25)),(e.x<q.x?-1:1)*7,true);}}
 function strafe(ctx,a){const p=ctx.p;for(const dir of [-1,1])for(const lane of [-1,1])spawn(ctx,p.x+dir*38,p.y,dir*17,lane*2.8,{zz:p.z+85,vzz:-1.2,dmg:Math.round(a.def.damage*a.scale),color:C,life:52,pierce:true},'strafe',origin(a));G.bus.emit('bowRelease',{ent:ctx.actor,mounted:true,ultimate:true});}
-function after(ctx){const p=ctx.p;if(p.kind!=='genghis')return;jobs(ctx);const old=p._horseX??p.x;p._horseX=p.x;if(!riding(p)||p.hp<=0||p.z>24||!['walk','idle','attack'].includes(p.state))return;if(Math.abs(p.x-old)<1.4)return;p._ramAt||=new Map();
+function mountedVolley(ctx){
+ const p=ctx.p,damage=Math.round(8*(p.atkMul||1)*(ctx.weapon?.dmg||1));
+ for(let i=0;i<12;i++){
+  const angle=(i+(p.mountT%48===0?.5:0))*PI/6;
+  spawn(ctx,p.x,p.y,16*Math.cos(angle),16*Math.sin(angle),
+   {zz:p.z+57,vzz:-.75,dmg:damage,color:C,life:32},'auto',{hero:'genghis',move:'gwAuto',state:'attack',air:false});
+ }
+ G.bus.emit('bowRelease',{ent:ctx.actor,mounted:true});
+}
+function after(ctx){const p=ctx.p;if(p.kind!=='genghis')return;jobs(ctx);
+ if(p.mountT>0&&p.mountT%24===0&&p.hp>0&&!ctx.actor?.removed&&!ctx.actor?.dead)mountedVolley(ctx);
+ const old=p._horseX??p.x;p._horseX=p.x;if(!riding(p)||p.hp<=0||p.z>24||!['walk','idle','attack'].includes(p.state))return;if(Math.abs(p.x-old)<1.4)return;p._ramAt||=new Map();
  for(const e of ctx.enemies){if(e.dead||e.protected||e.grabbedBy||Math.abs(e.x-p.x)>66||Math.abs(e.y-p.y)>49||Math.abs(e.z-p.z)>75||ctx.clock-(p._ramAt.get(e)||-999)<50)continue;p._ramAt.set(e,ctx.clock);ctx.damage(e,Math.round(16*(p.atkMul||1)),p.facing*6,false);G.bus.emit('horseRam',{ent:ctx.actor});}
 }
 function pose(rig,e,Q){if(rig.heroId!=='genghis')return null;const r=G.published?.native(e)?.player,m=e.publishedMotion,mounted=r&&riding(r);if(!m&&!mounted){if(['idle','move','walk'].includes(e.state)){Q.aRz=.8;Q.wz=-.3;Q.aLz=.7;}return null;}
  if(m?.def?.genghis){const d=m.def,t=m.t,start=d.act[0],load=ease(t/start),release=ease((t-start)/7),out=ease((t-d.act[1])/Math.max(1,d.dur-d.act[1]));Q.twist=-.32*load+.24*release*(1-out);Q.aRz=1.30;Q.aRy=-.4;Q.aRx=.12;Q.aLz=1.5;Q.aLy=.2+.9*load-.85*release;Q.aLx=-.25;Q.wz=-1.15;Q.lean=-.09*load+.07*release;
+  if(d.high){Q.aRz+=.68*load;Q.wz+=.68*load;Q.nod=-.19*load;Q.lean=-.22*load;}
   if(d.rain){Q.aRz=1.4+.7*load;Q.aLz=2.1;Q.wz=-.45;Q.lean=-.1;Q.aLy=.7-.55*release;Q.nod=-.14;}
   if(d.element==='thunder'){Q.lean=-.2*load+.25*release;Q.aLy=.1+1.3*load-1.0*release;Q.aRz=1.5;Q.wz=-1.55;}
   if(d.slide){const down=ease(t/7)*(1-ease((t-44)/18));Q.y=-.30*down;Q.lean=-.65*down;Q.lLz=1.1*down;Q.lRz=-1.25*down;Q.wz=-.85;Q.aLz=.9;}
   if(d.rush){Q.lean=.45;Q.wspin=t>=15&&t<=37?(t-15)*.48:0;Q.aRz=1.1;Q.wz=-.8;Q.lLz=Math.sin(t*.5)*.7;Q.lRz=-Q.lLz;}
   if(d.spiral){Q.lean=-.18;Q.lLz=-.7;Q.lRz=.8;Q.aRz=1.3;Q.wspin=t>=start?(t-start)*.40:0;Q.twist=Math.sin(t*.25)*.18;Q.roll=0;}
-  if(d.downArrow||d.fire){Q.aRz=.45;Q.wz=-2.1;Q.aLz=1.0;Q.lean=.20;Q.lLz=-.6;Q.lRz=.6;}
+  if(d.downArrow||d.fire){Q.aRz=.45+(d.downArrow?.16*Math.sin(t*PI/2):0);Q.wz=-2.1;Q.aLz=1.0;Q.lean=.20;Q.lLz=-.6;Q.lRz=.6;}
   if(d.rideUlt){Q.aRz=1.4;Q.wz=-1.3;Q.twist=Math.sin(t*.30)*.55;Q.lean=.25;}
   if(d.lance){Q.aRz=.9+.7*load-.3*release;Q.aLz=1.25;Q.wz=.1+1.45*load-2.5*release;Q.twist=-.6*load+1.3*release;if(m.id==='gwLanceRush'){Q.aRz=1.3;Q.wz=-1.15;Q.twist=.08;Q.lean=.22+.15*release;Q.fx=.12*release;}}
  }
@@ -47382,7 +47419,7 @@ G.fx.makeProjectile=function(kind){if(!['thunderArrow','fireArrow','bombArrow','
 };
 function dispose(e){if(!e?.root||e.dead)return;e.dead=true;e.root.removeFromParent();for(const m of e.materials||[])m.dispose();for(const a of e.arrows||[])a.dispose();}
 G.bus.on('archerOrbit',d=>{const actor=d.ent;if(!actor)return;dispose(orbits.get(actor)||{});const root=new T.Group();root.name='steppe-revolving-arrows';G.scene.add(root);const arrows=[];for(let i=0;i<3;i++){const a=make('arrow');root.add(a.obj);arrows.push(a);}orbits.set(actor,{root,arrows,actor,age:0,life:d.life,materials:[]});G.audio?.sfx?.('windVortex',{vol:.30});});
-G.bus.on('archerFireZones',d=>{if(!d.ent)return;for(const z of d.zones){const key=d.ent.id+':'+z.id;let e=zones.get(key);if(!e){if(zones.size>=16){const [id,old]=zones.entries().next().value;dispose(old);zones.delete(id);}const root=new T.Group(),fire=flameMaterial(),scorch=new T.MeshBasicMaterial({color:'#6c493a',transparent:true,opacity:.35,depthWrite:false,side:T.DoubleSide}),flames=new T.Mesh(flameGeo,fire),base=new T.Mesh(scorchGeo,scorch);root.name='steppe-spreading-fire';base.rotation.x=-PI/2;base.position.y=.015;root.add(base,flames);G.scene.add(root);e={root,flames,base,actor:d.ent,materials:[fire,scorch],lease:3,dead:false};zones.set(key,e);}e.root.position.set(z.x,z.y+.025,z.z);e.flames.scale.set(z.r,1,z.r);e.base.scale.setScalar(z.r);e.materials[0].uniforms.time.value=z.age/60;e.materials[0].uniforms.alpha.value=Math.min(1,(180-z.age)/25);e.lease=3;}});
+G.bus.on('archerFireZones',d=>{if(!d.ent)return;for(const z of d.zones){const key=d.ent.id+':'+z.id;let e=zones.get(key);if(!e){if(zones.size>=16){const [id,old]=zones.entries().next().value;dispose(old);zones.delete(id);}const root=new T.Group(),fire=flameMaterial(),scorch=new T.MeshBasicMaterial({color:'#6c493a',transparent:true,opacity:.35,depthWrite:false,side:T.DoubleSide}),flames=new T.Mesh(flameGeo,fire),base=new T.Mesh(scorchGeo,scorch);root.name='steppe-spreading-fire';base.rotation.x=-PI/2;base.position.y=.015;root.add(base,flames);G.scene.add(root);e={root,flames,base,actor:d.ent,materials:[fire,scorch],lease:3,dead:false};zones.set(key,e);}e.root.position.set(z.x,z.y+.025,z.z);e.flames.scale.set(z.r,1,z.r);e.base.scale.setScalar(z.r);e.materials[0].uniforms.time.value=z.age/60;e.materials[0].uniforms.alpha.value=Math.min(1,(z.duration-z.age)/25);e.lease=3;}});
 let lastBomb=-999;G.bus.on('archerBombImpact',d=>{G.fx?.burst?.('smoke',d.x,d.y+.25,d.z,{scale:1.3,color:'#a58a7d',count:4});G.elementalFx?.firePillar?.(d.x,d.y+.035,d.z,{height:1.35,radius:.8,life:17});G.fx?.burst?.('ring',d.x,d.y+.05,d.z,{scale:1.3,color:'#ffd492',count:2});if(G.time.tick-lastBomb>=6){lastBomb=G.time.tick;G.audio?.sfx?.('grenadeBlast',{vol:.43});}});
 G.bus.on('archerRainLaunch',d=>{G.audio?.sfx?.('bowRelease',{vol:.7});G.fx?.burst?.('sparkle',d.ent?.x||0,(d.ent?.y||0)+1.2,d.ent?.z||0,{color:d.bomb?'#ffc37b':'#e7d4a0',count:5,scale:.65});});
 G.bus.on('bowRelease',d=>{if(d.element==='thunder')G.audio?.sfx?.('lightningStrike',{vol:.48});else if(d.element==='fire')G.audio?.sfx?.('fireIgnite',{vol:.30});});
@@ -57082,7 +57119,7 @@ G.skyway={get current(){return route;},get root(){return root;}};
 
 }
 </script>
-<script>(function(){'use strict';const BUILD="6dfea0aad31e72e8ca18fb5dca1f2e294a9259f3c7f5def1e5842aeabd1f1f62",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
+<script>(function(){'use strict';const BUILD="c5b02fa94074614c81de58fc2fbb06e24d29b79c49f22e7a47634d15857412ea",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
 let status='保存状態を確認しています。';const short=v=>v.slice(0,8),node=(tag,parent,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;};
 function say(text){status=text;if(panel?.status)panel.status.textContent=text;sync();}
 function sync(){if(!button)return;const hide=!!G&&(G.cham?.isOpen||G.sceneName==='play'&&!G.paused&&!G.scenes.play?.over);if(button.hidden!==hide)button.hidden=hide;button.textContent=(latest&&latest!==BUILD||waitingVersion&&waitingVersion!==BUILD||savedVersion&&savedVersion!==BUILD)?'アプリ・更新あり':'アプリ';}
