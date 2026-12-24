@@ -60,9 +60,13 @@ def build():
     g = N(256, 14, 6, 3.); put('galv', .80 + .16 * (g - .5) - .12 * gr, .45 + .25 * gr + .1 * (g - .5), .8, nrm(N(256, 30, 7), .04))
     r7 = ph('rust_coarse_01'); r4 = ph('rusty_metal_04'); put('rust', r7 * .55 + r4 * .55, .88, .1, ph('rusty_metal_04', 'nor_gl'))
     pm = acg('PaintedMetal006', 'Color'); mk = smooth(.0, .16, pm[..., 0] - pm[..., 1]); put('rustpaint', (1 - mk)[..., None] * (.95 - .15 * gr[..., None]) + mk[..., None] * pm * .9, .45 + .45 * mk, .0, acg('PaintedMetal006', 'NormalGL'))
-    # 荷台の床: 塗装→下地→錆。積み荷の擦り傷
-    b5 = noise(512, 512, 5, 5, 21); b6 = noise(512, 512, 30, 9, 22, 1.3); sc5 = np.asarray(Image.fromarray((sc * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS), float) / 255; w1 = smooth(.50, .62, b5 * .6 + b6 * .4 + sc5.T * .3); w2 = smooth(.60, .72, b5 * .55 + b6 * .45); rr = ph('rusty_metal_04', s=512) * .7 + ph('rust_coarse_01', s=512) * .4; pt = np.ones((512, 512, 3)) * [.80, .83, .81] * (1 - .18 * noise(512, 512, 8, 8, 23)[..., None]); st = np.ones((512, 512, 3)) * [.50, .49, .47]
-    b = pt * (1 - w1[..., None]) + st * w1[..., None]; b = b * (1 - w2[..., None]) + rr * w2[..., None]; mud = smooth(.52, .75, noise(512, 512, 3, 3, 24)); b = b * (1 - .55 * mud[..., None]) + np.array([.42, .34, .24]) * .55 * mud[..., None]; put('bed', b, .55 + .35 * np.maximum(w2, mud), .5 * w1 * (1 - w2), nrm(gaussian_filter(-w1 - w2, 1.), .25))
+    # 荷台の床: 塗装した鋼板。積み荷を引きずった長い傷(縦=前後)、傷と角からにじむ錆、乾いた土
+    gm = lum(ph('green_metal_rust', s=512)); gm = gm / gm.mean(); rg = np.random.default_rng(31); im = Image.new('L', (1536, 1536), 0); d = ImageDraw.Draw(im)
+    for i in range(260): x, y, l, t = rg.uniform(0, 1536), rg.uniform(-200, 1536), rg.uniform(60, 700) * rg.uniform(.3, 1), rg.normal(0, .035) if i % 6 else rg.uniform(-1.4, 1.4); q = [(x + math.sin(t) * k * l + 5 * math.sin(k * 5 + i), y + math.cos(t) * k * l) for k in np.linspace(0, 1, 7)]; d.line(q, fill=int(rg.uniform(60, 255)), width=int(rg.choice([1, 2, 2, 3, 5])))
+    ln = np.asarray(im.resize((512, 512), Image.LANCZOS), float) / 255; ln = np.maximum(ln, np.roll(ln, 256, 0) * .7); nl = noise(512, 512, 4, 4, 21); nm_ = noise(512, 512, 22, 18, 22, 1.4); nh = noise(512, 512, 90, 80, 25, 1.2); w1 = np.clip(ln * smooth(.30, .62, nl) * 1.3, 0, 1)
+    w2 = smooth(.585, .640, nl * .42 + nm_ * .40 + nh * .18 + gaussian_filter(ln, 2.2) * .16); halo = gaussian_filter(w2, 5.) * (1 - w2); rr = ph('rust_coarse_01', s=512) * .75 + ph('rusty_metal_02', s=512) * [.22, .16, .10]; pt = np.array([.80, .82, .79]) * (1 - .10 * noise(512, 512, 7, 7, 23)[..., None]) * np.clip(gm, .75, 1.2)[..., None] ** .8
+    b = pt * (1 - halo[..., None] * [.12, .34, .55]); b = b * (1 - w1[..., None]) + np.array([.47, .46, .45]) * w1[..., None]; b = b * (1 - w2[..., None]) + rr * w2[..., None]; mu = ph('brown_mud_02', s=512); mu = mu / mu.mean() * [.44, .37, .28]; mud = smooth(.50, .80, noise(512, 512, 3, 3, 24) * .75 + nh * .3) * .62; b = b * (1 - mud[..., None]) + mu * mud[..., None]
+    put('bed', b, .50 + .38 * np.maximum(w2, mud), .5 * w1 * (1 - w2) * (1 - mud), nrm(gaussian_filter(-w1 * .7 - w2 * (.6 + .8 * nh), .9), .22))
     lw = ph('leather_white', 'nor_gl'); put('vinyl', .92 + .1 * (N(256, 6, 8) - .5) - .1 * gr, .52 + .2 * gr, 0, lw)
     c = Cv(256, 256, (112, 62, 74)); rg = np.random.default_rng(4)
     for i in range(8):

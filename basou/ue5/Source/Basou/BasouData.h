@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "BasouJson.h"
+#include "BasouWaves.h"
 #include "BasouData.generated.h"
 
 class UStaticMesh;
@@ -114,6 +115,40 @@ struct FBasouBodyMeta
 	FQuat GripRot = FQuat::Identity;
 };
 
+/** 水の種類 */
+enum class EBasouWater : uint8
+{
+	Dry,
+	River,
+	Pool,      // 滝つぼ
+	Sea,
+	Paddy,     // 田んぼ
+	Ditch      // 用水路（足音だけ。地面より低い所を流れる）
+};
+
+/** ある地点の水 */
+struct FBasouWaterPoint
+{
+	EBasouWater Kind = EBasouWater::Dry;
+	double Z = 0.0;                          // 水面の高さ（UE cm）
+	FVector Flow = FVector::ZeroVector;      // 流れの速さ（cm/s）
+	bool IsWet() const { return Kind != EBasouWater::Dry; }
+};
+
+/** 足音の種類 */
+enum class EBasouStep : uint8 { Soft, Hard, Gravel, Wet };
+
+/** 地表の種類ごとの性質 */
+struct FBasouSurface
+{
+	FName Id = TEXT("dirt");
+	double Grip = 0.68;                      // 摩擦（舗装路 = 1）
+	double Drag = 0.05;                      // 走る抵抗（1秒で速さの何割を失うか）
+	double Bump = 0.45;                      // 路面のがたつき 0..1
+	EBasouStep Step = EBasouStep::Soft;
+	bool bDust = true;                       // 走ると土ぼこりが立つ
+};
+
 /** 道の上の点 */
 struct FBasouRoadPoint
 {
@@ -170,21 +205,34 @@ public:
 	FBasouRoadGraph Roads;
 	FVector SpawnPos = FVector::ZeroVector;
 	double SpawnHeading = 1.57;
-	/** 川の中心線（UE cm）と幅・水面高さ */
-	TArray<FVector> RiverPoints;
-	double RiverWidth = 1500.0;
-	double RiverLevel = -160.0;
 	TArray<FVector> RailPoints;
 
 	const FBasouPoi* FindPoi(FName Id) const;
 	const FBasouVehicleDef* FindVehicle(FName Id) const { return Vehicles.Find(Id); }
 	const FBasouWeaponDef* FindWeapon(FName Id) const { return Weapons.Find(Id); }
 
-	/** 地面の高さ（UE cm）。heightmap.bin があれば補間、無ければ 0 */
+	/** 地面の高さ（UE cm）。heightmap.bin があれば、見えている三角形と同じ割り方で補間する。無ければ 0 */
 	double GroundZ(double X, double Y) const;
+	/** 村の地面の、中心から端までの長さ（UE cm） */
+	double WorldHalf() const { return Ground.IsValid() ? Ground.Half() * 100.0 : 51200.0; }
+	/** その場所の地表。地面より高い所（橋・床の上）なら、床の性質を返す */
+	const FBasouSurface& SurfaceAt(const FVector& P) const;
+
+	// ── 水（川4本・海・田んぼ・用水路）。計算は BasouWaves.h ──
+	/** その場所の水面の高さ（UE cm）。水が無ければ false。海は波で上下し続ける */
+	bool WaterHeight(const FVector& P, double& OutZ) const;
+	/** 水の流れる速さ（cm/s）。水が無ければ 0 */
+	FVector WaterFlow(const FVector& P) const;
+	EBasouWater WaterKind(const FVector& P) const;
+	/** 上の3つを1回で。bFlow = false なら流れを省く */
+	FBasouWaterPoint WaterAt(const FVector& P, bool bFlow = true) const;
+	/** 地面から水面までの深さ（cm）。乾いていれば 0。人や車を置いてよい場所かどうかの判断に使う */
+	double WaterDepth(const FVector& P) const;
+	/** 水の時計（秒）を合わせる。毎フレーム BasouWater が呼ぶ */
+	void SetWaterTime(double Seconds) { Hydro.SetTime(Seconds); }
+	const BasouWaves::FWater& GetHydro() const { return Hydro; }
 	/** 実際の当たり判定に向けて線を落として、立てる高さを求める（床・橋にも対応） */
 	FVector SnapToGround(const FVector& P, double Lift = 0.0) const;
-	bool IsInRiver(const FVector& P) const;
 	/** 場所の指定 {poi,f/front,s/side,dx,dz,h,turn} / {x,z} / [x,z] / "拠点id" をUE座標に直す */
 	bool ResolvePlace(const FBasouJson& Spec, FVector& OutPos, double& OutHeading) const;
 	/** npcs.json の台詞集から1つ選ぶ */
@@ -210,17 +258,35 @@ public:
 
 private:
 	void LoadAll();
-	void LoadHeightmap();
+	void LoadHeightmap(const FString& Dir);
+	void LoadSurface(const FString& Dir);
+	void LoadWater(const FString& Dir);
 	void ParseVehicles(const FBasouJson& J);
 	void ParseWeapons(const FBasouJson& J);
 	void ParseChars(const FBasouJson& J);
 	void WarnOnce(const FString& Key, const FString& Message);
 
-	TArray<uint16> Heights;
-	int32 HeightSize = 0;
-	double HeightCell = 200.0;
-	double HeightMin = 0.0;
-	double HeightMax = 0.0;
+	BasouWaves::FHeight Ground;
+	BasouWaves::FWater Hydro;
+	/** 地表の番号の升目と、番号 → 性質 */
+	TArray<uint8> SurfaceCells;
+	int32 SurfaceSize = 0;
+	double SurfaceCell = 1.0;
+	TArray<FBasouSurface> Surfaces;
+	FBasouSurface FloorSurface;
+	int32 PaddyIndex = INDEX_NONE;
+	/** 田んぼ1枚。四すみ（データの座標 m）と水面の高さ */
+	struct FPaddy { FVector2D Corner[4]; FVector2D Min; FVector2D Max; double Level = 0.0; };
+	TArray<FPaddy> Paddies;
+	/** 用水路の点。Across は水路を横切る向き */
+	struct FDitchPoint { FVector2D Pos; FVector2D Across; };
+	TArray<FDitchPoint> DitchPoints;
+	/** 1m の升目 → いちばん近い用水路の点 */
+	TMap<int32, int32> DitchCells;
+	static int32 DitchKey(double X, double Z) { return FMath::FloorToInt32(X) * 4096 + FMath::FloorToInt32(Z); }
+	const FDitchPoint* DitchAt(double X, double Z) const;
+	const FPaddy* PaddyAt(double X, double Z) const;
+
 	TSet<FString> Warned;
 
 	/** 読み込んだ素材が片付けられないように持っておく */

@@ -20,13 +20,31 @@ export function makeCoast(pois) {
   return { full, inner, zAt };
 }
 /** 海岸の性格（x で連続に変わる重み） */
-export const coastKind = (x) => { const cliff = Math.max(smooth(-232, -296, x), 0.72 * smooth(436, 486, x)), beach = smooth(-186, -150, x) * smooth(74, 54, x), harbor = smooth(64, 74, x) * smooth(168, 158, x); return { cliff, beach, harbor, rocky: Math.max(0, 1 - cliff - beach - harbor) }; };
+/** 海岸の種類の重み。漁港(x 70.5〜161.5)は陸上では護岸で縁を切り、海底では緩やかに移す */
+export const HX = [70.5, 161.5];
+export const coastKind = (x, c = 1) => { const cliff = Math.max(smooth(-232, -296, x), 0.72 * smooth(436, 486, x)), harbor = c < 0 ? smooth(67, 79, x) * smooth(171, 159, x) : x > HX[0] && x < HX[1] ? 1 : 0, beach = x < 116 ? smooth(-186, -150, x) * (1 - harbor) : 0; return { cliff, beach, harbor, rocky: Math.max(0, 1 - cliff - beach - harbor) }; };
 
 // ---- 川の縦断
 const LEVEL = { yae: [13.6, 10.4, 7.6, 4.3, 1.7, -0.95, -1.14, -1.2, -1.95, -2.03, -2.1, -2.18, -2.28, -2.38, -2.48, -2.6, -2.8, -3.0], higashi: null, taki: [35, 27.5, 13.22, 9.0, 3.4, -0.96], hora: [20, 8.4, 1.15, 0.35, -0.8, -2.02] };
 const DEPTH = { yae: [0.7, 0.8, 0.8, 0.9, 1, 1.1, 1.2, 1.5, 1.2, 1.4, 1.4, 1.5, 1.6, 1.7, 1.8, 1.7, 1.6, 1.4], higashi: [0.3, 0.35, 0.4, 0.45, 0.5, 0.6, 0.7, 0.8, 0.9, 0.9, 0.8], taki: [0.25, 0.3, 1.5, 0.4, 0.45, 0.6], hora: [0.2, 0.25, 0.3, 0.3, 0.35, 0.45] };
 const ROCKY = { yae: (z) => smooth(-255, -315, z), higashi: (z) => Math.max(0.25, smooth(120, -40, z)), taki: () => 1, hora: (z, x) => smooth(-255, -310, x) };
-export function makeRivers(pois) {
+/** 流速: 勾配と瀬・淵から */
+export function flowSpeed(pts) { const n = pts.length; pts.forEach((p, i) => { const sl = (pts[Math.max(0, i - 4)].y - pts[Math.min(n - 1, i + 4)].y) / (2 * 8); p.v = clamp(0.35 + 5.2 * Math.sqrt(Math.max(0, sl)) * (0.8 + 0.5 * (1 - p.q)), 0.3, 3.4); }); }
+/** 低水路。河道(半幅bf)の中を、淵(狭く深い)と瀬(広く浅い)を交互に繰り返しながら左右へ振れ、反対側に礫の砂州を残す。橋・堰では中央へ寄せ、釣り場では岸へ寄せる */
+const CHAN = { yae: { add: 1.6, lam: 10.5 }, higashi: { add: 0.8, lam: 12 } };
+function channel(id, pts, line, { cross = [], lure = [] }) {
+  const c = CHAN[id], n = pts.length; if (!c) { pts.forEach((p, i) => { p.off = 0; p.w = p.bf = p.hw; p.a = 0; p.q = 0.5 + 0.5 * Math.sin(i / 9.5); p.dep = Math.max(0.16, p.d0 * (0.72 + 0.5 * Math.abs(p.b) + 0.22 * Math.sin(i / 9.5 + 2 * nzr(i / 30, 4)))); }); return; }
+  let phi = 1.2; let a = pts.map((p, i) => { p.lo = smooth(225, 300, p.z); p.bf = p.hw + c.add; phi += 6.2832 * 2 / (c.lam * p.bf * (1 + 0.30 * nzr.fbm(i / 45, id.length, 2))); const s = Math.sin(phi) + 0.22 * Math.sin(phi * 2.3 + 1); return clamp(-1.7 * p.b + 1.15 * s * (1 - 0.55 * Math.abs(p.b)), -1, 1); });
+  for (const q of lure) { let b = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p.x - q.x, p.z - q.z); if (d < bd) { bd = d; b = i; } }); if (bd > 24) continue; const p = pts[b], sg = (q.x - p.x) * -p.tz + (q.z - p.z) * p.tx < 0 ? -1 : 1; for (let i = Math.max(0, b - 16); i <= Math.min(n - 1, b + 16); i++) a[i] = lerp(a[i], sg * 0.95, smooth(16, 6, Math.abs(i - b))); }
+  a = a.map((v, i) => { const p = pts[i]; let d = 1e9; for (const q of cross) d = Math.min(d, Math.hypot(q[0] - p.x, q[1] - p.z)); return v * (0.2 + 0.8 * smooth(12, 34, d)); });
+  for (let q = 0; q < 5; q++) a = a.map((v, i) => (a[Math.max(0, i - 2)] + 2 * v + a[Math.min(n - 1, i + 2)]) / 4);
+  pts.forEach((p, i) => { const q = p.q = Math.abs(a[i]), wf = lerp(lerp(lerp(0.78, 0.45, q ** 1.3), lerp(0.84, 0.58, q), p.rk), lerp(0.94, 0.72, q), p.lo); p.a = a[i]; p.w = Math.max(0.9, p.bf * wf * (1 + 0.12 * nzr.fbm(i / 7 + 40, id.length, 2))); p.off = a[i] * (p.bf - p.w) * 0.98; p.dep = Math.max(0.18, p.d0 * lerp(0.36 + 1.25 * q ** 1.4, 0.82 + 0.35 * q, p.lo)); });
+  // 水面の勾配は瀬に集め、淵は平らに
+  const top = [0]; for (let i = 2; i < n - 2; i++) if (p2(i) > 0.5 && p2(i) >= p2(i - 1) && p2(i) > p2(i + 1) && i - top[top.length - 1] > 6) top.push(i); top.push(n - 1); function p2(i) { return pts[i].q; }
+  const Y = pts.map((p) => p.y); for (let k = 0; k < top.length - 1; k++) { const i0 = top[k], i1 = top[k + 1]; let W = 0; const cw = [0]; for (let i = i0 + 1; i <= i1; i++) { W += 0.10 + 1.7 * (1 - pts[i].q) ** 1.6; cw.push(W); } for (let i = i0; i <= i1; i++) { const y = Y[i0] - (Y[i0] - Y[i1]) * cw[i - i0] / W; pts[i].y = lerp(y, Y[i], smooth(0.30, 0.62, pts[i].rk)); } }
+  for (let i = 1; i < n; i++) if (pts[i].y > pts[i - 1].y - 0.0004) pts[i].y = pts[i - 1].y - 0.0004;
+}
+export function makeRivers(pois, opt = {}) {
   return pois.rivers.map((r) => {
     const P = r.points, line = resample(P.map((p) => [p[0], p[1]]), 2), S = [0]; for (let i = 1; i < line.length; i++) S.push(S[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
     const key = P.map((p) => { let b = 0, bd = 1e9; line.forEach((q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; b = i; } }); return b; }); key[0] = 0; key[key.length - 1] = line.length - 1;
@@ -38,7 +56,9 @@ export function makeRivers(pois) {
     for (let i = 1; i < n; i++) if (yy[i] > yy[i - 1] - 0.0004) yy[i] = yy[i - 1] - 0.0004;
     const tan = line.map((_, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
     let bend = line.map((_, i) => { const a = tan[Math.max(0, i - 7)], b = tan[Math.min(n - 1, i + 7)]; return (a[0] * b[1] - a[1] * b[0]) / 28; }); for (let q = 0; q < 4; q++) bend = bend.map((v, i) => (bend[Math.max(0, i - 2)] + 2 * v + bend[Math.min(n - 1, i + 2)]) / 4);
-    const w0 = P.map((p) => p[3] ?? 2), pts = line.map((p, i) => { const w = prof(w0, i) * (1 + 0.16 * nzr.fbm(i / 17 + 3, r.id.length * 7.3, 2)), hw = Math.max(0.7, w / 2), b = clamp(bend[i] * hw * (r.id === 'yae' ? 9 : 7), -1, 1), rif = Math.sin(i / 9.5 + 2 * nzr(i / 30, 4)); const dep = prof(DEPTH[r.id], i) * (0.72 + 0.5 * Math.abs(b) + 0.22 * rif), sl = (y[Math.max(0, i - 6)] - y[Math.min(n - 1, i + 6)]) / (2 * Math.min(12, 24)); return { x: p[0], z: p[1], y: yy[i], hw, dep: Math.max(0.16, dep), v: clamp(0.35 + 5.2 * Math.sqrt(Math.max(0, sl)) * (1 + 0.35 * -rif), 0.35, 3.4), b, rk: rk[i], tx: tan[i][0], tz: tan[i][1], s: S[i] }; });
+    const w0 = P.map((p) => p[3] ?? 2), pts = line.map((p, i) => { const w = prof(w0, i) * (1 + 0.16 * nzr.fbm(i / 17 + 3, r.id.length * 7.3, 2)), hw = Math.max(0.7, w / 2), b = clamp(bend[i] * hw * (r.id === 'yae' ? 9 : 7), -1, 1); return { x: p[0], z: p[1], y: yy[i], hw, d0: prof(DEPTH[r.id], i), b, rk: rk[i], tx: tan[i][0], tz: tan[i][1], s: S[i] }; });
+    channel(r.id, pts, line, opt);
+    flowSpeed(pts);
     return { id: r.id, name: r.name, pts, falls };
   });
 }

@@ -3,7 +3,7 @@ import sys, time, json
 from kit import *
 def builders(group):
     import importlib; out = {}
-    for mod in {'buildings': ['houses', 'public'], 'vehicles': ['cars'], 'props': ['props'], 'nature': ['nature']}[group]:
+    for mod in {'buildings': ['houses', 'public', 'ume', 'harbor'], 'vehicles': ['cars'], 'props': ['props'], 'nature': ['nature']}[group]:
         try: M = importlib.import_module(mod)
         except ModuleNotFoundError as e:
             if e.name != mod: raise

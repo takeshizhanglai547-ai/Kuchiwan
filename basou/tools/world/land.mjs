@@ -1,6 +1,6 @@
 // 1m格子の高さ場: 集落の測量 + 侵食した山地 + 田の段差 + 海岸 + 川 + 道路。
 import { HeightGrid, makeNoise, smooth, clamp, lerp } from '../../src/world/geom.js';
-import { V1, nz, nz2, nzf, nzc, nzr, rs, coastKind, plainW, plainH } from './base.mjs';
+import { V1, nz, nz2, nzf, nzc, nzr, rs, coastKind, plainW, plainH, flowSpeed } from './base.mjs';
 import { bicubic, droplets } from './erode.mjs';
 export const N = 1025, SEA = -3;
 export function makeLand({ mt, coast, rivers, fields }) {
@@ -36,7 +36,7 @@ export function shapeCoast(L, coast) {
   // 岬の台地のうねりと沢筋
   stamp(-512, 285, -170, 512, (x, z, k) => { const w = smooth(6, 50, CD[k]) * smooth(285, 312, z) * smooth(-170, -215, x); if (w > 0) h[k] += w * (6.5 * nzc.fbm(x / 62 + 3, z / 62, 3) + 5.5 * (0.35 - Math.max(0, 1 - Math.abs(nzc.fbm(x / 78 + 9, z / 60 + 4, 2)) * 4.5)) + 0.6 * nzr.fbm(x / 11, z / 11, 2)); });
   stamp(-512, 280, 512, 512, (x, z, k) => {
-    const c0 = CD[k]; if (c0 > 96) return; const K = coastKind(x), T0 = h[k], n1 = nzc.fbm(x / 26, z / 26, 3), n2 = nzc.fbm(x / 7.5 + 9, z / 7.5, 2), rk = nzr.fbm(x / 4.6, z / 4.6, 3); let y = 0, W = 0;
+    const c0 = CD[k]; if (c0 > 96) return; const K = coastKind(x, c0), T0 = h[k], n1 = nzc.fbm(x / 26, z / 26, 3), n2 = nzc.fbm(x / 7.5 + 9, z / 7.5, 2), rk = nzr.fbm(x / 4.6, z / 4.6, 3); let y = 0, W = 0;
     if (K.cliff > 0) { const rib = 1 - Math.abs(nzc.fbm(x / 23 + 3, z / 58, 2)) * 2.6, gul = 1 - Math.abs(nzr.fbm(x / 9.5 + 7, z / 30, 2)) * 2.4, c = c0 + (x > 400 ? 5 : 10) * n1 + 3.2 * n2 + (4.2 * (rib - 0.45) + 1.5 * (gul - 0.5)) * smooth(-6, 6, c0) * smooth(60, 30, c0), top = Math.max(T0, x < -200 ? lerp(T0, cap(x, z), smooth(-250, -300, x)) : 0), b = 2.5 + 7 * smooth(-0.1, 0.5, nzc.fbm(x / 34 + 20, z / 90, 2)); let v;
       if (c < 0) { const d = -c, reef = smooth(0.12, 0.52, nzr.fbm(x / 17 + 5, z / 17, 3)) * smooth(52, 14, d); v = -3.15 - 0.20 * d - 6.5 * (1 - Math.exp(-d / 26)) + 0.7 * rk; v = Math.max(v, lerp(v, -2.2 + 2.6 * rk + 1.2 * n2, reef)); } else if (c < b) v = -3.0 + 0.10 * c + 0.55 * rk + 0.25 * smooth(0, 1.5, c); else { const e = c - b, st = nzc.fbm(x / 31 + 4, z / 31, 2), S = 1.75 + 1.5 * st, yy = -2.6 + 0.1 * b + e * S; const lay = (yy + 1.6 * nzr(x / 31, z / 31) + x * 0.06) / 2.7; v = yy + (smooth(0.25, 0.75, lay - Math.floor(lay)) - (lay - Math.floor(lay))) * 1.9 + 0.8 * rk; v = Math.min(v, lerp(top - 1.6 - 1.4 * n2, top, smooth(5, 26, e))); }
       y += v * K.cliff; W += K.cliff; }
@@ -47,22 +47,35 @@ export function shapeCoast(L, coast) {
   });
 }
 /** 川を彫る。戻り値: 水面の下か(1)・川原(2)・岸(3) の図 */
+/** 渓流の水面を実際の谷底に合わせる（計画の縦断が地面より高い所は谷底まで下げ、下流へ単調に。合流点・平野の水位より下へは行かない） */
+export function settleRivers(L, rivers) {
+  for (const R of rivers) { const P = R.pts, n = P.length, big = R.id === 'yae', end = big ? P.findIndex((p) => p.z > -250) : n - 1, floor = P[end].y, lip = R.falls.find((f) => f.k === 'fall')?.i ?? -99; let prev = 1e9, moved = 0;
+    for (let i = 0; i <= end; i++) { const p = P[i]; let T = 1e9; for (let o = -p.w - 0.6; o <= p.w + 0.6; o += 0.6) T = Math.min(T, L.G.at(p.x - p.tz * (p.off + o), p.z + p.tx * (p.off + o))); let y = p.y; if (i < lip - 14 || i > lip + 6) y = Math.min(y, T - (big ? 0.5 : 0.28)); y = Math.max(Math.min(y, prev - 0.0004), floor + (end - i) * 0.0004); if (p.y - y > 0.3) moved++; p.y = y; prev = y; }
+    if (moved) { flowSpeed(P); console.log(`  ${R.id}: 谷底に合わせた点 ${moved}`); } R.falls = R.falls.filter((f) => f.k !== 'step' || P[Math.max(0, f.i - 3)].y - P[Math.min(n - 1, f.i + 3)].y > 0.45); }
+}
+/** 道・線路・敷地の造成の後で、橋の下や合流点に残った土を低水路の形に掘り直す。急な岸は橋台・護岸が受ける */
+export function reopenRivers(L, rivers) {
+  const { h, CD } = L; let n = 0; for (const R of rivers) for (let i = 0; i < R.pts.length - 1; i++) { const a = R.pts[i], b = R.pts[i + 1], A = [a.x - a.tz * a.off, a.z + a.tx * a.off], B = [b.x - b.tz * b.off, b.z + b.tx * b.off], dx = B[0] - A[0], dz = B[1] - A[1], l2 = dx * dx + dz * dz || 1e-6, m = Math.max(a.w, b.w) + 2.4;
+    L.stamp(Math.min(A[0], B[0]) - m, Math.min(A[1], B[1]) - m, Math.max(A[0], B[0]) + m, Math.max(A[1], B[1]) + m, (x, z, k) => { if (CD[k] < -2 || (R.pool && Math.hypot(x - R.pool.x, z - R.pool.z) < R.pool.r - 2.4)) return; const t = ((x - A[0]) * dx + (z - A[1]) * dz) / l2; if (t < -0.02 || t > 1.02) return; const w = lerp(a.w, b.w, t), f = Math.abs((x - A[0]) * -dz + (z - A[1]) * dx) / Math.sqrt(l2) - w; if (f > 2.4) return; const y = lerp(a.y, b.y, t), u = clamp(1 + f / w, 0, 1), v = f < 0 ? y - lerp(a.dep, b.dep, t) * Math.pow(1 - u * u, 0.6) : y + 0.04 + f * 2.6; if (h[k] > v + 0.02) { h[k] = v; n++; } }); } return n;
+}
+/** 川を削る。戻り値 1=水面下 2=礫の川原 3=岸 */
 export function carveRivers(L, rivers) {
   const { h, RD, RR, RO, idx, CD } = L, RV = new Uint8Array(N * N);
   for (let k = 0; k < N * N; k++) {
     if (RR[k] < 0 || RD[k] > 28) continue; const R = rivers[RR[k]], big = RR[k] === 0, i = Math.min(R.pts.length - 2, idx[k] | 0), t = idx[k] - i, a = R.pts[i], b = R.pts[i + 1], x = k % N - 512, z = ((k / N) | 0) - 512; if (CD[k] < -2) continue; if (R.pool && Math.hypot(x - R.pool.x, z - R.pool.z) < R.pool.r) { RV[k] = Math.hypot(x - R.pool.x, z - R.pool.z) < R.pool.r - 1.6 ? 1 : 3; continue; }
-    const y = lerp(a.y, b.y, t), hw = lerp(a.hw, b.hw, t), dep = lerp(a.dep, b.dep, t), bd = lerp(a.b, b.b, t), rk = lerp(a.rk, b.rk, t), s = lerp(a.s, b.s, t), o = RO[k], e0 = Math.abs(RO[k]), T = h[k];
-    const inner = Math.sign(o) === Math.sign(bd) ? smooth(0.12, 0.7, Math.abs(bd)) : 0, outer = Math.sign(o) !== Math.sign(bd) ? smooth(0.12, 0.7, Math.abs(bd)) : 0; const n = nz2.fbm(x / 6, z / 6, 2), nn = nzr.fbm(x / 2.7, z / 2.7, 2), e = hw * (1 - 0.40 * inner), q = e0 + n * Math.min(1.6, hw * 0.16); let v;
-    if (q < e) { const c = -0.35 * bd * hw, u = clamp((o - c) / (o > c ? e - c : e + c + 1e-3), -1, 1); let d = dep * Math.pow(1 - u * u, 0.75); if (hw > 6.5) { const bar = smooth(0.30, 0.62, nzc.fbm(s / 38, o / 7 + 3, 2) + 0.12) * (1 - rk) * smooth(420, 520, s); d = lerp(d, -0.22, bar * 0.95); } d += nn * lerp(0.07, 0.42, rk) * Math.min(1, hw / 3); v = y - Math.max(d, -0.55); RV[k] = v < y ? 1 : 2; }
-    else { const f = q - e, wbar = 3 + 6 * inner, lowS = lerp(0.12, 0.42, rk), hiS = lerp(0.62, 1.5, rk) * (1 + 0.9 * outer); const bar = inner > 0.05 || !big ? 0 : 0.6; void bar; const flat = big ? lerp(1.2, wbar, inner) * (1 - 0.8 * outer) : 0.25; v = y + 0.05 + (f < flat ? f * lowS : flat * lowS + (f - flat) * hiS) + nn * lerp(0.05, 0.3, rk) + n * 0.12; if (f < flat + 0.4 && v < T + 0.1) RV[k] = 2; else if (v < T) RV[k] = 3; }
-    if (q >= e) { const f = q - e, crest = y + (big ? 0.95 : 0.42), lv = crest * 1 - 0; const wl = big ? smooth(1.2, 3.2, f) * smooth(11, 6, f) : smooth(0.4, 1.1, f) * smooth(4.5, 2, f); if (T < lv && L.V[k] < 2) { const up = lerp(T, lv, wl); h[k] = Math.min(up, Math.max(v, T)); if (up > T + 0.05 && L.FIX[k] === 1) L.FIX[k] = 0; continue; } }
+    const y = lerp(a.y, b.y, t), hw = lerp(a.hw, b.hw, t), dep = lerp(a.dep, b.dep, t), rk = lerp(a.rk, b.rk, t), s = lerp(a.s, b.s, t), off = lerp(a.off, b.off, t), w = lerp(a.w, b.w, t), bf = lerp(a.bf, b.bf, t), aa = lerp(a.a, b.a, t), o = RO[k], T = h[k], sd = o < off ? -1 : 1;
+    const n = nz2.fbm(x / 6, z / 6, 2), nn = nzr.fbm(x / 2.7, z / 2.7, 2), B = bf * (1 + 0.20 * nzc.fbm(s / 15 + sd * 31, RR[k] * 9, 2)) + n * Math.min(0.9, bf * 0.12), edge = sd > 0 ? B - off : B + off, wb = Math.max(0, edge - w), f = Math.abs(o - off) - w + n * Math.min(1.2, w * 0.17), cut = smooth(1.6, 0.3, wb); let v;
+    if (f < 0) { const c = off + 0.32 * aa * w, u = clamp((o - c) / (o > c ? off + w - c : c - off + w), -1, 1); let d = dep * Math.pow(1 - u * u, 0.7); if (big && a.lo > 0.3) { const bar = smooth(0.30, 0.62, nzc.fbm(s / 38, o / 7 + 3, 2) + 0.12) * smooth(420, 520, s); d = lerp(d, -0.22, bar * 0.9 * smooth(0, 3, -f)); } d += nn * lerp(0.08, 0.42, rk) * Math.min(1, hw / 3); v = y - Math.max(d, -0.55); RV[k] = v < y ? 1 : 2; }
+    else if (f < wb) { const g = f / wb, hb = 0.05 + Math.min(0.60, f * lerp(0.075, 0.14, rk)) + 0.17 * nzc.fbm(s / 10, o / 3.1 + 5, 2) * smooth(0.5, 2.5, f) - 0.24 * Math.exp(-(((g - 0.84) / 0.10) ** 2)) * smooth(2, 5, wb) + nn * lerp(0.05, 0.38, rk); v = y + Math.max(0.03, hb); if (v < T + 0.25) RV[k] = 2; if (T < v && CD[k] > 8) { h[k] = v; RV[k] = 2; } }
+    else { const g = f - wb, hiS = lerp(0.70, 1.5, rk) * (1 + 1.1 * cut) * (0.85 + 0.6 * smooth(-0.3, 0.4, n)); v = y + 0.05 + Math.min(0.55, wb * 0.075) + g * hiS + nn * lerp(0.05, 0.3, rk) + n * 0.12; if (g < 0.4 && v < T + 0.1) RV[k] = 2; else if (v < T) RV[k] = 3;
+      const crest = y + (big ? 0.95 : 0.42), wl = big ? smooth(1.2, 3.2, g) * smooth(11, 6, g) : smooth(0.4, 1.1, g) * smooth(4.5, 2, g); if (T < crest && L.V[k] < 2) { const up = lerp(T, crest, wl); h[k] = Math.min(up, Math.max(v, T)); if (up > T + 0.05 && L.FIX[k] === 1) L.FIX[k] = 0; continue; } }
     if (v < T) h[k] = v;
   }
   return RV;
 }
 /** 帯状の造成。list: {pts:[[x,z,y]], hw, skip, cut, max} — 盛土・切土は安息角で擦りつける */
 export function burnLines(L, list, { slope = 1.1, shoulder = 0 } = {}) {
-  const best = new Float32Array(N * N).fill(1e9), val = new Float32Array(N * N), W = new Float32Array(N * N), wd = new Float32Array(N * N), wl = new Uint8Array(N * N); for (const l of list) for (let i = 0; i < l.pts.length - 1; i++) { if (l.skip?.[i]) continue; const a = l.pts[i], b = l.pts[i + 1], m = l.hw + (l.reach ?? 18), dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-6; L.stamp(Math.min(a[0], b[0]) - m, Math.min(a[1], b[1]) - m, Math.max(a[0], b[0]) + m, Math.max(a[1], b[1]) + m, (x, z, k) => { const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1), d = Math.max(0, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) - l.hw), y = lerp(a[2], b[2], t); if (d < 2.5) { const w = 1 / (0.05 + d) ** 2; W[k] += w; wd[k] += w * y; } if (d < best[k]) { best[k] = d; val[k] = y; wl[k] = l.wall ? 1 : 0; } }); }
+  const best = new Float32Array(N * N).fill(1e9), val = new Float32Array(N * N), W = new Float32Array(N * N), wd = new Float32Array(N * N), wl = new Uint8Array(N * N); for (const l of list) for (let i = 0; i < l.pts.length - 1; i++) { if (l.skip?.[i]) continue; const a = l.pts[i], b = l.pts[i + 1], m = l.hw + (l.reach ?? 18), dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-6; L.stamp(Math.min(a[0], b[0]) - m, Math.min(a[1], b[1]) - m, Math.max(a[0], b[0]) + m, Math.max(a[1], b[1]) + m, (x, z, k) => { const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1), d = Math.max(0, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) - l.hw), y = lerp(a[2], b[2], t) + (a[3] || b[3] ? lerp(a[3] || 0, b[3] || 0, t) * clamp(((x - a[0] - dx * t) * -dz + (z - a[1] - dz * t) * dx) / Math.sqrt(l2), -l.hw, l.hw) : 0); if (d < 2.5) { const w = 1 / (0.05 + d) ** 2; W[k] += w; wd[k] += w * y; } if (d < best[k]) { best[k] = d; val[k] = y; wl[k] = l.wall ? 1 : 0; } }); }
   for (let k = 0; k < N * N; k++) { const d = best[k]; if (d > 1e8) continue; const y = W[k] > 0 && d < 2.5 ? lerp(wd[k] / W[k], val[k], smooth(1.2, 2.5, d)) : val[k], T = L.h[k], fx = L.FIX[k] ? 1 : 0; if (d < 0.35 + shoulder) { L.h[k] = y; if (!fx) L.FIX[k] = 3; continue; } if (fx) { if (d < 1.4) L.h[k] = lerp(y, T, smooth(0.35, 1.4, d)); continue; } const g = (d - 0.35 - shoulder) * slope, a = wl[k] ? 2.7 * smooth(0.5, 1.7, d) : 0, bb = wl[k] ? 1.9 * smooth(0.5, 1.7, d) : 0; L.h[k] = T > y ? Math.min(T, y + a + g * (1 + 0.12 * nz2(k % N / 7, k / N / 7))) : Math.max(T, y - bb - g * 0.7); }
 }
 void nz; void nzf; void makeNoise;

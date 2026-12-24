@@ -41,13 +41,16 @@ def B(id, *tags):
 def rot_basis(d):
     u = np.cross(d, [0, 0, 1.0] if abs(d[2]) < .9 else [1.0, 0, 0]); u = u / np.linalg.norm(u); return u, np.cross(d, u)
 def tube(g, P, R, bk='keyaki', n=6, c=1.0, rep=None, flare=0, mat='M_bark', wob=0, seed=0):
-    """樹皮の管。横は鏡、縦は実寸に比例して繰り返す"""
-    P = np.asarray(P, float); m = len(P); R = np.broadcast_to(np.asarray(R, float), (m,)); D = np.gradient(P, axis=0); D /= np.linalg.norm(D, axis=1, keepdims=True) + 1e-9; u, v = rot_basis(D[0]); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; x0, w = leaf.BARK[bk]; q = np.arange(n + 1) * 2 * PI / n; k = max(1, round(R[0] * 2 * PI / 1.3)) if R[0] > .12 else 1
-    f = np.abs(((q / (2 * PI) * k * 2) % 2) - 1); per = 2 * PI * R.max() / k * 1.0; per = max(per, .12) if rep is None else rep; r = np.random.default_rng(seed); ph = r.uniform(0, 6, 3); V0 = r.random()
-    PP = np.zeros((m, n + 1, 3)); NN = PP.copy(); UU = np.zeros((m, n + 1, 2))
+    """樹皮の管。太い幹は写真を k 回巻く(継ぎ目なし)、縦は実寸に比例して繰り返す。flare=根張り(地際 y=0 で広がり、苔と土で暗い)"""
+    P = np.asarray(P, float); m = len(P); R = np.broadcast_to(np.asarray(R, float), (m,)); D = np.gradient(P, axis=0); D /= np.linalg.norm(D, axis=1, keepdims=True) + 1e-9; u, v = rot_basis(D[0]); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; x0, w = leaf.BARK[bk]; e = leaf.BPAD / leaf.BW; k = max(1, round(R[0] * 2 * PI / 1.15)) if R[0] > .12 else 1; nk = max(2, round(n / k)); n = nk * k
+    q = np.arange(n) * 2 * PI / n; r = np.random.default_rng(seed); ph = r.uniform(0, 6, 4); V0 = r.random(); per = 2 * rep if rep else max(2 * PI * R.max() / k, .12); PP = np.zeros((m, n, 3)); sh = np.ones((m, n))
     for i in range(m):
-        u = u - D[i] * u.dot(D[i]); u /= np.linalg.norm(u) + 1e-9; v = np.cross(D[i], u); rr = R[i] * (1 + flare * math.exp(-L[i] / (R[0] * 1.6)) * (.5 + .5 * np.cos(q * 5 + ph[0])) + wob * np.sin(q * 2 + ph[1] + L[i] * 2)); o = np.cos(q)[:, None] * u + np.sin(q)[:, None] * v; PP[i] = P[i] + o * rr[:, None]; sl = (R[max(i - 1, 0)] - R[min(i + 1, m - 1)]) / (L[min(i + 1, m - 1)] - L[max(i - 1, 0)] + 1e-6); NN[i] = o + D[i] * sl; UU[i, :, 0] = x0 + .006 + (w - .012) * f; UU[i, :, 1] = V0 + L[i] / per / 2
-    C = np.asarray(c, float); C = np.ones((m, n + 1, 3)) * (C[:, None, None] if C.ndim == 1 and len(C) == m and m != 3 else C.reshape(1, 1, -1)); g.grid(mat, PP, NN, UU, C)
+        u = u - D[i] * u.dot(D[i]); u /= np.linalg.norm(u) + 1e-9; v = np.cross(D[i], u); y = max(0, P[i, 1]); fl = flare * math.exp(-y / (R[0] * 1.15 + .02)); lo = (.5 + .5 * np.cos(q * 5 + ph[0] + .5 * np.sin(q * 2 + ph[2]))) ** 1.4; rr = R[i] * (1 + fl * (.35 + .95 * lo) + (.035 * np.sin(q * 3 + ph[1] + L[i] * .8) + .025 * np.sin(q * 7 + ph[3] - L[i] * .5) if flare else 0) + wob * np.sin(q * 2 + ph[1] + L[i] * 2)); PP[i] = P[i] + (np.cos(q)[:, None] * u + np.sin(q)[:, None] * v) * rr[:, None]
+        if flare: sh[i] = 1 - .45 * math.exp(-y / .16) - .22 * math.exp(-y / .5) * (1 - lo)
+    dq = np.roll(PP, -1, 1) - np.roll(PP, 1, 1); NN = np.cross(dq, np.gradient(PP, axis=0)); NN /= np.linalg.norm(NN, axis=-1, keepdims=True) + 1e-9; o = PP - P[:, None]; NN *= np.where((NN * o).sum(-1, keepdims=True) < 0, -1, 1)
+    C = np.asarray(c, float); C = np.ones((m, n, 3)) * (C[:, None, :] if C.ndim == 2 else C[:, None, None] if C.ndim == 1 and len(C) == m and m != 3 else C.reshape(1, 1, -1)) * sh[..., None]
+    if flare: C = C * (1 - (1 - sh[..., None]) * np.array([.35, .05, .55]))
+    for j in range(k): ix = np.arange(j * nk, (j + 1) * nk + 1) % n; U = np.stack(np.broadcast_arrays((x0 + e + (w - 2 * e) * np.arange(nk + 1) / nk)[None, :], (V0 + L / per)[:, None]), -1); g.grid(mat, PP[:, ix], NN[:, ix], U, C[:, ix])
 def luv(cell, U):
     x, y, w, h = leaf.RECT[cell]; e = .0012; return np.stack([x + e + (w - 2 * e) * U[..., 0], 1 - (y + e + (h - 2 * e) * (1 - U[..., 1]))], -1)
 def card(g, cell, o, d, n, sz, asp=1.0, fold=.18, curl=.25, c=1.0, nf=None, seg=2, crs=2, v0=0.0, flip=False, cb=None):
@@ -87,7 +90,7 @@ def strips(N, par, R):
         while ch[i]: c = sorted(ch[i], key=lambda q: -R[q]); [st.append((q, i)) for q in c[1:]]; i = c[0]; L.append(i)
         out.append(L)
     return out
-def wood(t, N, par, R, S, bk, c=1.0, sides=(10, 6, 4, 3), cut=(.009, .03), flare=.45, cf=None):
+def wood(t, N, par, R, S, bk, c=1.0, sides=(10, 6, 4, 3), cut=(.009, .03), flare=.75, cf=None):
     for si, L in enumerate(S):
         P = N[L].copy(); r = R[L].copy(); col = np.full(len(L), float(c)) if np.ndim(c) == 0 else None
         if si: r[0] = min(r[0], r[1] * 1.25)
@@ -95,12 +98,14 @@ def wood(t, N, par, R, S, bk, c=1.0, sides=(10, 6, 4, 3), cut=(.009, .03), flare
         if len(P) > 3:   # なめらかに
             Q = P.copy(); Q[1:-1] = P[1:-1] * .5 + (P[:-2] + P[2:]) * .25; P = Q
         if mx < .035 and len(P) > 4: k = sorted(set(list(range(0, len(P), 2)) + [len(P) - 1])); P, r = P[k], r[k]; col = None if col is None else col[k]
+        if not si and flare:   # 根張りの輪を足す
+            q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; z = np.unique(np.r_[q, q[0] + np.array([.13, .25, .33, .42, .56, .80])]); z = z[np.r_[True, np.diff(z) > .04]]; col = np.interp(z, q, col) if col is not None else None; P, r = np.stack([np.interp(z, q, P[:, i]) for i in range(3)], 1), np.interp(z, q, r)
         n = sides[0] if mx > .11 else sides[1] if mx > .05 else sides[2] if mx > .02 else sides[3]; cc = col if col is not None else np.array(c)
         if cf is not None: cc = np.array([cf(p) for p in P]); 
         if mx > cut[0]: tube(t.g, P, r, bk, n, 1.0 if cf else cc, flare=flare if si == 0 else 0, seed=si) if cf is None else tube_c(t.g, P, r, bk, n, cc, flare if si == 0 else 0, si)
         if mx > cut[1]:
-            k = sorted(set(list(range(0, len(P), 3 if mx < .1 else 2)) + [len(P) - 1])); (tube(t.l, P[k], r[k], bk, 6 if mx > .11 else 3, 1.0, seed=si) if cf is None else tube_c(t.l, P[k], r[k], bk, 6 if mx > .11 else 3, cc[k], 0, si))
-def tube_c(g, P, r, bk, n, C, fl, seed): a = Geo(); tube(a, P, r, bk, n, 1.0, flare=fl, seed=seed); p, nn, u, c, f = a.d['M_bark'][0]; g.add('M_bark', p, nn, u, np.repeat(C, n + 1, 0), f)
+            k = sorted(set(list(range(0, len(P), 3 if mx < .1 else 2)) + [len(P) - 1])); (tube(t.l, P[k], r[k], bk, 7 if mx > .11 else 3, 1.0, flare=flare if si == 0 else 0, seed=si) if cf is None else tube_c(t.l, P[k], r[k], bk, 7 if mx > .11 else 3, cc[k], flare if si == 0 else 0, si))
+def tube_c(g, P, r, bk, n, C, fl, seed): tube(g, P, r, bk, n, np.asarray(C, float).reshape(-1, 3), flare=fl, seed=seed)
 def tips(N, par, R, rl, r, spc, nmax, ymin=-9, gap=None):
     """葉を付ける点(枝の細い部分)と向き"""
     nch = np.zeros(len(N), int); [nch.__setitem__(p, nch[p] + 1) for p in par if p >= 0]; P = []; D = []
@@ -116,11 +121,11 @@ def tips(N, par, R, rl, r, spc, nmax, ymin=-9, gap=None):
 def occl(P, sz, k=.10, light=(0, 1, 0), wide=.15):
     """上と外側にあるカードによる遮蔽 0(暗)..1"""
     D = P[None] - P[:, None]; L = np.linalg.norm(D, axis=2) + 1e-6; c = np.clip((D / L[..., None]) @ np.array(light, float) + wide, 0, 1.0); w = np.exp(-(L / (sz * 2.6)) ** 2) * (L > .05); return np.exp(-k * (w * c).sum(1))
-def foliage(t, P, D, cell, sz, cen, sq, droop=.25, outk=.6, seg=2, crs=2, hue=.10, warm=.06, nl=70, lk=1.75, fold=.16, curl=.3, up=.45, amb=.45, kocc=.055, jit=.45, nside=1, lod_cell=None, top=1.0):
+def foliage(t, P, D, cell, sz, cen, sq, droop=.25, outk=.6, seg=2, crs=2, hue=.06, warm=.05, nl=70, lk=1.32, fold=.16, curl=.3, up=.45, amb=.45, kocc=.055, jit=.45, nside=1, lod_cell=None, top=1.0):
     r = t.rng; cen = V(cen); sq = V(sq); print(t.id, 'cards', len(P)); O = occl(P, sz, kocc); dep = np.linalg.norm((P - cen) / sq, axis=1); sh = amb + (1 - amb) * O; sh = sh / np.percentile(sh, 88)
-    def nf(P_, n): q = (P_ - cen) / sq; q = q / (np.linalg.norm(q, axis=-1, keepdims=True) + 1e-6) + [0, up, 0]; q /= np.linalg.norm(q, axis=-1, keepdims=True); s = 1 if np.dot(n, unit((P_.reshape(-1, 3).mean(0) - cen) / sq + V(0, .3, 0))) >= 0 else -1; return q + n * s * .55
+    def nf(P_, n): q = (P_ - cen) / sq; q = q / (np.linalg.norm(q, axis=-1, keepdims=True) + 1e-6) + [0, up, 0]; q /= np.linalg.norm(q, axis=-1, keepdims=True); s = 1 if np.dot(n, unit((P_.reshape(-1, 3).mean(0) - cen) / sq + V(0, .3, 0))) >= 0 else -1; return q + n * s * .20
     def one(g, i, z, sg, cr):
-        p = P[i]; o = unit((p - cen) / sq); d = unit(D[i] * .8 + o * outk + V(0, -droop, 0) + r.normal(0, jit, 3) * .7); n = unit(o * .7 + V(0, .65, 0) + r.normal(0, jit, 3)); k = sh[i] * (1 + r.normal(0, hue * .6)); w = r.normal(0, warm) + (.12 if r.random() < .05 else 0); c = np.clip([k * (1 + w), k, k * (1 - w * .8)], 0, 1.0) * top; card(g, cell, p - d * z * .22, d, n, z, fold=r.uniform(.3, 1.3) * fold, curl=r.uniform(-.2, 1.2) * curl, c=c, nf=nf, seg=sg, crs=cr, flip=r.random() < .5)
+        p = P[i]; o = unit((p - cen) / sq); d = unit(D[i] * .8 + o * outk + V(0, -droop, 0) + r.normal(0, jit, 3) * .7); n = unit(o * .7 + V(0, .65, 0) + r.normal(0, jit, 3)); k = sh[i] * (1 + r.normal(0, hue * .6)); w = warm * (.35 * r.normal() + 1.1 * math.sin(p[0] * 1.3 + p[1] * .9 + 1) * math.sin(p[2] * 1.2 - p[1] * .7)); c = np.clip([k * (1 + w), k, k * (1 - w * .8)], 0, 1.0) * top; card(g, cell, p - d * z * .22, d, n, z, fold=r.uniform(.3, 1.3) * fold, curl=r.uniform(-.2, 1.2) * curl, c=c, nf=nf, seg=sg, crs=cr, flip=r.random() < .5)
     for i in range(len(P)): one(t.g, i, sz * r.uniform(.78, 1.2), seg, crs)
     # LOD1: 等間隔に間引いて大きく
     o = r.permutation(len(P)); K = []; sp = sz * .9
@@ -142,48 +147,50 @@ def tree(t, H, trunk, L, cell, bk, r0, sz, ncard, natt=1500, step=.30, rt=.006, 
 @B('broadleaf_a', 'tree')
 def broadleaf_a(t):
     """コナラ風: 丸い樹冠"""
-    tree(t, 9.2, [(0, -.25, 0), (.05, 1.2, .03), (-.05, 2.4, -.05), (.10, 3.6, .05), (0, 5.2, 0), (.1, 6.6, -.1)], [(.1, 7.3, -.1, 1.9, 1.7, 1.8), (-1.9, 6.0, .6, 1.7, 1.4, 1.5), (1.9, 6.1, -.8, 1.7, 1.4, 1.6), (.5, 5.6, 2.0, 1.6, 1.3, 1.4), (-.5, 5.5, -2.1, 1.6, 1.3, 1.4), (2.5, 4.4, 1.1, 1.2, .9, 1.1), (-2.6, 4.3, -.9, 1.2, .9, 1.1), (-1.0, 4.1, 2.2, 1.1, .8, 1.0)], 'broad_a', 'kaki', .23, 1.25, 520, spc=.27, col=(.46, 3.2), nl=120)
+    tree(t, 9.2, [(0, -.25, 0), (.05, 1.2, .03), (-.05, 2.4, -.05), (.10, 3.6, .05), (0, 5.2, 0), (.1, 6.6, -.1)], [(.1, 7.3, -.1, 1.9, 1.7, 1.8), (-1.9, 6.0, .6, 1.7, 1.4, 1.5), (1.9, 6.1, -.8, 1.7, 1.4, 1.6), (.5, 5.6, 2.0, 1.6, 1.3, 1.4), (-.5, 5.5, -2.1, 1.6, 1.3, 1.4), (2.5, 4.4, 1.1, 1.2, .9, 1.1), (-2.6, 4.3, -.9, 1.2, .9, 1.1), (-1.0, 4.1, 2.2, 1.1, .8, 1.0)], 'broad_a', 'kaki', .23, 1.12, 780, spc=.22, col=(.46, 3.2), nl=300)
 @B('broadleaf_b', 'tree')
 def broadleaf_b(t):
     """カシ・シイ風の照葉樹。株元から2幹"""
-    tree(t, 7.2, [(0, -.25, 0), (.06, .7, .02), (.22, 1.6, .08), (.40, 2.6, .10), (.45, 3.8, .05), (.4, 5.0, 0)], [(.5, 5.7, 0, 1.5, 1.35, 1.4), (-1.0, 4.7, .6, 1.4, 1.2, 1.3), (1.8, 4.6, -.5, 1.3, 1.1, 1.3), (.3, 4.4, -1.5, 1.3, 1.0, 1.2), (.5, 4.0, 1.6, 1.3, 1.0, 1.2), (-1.6, 3.3, -.6, 1.1, .8, 1.0), (1.9, 3.1, .9, 1.0, .7, .9)], 'broad_b', 'keyaki', .17, 1.15, 440, natt=1300, spc=.25, col=(.36, 2.2), nl=105, kocc=.07, hue=.12, leafr=.026)
+    tree(t, 7.2, [(0, -.25, 0), (.06, .7, .02), (.22, 1.6, .08), (.40, 2.6, .10), (.45, 3.8, .05), (.4, 5.0, 0)], [(.5, 5.7, 0, 1.5, 1.35, 1.4), (-1.0, 4.7, .6, 1.4, 1.2, 1.3), (1.8, 4.6, -.5, 1.3, 1.1, 1.3), (.3, 4.4, -1.5, 1.3, 1.0, 1.2), (.5, 4.0, 1.6, 1.3, 1.0, 1.2), (-1.6, 3.3, -.6, 1.1, .8, 1.0), (1.9, 3.1, .9, 1.0, .7, .9)], 'broad_b', 'keyaki', .17, 1.04, 700, natt=1500, spc=.21, col=(.36, 2.2), nl=280, kocc=.07, leafr=.026)
 @B('keyaki', 'tree')
 def keyaki(t):
     """ケヤキ: 逆ほうき形"""
     r = t.rng; L = [(0, 8.6, 0, 2.2, 1.5, 2.1)] + [(2.7 * math.cos(a), 7.6 + .5 * math.sin(a * 3), 2.6 * math.sin(a), 1.6, 1.4, 1.6) for a in np.arange(6) * PI / 3] + [(3.3 * math.cos(a), 5.7, 3.2 * math.sin(a), 1.2, .9, 1.2) for a in np.arange(5) * PI * .4 + .4]
-    tree(t, 10, [(0, -.3, 0), (.04, 1.2, 0), (-.03, 2.6, .05), (.05, 3.6, 0)], L, 'broad_a', 'keyaki', .30, 1.3, 620, natt=1700, step=.34, spc=.30, col=(.6, 3.0), nl=130, di=5, leafr=.022, warm=.09, e=2.5, droop=.35)
+    tree(t, 10, [(0, -.3, 0), (.04, 1.2, 0), (-.03, 2.6, .05), (.05, 3.6, 0)], L, 'broad_a', 'keyaki', .30, 1.16, 860, natt=1800, step=.34, spc=.25, col=(.6, 3.0), nl=330, di=5, leafr=.022, warm=.09, e=2.5, droop=.35)
 @B('momiji', 'tree')
 def momiji(t):
-    tree(t, 5.6, [(0, -.2, 0), (.10, .6, .03), (.02, 1.3, .12), (.25, 2.0, .1), (.2, 3.0, 0)], [(.2, 4.6, 0, 1.4, .75, 1.3), (-1.3, 3.9, .5, 1.3, .6, 1.2), (1.6, 3.8, -.4, 1.35, .6, 1.2), (.2, 3.5, 1.6, 1.2, .5, 1.1), (.1, 3.6, -1.6, 1.2, .55, 1.1), (2.2, 2.9, .9, .95, .4, .9), (-2.1, 2.9, -.7, .95, .4, .9)], 'momiji', 'keyaki', .13, 1.0, 400, natt=1100, step=.26, spc=.22, col=(.28, 1.7), nl=80, up=.02, outk=.8, droop=.12, warm=.12, jit=.35)
+    tree(t, 5.6, [(0, -.2, 0), (.10, .6, .03), (.02, 1.3, .12), (.25, 2.0, .1), (.2, 3.0, 0)], [(.2, 4.6, 0, 1.4, .75, 1.3), (-1.3, 3.9, .5, 1.3, .6, 1.2), (1.6, 3.8, -.4, 1.35, .6, 1.2), (.2, 3.5, 1.6, 1.2, .5, 1.1), (.1, 3.6, -1.6, 1.2, .55, 1.1), (2.2, 2.9, .9, .95, .4, .9), (-2.1, 2.9, -.7, .95, .4, .9)], 'momiji', 'keyaki', .13, .92, 620, natt=1200, step=.26, spc=.175, col=(.28, 1.7), nl=230, up=.02, outk=.8, droop=.12, warm=.12, jit=.35)
 @B('sakura', 'tree')
 def sakura(t):
-    tree(t, 6.3, [(0, -.25, 0), (.10, .7, -.05), (.30, 1.4, -.12), (.32, 2.1, -.2), (.35, 3.2, -.1)], [(.4, 5.1, .1, 1.7, .95, 1.6), (-2.0, 4.6, .4, 1.6, .85, 1.5), (2.4, 4.5, -.5, 1.6, .85, 1.4), (.4, 4.2, 2.1, 1.6, .75, 1.4), (-.4, 4.3, -2.2, 1.5, .8, 1.35), (3.3, 3.5, .9, 1.15, .6, 1.05), (-3.2, 3.4, -.9, 1.15, .6, 1.0), (-1.6, 3.4, 2.3, 1.1, .55, 1.0)], 'sakura', 'sakura', .26, 1.12, 560, natt=1500, spc=.25, col=(.55, 2.0), nl=130, kocc=.035, amb=.7, warm=.01, hue=.03, droop=.2)
+    tree(t, 6.3, [(0, -.25, 0), (.10, .7, -.05), (.30, 1.4, -.12), (.32, 2.1, -.2), (.35, 3.2, -.1)], [(.4, 5.1, .1, 1.7, .95, 1.6), (-2.0, 4.6, .4, 1.6, .85, 1.5), (2.4, 4.5, -.5, 1.6, .85, 1.4), (.4, 4.2, 2.1, 1.6, .75, 1.4), (-.4, 4.3, -2.2, 1.5, .8, 1.35), (3.3, 3.5, .9, 1.15, .6, 1.05), (-3.2, 3.4, -.9, 1.15, .6, 1.0), (-1.6, 3.4, 2.3, 1.1, .55, 1.0)], 'sakura', 'sakura', .26, 1.0, 820, natt=1600, spc=.205, col=(.55, 2.0), nl=300, kocc=.035, amb=.7, warm=.01, hue=.03, droop=.2)
 @B('persimmon', 'tree')
 def persimmon(t):
-    N, par, R, P, cen = tree(t, 5.0, [(0, -.2, 0), (.03, .7, 0), (.15, 1.4, .1), (.2, 2.4, .1), (.2, 3.3, .1)], [(.3, 4.1, .1, 1.1, .85, 1.05), (-1.1, 3.4, .4, 1.05, .7, .95), (1.3, 3.3, -.4, 1.0, .7, .9), (.2, 2.9, 1.25, .9, .6, .85), (-.2, 3.0, -1.3, .95, .6, .85)], 'kaki', 'kaki', .13, .92, 260, natt=800, step=.26, spc=.23, col=(.3, 1.6), nl=60, droop=.4, leafr=.03)
+    N, par, R, P, cen = tree(t, 5.0, [(0, -.2, 0), (.03, .7, 0), (.15, 1.4, .1), (.2, 2.4, .1), (.2, 3.3, .1)], [(.3, 4.1, .1, 1.1, .85, 1.05), (-1.1, 3.4, .4, 1.05, .7, .95), (1.3, 3.3, -.4, 1.0, .7, .9), (.2, 2.9, 1.25, .9, .6, .85), (-.2, 3.0, -1.3, .95, .6, .85)], 'kaki', 'kaki', .13, .86, 440, natt=900, step=.26, spc=.175, col=(.3, 1.6), nl=190, droop=.4, leafr=.03)
     r = t.rng
     for i in range(26):
         p = P[int(r.integers(len(P)))] + r.normal(0, .12, 3) + V(0, -.22, 0); s = r.uniform(.040, .050)
         for g, n, m in ((t.g, 9, 6), (t.l, 4, 2)):
             q = np.arange(n + 1) * 2 * PI / n; h = np.linspace(-1, 1, m + 1); f = np.sqrt(np.clip(1 - np.abs(h) ** 2.6, 0, 1)); X = np.stack([f[:, None] * np.cos(q) * s, h[:, None] * s * .78 * np.ones(n + 1), f[:, None] * np.sin(q) * s], -1); X = X[:, ::-1]; v = r.uniform(.9, 1.05); g.grid('M_plastic', X + p, X * [1, 1.5, 1], np.zeros((m + 1, n + 1, 2)), np.array([.86 * v, .40 * v, .09]))
-        for a in range(4): q = a * PI / 2 + i; d = V(math.cos(q), .12, math.sin(q)); w = V(-d[2], 0, d[0]) * s * .42; o = p + V(0, s * .80, 0); t.g.add('M_plastic', [o - w * .8, o + d * s * .95 - V(0, s * .2, 0), o + w * .8, o - d * s * .1], [[0, 1, 0]] * 4, np.zeros((4, 2)), (.36, .38, .20), [(0, 2, 1), (0, 1, 2)])
+        for a in range(4): q = a * PI / 2 + i; d = V(math.cos(q), .12, math.sin(q)); w = V(-d[2], 0, d[0]) * s * .42; o = p + V(0, s * .80, 0); Q = [o - w * .8, o + d * s * .95 - V(0, s * .2, 0), o + w * .8]; [t.g.add('M_plastic', Q, [[0, u, 0]] * 3, np.zeros((3, 2)), (.36, .38, .20), [f]) for u, f in ((1, (0, 2, 1)), (-1, (0, 1, 2)))]
         tube(t.g, [p + V(0, s * .75, 0), p + V(.01, .16, 0)], .005, 'kaki', 3)
 # ---- 針葉樹
-def conifer(t, H, base, prof, nb, cell, bk, r0, sz, el=(-.30, .55), dens=.62, lean=(0, 0), nl=95, kocc=.075, amb=.42, side=.55, hang=.35, stub=12, clump=0, ncap=420, lk=1.5, up=.25, warm=.05):
+def conifer(t, H, base, prof, nb, cell, bk, r0, sz, el=(-.30, .55), dens=.62, lean=(0, 0), nl=265, kocc=.075, amb=.42, side=.55, hang=.35, stub=12, clump=0, ncap=640, lk=1.24, up=.25, warm=.05):
     """輪生でなく螺旋の枝。el=(下枝,上枝)の仰角"""
-    r = t.rng; m = 11; y = np.linspace(-.3, H * .985, m); ax = lambda h: V(lean[0] * (max(h, 0) / H) ** 1.6 + .05 * math.sin(h * .7), h, lean[1] * (max(h, 0) / H) ** 1.6 + .05 * math.cos(h * .55)); T_ = np.array([ax(h) for h in y]); R = r0 * np.clip(1 - np.clip(y / H, 0, 1), 0, 1) ** .82 + .012; R[0] *= 1.18; tube(t.g, T_, R, bk, 12, 1.0, flare=.35); k = [0, 2, 4, 6, 8, 10]; tube(t.l, T_[k], R[k], bk, 6); P, D, SZ, NR = [], [], [], []
+    r = t.rng; y = np.r_[-.25, .0, .12, .30, .60, 1.1, np.linspace(1.9, H * .985, 9)]; m = len(y); ax = lambda h: V(lean[0] * (max(h, 0) / H) ** 1.6 + .05 * math.sin(h * .7), h, lean[1] * (max(h, 0) / H) ** 1.6 + .05 * math.cos(h * .55)); T_ = np.array([ax(h) for h in y]); R = r0 * np.clip(1 - np.clip(y / H, 0, 1), 0, 1) ** .82 + .012; tube(t.g, T_, R, bk, 14, 1.0, flare=.70); k = [0, 1, 3, 5, 7, 9, 11, 13, 14]; tube(t.l, T_[k], R[k], bk, 6, flare=.70); P, D, SZ, NR = [], [], [], []
     for i in range(nb):
         f = (i + .5) / nb; f = f ** .88; h = base + (H - base) * f; a = i * 2.39996 + r.normal(0, .22); cl = 1 + clump * math.sin(a * 2 + h * 1.4) + clump * .7 * math.sin(a * 3 - h * 2.3 + 1); L = max(.22, prof(f) * r.uniform(.78, 1.12) * cl); e = el[0] + (el[1] - el[0]) * f ** 1.2 + r.normal(0, .08); o = ax(h); d0 = V(math.cos(a) * math.cos(e), math.sin(e), math.sin(a) * math.cos(e)); d1 = unit(d0 + V(0, .42 - .3 * f, 0)); B_ = bez([o, o + d0 * L * .55 + V(0, -.05 * L, 0), o + d0 * L * .72 + d1 * L * .28], 4); rb = .012 + .016 * L
         tube(t.g, B_, np.linspace(rb, rb * .35, 4), bk, 3); n = max(1, int(round(L / dens)))
-        for j in range(n): q = 1 - j / n * .82; b = q * 3; z = min(int(b), 2); p = B_[z] + (B_[z + 1] - B_[z]) * (b - z); d = unit(B_[z + 1] - B_[z]); s = V(-math.sin(a), 0, math.cos(a)); [(P.append(p), D.append(unit(d + s * sg * side * (1 if j else .35) + V(0, -hang * r.uniform(.2, 1.2), 0) + r.normal(0, .12, 3))), SZ.append(sz * (.62 + .38 * min(1, L / 1.4)) * r.uniform(.8, 1.15))) for sg in ((1, -1) if j or L > .9 else (0,))]
-    P += [ax(H * .99) - V(0, .1, 0)] * 2; D += [V(.05, 1, .02), V(-.05, 1, .03)]; SZ += [sz * .8, sz * .8]
+        for j in range(n): q = 1 - j / n * .82; b = q * 3; z = min(int(b), 2); p = B_[z] + (B_[z + 1] - B_[z]) * (b - z); d = unit(B_[z + 1] - B_[z]); s = V(-math.sin(a), 0, math.cos(a)); [(P.append(p), D.append(unit(d + s * sg * side * (1 if j else .35) + V(0, -hang * r.uniform(.2, 1.2), 0) + r.normal(0, .12, 3))), SZ.append(sz * (.40 + .60 * min(1, L / 1.6)) * r.uniform(.8, 1.15))) for sg in ((1, -1) if j or L > .9 else (0,))]
+    for i in range(int(nb * .9)): f = r.random() ** .8; h = base + (H - base) * f * .93; a = r.uniform(0, 6.283); e = el[0] + (el[1] - el[0]) * f + .25; P.append(ax(h) + V(math.cos(a), 0, math.sin(a)) * .10); D.append(unit(V(math.cos(a) * math.cos(e), math.sin(e), math.sin(a) * math.cos(e)))); SZ.append(sz * (.42 + .42 * (1 - f)) * r.uniform(.8, 1.1))
+    top = 26
+    for i in range(top): f = i / (top - 1); h = H * (.905 + .095 * f); a = i * 2.4; e = .75 + .75 * f; P.append(ax(h) + V(math.cos(a), 0, math.sin(a)) * .03); D.append(V(math.cos(a) * math.cos(e), math.sin(e), math.sin(a) * math.cos(e))); SZ.append(sz * (.46 - .12 * f))
     P, D, SZ = np.array(P), np.array(D), np.array(SZ)
-    if len(P) > ncap: k = r.permutation(len(P) - 2)[:ncap - 2]; k = np.r_[k, len(P) - 2, len(P) - 1]; P, D, SZ = P[k], D[k], SZ[k]
+    if len(P) > ncap: k = r.permutation(len(P) - top)[:ncap - top]; k = np.r_[k, np.arange(len(P) - top, len(P))]; P, D, SZ = P[k], D[k], SZ[k]
     O = occl(P + D * sz * .3, sz * .9, kocc); rad = np.hypot(P[:, 0] - lean[0] * (P[:, 1] / H) ** 1.6, P[:, 2] - lean[1] * (P[:, 1] / H) ** 1.6); sh = amb + (1 - amb) * O; sh /= np.percentile(sh, 88)
-    def nf(P_, n): c = np.stack([P_[..., 0], np.zeros(P_.shape[:-1]), P_[..., 2]], -1); c = c / (np.linalg.norm(c, axis=-1, keepdims=True) + .25) + [0, up + .25, 0]; s = 1 if np.dot(n, c.reshape(-1, 3).mean(0)) >= 0 else -1; return c + n * s * .6
-    def one(g, i, z, sg, cr, roll): p, d = P[i], D[i]; o = unit(V(p[0], 0, p[2]) + 1e-3); n = unit(np.cross(np.cross(d, V(0, 1, 0)), d) * math.cos(roll) + unit(np.cross(d, V(0, 1, 0))) * math.sin(roll)); v = sh[i] * (1 + r.normal(0, .06)); w = r.normal(0, warm); card(g, cell, p - d * z * .30, d, n, z, fold=.22, curl=r.uniform(.05, .45), c=np.clip([v * (1 + w), v, v * (1 - w)], 0, 1), nf=nf, seg=sg, crs=cr, flip=r.random() < .5)
+    def nf(P_, n): c = np.stack([P_[..., 0], np.zeros(P_.shape[:-1]), P_[..., 2]], -1); c = c / (np.linalg.norm(c, axis=-1, keepdims=True) + .25) + [0, up + .25, 0]; s = 1 if np.dot(n, c.reshape(-1, 3).mean(0)) >= 0 else -1; return c + n * s * .26
+    def one(g, i, z, sg, cr, roll): p, d = P[i], D[i]; o = unit(V(p[0], 0, p[2]) + 1e-3); n = unit(np.cross(np.cross(d, V(0, 1, 0)), d) * math.cos(roll) + unit(np.cross(d, V(0, 1, 0))) * math.sin(roll)); v = sh[i] * (1 + r.normal(0, .035)); w = r.normal(0, warm * .8); card(g, cell, p - d * z * .30, d, n, z, fold=.22, curl=r.uniform(.05, .45), c=np.clip([v * (1 + w), v, v * (1 - w)], 0, 1), nf=nf, seg=sg, crs=cr, flip=r.random() < .5)
     for i in range(len(P)): one(t.g, i, SZ[i], 2, 2, r.choice([-1, 1]) * r.uniform(.1, 1.0))
-    K = r.permutation(len(P))[:nl]; K = np.unique(np.r_[K, len(P) - 1]); [one(t.l, i, SZ[i] * lk, 1, 1, r.choice([-1, 1]) * r.uniform(.3, 1.1)) for i in K]
+    K = r.permutation(len(P) - top)[:nl]; K = np.r_[K, np.arange(len(P) - top, len(P), 3), len(P) - 1]; [one(t.l, i, SZ[i] * lk, 1, 1, r.choice([-1, 1]) * r.uniform(.3, 1.1)) for i in K]
     for i in range(stub): a = i * 2.1 + r.random(); h = base * r.uniform(.3, 1.02); o = ax(h); d = V(math.cos(a), r.uniform(-.3, .1), math.sin(a)); rr = r0 * (1 - h / H); tube(t.g, [o + d * rr * .8, o + d * (rr + r.uniform(.15, .7))], [.016, .006], 'dead', 3, .8)
 def pcone(R, lo=.45, p=1.25): return lambda f: R * (lo + (1 - lo) * min(1, f * 6)) * (1 - f ** p) ** .8 + .16
 @B('sugi', 'tree')
@@ -192,20 +199,20 @@ def sugi(t): conifer(t, 17.0, 5.2, pcone(2.15), 128, 'sugi', 'sugi', .30, 1.65, 
 def sugi_b(t): conifer(t, 12.0, 2.3, pcone(1.75, .6), 112, 'sugi', 'sugi', .19, 1.45, el=(-.2, .65), clump=.10, lean=(.35, .1), stub=8); t.COLc(0, 2, 0, .4, 4, .4)
 @B('hinoki', 'tree')
 def hinoki(t): conifer(t, 15.0, 4.6, pcone(2.35, .55, 1.5), 112, 'hinoki', 'hinoki', .27, 1.6, el=(-.15, .45), side=.7, hang=.55, clump=.16, stub=8, warm=.06); t.COLc(0, 2, 0, .52, 4, .52)
-def pine(t, H, trunk, pads, r0, bk, orange=False, sz=.95, ncard=460, nl=110, col=.5):
+def pine(t, H, trunk, pads, r0, bk, orange=False, sz=.92, ncard=600, nl=270, col=.5):
     r = t.rng; A = []; W = np.array([p[3] ** 2 for p in pads]); W /= W.sum()
     for p, w in zip(pads, W): m = max(10, int(900 * w)); q = r.uniform(0, 6.283, m); rr = p[3] * np.sqrt(r.random(m)); A.append(np.c_[p[0] + rr * np.cos(q), p[1] + r.uniform(-.10, .16, m) + (1 - (rr / p[3]) ** 2) * .22 * p[3], p[2] + rr * np.sin(q)])
-    m = max(5, int(H * .8 / .34)); T_ = bez([V(p) for p in trunk], m); N, par = colonize(np.concatenate(A), T_, .28, 4.5, .27, 90, r, .03, .22); R = radii(N, par, r0, .010, 2.25); S = strips(N, par, R); cf = (lambda p: np.array([1.0, .90, .82]) * (1 if p[1] < H * .35 else 1) if p[1] < H * .4 else np.array([1.0, .66, .44])) if orange else (lambda p: np.array([.92, .90, .88])); wood(t, N, par, R, S, bk, 1, (11, 7, 4, 3), (.010, .04), .4, cf)
+    m = max(5, int(H * .8 / .34)); T_ = bez([V(p) for p in trunk], m); N, par = colonize(np.concatenate(A), T_, .28, 4.5, .27, 90, r, .03, .22); R = radii(N, par, r0, .010, 2.25); S = strips(N, par, R); cf = (lambda p: np.array([1.0, .90, .82]) * (1 if p[1] < H * .35 else 1) if p[1] < H * .4 else np.array([1.0, .66, .44])) if orange else (lambda p: np.array([.92, .90, .88])); wood(t, N, par, R, S, bk, 1, (12, 7, 4, 3), (.010, .04), .75, cf)
     P, D = tips(N, par, R, .026, r, .22, ncard); C = np.array(pads)[:, :3]; k = np.linalg.norm(P[:, None] - C[None], axis=2).argmin(1); O = occl(P, sz, .06); sh = .5 + .5 * O; sh /= np.percentile(sh, 85)
     def one(g, i, z, sg, cr):
-        c0 = C[k[i]] - V(0, pads[k[i]][3] * .75, 0); o = unit(P[i] - c0); d = unit(D[i] * .55 + o * .7 + V(0, .30, 0) + r.normal(0, .34, 3)); n = unit(V(0, .8, 0) + o * .4 + r.normal(0, .6, 3)); v = sh[i] * (1 + r.normal(0, .06)); nf = lambda Q, n_: (lambda q: q / (np.linalg.norm(q, axis=-1, keepdims=True) + 1e-6) + [0, .75, 0])((Q - c0)) + n_ * (.4 if n_[1] > 0 else -.4); card(g, 'matsu', P[i] - d * z * .28, d, n, z, fold=.2, curl=-.12, c=np.clip([v, v, v * .97], 0, 1), nf=nf, seg=sg, crs=cr, flip=r.random() < .5)
+        c0 = C[k[i]] - V(0, pads[k[i]][3] * .75, 0); o = unit(P[i] - c0); d = unit(D[i] * .55 + o * .7 + V(0, .30, 0) + r.normal(0, .34, 3)); n = unit(V(0, .8, 0) + o * .4 + r.normal(0, .6, 3)); v = sh[i] * (1 + r.normal(0, .04)); nf = lambda Q, n_: (lambda q: q / (np.linalg.norm(q, axis=-1, keepdims=True) + 1e-6) + [0, .75, 0])((Q - c0)) + n_ * (.20 if n_[1] > 0 else -.20); card(g, 'matsu', P[i] - d * z * .28, d, n, z, fold=.2, curl=-.12, c=np.clip([v, v, v * .97], 0, 1), nf=nf, seg=sg, crs=cr, flip=r.random() < .5)
     for i in range(len(P)): one(t.g, i, sz * r.uniform(.8, 1.2), 2, 2)
     for i in r.permutation(len(P))[:nl]: one(t.l, i, sz * 1.8 * r.uniform(.85, 1.1), 1, 1)
     t.COLc(trunk[1][0], 1.3, trunk[1][2], col, 2.8, col)
 @B('matsu', 'tree')
 def matsu(t): pine(t, 9.0, [(0, -.3, 0), (.06, 1.5, 0), (.35, 3.2, .1), (.25, 5.0, -.1), (-.1, 6.6, 0), (0, 7.6, .1)], [(0, 8.6, .1, 1.3), (1.4, 7.7, -.5, 1.25), (-1.4, 7.4, .5, 1.3), (.3, 7.0, 1.6, 1.2), (-.3, 6.7, -1.7, 1.25), (2.0, 6.0, .5, 1.2), (-2.0, 5.7, -.4, 1.2), (.7, 5.2, -1.6, 1.0), (-.6, 4.9, 1.6, .95)], .20, 'matsu', True, col=.45)
 @B('kuromatsu', 'tree')
-def kuromatsu(t): pine(t, 7.4, [(0, -.3, 0), (.15, .8, .04), (.65, 1.9, .1), (.75, 3.0, -.1), (1.3, 4.1, -.1), (1.8, 5.2, .1)], [(2.0, 6.5, .1, 1.35), (3.4, 5.5, -.3, 1.3), (.6, 5.6, .7, 1.25), (1.9, 5.1, 1.9, 1.25), (1.6, 5.2, -1.8, 1.25), (-.8, 4.5, -.4, 1.25), (3.2, 4.2, 1.1, 1.05), (.1, 3.8, 1.7, 1.05), (.2, 3.5, -1.6, 1.0)], .26, 'matsu', col=.55)
+def kuromatsu(t): pine(t, 7.4, [(0, -.3, 0), (.15, .8, .04), (.65, 1.9, .1), (.75, 3.0, -.1), (1.3, 4.1, -.1), (1.8, 5.2, .1)], [(2.0, 6.5, .1, 1.35), (3.4, 5.5, -.3, 1.3), (.6, 5.6, .7, 1.25), (1.9, 5.1, 1.9, 1.25), (1.6, 5.2, -1.8, 1.25), (-.8, 4.5, -.4, 1.25), (3.2, 4.2, 1.1, 1.05), (.1, 3.8, 1.7, 1.05), (.2, 3.5, -1.6, 1.0)], .215, 'matsu', col=.5)
 @B('take', 'tree', 'cuttable')
 def take(t):
     r = t.rng
@@ -215,38 +222,38 @@ def take(t):
             v = .34 + .65 * (j / 23) ** .9; a2 = j * PI + (j // 2) * 1.1 + r.normal(0, .3); o = f(v); dd = unit(V(math.cos(a2), .75 - .5 * v, math.sin(a2))); L = (1.25 - .85 * abs(v - .45)) * r.uniform(.75, 1.1); B_ = bez([o, o + dd * L * .55, o + dd * L * .85 + V(0, -.16 * L, 0)], 4); tube(t.g, B_, [.010, .008, .005, .003], 'take', 3, col, rep=.4)
             for w in (.45, .8, 1.0): b = w * 3; m = min(int(b), 2); P.append(B_[m] + (B_[m + 1] - B_[m]) * (b - m)); D.append(unit(dd * .8 + V(0, -.55, 0) + r.normal(0, .35, 3)))
         P, D = np.array(P), np.array(D); O = .62 + .38 * occl(P, 1.1, .11); O /= O.max()
-        def one(g, i, z, sg, cr): c0 = V(P[i][0] * .5 + x * .5, P[i][1] - .8, P[i][2] * .5 + z * .5); n = unit(unit(P[i] - c0) + r.normal(0, .5, 3)); v = O[i] * r.uniform(.88, 1.08); w = r.normal(0, .05); card(g, 'take', P[i] - D[i] * z * .25, D[i], n, z, fold=.15, curl=.35, c=np.clip([v * (1 + w), v, v * (1 - w)], 0, 1), nf=lambda Q, n_: (lambda q: q / np.linalg.norm(q, axis=-1, keepdims=True) + [0, .5, 0])(Q - c0) + n_ * (.4 if n_[1] > -.1 else -.4), seg=sg, crs=cr, flip=r.random() < .5)
-        [one(t.g, i_, 1.15 * r.uniform(.8, 1.15), 2, 1) for i_ in range(len(P))]; [one(t.l, i_, 1.9, 1, 1) for i_ in r.permutation(len(P))[:26]]; t.COLc(x, 1.5, z, .12, 3, .12)
+        def one(g, i, z, sg, cr): c0 = V(P[i][0] * .5 + x * .5, P[i][1] - .8, P[i][2] * .5 + z * .5); n = unit(unit(P[i] - c0) + r.normal(0, .5, 3)); v = O[i] * r.uniform(.88, 1.08); w = r.normal(0, .05); card(g, 'take', P[i] - D[i] * z * .25, D[i], n, z, fold=.15, curl=.35, c=np.clip([v * (1 + w), v, v * (1 - w)], 0, 1), nf=lambda Q, n_: (lambda q: q / np.linalg.norm(q, axis=-1, keepdims=True) + [0, .5, 0])(Q - c0) + n_ * (.2 if n_[1] > -.1 else -.2), seg=sg, crs=cr, flip=r.random() < .5)
+        [one(t.g, i_, 1.15 * r.uniform(.8, 1.15), 2, 1) for i_ in range(len(P))]; [one(t.l, i_, 1.42, 1, 1) for i_ in r.permutation(len(P))[:50]]; t.COLc(x, 1.5, z, .12, 3, .12)
 # ---- 低木・生垣
-def bushy(t, cell, w, h, d, n, sz, nl=14, k=.10, stems=7, bk='keyaki'):
+def bushy(t, cell, w, h, d, n, sz, nl=46, k=.10, stems=7, bk='keyaki'):
     r = t.rng; P = []; D = []
     for i in range(n): y = ((i + .5) / n) ** .8; q = i * 2.39996; e = math.sqrt(max(0, 1 - (y * .96) ** 2)); s = r.uniform(.62, .98); o = V(math.cos(q) * e, y, math.sin(q) * e); P.append(o * V(w / 2, h * .86, d / 2) * s); D.append(unit(o * V(1, .8, 1) + V(0, .55, 0)))
-    P, D = np.array(P), np.array(D); foliage(t, P, D, cell, sz, (0, h * .15, 0), (w / 2, h, d / 2), droop=-.1, nl=nl, lk=1.7, kocc=k, up=.35, amb=.4, jit=.4)
+    P, D = np.array(P), np.array(D); foliage(t, P, D, cell, sz, (0, h * .15, 0), (w / 2, h, d / 2), droop=-.1, nl=nl, lk=1.35, kocc=k, up=.35, amb=.4, jit=.4)
     for i in range(stems): a = i * 2.4; e = V(math.cos(a) * w * .3, h * .6, math.sin(a) * d * .3); tube(t.g, bez([V(math.cos(a) * .05, -.08, math.sin(a) * .05), e * .5 + V(0, .1, 0), e], 4), [.016, .012, .009, .005], bk, 4)
 @B('bush', 'shrub')
-def bush(t): bushy(t, 'shrub', 1.7, 1.2, 1.6, 95, .62)
+def bush(t): bushy(t, 'shrub', 1.7, 1.2, 1.6, 150, .58)
 @B('shrub_a', 'shrub')
-def shrub_a(t): bushy(t, 'broad_b', 1.9, 1.6, 1.8, 85, .78)
+def shrub_a(t): bushy(t, 'broad_b', 1.9, 1.6, 1.8, 135, .74)
 @B('shrub_b', 'shrub')
-def shrub_b(t): bushy(t, 'shrub', 1.3, .85, 1.25, 70, .50)
+def shrub_b(t): bushy(t, 'shrub', 1.3, .85, 1.25, 105, .50)
 @B('hedge', 'shrub')
 def hedge(t):
     """刈り込んだ生垣2m。芯の面+外に向いた葉カードの層"""
-    r = t.rng; W, H, D = 2.0, 1.36, .60
+    r = t.rng; W, H, D = 2.0, 1.36, .60; vv = lambda y: .02 + .95 * (y if y <= 1 else 2 - y)
     def shell(g, seg, ny, grow, k):
         X = np.linspace(-W / 2 - .05, W / 2 + .05, seg + 1); ph = r.uniform(0, 6, 4); wv = lambda x, y: .035 * np.sin(x * 5 + ph[0] + y * 3) + .02 * np.sin(x * 11 + ph[1] - y * 7) 
         for f in (1, -1):
-            Y = np.linspace(.0, H - .05, ny + 1); P = np.zeros((ny + 1, seg + 1, 3)); N = P.copy(); U = np.zeros((ny + 1, seg + 1, 2)); C = P.copy()
+            Y = np.array([0, .5, 1.0, H - .05] if ny > 2 else [0, 1.0, H - .05]); ny = len(Y) - 1; P = np.zeros((ny + 1, seg + 1, 3)); N = P.copy(); U = np.zeros((ny + 1, seg + 1, 2)); C = P.copy()
             for i, y in enumerate(Y):
-                for j, x in enumerate(X): zz = D / 2 + grow + (wv(x, y) if 0 < j < seg else 0) - (.05 if i == ny else 0); P[i, j] = (x * f, y, zz * f); N[i, j] = (0, .25 + .45 * y / H, f); U[i, j] = ((x / 2.1 + .5) * .98 + .01, y / 2.1 * .98 + .01 + (.33 if f < 0 else 0)); C[i, j] = k * (.50 + .50 * (y / H) ** .8)
+                for j, x in enumerate(X): zz = D / 2 + grow + (wv(x, y) if 0 < j < seg else 0) - (.05 if i == ny else 0); P[i, j] = (x * f, y, zz * f); N[i, j] = (0, .25 + .45 * y / H, f); U[i, j] = (abs(x) / 1.05 * .97 + .015, vv(y) if f > 0 else 1 - vv(y)); C[i, j] = k * (.50 + .50 * (y / H) ** .8)
             g.grid('M_leaf', P, N, luv('hedge', U), C)
         P = np.zeros((3, seg + 1, 3)); U = np.zeros((3, seg + 1, 2))
         for i, zf in enumerate((1, 0, -1)):
-            for j, x in enumerate(X): P[i, j] = (x, H + grow - (.05 if zf else 0) + (0 if j in (0, seg) else wv(x, zf)), zf * (D / 2 - .05 + grow)); U[i, j] = ((x / 2.1 + .5) * .98 + .01, .5 + zf * .14)
+            for j, x in enumerate(X): P[i, j] = (x, H + grow - (.05 if zf else 0) + (0 if j in (0, seg) else wv(x, zf)), zf * (D / 2 - .05 + grow)); U[i, j] = (abs(x) / 1.05 * .97 + .015, .5 + zf * .27)
         g.grid('M_leaf', P, np.zeros_like(P) + [0, 1, 0], luv('hedge', U), np.full(3, k))
-        for f in (1, -1): Y = np.linspace(0, H - .03, 3); P = np.array([[(f * (W / 2 + .05), y, -f * z * (D / 2)) for z in (-1, 1)] for y in Y]); U = np.array([[(.2 + .14 * z, y / 2.1 + .02) for z in (-1, 1)] for y in Y]); g.grid('M_leaf', P, np.zeros_like(P) + [f, .4, 0], luv('hedge', U), np.array([[(k * (.5 + .5 * y / H),) * 3] * 2 for y in Y]))
-    shell(t.g, 5, 3, -.05, .55); shell(t.g, 6, 3, .0, .95); shell(t.l, 2, 1, .02, .9)
-    for i in range(110):
+        for f in (1, -1): Y = np.array([0, 1.0, H - .03]); P = np.array([[(f * (W / 2 + .05), y, -f * z * (D / 2)) for z in (-1, 1)] for y in Y]); U = np.array([[(.35 + .27 * z, vv(y)) for z in (-1, 1)] for y in Y]); g.grid('M_leaf', P, np.zeros_like(P) + [f, .4, 0], luv('hedge', U), np.array([[(k * (.5 + .5 * y / H),) * 3] * 2 for y in Y]))
+    shell(t.g, 4, 3, -.05, .55); shell(t.g, 8, 3, .0, .95); shell(t.l, 2, 1, .02, .9)
+    for i in range(190):
         y = H * ((i * .618) % 1) ** .85; f = 1 if i % 2 else -1; x = r.uniform(-1, 1); top = i % 5 == 0; p = V(x, H - .03, r.uniform(-.26, .26)) if top else V(x, y, f * (D / 2 - .02)); o = V(0, 1, 0) if top else V(0, .25, f); d = unit(V(r.normal(0, .7), .5 + r.random(), f * .45 if not top else r.normal(0, .6))); z = r.uniform(.20, .32); v = (.55 + .45 * p[1] / H) * r.uniform(.85, 1.1); card(t.g, 'shrub', p - d * z * .4, d, unit(o + r.normal(0, .35, 3)), z, c=np.clip([v * .92, v * .95, v * .8], 0, 1), nf=lambda Q, n: np.zeros_like(Q) + o + [0, .35, 0] + n * .3 * np.sign(np.dot(n, o) + 1e-6), seg=1, crs=1, v0=0)
     t.COLc(0, H / 2, 0, W, H, D * .8)
 # ---- 草花・作物

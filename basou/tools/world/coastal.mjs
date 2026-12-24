@@ -10,18 +10,18 @@ export function harborPlots(V1, roads, size) {
 const R2 = (v) => Math.round(v * 100) / 100;
 export function placeCoast({ coast, put, gy, SF, SURF, cell, OC, spot, parking, CAPE, HARB, breakwater, slip, roads, rvL }) {
   const r = rs('coastal'), zq = coast.zAt, Q = -1.05;
-  // 漁港
-  put('banya', 95.5, 360.5, 0, 1, Q); put('fish_market', 137, 362, 0, 1, Q);
-  const quay = (x) => zq(x); for (let x = 90; x <= 156; x += 8.4) put('bollard', x, quay(x) - 0.75, 0, 1, Q + 0.05);
-  for (let x = 93; x <= 156; x += 4.2) if (Math.round(x) % 3) put('tire', x, quay(x) + 1.32, 0, 1, Q - 0.9);
-  for (const [x, o, h, id, s] of [[99, 3.2, 1.57, 'boat_fishing', 1], [113, 3.3, 1.60, 'boat_fishing', 1.05], [126.5, 3.2, -1.55, 'boat_fishing', 0.92], [140, 3.3, 1.55, 'boat_fishing', 1.0], [150.5, 2.6, 1.6, 'boat_small', 1], [120, 7.0, 1.52, 'boat_small', 0.95]]) put(id, x, quay(x) + o, h, s, -3);
-  put('boat_small', slip.x + 1.6, slip.z - 9, 0.12, 1, gy(slip.x + 1.6, slip.z - 9)); put('boat_fishing', slip.x + 5.6, slip.z - 6.4, 0.1, 0.8, null);
-  const nets = [[112.4, 362.2, 0.3], [114.2, 368.8, 1.4], [116, 366, 2], [118.6, 366.6, 0.5], [91, 367.2, 1.1], [152, 366.5, 0.2]]; for (const [x, z, h] of nets) put('net_pile', x, z, h, r.range(0.85, 1.15));
-  for (let i = 0; i < 6; i++) put('fish_rack', 103 + (i % 3) * 2.8, 357.6 + Math.floor(i / 3) * 2.2, 0.05 * r.sym(1), 1);
-  for (let i = 0; i < 5; i++) put('ice_box', 128.6 + i * 1.25, 368.4 + (i % 2) * 0.15, r.sym(0.08), 1); for (let i = 0; i < 9; i++) put('crate', 144.5 + (i % 3) * 0.62, 368.4 + Math.floor(i / 3) * 0.5, r.sym(0.1), 1);
-  for (let i = 0; i < 8; i++) put('buoy', 112.6 + (i % 4) * 0.95 + r.sym(0.1), 356.6 + Math.floor(i / 4) * 0.95, r.range(0, 6), 0.62); put('lifebuoy', 109.5, 370.6, 3.14, 1); put('lifebuoy', 146.6, 368.4, 3.14, 1); put('drum', 91.2, 363.6, 0, 1); put('drum', 91.4, 362.8, 1, 1); put('jihanki', 123.5, 356.4, 0, 1); put('bench', 121.2, 356.4, 0, 1);
-  put('pier', 150.5, quay(152) + 2.4 + 6.5, 1.57, 1, -3.2);
-  for (const [x, z, h, k] of [[101, 366, 0.4, 'work'], [117, 368.2, 2.6, 'work'], [134, 368.6, 3.0, 'work'], [139.5, 368.8, -2.6, 'work'], [110, 371, 0, 'chat'], [111.1, 370.4, 2.7, 'chat']]) spot(k, x, z, h); parking.push({ x: 121, z: 361, heading: 3.1, types: ['keitora'], owner: 'harbor' }, { x: 153, z: 360, heading: 3.14, types: ['keivan', 'keitora'], owner: 'harbor' });
+  // 漁港: 番屋の南を道が通り、荷さばき所は岸壁に面する。干物台は道の折り返しの内側
+  put('banya', 105, 358.8, 0, 1, Q); put('fish_market', 135, 362.8, 0, 1, Q);
+  const quay = (x) => zq(x); for (let x = 88.5; x <= 159; x += 7.8) put('bollard', x, quay(x) - 0.75, 0, 1, Q + 0.05);
+  for (let x = 90; x <= 158; x += 4.2) if (Math.round(x) % 3) put('tire', x, quay(x) + 1.32, 0, 1, Q - 0.9);
+  for (const [x, o, h, id, s] of [[97, 3.2, 1.57, 'boat_fishing', 1], [110, 3.3, 1.60, 'boat_fishing', 1.05], [122.5, 3.2, -1.55, 'boat_fishing', 0.92], [136, 3.3, 1.55, 'boat_fishing', 1.0], [147, 2.6, 1.6, 'boat_small', 1], [117, 7.0, 1.52, 'boat_small', 0.95]]) put(id, x, quay(x) + o, h, s, -3);
+  put('boat_small', slip.x + 1.5, slip.z - 6.5, 0.10, 1, gy(slip.x + 1.5, slip.z - 6.5)); put('boat_fishing', 91.6, 370.2, 1.5, 0.78, null);
+  const nets = [[113.2, 361.2, 0.3], [115.2, 360.4, 1.4], [119.2, 368.8, 2], [121.4, 369.2, 0.5], [99, 362.6, 1.1], [152, 366.5, 0.2]]; for (const [x, z, h] of nets) put('net_pile', x, z, h, r.range(0.85, 1.15));
+  for (let i = 0; i < 6; i++) put('fish_rack', 87.6 + (i % 3) * 3.0, 357.4 + Math.floor(i / 3) * 2.6, 0.05 * r.sym(1), 1);
+  for (let i = 0; i < 5; i++) put('ice_box', 129 + i * 1.25, 369.2 + (i % 2) * 0.15, r.sym(0.08), 1); for (let i = 0; i < 9; i++) put('crate', 146.5 + (i % 3) * 0.62, 366.4 + Math.floor(i / 3) * 0.5, r.sym(0.1), 1);
+  for (let i = 0; i < 8; i++) put('buoy', 111.4 + (i % 4) * 0.95 + r.sym(0.1), 357.2 + Math.floor(i / 4) * 0.95, r.range(0, 6), 0.62); put('lifebuoy', 113.5, 370.6, 3.14, 1); put('lifebuoy', 149.6, 370.4, 3.14, 1); put('drum', 100.2, 361.4, 0, 1); put('drum', 100.4, 360.6, 1, 1); put('jihanki', 118.5, 360.4, 0, 1); put('bench', 121.0, 360.5, 0, 1);
+  put('pier', 153, quay(153) + 2.4 + 6.5, 1.57, 1, -3.2);
+  for (const [x, z, h, k] of [[114.4, 362.6, 0.4, 'work'], [120.4, 367.4, 2.6, 'work'], [132, 369.6, 3.0, 'work'], [138.5, 369.8, -2.6, 'work'], [112, 370, 0, 'chat'], [113.1, 369.4, 2.7, 'chat'], [91.5, 361.6, 3.1, 'work']]) spot(k, x, z, h); parking.push({ x: 124.5, z: 363, heading: 3.1, types: ['keitora'], owner: 'harbor' }, { x: 154, z: 361.5, heading: 3.14, types: ['keivan', 'keitora'], owner: 'harbor' });
   // 沖の浮標
   for (const [x, z] of [[62, 424], [98, 462], [20, 470], [-60, 455]]) put('buoy', x, z, r.range(0, 6), 1, -3.35);
   // 防波堤と消波ブロック
@@ -36,17 +36,17 @@ export function placeCoast({ coast, put, gy, SF, SURF, cell, OC, spot, parking, 
   put('lighthouse', CAPE.x - 1.5, CAPE.z + 6.5, 3.14 * 0.75, 1); put('bench', CAPE.x + 6, CAPE.z + 6.6, 0.2, 1); put('bench', CAPE.x + 8.6, CAPE.z + 5.4, 0.5, 1); put('signboard', CAPE.x + 4.5, CAPE.z - 6.5, 2.6, 1); for (let i = 0; i < 13; i++) { const t = -1.15 + i * 0.185; put('fence', CAPE.x + Math.sin(t) * 10.8, CAPE.z + Math.cos(t) * 10.8, t, 1); } parking.push({ x: CAPE.x + 9.5, z: CAPE.z - 5, heading: 2.2, types: ['scooter', 'keitora'], owner: 'cape' }); spot('sit', CAPE.x + 6, CAPE.z + 6.8, 0.2); spot('chat', CAPE.x + 2, CAPE.z - 2, 1);
   // 磯: 崖下の岩塊・離れ岩・岩棚
   const st = [[-398, 484, 1.15], [-352, 486, 0.8], [-432, 489, 0.95], [-300, 452, 0.55], [488, 462, 0.7], [-446, 496, 0.6], [-412, 498, 0.7]]; for (const [x, z, s] of st) if (gy(x, z) < -2.4) put('sea_stack', x, z, r.range(0, 6), s, Math.min(gy(x, z), -3.6) - 0.6 * s);
-  for (let i = 0; i < 900; i++) { const x = r.range(-508, 508), K = coastKind(x), w = K.cliff + 0.55 * K.rocky; if (r.next() > w || nearestOnLine(rvL[1], x, zq(x)).d < 12 || (x > 70 && x < 175)) continue; const d = r.range(-9, 15), z = zq(x) + d, y = gy(x, z); if (z > 509 || y < -4.6 || y > 6) continue; const k = r.next(), n = nzc(x / 12, z / 12), s = lerp(0.35, 1.35, r.next() ** 2) * (0.8 + 0.5 * K.cliff), id = k < 0.3 ? 'boulder_a' : k < 0.55 ? 'boulder_b' : k < 0.8 ? 'boulder_c' : 'rock_flat'; if (n < -0.25) continue; put(id, x, z, r.range(0, 6), s, y - 0.32 * s); }
+  for (let i = 0; i < 900; i++) { const x = r.range(-508, 508), K = coastKind(x), w = K.cliff + 0.55 * K.rocky; if (r.next() > w || nearestOnLine(rvL[1], x, zq(x)).d < 12 || (x > 66 && x < 170)) continue; const d = r.range(-9, 15), z = zq(x) + d, y = gy(x, z); if (z > 509 || y < -4.6 || y > 6) continue; const k = r.next(), n = nzc(x / 12, z / 12), s = lerp(0.35, 1.35, r.next() ** 2) * (0.8 + 0.5 * K.cliff), id = k < 0.3 ? 'boulder_a' : k < 0.55 ? 'boulder_b' : k < 0.8 ? 'boulder_c' : 'rock_flat'; if (n < -0.25) continue; put(id, x, z, r.range(0, 6), s, y - 0.32 * s); }
   void HARB; void SF; void SURF; void smooth; void clamp;
 }
 /** 川べり: 岩・葦・苔岩・川原の礫 */
 export function placeRivers({ rivers, waterRocks, put, gy, cell, OC, WETat }) {
   const r = rs('riverside'); for (const [x, y, z, q] of waterRocks) { if (q < 0.45) continue; const k = r.next(), id = k < 0.36 ? 'boulder_a' : k < 0.7 ? 'boulder_b' : 'boulder_c', R = { boulder_a: 1.15, boulder_b: 0.85, boulder_c: 1.3 }[id]; put(id, x, z, r.range(0, 6), q / R, Math.min(y - q * 0.75, gy(x, z) + 0.1)); }
   for (const R of rivers) for (let i = 1; i < R.pts.length - 1; i++) { const p = R.pts[i], big = R.id === 'yae'; for (const s of [-1, 1]) {
-    const at = (o) => [p.x - p.tz * s * o + r.sym(0.9), p.z + p.tx * s * o + r.sym(0.9)], ok = (q) => { const c = cell(...q); return c >= 0 && (OC[c] === 0 || OC[c] === 2 || OC[c] === 7) && !(OC[c] === 1); };
-    if (r.next() < (big ? 0.55 : 0.4) * p.rk + 0.03) { const q = at(p.hw + r.range(-0.3, big ? 3.5 : 1.4)); if (ok(q)) put(r.chance(0.45) ? 'moss_rock' : r.chance(0.5) ? 'boulder_b' : 'boulder_c', ...q, r.range(0, 6), r.range(0.35, 1.2) * (big ? 1 : 0.7), gy(...q) - 0.2); }
-    if (p.rk < 0.4 && nzc(p.x / 23 + s * 5, p.z / 23) > 0.0) for (let k = 0; k < 2; k++) { const q = at(p.hw + r.range(-0.2, big ? 2.2 : 0.9)); if (ok(q) && gy(...q) < p.y + 0.9) put(r.chance(0.78) ? 'reed' : 'susuki', ...q, r.range(0, 6), r.range(0.6, 1.05)); }
-    if (p.rk > 0.4 && r.chance(0.4)) { const q = at(p.hw + r.range(0.6, 3)); if (ok(q)) put('fern', ...q, r.range(0, 6), r.range(0.8, 1.4)); }
+    const at = (d) => { const o = p.off + s * (p.w + d); return [p.x - p.tz * o + r.sym(0.9), p.z + p.tx * o + r.sym(0.9)]; }, ok = (q) => { const c = cell(...q); return c >= 0 && (OC[c] === 0 || OC[c] === 2 || OC[c] === 7) && !(OC[c] === 1); };
+    if (r.next() < (big ? 0.55 : 0.4) * p.rk + 0.03) { const q = at(r.range(-0.3, big ? 4.5 : 1.6)); if (ok(q)) put(r.chance(0.45) ? 'moss_rock' : r.chance(0.5) ? 'boulder_b' : 'boulder_c', ...q, r.range(0, 6), r.range(0.35, 1.2) * (big ? 1 : 0.7), gy(...q) - 0.2); }
+    if (p.rk < 0.4 && nzc(p.x / 23 + s * 5, p.z / 23) > 0.0) for (let k = 0; k < 2; k++) { const q = at(r.range(-0.2, big ? 2.4 : 0.9)); if (ok(q) && gy(...q) < p.y + 0.9) put(r.chance(0.78) ? 'reed' : 'susuki', ...q, r.range(0, 6), r.range(0.6, 1.05)); }
+    if (p.rk > 0.4 && r.chance(0.4)) { const q = at(p.bf - p.w + r.range(0.4, 3)); if (ok(q)) put('fern', ...q, r.range(0, 6), r.range(0.8, 1.4)); }
   } }
   void WETat;
 }

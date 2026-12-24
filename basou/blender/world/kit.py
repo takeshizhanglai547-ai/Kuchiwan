@@ -112,11 +112,25 @@ class Model:
             x, y, z = w / 2, h / 2, d / 2; sk = {skip[i:i + 2] for i in range(0, len(skip), 2)}; ax = grain if grain is not None else [(1, 0, 0), (0, 1, 0), (0, 0, 1)][int(np.argmax([w, h, d]))]
             F = {'+x': [(x, -y, z), (x, -y, -z), (x, y, -z), (x, y, z)], '-x': [(-x, -y, -z), (-x, -y, z), (-x, y, z), (-x, y, -z)], '+y': [(-x, y, z), (x, y, z), (x, y, -z), (-x, y, -z)], '-y': [(-x, -y, -z), (x, -y, -z), (x, -y, z), (-x, -y, z)], '+z': [(-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z)], '-z': [(x, -y, -z), (-x, -y, -z), (-x, y, -z), (x, y, -z)]}
             if bev:
-                F2 = {}; b = min(bev, x * .49, y * .49, z * .49)
+                F2 = {}; b = min(bev, x * .49, y * .49, z * .49); SH = ARCH[0]; tab = {}; fs = s.cur.faces
                 for k, q in F.items():
                     a = 'xyz'.index(k[1]); F2[k] = [tuple(v[i] if i == a else v[i] - math.copysign(b, v[i]) for i in range(3)) for v in q]
                 for k, q in F2.items():
-                    if k not in sk: s._f(q, k, band, c, mat, cells, ax)
+                    if k in sk: continue
+                    i0 = len(fs); s._f(q, k, band, c, mat, cells, ax)
+                    if SH and len(fs) > i0:      # 建物: 面取りの帯は両側の面の頂点(位置・UV・色・法線)を共有し、丸い角に見せる
+                        nn = s.M[-1][:3, :3] @ V(*[(1 if k[0] == '+' else -1) if i == 'xyz'.index(k[1]) else 0 for i in range(3)]); nn = tuple(unit(nn)); W4 = {tuple(np.round(s.X(p), 5)): i for i, p in enumerate(q)}
+                        for h in range(i0, len(fs)):
+                            P, U, mt, g, cc, N = fs[h]; fs[h] = (P, U, mt, 1, cc, [nn] * len(P))
+                            for j, p in enumerate(P):
+                                i = W4.get(tuple(np.round(p, 5)))
+                                if i is not None: tab[tuple(np.round(q[i], 6))] = (P[j], U[j], mt, cc[j] if isinstance(cc, list) else cc, nn)
+                def bev_(q):
+                    """共有頂点で張れるなら張る。材が混ざる時は False"""
+                    t = [tab.get(tuple(np.round(p, 6))) for p in q]
+                    if not SH or any(v is None for v in t) or len({v[2] for v in t}) > 1: return False
+                    if np.linalg.det(s.M[-1][:3, :3]) < 0: t = t[::-1]
+                    fs.append(([v[0] for v in t], [v[1] for v in t], t[0][2], 1, [v[3] for v in t], [v[4] for v in t])); return True
                 ks = list(F)
                 for i, k in enumerate(ks):
                     for k2 in ks[i + 1:]:
@@ -125,14 +139,14 @@ class Model:
                         def mk(first, e): p = [0, 0, 0]; p[a] = sg * (D[a] - (0 if first else b)); p[a2] = sg2 * (D[a2] - (b if first else 0)); p[o] = e; return tuple(p)
                         q = [mk(1, -lo), mk(1, lo), mk(0, lo), mk(0, -lo)]; nn = np.cross(V(q[1]) - V(q[0]), V(q[2]) - V(q[0])); w_ = V(0, 0, 0); w_[a] = sg; w_[a2] = sg2
                         if np.dot(nn, w_) < 0: q = q[::-1]
-                        s._f(q, None, band, c, mat, None, ax)
+                        if not bev_(q): s._f(q, None, band, c, mat, None, ax)
                 for sx in (1, -1):
                     for sy in (1, -1):
                         for sz in (1, -1):
                             if {('+' if sx > 0 else '-') + 'x', ('+' if sy > 0 else '-') + 'y', ('+' if sz > 0 else '-') + 'z'} & sk: continue
                             q = [(sx * x, sy * (y - b), sz * (z - b)), (sx * (x - b), sy * y, sz * (z - b)), (sx * (x - b), sy * (y - b), sz * z)]
                             if sx * sy * sz < 0: q = q[::-1]
-                            s._f(q, None, band, c, mat, None, ax)
+                            if not bev_(q): s._f(q, None, band, c, mat, None, ax)
                 return
             for k, q in F.items():
                 if k not in sk: s._f(q, k, band, c, mat, cells, ax)
@@ -156,7 +170,7 @@ class Model:
             else:
                 b = TL[band]; TW = b.get('W', 2048); ln = max(np.linalg.norm(V(B[i]) - V(A[i])), 1e-4); du = ln / PER; per = min(L[-1], b['m']); 
                 v = lambda t: 1 - (b['y'] + b['h'] * (1 - t)) / TW
-                a0, a1 = L[i] / L[-1] * per / b['m'], L[i + 1] / L[-1] * per / b['m']; du = min(du, .999); u0_ = (u0 % 1) * (1 - du)
+                LL = max(L[-1], 1e-6); a0, a1 = L[i] / LL * per / b['m'], L[i + 1] / LL * per / b['m']; du = min(du, .999); u0_ = (u0 % 1) * (1 - du)
                 uv = [(u0_, v(a0)), (u0_, v(a1)), (u0_ + du, v(a1)), (u0_ + du, v(a0))]
                 if len(q) == 3: uv = uv[:3]
                 s.face(q, uv, b.get('mat', 'M_trim'), g, c)
@@ -306,7 +320,7 @@ def mesh_from(M, p, name, tree, aomin):
         faces.append(ids); mats.append(mat); sm.append(bool(g)); uvs += [(min(1, max(0, u)), min(1, max(0, v))) for u, v in U]
         for i, q in enumerate(P):
             cc = c[i] if isinstance(c, list) else c; a = 1
-            if tree is not None and not noao and mat not in ('M_glass', 'M_carglass'): a = aomin + (1 - aomin) * ao_at(tree, q * .985 + ct * .015, n, M.aodist, cache) ** 1.15; a = round(a * (32 if ARCH[0] else 22)) / (32 if ARCH[0] else 22)
+            if tree is not None and not noao and mat not in ('M_glass', 'M_carglass'): a = aomin + (1 - aomin) * (ao_at(tree, q * .985 + ct * .015, n, M.aodist, cache) if N is None else ao_at(tree, q, N[i], M.aodist, cache)) ** 1.15; a = round(a * (32 if ARCH[0] else 22)) / (32 if ARCH[0] else 22)
             cols.append((*(v * a for v in srgb(cc)), 1))
         if N is not None: hasn = True; nrm += [bl(q) for q in N]
         else: nrm += [Vector((0, 0, 0))] * len(P)

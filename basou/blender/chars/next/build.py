@@ -1,0 +1,41 @@
+"""python build.py <id,...|all> [--res n] [--noprev]: 服・手・靴(LOD0〜2)と頭・髪を組み立てて
+TMP/web/<id>.glb（ゲーム用・頭と髪が別の絵）と TMP/raw/<id>.glb（UE用・1枚の絵）を書き、確認画像を TMP/prev/<id>.png に出す。
+TMP は環境変数 CHAR_TMP。続けて node pack.mjs <TMP>/web <assets/chars> <npm> で配信用に縮める。"""
+import json, os, sys, time, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import core, geo, mh, specs, headpack, paint as PT
+from human import BONES, Human
+from prev import render, sheet, tri
+from PIL import Image
+OUT = geo.TMP
+
+def build(name, res=None, prev=True, save=True, fast=False):
+    t0 = time.time(); [os.makedirs(OUT + '/' + k, exist_ok=True) for k in ('raw', 'web', 'prev')]; d = specs.ALL[name](); H, S = d['H'], d['S']; hero = d.get('hero', False); res = res or ((2048 if hero else 1024) // (2 if fast else 1)); hd = headpack.take(d); ps = d['parts']   # 頭と髪は別の絵へ
+    # 服に隠れる肌と布の裏側を消し、縁を少し沈める
+    for p in ps + hd['head']:
+        if p.name in ('head', 'farhead'): p.cull = lambda p: p.at['Pb'][:, 1] < 5.8; p.sink = .004
+    far = [p for p in ps if getattr(p, 'far', False)]; near = [p for p in ps if not getattr(p, 'far', False)]; core.cull(near + hd['head']); core.cull(near + far, only=far)
+    sh = [p for p in ps if p.name in ('shoes', 'boots')]; dy = -min(p.hV[p.ht].min(axis=(0, 1))[1] for p in sh) if sh else 0   # 靴底を y=0 へ
+    headpack.shift(hd, dy)
+    for p in ps: p.V = p.V + [0, dy, 0]; p.hV = p.hV + [0, dy, 0]
+    for b in BONES:
+        if b != 'Root': H.J[b] = H.J[b] + np.array([0, dy, 0])
+    if d.get('lens'): d['lens'] = (d['lens'][0] + np.array([0, dy, 0]), d['lens'][1])
+    core.lodgen(ps); core.layout(ps, res); vs = [{**(dict() if hero else dict(browb=.8, brown=.4)), **S, **v} for v in d['variants']]; t1 = time.time()
+    o = core.bake(ps, res, vs, ss=2); lods = [core.mesh(near, 0, []), core.mesh(ps, 1, []), core.mesh(ps, 2, [])]; print(name, 'sole dy %.3f' % dy, 'tris', [len(m['t']) for m in lods], 'cloth %.0fs bake %.0fs' % (t1 - t0, time.time() - t1), {p.name: len(p.lt[0]) for p in near}, flush=True)
+    if save:
+        J = H.J; ex = dict(id=name, height=H.height, variants=len(vs), stoop=d.get('stoop', 0), leg=float(J['thigh_l'][1] - J['foot_l'][1]), thigh=float(J['thigh_l'][1]), pelvis=float(J['pelvis'][1]), hero=hero); headpack.write(name, d, H, hd, o, lods, ex, OUT, **(dict(headres=512, headss=1) if fast else {}))
+    if prev: preview(name, H, o, lods)
+    print(name, 'done %.0fs' % (time.time() - t0), flush=True); return d, o, lods, hd
+
+def preview(name, H, o, lods):
+    """服だけの確認画像（頭と髪はゲーム側の質感で見る）"""
+    h = H.height; P = lambda m, c: [dict(v=m['v'], t=m['t'], uv=m['uv'], n=m['n'], tex=c, nrm=o['nrm'], orm=o['orm'])]; ims = [render(P(lods[1 if i else 0], c), (1.1 * (i % 2), .95, 3.6), (0, h * .47, 0), 25, 460, 680) for i, c in enumerate(o['col'])]
+    ims += [render(P(lods[0], o['col'][0]), (-2.1, 1.1, -3.1), (0, h * .47, 0), 25, 460, 680), render(P(lods[2], o['col'][0]), (0, .95, 3.9), (0, h * .47, 0), 25, 460, 680)]; sheet(ims, len(ims), OUT + f'/prev/{name}.png'); im = Image.new('RGB', (1400, 700)); im.paste(Image.fromarray(o['col'][0][..., :3]).resize((700, 700)), (0, 0)); im.paste(Image.fromarray(o['nrm']).resize((700, 700)), (700, 0)); im.save(OUT + f'/prev/{name}_t.png')
+
+if __name__ == '__main__':
+    a = sys.argv[1:]; res = int(a[a.index('--res') + 1]) if '--res' in a else None
+    for n in (list(specs.ALL) if a[0] == 'all' else a[0].split(',')):
+        try: build(n, res, '--noprev' not in a, fast='--fast' in a)
+        except Exception as e:
+            import traceback; traceback.print_exc(); print('FAILED', n)

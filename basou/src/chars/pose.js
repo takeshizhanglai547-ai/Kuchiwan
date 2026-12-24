@@ -16,7 +16,7 @@ export function bakeClip(anim, bones, meta = {}) {
       if (!pos) { l = 1 / Math.sqrt(l || 1); for (let c = 0; c < 4; c++) data[o + c] *= l; if (f > 0) { let d = 0; for (let c = 0; c < 4; c++) d += data[o + c] * data[o - S + c]; if (d < 0) for (let c = 0; c < 4; c++) data[o + c] *= -1; } }
     }
   }
-  return { name: anim.name, dur, loop: meta.loop !== false, abs: !!meta.abs, speed: meta.speed || 0, n, S, data };
+  return { name: anim.name, dur, loop: meta.loop !== false, abs: !!meta.abs, speed: meta.speed || 0, gait: meta.gait || null, n, S, data };
 }
 
 /** 位相 u(0..1) の姿勢を out へ */
@@ -47,11 +47,13 @@ export const preX = (o, b, a) => pre(o, b, Math.sin(a / 2), 0, 0, Math.cos(a / 2
 export const preY = (o, b, a) => pre(o, b, 0, Math.sin(a / 2), 0, Math.cos(a / 2));
 export const preZ = (o, b, a) => pre(o, b, 0, 0, Math.sin(a / 2), Math.cos(a / 2));
 
-/** 移動の段: 速度 v[m/s] → 前後2クリップの配合と、足が滑らない位相速度[周/秒]。nodes=[{v,L}] 昇順。out={a,b,w,idle,rate} */
+/** 移動の段: 速度 v[m/s] → 前後2クリップの配合と、足が滑らない位相速度[周/秒]。nodes=[{v,L,g?}] 昇順。out={a,b,w,idle,rate,g?}。g=歩きの形も混ぜる */
 export function gait(nodes, v, out) {
   const s = Math.abs(v), n = nodes.length; let i = 0; while (i < n - 1 && s > nodes[i + 1].v) i++;
   const a = nodes[i], b = nodes[Math.min(i + 1, n - 1)], w = a === b || s <= a.v ? 0 : Math.min(1, (s - a.v) / (b.v - a.v)), L = a.L + (b.L - a.L) * w, x = Math.min(1, s / (nodes[0].v * 0.55));
-  out.a = i; out.b = Math.min(i + 1, n - 1); out.w = w; out.idle = 1 - x * x * (3 - 2 * x); out.rate = s < 0.02 ? 0 : Math.min(3.4, Math.max(s, nodes[0].v * 0.4) / L) * (v < 0 ? -1 : 1); return out;
+  out.a = i; out.b = Math.min(i + 1, n - 1); out.w = w; out.idle = 1 - x * x * (3 - 2 * x); out.rate = s < 0.02 ? 0 : Math.min(3.4, Math.max(s, nodes[0].v * 0.4) / L) * (v < 0 ? -1 : 1);
+  if (out.g && a.g) for (let j = 0; j < a.g.length; j++) out.g[j] = a.g[j] + (b.g[j] - a.g[j]) * w;
+  return out;
 }
 /** 骨ごとの上半身マスク */
 export const upperMask = (bones) => Float32Array.from(bones, (b) => /^(clavicle|upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/.test(b) ? 1 : b === 'spine_03' ? 0.85 : b === 'spine_02' ? 0.6 : b === 'spine_01' ? 0.3 : b === 'neck_01' || b === 'head' ? 0.65 : 0);

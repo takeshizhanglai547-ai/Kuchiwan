@@ -250,7 +250,9 @@ void UBasouData::LoadAll()
 	Activities = FBasouJson::LoadFile(Dir / TEXT("activities.json"));
 	Models = FBasouJson::LoadFile(Dir / TEXT("ue_models.json"));
 	ParseChars(FBasouJson::LoadFile(Dir / TEXT("ue_chars.json")));
-	LoadHeightmap();
+	LoadHeightmap(Dir);
+	LoadSurface(Dir);
+	LoadWater(Dir);
 
 	for (const FBasouJson& P : PoiJson.Arr(TEXT("pois")))
 	{
@@ -269,14 +271,6 @@ void UBasouData::LoadAll()
 	SpawnPos.Z = GroundZ(SpawnPos.X, SpawnPos.Y);
 	SpawnHeading = Spawn.Num(TEXT("heading"), 1.57);
 
-	const FBasouJson River = PoiJson.Get(TEXT("river"));
-	RiverWidth = River.Num(TEXT("width"), 15.0) * 100.0;
-	RiverLevel = River.Num(TEXT("level"), -1.6) * 100.0;
-	for (const FBasouJson& P : River.Arr(TEXT("points")))
-	{
-		const TArray<FBasouJson> C = P.AsArray();
-		if (C.Num() >= 2) { RiverPoints.Add(BasouMath::ToUE(C[0].AsNum(), RiverLevel / 100.0, C[1].AsNum())); }
-	}
 	for (const FBasouJson& P : PoiJson.Get(TEXT("railway")).Arr(TEXT("points")))
 	{
 		const TArray<FBasouJson> C = P.AsArray();
@@ -336,40 +330,238 @@ FBasouBodyMeta UBasouData::BodyMeta(FName Archetype) const
 	return M ? *M : FBasouBodyMeta();
 }
 
-void UBasouData::LoadHeightmap()
+// ───────────────────────── 地面と水 ─────────────────────────
+
+/** 地表の名前 → 性質。数値は Web版 src/player/rig.js（名前の読み替えは geom.js の SURF_API）に合わせ、
+ *  新しい3種（砂浜・濡れた岩・礫）だけ、重い・滑る・がたつくの差を付けた */
+static FBasouSurface BasouSurfaceOf(const FString& Name)
+{
+	struct FRow { const TCHAR* Id; double Grip; double Drag; double Bump; EBasouStep Step; bool bDust; };
+	static const FRow Rows[] = {
+		{ TEXT("asphalt"), 1.00, 0.00, 0.00, EBasouStep::Hard, false },
+		{ TEXT("concrete"), 0.90, 0.00, 0.00, EBasouStep::Hard, false },
+		{ TEXT("floor"), 0.90, 0.00, 0.00, EBasouStep::Hard, false },
+		{ TEXT("rock"), 0.80, 0.05, 0.70, EBasouStep::Hard, false },
+		{ TEXT("wetrock"), 0.60, 0.05, 0.70, EBasouStep::Hard, false },
+		{ TEXT("gravel"), 0.62, 0.05, 0.50, EBasouStep::Gravel, true },
+		{ TEXT("ballast"), 0.62, 0.05, 0.50, EBasouStep::Gravel, true },
+		{ TEXT("pebble"), 0.60, 0.10, 0.60, EBasouStep::Gravel, false },
+		{ TEXT("dirt"), 0.68, 0.05, 0.45, EBasouStep::Soft, true },
+		{ TEXT("yard"), 0.68, 0.05, 0.45, EBasouStep::Soft, true },
+		{ TEXT("track"), 0.68, 0.05, 0.45, EBasouStep::Soft, true },
+		{ TEXT("mud"), 0.68, 0.05, 0.45, EBasouStep::Soft, false },
+		{ TEXT("sand"), 0.62, 0.18, 0.30, EBasouStep::Soft, true },
+		{ TEXT("grass"), 0.58, 0.16, 0.40, EBasouStep::Soft, false },
+		{ TEXT("forest"), 0.58, 0.16, 0.40, EBasouStep::Soft, false },
+		{ TEXT("field"), 0.55, 0.42, 0.80, EBasouStep::Soft, true },
+		{ TEXT("paddy"), 0.45, 1.00, 0.50, EBasouStep::Wet, false },
+		{ TEXT("water"), 0.35, 1.40, 0.00, EBasouStep::Wet, false }
+	};
+	FBasouSurface Out;
+	Out.Id = FName(*Name);
+	for (const FRow& R : Rows)
+	{
+		if (Name == R.Id) { Out.Grip = R.Grip; Out.Drag = R.Drag; Out.Bump = R.Bump; Out.Step = R.Step; Out.bDust = R.bDust; break; }
+	}
+	return Out;   // 知らない名前は土と同じ
+}
+
+void UBasouData::LoadHeightmap(const FString& Dir)
 {
 	const FBasouJson H = World.Get(TEXT("heightmap"));
-	HeightSize = static_cast<int32>(H.Num(TEXT("size"), 513.0));
-	HeightCell = H.Num(TEXT("cell"), 2.0) * 100.0;
-	HeightMin = H.Num(TEXT("min"), 0.0) * 100.0;
-	HeightMax = H.Num(TEXT("max"), 0.0) * 100.0;
 	TArray<uint8> Raw;
-	const FString Path = FPaths::ProjectContentDir() / TEXT("Data/heightmap.bin");
-	if (!FFileHelper::LoadFileToArray(Raw, *Path) || Raw.Num() < HeightSize * HeightSize * 2)
+	if (!FFileHelper::LoadFileToArray(Raw, *(Dir / TEXT("heightmap.bin")))
+		|| !Ground.Load(Raw.GetData(), static_cast<size_t>(Raw.Num()), static_cast<int32>(H.Num(TEXT("size"))), H.Num(TEXT("cell")), H.Num(TEXT("min")), H.Num(TEXT("max"))))
 	{
 		UE_LOG(LogBasou, Warning, TEXT("地形データ heightmap.bin が無いか、大きさが違います。平らな地面として扱います。"));
-		HeightSize = 0;
-		return;
-	}
-	Heights.SetNumUninitialized(HeightSize * HeightSize);
-	for (int32 I = 0; I < Heights.Num(); ++I)
-	{
-		Heights[I] = static_cast<uint16>(Raw[I * 2] | (Raw[I * 2 + 1] << 8));
 	}
 }
 
-double UBasouData::GroundZ(double X, double Y) const
+void UBasouData::LoadSurface(const FString& Dir)
 {
-	if (HeightSize < 2) { return 0.0; }
-	const double Half = (HeightSize - 1) * HeightCell * 0.5;
-	const double Fx = FMath::Clamp((X + Half) / HeightCell, 0.0, HeightSize - 1.001);
-	const double Fy = FMath::Clamp((Y + Half) / HeightCell, 0.0, HeightSize - 1.001);
-	const int32 Ix = static_cast<int32>(Fx);
-	const int32 Iy = static_cast<int32>(Fy);
-	const double Tx = Fx - Ix;
-	const double Ty = Fy - Iy;
-	auto At = [this](int32 Cx, int32 Cy) { return HeightMin + (HeightMax - HeightMin) * Heights[Cy * HeightSize + Cx] / 65535.0; };
-	return FMath::Lerp(FMath::Lerp(At(Ix, Iy), At(Ix + 1, Iy), Tx), FMath::Lerp(At(Ix, Iy + 1), At(Ix + 1, Iy + 1), Tx), Ty);
+	FloorSurface = BasouSurfaceOf(TEXT("floor"));
+	const FBasouJson S = World.Get(TEXT("surface"));
+	SurfaceSize = static_cast<int32>(S.Num(TEXT("size")));
+	if (SurfaceSize < 1 || !FFileHelper::LoadFileToArray(SurfaceCells, *(Dir / TEXT("surface.bin"))) || SurfaceCells.Num() < SurfaceSize * SurfaceSize)
+	{
+		UE_LOG(LogBasou, Warning, TEXT("地表の種類 surface.bin が無いか、大きさが違います。どこも土の道として扱います。"));
+		SurfaceSize = 0;
+	}
+	else { SurfaceCell = WorldHalf() / 50.0 / SurfaceSize; }
+	const FBasouJson Classes = S.Get(TEXT("classes"));
+	for (const FString& Key : Classes.Keys())
+	{
+		const int32 Index = static_cast<int32>(Classes.Num(*Key, -1.0));
+		if (Index < 0 || Index > 255) { continue; }
+		while (Surfaces.Num() <= Index) { Surfaces.Add(FBasouSurface()); }
+		Surfaces[Index] = BasouSurfaceOf(Key);
+		if (Key == TEXT("paddy")) { PaddyIndex = Index; }
+	}
+	if (Surfaces.Num() == 0) { Surfaces.Add(FBasouSurface()); }
+}
+
+void UBasouData::LoadWater(const FString& Dir)
+{
+	// 川と海
+	TArray<uint8> Raw;
+	const char* Why = "missing";
+	if (!Ground.IsValid() || !FFileHelper::LoadFileToArray(Raw, *(Dir / TEXT("water.bin"))) || !Hydro.Load(Raw.GetData(), static_cast<size_t>(Raw.Num()), Ground, Why))
+	{
+		UE_LOG(LogBasou, Warning, TEXT("水のデータ water.bin を読めませんでした（%s）。川と海では泳げず、流されもしません。"), *FString(Why));
+	}
+	SetWaterTime(0.0);
+
+	// 田んぼ
+	for (const FBasouJson& F : World.Arr(TEXT("fields")))
+	{
+		if (F.Str(TEXT("type")) != TEXT("paddy")) { continue; }
+		const TArray<FBasouJson> Poly = F.Arr(TEXT("poly"));
+		if (Poly.Num() != 4) { continue; }
+		FPaddy P;
+		P.Level = F.Num(TEXT("level"));
+		P.Min = FVector2D(1.0e9, 1.0e9);
+		P.Max = FVector2D(-1.0e9, -1.0e9);
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const TArray<FBasouJson> C = Poly[I].AsArray();
+			P.Corner[I] = C.Num() >= 2 ? FVector2D(C[0].AsNum(), C[1].AsNum()) : FVector2D::ZeroVector;
+			P.Min = FVector2D(FMath::Min(P.Min.X, P.Corner[I].X), FMath::Min(P.Min.Y, P.Corner[I].Y));
+			P.Max = FVector2D(FMath::Max(P.Max.X, P.Corner[I].X), FMath::Max(P.Max.Y, P.Corner[I].Y));
+		}
+		Paddies.Add(P);
+	}
+
+	// 用水路
+	for (const FBasouJson& Line : World.Arr(TEXT("ditches")))
+	{
+		TArray<FVector2D> Pts;
+		for (const FBasouJson& Q : Line.AsArray())
+		{
+			const TArray<FBasouJson> C = Q.AsArray();
+			if (C.Num() >= 2) { Pts.Add(FVector2D(C[0].AsNum(), C[1].AsNum())); }
+		}
+		for (int32 I = 0; I < Pts.Num() && Pts.Num() > 1; ++I)
+		{
+			const FVector2D Along = (Pts[FMath::Min(I + 1, Pts.Num() - 1)] - Pts[FMath::Max(I - 1, 0)]).GetSafeNormal();
+			FDitchPoint D;
+			D.Pos = Pts[I];
+			D.Across = FVector2D(-Along.Y, Along.X);
+			const int32 Index = DitchPoints.Add(D);
+			for (int32 Dy = -1; Dy <= 1; ++Dy)
+			{
+				for (int32 Dx = -1; Dx <= 1; ++Dx)
+				{
+					const double Cx = FMath::FloorToDouble(D.Pos.X) + Dx + 0.5;
+					const double Cy = FMath::FloorToDouble(D.Pos.Y) + Dy + 0.5;
+					const FVector2D Mid(Cx, Cy);
+					int32* Slot = DitchCells.Find(DitchKey(Cx, Cy));
+					if (!Slot) { DitchCells.Add(DitchKey(Cx, Cy), Index); }
+					else if ((Mid - D.Pos).SizeSquared() < (Mid - DitchPoints[*Slot].Pos).SizeSquared()) { *Slot = Index; }
+				}
+			}
+		}
+	}
+	UE_LOG(LogBasou, Log, TEXT("水: 川 %d 本 / 海 %s / 田んぼ %d 枚 / 用水路の点 %d"), Hydro.GetRivers().Num(), Hydro.HasSea() ? TEXT("あり") : TEXT("なし"), Paddies.Num(), DitchPoints.Num());
+}
+
+double UBasouData::GroundZ(double X, double Y) const { return Ground.At(X / 100.0, Y / 100.0) * 100.0; }
+
+const FBasouSurface& UBasouData::SurfaceAt(const FVector& P) const
+{
+	if (P.Z > GroundZ(P.X, P.Y) + 25.0) { return FloorSurface; }
+	if (SurfaceSize < 1) { return Surfaces[0]; }
+	const double Half = WorldHalf() / 100.0;
+	const int32 Ix = FMath::Clamp(FMath::FloorToInt32((P.X / 100.0 + Half) / SurfaceCell), 0, SurfaceSize - 1);
+	const int32 Iy = FMath::Clamp(FMath::FloorToInt32((P.Y / 100.0 + Half) / SurfaceCell), 0, SurfaceSize - 1);
+	const int32 Index = SurfaceCells[Iy * SurfaceSize + Ix];
+	return Surfaces.IsValidIndex(Index) ? Surfaces[Index] : Surfaces[0];
+}
+
+const UBasouData::FPaddy* UBasouData::PaddyAt(double X, double Z) const
+{
+	if (SurfaceSize < 1 || PaddyIndex < 0) { return nullptr; }
+	const double Half = WorldHalf() / 100.0;
+	const int32 Ix = FMath::FloorToInt32((X + Half) / SurfaceCell);
+	const int32 Iy = FMath::FloorToInt32((Z + Half) / SurfaceCell);
+	if (Ix < 0 || Iy < 0 || Ix >= SurfaceSize || Iy >= SurfaceSize || SurfaceCells[Iy * SurfaceSize + Ix] != PaddyIndex) { return nullptr; }
+	for (const FPaddy& P : Paddies)
+	{
+		if (X < P.Min.X || X > P.Max.X || Z < P.Min.Y || Z > P.Max.Y) { continue; }
+		// 四角の中か（4辺の同じ側にいるか）
+		int32 Left = 0;
+		int32 Right = 0;
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const FVector2D A = P.Corner[I];
+			const FVector2D B = P.Corner[(I + 1) % 4];
+			const double Side = (B.X - A.X) * (Z - A.Y) - (B.Y - A.Y) * (X - A.X);
+			if (Side > 0.0) { ++Left; } else if (Side < 0.0) { ++Right; }
+		}
+		if (Left == 0 || Right == 0) { return &P; }
+	}
+	return nullptr;
+}
+
+const UBasouData::FDitchPoint* UBasouData::DitchAt(double X, double Z) const
+{
+	const int32* Index = DitchCells.Find(DitchKey(X, Z));
+	if (!Index) { return nullptr; }
+	const FDitchPoint& Q = DitchPoints[*Index];
+	const double Dx = X - Q.Pos.X;
+	const double Dz = Z - Q.Pos.Y;
+	const bool bIn = FMath::Abs(Dx * Q.Across.X + Dz * Q.Across.Y) < 0.3 && FMath::Abs(Dx * Q.Across.Y - Dz * Q.Across.X) < 1.0;
+	return bIn ? &Q : nullptr;
+}
+
+FBasouWaterPoint UBasouData::WaterAt(const FVector& P, bool bFlow) const
+{
+	FBasouWaterPoint Out;
+	const double X = P.X / 100.0;
+	const double Z = P.Y / 100.0;
+	BasouWaves::FPoint W;
+	if (bFlow ? Hydro.FlowAt(X, Z, W) : Hydro.At(X, Z, W))
+	{
+		Out.Kind = W.Kind == BasouWaves::EKind::Sea ? EBasouWater::Sea : EBasouWater::River;
+		Out.Z = W.Y * 100.0;
+		Out.Flow = FVector(W.U * 100.0, W.V * 100.0, 0.0);
+		if (Out.Kind == EBasouWater::River)
+		{
+			// 高い滝のすぐ下は滝つぼ
+			for (const BasouWaves::FFall& F : Hydro.GetRivers()[W.River.River].Falls)
+			{
+				if (F.Top - F.Bottom > 3.0 && FMath::Square(X - F.X) + FMath::Square(Z - F.Z) < 49.0) { Out.Kind = EBasouWater::Pool; break; }
+			}
+		}
+		return Out;
+	}
+	if (const FPaddy* F = PaddyAt(X, Z))
+	{
+		Out.Kind = EBasouWater::Paddy;
+		Out.Z = F->Level * 100.0;
+	}
+	else if (const FDitchPoint* Q = DitchAt(X, Z))
+	{
+		Out.Kind = EBasouWater::Ditch;
+		Out.Z = Ground.At(Q->Pos.X, Q->Pos.Y) * 100.0 - 17.0;
+		Out.Flow = FVector(-Q->Across.Y * 70.0, Q->Across.X * 70.0, 0.0);
+	}
+	return Out;
+}
+
+bool UBasouData::WaterHeight(const FVector& P, double& OutZ) const
+{
+	const FBasouWaterPoint W = WaterAt(P, false);
+	if (W.IsWet()) { OutZ = W.Z; }
+	return W.IsWet();
+}
+
+FVector UBasouData::WaterFlow(const FVector& P) const { return WaterAt(P).Flow; }
+EBasouWater UBasouData::WaterKind(const FVector& P) const { return WaterAt(P, false).Kind; }
+
+double UBasouData::WaterDepth(const FVector& P) const
+{
+	double Z = 0.0;
+	return WaterHeight(P, Z) ? FMath::Max(0.0, Z - GroundZ(P.X, P.Y)) : 0.0;
 }
 
 FVector UBasouData::SnapToGround(const FVector& P, double Lift) const
@@ -388,18 +580,6 @@ FVector UBasouData::SnapToGround(const FVector& P, double Lift) const
 		}
 	}
 	return FVector(P.X, P.Y, Base + Lift);
-}
-
-bool UBasouData::IsInRiver(const FVector& P) const
-{
-	const FVector Flat(P.X, P.Y, 0.0);
-	for (int32 I = 0; I + 1 < RiverPoints.Num(); ++I)
-	{
-		const FVector A(RiverPoints[I].X, RiverPoints[I].Y, 0.0);
-		const FVector B(RiverPoints[I + 1].X, RiverPoints[I + 1].Y, 0.0);
-		if (FVector::Dist2D(FMath::ClosestPointOnSegment(Flat, A, B), Flat) < RiverWidth * 0.5) { return true; }
-	}
-	return false;
 }
 
 bool UBasouData::ResolvePlace(const FBasouJson& Spec, FVector& OutPos, double& OutHeading) const
@@ -459,7 +639,8 @@ bool UBasouData::FindSpawnNear(const FVector& Center, double MinR, double MaxR, 
 		const double Sign = Rng.FRand() < 0.5f ? -1.0 : 1.0;
 		const FVector Q = Road.Pos + Side * Sign * (Road.Width * 0.5 + 60.0);
 		const double D = FVector::Dist2D(Q, Center);
-		if (D >= MinR * 0.8 && D <= MaxR * 1.2 && !IsInRiver(Q) && FMath::Abs(Q.X) < 50000.0 && FMath::Abs(Q.Y) < 50000.0)
+		const double Edge = WorldHalf() - 1200.0;
+		if (D >= MinR * 0.8 && D <= MaxR * 1.2 && WaterDepth(Q) < 5.0 && FMath::Abs(Q.X) < Edge && FMath::Abs(Q.Y) < Edge)
 		{
 			Out = SnapToGround(Q);
 			return true;

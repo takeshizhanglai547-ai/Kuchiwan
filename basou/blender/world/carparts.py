@@ -21,9 +21,10 @@ def rivets(m, pts, n=(0, 1, 0), r=.006, h=.003, seg=6, c=CHR, sw='metal', mat='M
         with m.at(*p, r=R): m.lathe([(r, 0), (r * .8, h), (0, h * 1.2)], n=seg, ax='z', mat=mat, c=c, sw=sw)
 def on(p, n, up=(0, 1, 0)): return dict(x=p[0], y=p[1], z=p[2], r=frame(n, up))
 RINGE = 2 * PI - 1e-5
-def tyre(m, r, w, ri, n=26, tread='tread', reps=None, grooves=(-.24, -.08, .08, .24), side='tside', flat=.40, gd=.012, bulge=.03):
-    U = lambda i, t: AT.uv(side, t, [0, .12, .45, .8, 1][i]); hw = w / 2; b = hw * (1 + bulge)
-    for s in (1, -1): m.lathe([(ri, s * hw * .84), (ri + (r - ri) * .16, s * hw * .97), (ri + (r - ri) * .5, s * b), (ri + (r - ri) * .82, s * hw * .985), (r - .10 * (r - ri), s * hw * .93)], n=n, ax='x', arc=RINGE, uvf=lambda i, t: U(i, t), mat='M_tire', c=TYR, flip=s > 0)
+def tyre(m, r, w, ri, n=24, tread='tread', reps=None, grooves=(-.22, 0, .22), side='tside', flat=.40, gd=.012, bulge=.03):
+    fx = getattr(m, 'wside', 1) > 0; U = lambda i, t: AT.uv(side, 1 - t if fx else t, [0, .12, .45, .8, 1][i]); hw = w / 2; b = hw * (1 + bulge)
+    m.lathe([(ri, -hw * .84), (ri + (r - ri) * .5, -b), (r - .10 * (r - ri), -hw * .93)], n=n, ax='x', arc=RINGE, uvf=lambda i, t: AT.uv(side, t, [0, .45, 1][i]), mat='M_tire', c=TYR)
+    for s in (1,): m.lathe([(ri, s * hw * .84), (ri + (r - ri) * .16, s * hw * .97), (ri + (r - ri) * .5, s * b), (ri + (r - ri) * .82, s * hw * .985), (r - .10 * (r - ri), s * hw * .93)], n=n, ax='x', arc=RINGE, uvf=lambda i, t: U(i, t), mat='M_tire', c=TYR, flip=s > 0)
     pr = [(r - .10 * (r - ri), -hw * .93), (r - .022 * r / .28 * .5, -w * .43)]
     for g in grooves: pr += [(r, w * (g - .022)), (r - gd, w * (g - .015)), (r - gd, w * (g + .015)), (r, w * (g + .022))]
     pr += [(r - .022 * r / .28 * .5, w * .43), (r - .10 * (r - ri), hw * .93)]; reps = reps or max(2, round(2 * PI * r / (w * 1.5))); nn = max(4, round(n / reps)); us = [p[1] / w + .5 for p in pr]
@@ -36,10 +37,11 @@ def nuts(m, n, R, h, r=.008, c=CHR, L=.012, sw='metal', a0=0):
 @contextmanager
 def wpart(m, name, x, y, z, r, **ex):
     with m.part(name, (x, y, z), dict(wheel=1, radius=round(r, 3), **ex), ao=False):
+        m.wside = 1 if x >= 0 else -1
         with m.at(x, y, z), m.at(sc=(1 if x >= 0 else -1, 1, 1)): yield
 def rim_steel(m, ri, w, c=CHR, sw='metal', holes=8, cap=(.72, .73, .74), n=24, nut=4, dish=.10):
     hw = w / 2; P = [(ri * 1.03, hw * .82), (ri * 1.045, hw * .93), (ri * 1.0, hw * .97), (ri * .95, hw * .90), (ri * .90, hw * .55), (ri * .86, hw * (dish + .16)), (ri * .80, hw * (dish + .14)), (ri * .70, hw * (dish + .24)), (ri * .56, hw * (dish + .34)), (ri * .50, hw * (dish + .20)), (ri * .20, hw * (dish + .22))]
-    m.lathe(P, n=n, ax='x', hard=(3, 5, 9), c=c, sw=sw); m.lathe([(ri * .24, hw * (dish + .2)), (ri * .235, hw * (dish + .5)), (ri * .20, hw * (dish + .58)), (0, hw * (dish + .62))], n=12, ax='x', hard=(1,), c=cap, sw='chrome' if cap[0] > .5 else 'metal'); nuts(m, nut, ri * .37, hw * (dish + .2), r=ri * .055, L=ri * .08)
+    m.lathe(P, n=n, ax='x', hard=(3, 5, 9), c=c, sw=sw); m.lathe([(ri * .24, hw * (dish + .2)), (ri * .235, hw * (dish + .40)), (ri * .20, hw * (dish + .46)), (0, hw * (dish + .48))], n=14, ax='x', hard=(1,), c=cap, sw='chrome' if cap[0] > .5 else 'metal'); nuts(m, nut, ri * .37, hw * (dish + .2), r=ri * .055, L=ri * .08)
     for i in range(holes):
         a = (i + .5) * 2 * PI / holes; e = ri * .085; y, z = ri * .74 * math.cos(a), ri * .74 * math.sin(a)
         with m.at(hw * (dish + .185), y, z, rx(a) @ rz(.30), sc=(1, .72, 1.25)): m.lathe([(e * 1.15, .0005), (e, .003), (e * .9, -.002)], n=9, ax='x', c=tuple(v * .8 for v in c), sw=sw); disc(m, e * .93, .0015, 9, (.008, .008, .009))
@@ -154,13 +156,16 @@ ANY = lambda c, n: np.ones(len(c), bool)
 SIDE = lambda c, n: (np.abs(n[:, 0]) > .35)
 FRONT = lambda c, n: n[:, 2] > .25
 BACK = lambda c, n: n[:, 2] < -.3
-def lampbay(m, T, name, depth=.05, bulbs=(), wall=(.62, .63, .65), lens='M_glass', seal=.006, lc=WHITE, back=None, sealc=(.03, .03, .032)):
-    """くりぬいた灯の部屋: 奥の反射板+筒+電球+透明レンズ。bulbs=[(x,y,z,r)]"""
-    P, F = T.sub(name); N = T.grad(P); d = V(0, 0, 1) if back is None else V(0, 0, -1); Q = P - d * depth - N * V(0, .004, 0)
+def lampbay(m, T, name, depth=.05, bulbs=(), wall=(.86, .87, .88), lens='M_glass', seal=.006, lc=WHITE, back=None, sealc=(.03, .03, .032), rows=5):
+    """くりぬいた灯の部屋: 縁から奥へ丸くくぼむ反射鏡+電球+透明レンズ。bulbs=[(x,y,z,r)] は奥に置く小さな丸い鏡"""
+    P, F = T.sub(name); N = T.grad(P); d = V(0, 0, 1) if back is None else V(0, 0, -1)
     def go(sg):
-        m.add(Q, F, 'M_plastic', wall, N=np.tile(d, (len(Q), 1)) * .7 + N * .3, sw='chrome')
-        for L, cl in loops(F): p, q = P[L] - N[L] * .004, Q[L]; k = len(L); c = p.mean(0); G = np.stack([p, q]); nn = unit(np.stack([c - p, c - p]) * V(1, 1, .01)); m.grid(G, close_u=True, N=nn.reshape(-1, 3), mat='M_plastic', c=wall, sw='chrome')
-        for x, y, z, r in bulbs: round_lamp(m, V(x, y, z), d, r, r * .75, lens='M_glass', bezel=True, rim=r * .08)
+        for L, cl in loops(F):
+            p = P[L] - N[L] * .004; c = p.mean(0); c = c - d * (c @ d) + d * (p @ d).min(); G = []; t_ = np.linspace(0, 1, rows + 1)
+            for t in t_: e = 1 - t ** 1.6; G.append(c + (p - c) * e - d * depth * math.sqrt(max(0, 1 - e ** 2.4)))
+            G = np.array(G); g = G.reshape(-1, 3); n = vnorm(g, _gr(G)); n = n if (n @ d).sum() > 0 else -n; q = (p - c); ang = np.arctan2(q[:, 1], q[:, 0]); uvg = [[AT.uv('refl', .5 + .48 * (1 - t) * math.cos(a), .5 + .48 * (1 - t) * math.sin(a)) for a in ang] for t in t_]; m.grid(G, close_u=True, N=n, mat='M_plastic', c=wall, sw='refl', uvg=uvg)
+            if not bulbs: m.ball(*(c - d * depth * .55), min(.012, depth * .3), 8, 5, c=(1, .97, .86), sw='gloss')
+        for x, y, z, r in bulbs: round_lamp(m, V(x, y, z), d, r, r * .75, lens='M_glass', bezel=True, rim=r * .10)
     from carkit import _mir; _mir(m, T.mirror, go); glass(m, T, name, off=-.0015, mat=lens, c=lc, seal=seal, seal_h=.002, sealc=sealc)
 def lenspanel(m, T, name, sw='lensr', gap=.004, off=.004): panel(m, T, name, 'M_lamp', gap=gap, bev=.004, depth=.022, off=off, sw=sw)
 def cluster(m, x, y, z, w=.24, h=.12, tilt=.35, cell='gauge', hood=True):
@@ -176,15 +181,33 @@ def qside(z0, z1, y0, y1, s, x=.3): return ((s * x, y0, z0 if s < 0 else z1), (s
 def qfront(x0, x1, y0, y1, z=1.): return ((x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), (0, 0, -1))
 def qback(x0, x1, y0, y1, z=-1.): return ((x1, y0, z), (x0, y0, z), (x0, y1, z), (x1, y1, z), (0, 0, 1))
 def boxf(x0, x1, y0, y1, z0, z1): c = V((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); h = V(x1 - x0, y1 - y0, z1 - z0) / 2; return lambda P: (np.abs(P - c) - h).max(-1)
-def grime(m, S, wheels, z0, z1, ylo, r=.30, seed=1, rust=1, mud=1., low=.17, col=WHITE):
-    """泥はね・さび垂れ・すり傷(両側で別の配置)"""
+def strip(m, S, cell, z0, z1, y0, y1, s, n=3, nx=8, ny=3, k0=0, **k):
+    """横に続く汚れ: 絵を左右反転しながらつなぐ(継ぎ目が出ない)"""
+    e = np.linspace(z0, z1, n + 1)
+    for i in range(n): decal(m, S, cell, *qside(e[i], e[i + 1], y0, y1, s), nx, ny, flip=((i + k0) % 2 == 1) ^ (s < 0), **{'sub': (.08, 0, .92, 1), 'fade': (.12 * ((i == 0) if s > 0 else (i == n - 1)), 0, .12 * ((i == n - 1) if s > 0 else (i == 0)), 0), **k})
+def grime(m, S, wheels, z0, z1, ylo, r=.30, seed=1, rust=1, mud=1., low=.17, col=WHITE, op=1.):
+    """泥はね・さび・すり傷(両側で別の配置)"""
     g = np.random.default_rng(seed)
     for s in (1, -1):
-        for z, y, *_ in wheels: decal(m, S, 'mudarch', *qside(z - r * 1.65, z + r * 1.65, y - r * .1, y + r * 1.9, s), 12, 8, col=col, flip=s < 0)
-        e = [z0] + sorted(z for z, *_ in wheels) + [z1]; L = (z1 - z0) / 3
-        for k in range(3): a = z0 + L * k; decal(m, S, 'mudlow', *qside(a + .01, a + L - .01, ylo, ylo + low * mud, s), 10, 3, col=col, flip=bool(g.random() < .5))
-        for _ in range(rust): z = g.uniform(z0 + .2, z1 - .3); y = g.uniform(ylo + .1, ylo + .35); decal(m, S, 'rustspot', *qside(z, z + .16, y, y + .12, s), 4, 3)
-        z = g.uniform(z0 + .1, z1 - .7); y = ylo + g.uniform(.12, .3); decal(m, S, 'scratch', *qside(z, z + .5, y, y + .16, s), 8, 3)
+        for z, y, *_ in wheels: decal(m, S, 'mudarch', *qside(z - r * 1.6, z + r * 1.6, y - r * .1, y + r * 1.8, s), 14, 9, col=col, flip=s < 0, op=op)
+        strip(m, S, 'mudlow', z0, z1, ylo, ylo + low * mud, s, max(2, round((z1 - z0) / .85)), 9, 3, k0=int(s > 0), col=col, op=op)
+        for _ in range(rust): z = g.uniform(z0 + .2, z1 - .3); y = g.uniform(ylo + .1, ylo + .35); decal(m, S, 'rustspot', *qside(z, z + .14, y, y + .10, s), 3, 2)
+        z = g.uniform(z0 + .1, z1 - .7); y = ylo + g.uniform(.12, .3); decal(m, S, 'scratch', *qside(z, z + .5, y, y + .16, s), 6, 2)
+def girth(S, y, cz, a0, a1, n, r=9.):
+    """高さ y の輪郭。中心(0,y,cz) へ向けて外から当てる。角度は +Z から +X へ"""
+    o = []
+    for a in np.linspace(a0, a1, n):
+        d = V(math.sin(a), 0, math.cos(a)); h, k = S.hit(V(0, y, cz) + d * 3.2, -d, 3.2, .02)
+        if h is not None: o.append((h, k))
+    return o
+def mould(m, pts, w=.03, h=.010, c=(.035, .035, .037), sw='rubber', mat='M_plastic', smooth=0):
+    """面に沿うモール(かまぼこ断面)。pts=[(点,法線)…]"""
+    P = np.array([p for p, n in pts]); N = np.array([n for p, n in pts]); T = unit(np.gradient(P, axis=0)); U = unit(np.cross(N, T)); Sx = [(-.5, -.1, (-1, .2)), (-.42, .7, (-.6, .8)), (0, 1, (0, 1)), (.42, .7, (.6, .8)), (.5, -.1, (1, .2))]
+    G = np.array([P + U * a * w + N * b * h for a, b, _ in Sx]); Q = np.array([unit(U * q[0] + N * q[1]) for _, _, q in Sx]); m.grid(G, N=Q.reshape(-1, 3), c=c, sw=sw, mat=mat)
+    for i, s in ((0, -1), (-1, 1)): m.add(G[:, i], [(0, j, j + 1) for j in range(1, 4)], mat, c, N=np.tile(T[i] * s, (5, 1)), sw=sw)
+def shut(m, S, pts, s=1, w=.004, c=(.02, .02, .021)):
+    """片側だけの継ぎ目(給油口など): 面上の細い溝に見せる線。pts=[(z,y)…]閉じる"""
+    L = [S.side(z, y, s) for z, y in pts]; L = [q for q in L if q[0] is not None]; P = np.array([p + n * .0006 for p, n in L]); N = np.array([n for p, n in L]); T = unit(np.roll(P, -1, 0) - np.roll(P, 1, 0)); U = unit(np.cross(N, T)); m.grid(np.array([P - U * w / 2, P + U * w / 2]), close_u=True, N=np.vstack([N, N]), c=c, sw='rubber')
 GLS = (.045, .055, .058)
 def carlod(wins, low=.40, sidec=None):
     """遠景の塗り分け: wins=[(多角形, 軸, 向き)] を窓の色に"""

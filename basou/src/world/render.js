@@ -54,7 +54,7 @@ export default (game) => {
     },
     setTier(q) {
       T = TIERS[q] || TIERS.high; tier = S.tier = TIERS[q] ? q : 'high'; lights.forEach((l, i) => { l.shadow.mapSize.set(T.sh[i], T.sh[i]); if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } const c = l.shadow.camera, e = T.ext[i]; c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); l.shadow.needsUpdate = true; last[i].x = 1e9; });
-      refl?.dispose(); refl = null; if (T.refl) { refl = new THREE.WebGLRenderTarget(T.refl * 2, T.refl, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); } fn = 0; game.world?.onTier?.(tier); S._alloc();
+      refl?.dispose(); refl = null; if (T.refl) { refl = new THREE.WebGLRenderTarget(T.refl * 2, T.refl, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); /* 縮小版は、波立つ海で反射をぼかすのに使う */ } fn = 0; game.world?.onTier?.(tier); S._alloc();
     },
     resize(w, h) { w0 = w; h0 = h; const pr = Math.min(devicePixelRatio || 1, T.maxPx) * scale; R.setPixelRatio(pr); R.setSize(w, h, false); S._alloc(); },
     _alloc() {
@@ -98,7 +98,7 @@ export default (game) => {
       if (!T.post) { cam.layers.enable(WATER_LAYER); R.setRenderTarget(null); R.render(game.scene, cam); return; }
       R.setRenderTarget(hdr); R.clear(); cam.layers.disable(WATER_LAYER); R.render(game.scene, cam); let calls = R.info.render.calls, tris = R.info.render.triangles;
       // 2回目: 水面としぶき。1回目の色と深度（解決済みテクスチャ）を読みながら同じ多重標本バッファへ重ねる
-      { const lay = cam.layers.mask, ac = R.autoClear, mu = game.scene.matrixWorldAutoUpdate; cam.layers.set(WATER_LAYER); R.autoClear = false; game.scene.matrixWorldAutoUpdate = false; R.render(game.scene, cam); cam.layers.mask = lay; R.autoClear = ac; game.scene.matrixWorldAutoUpdate = mu; calls += R.info.render.calls; tris += R.info.render.triangles; }
+      { const lay = cam.layers.mask, ac = R.autoClear, mu = game.scene.matrixWorldAutoUpdate; cam.layers.set(WATER_LAYER); R.autoClear = false; game.scene.matrixWorldAutoUpdate = false; R.render(game.scene, cam); cam.layers.mask = lay; R.autoClear = ac; game.scene.matrixWorldAutoUpdate = mu; calls = R.info.render.calls; tris = R.info.render.triangles; } // info は autoReset=false の累計なので足さない
       if (ao) { const u = M.ao.uniforms; u.tDepth.value = hdr.depthTexture; u.uRes.value.set(ao.width, ao.height); const ty = Math.tan(cam.fov * Math.PI / 360); u.uProj.value.set(ty * cam.aspect, ty); u.uNear.value = cam.near; u.uFar.value = cam.far; pass(M.ao, ao); M.bl.uniforms.tA.value = ao.texture; M.bl.uniforms.uD.value.set(1 / ao.width, 0); pass(M.bl, ao2); M.bl.uniforms.tA.value = ao2.texture; M.bl.uniforms.uD.value.set(0, 1 / ao.height); pass(M.bl, ao); }
       let src = hdr.texture, sw = hdr.width, sh = hdr.height; for (let i = 0; i < mips.length; i++) { M.dn.uniforms.tA.value = src; M.dn.uniforms.uP.value.set(1 / sw, 1 / sh); M.dn.uniforms.uThr.value = i ? 0 : 0.95; M.dn.uniforms.uEx.value = exposure; pass(M.dn, mips[i]); src = mips[i].texture; sw = mips[i].width; sh = mips[i].height; }
       if (!S.ups) S.ups = []; for (let i = mips.length - 2; i >= 0; i--) { const up = mips[i + 1]; let t = S.ups[i]; if (!t || t.width !== mips[i].width || t.height !== mips[i].height) { t?.dispose(); t = S.ups[i] = mips[i].clone(); } M.up.uniforms.tA.value = i === mips.length - 2 ? up.texture : S.ups[i + 1].texture; M.up.uniforms.tB.value = mips[i].texture; M.up.uniforms.uP.value.set(1 / up.width, 1 / up.height); pass(M.up, t); }

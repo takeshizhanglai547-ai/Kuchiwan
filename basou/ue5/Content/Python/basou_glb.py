@@ -21,6 +21,7 @@ SKIP = re.compile(r'(^|_)LOD[1-9]$')
 FMT = {5120: 'b', 5121: 'B', 5122: 'h', 5123: 'H', 5125: 'I', 5126: 'f'}
 NORM = {5120: 127.0, 5121: 255.0, 5122: 32767.0, 5123: 65535.0}
 COMP = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
+NO_MAT = 'M_plain'         # 素材の指定が無い面に付ける名前
 
 
 class GlbError(Exception):
@@ -47,6 +48,12 @@ class Glb:
             if ext in ('EXT_meshopt_compression', 'KHR_draco_mesh_compression'):
                 raise GlbError('圧縮されたGLBはUEへ渡せません（%s）: %s' % (ext, path))
         self.cache = {}
+        # 同じ名前で中身の違う素材が入っていることがある（車の新旧の部品など）。2つ目からは「名前__2」と呼び分ける
+        self.mat_names, seen = [], {}
+        for i, m in enumerate(self.json.get('materials', [])):
+            n = m.get('name') or 'mat%d' % i
+            seen[n] = seen.get(n, 0) + 1
+            self.mat_names.append(n if seen[n] == 1 else '%s__%d' % (n, seen[n]))
 
     @property
     def nodes(self):
@@ -201,12 +208,10 @@ def add_mesh(shape, glb, mesh_i, m):
     """glTFのメッシュを行列 m で動かしながら shape へ足す"""
     flip = det3(m) < 0
     same = all(abs(m[i] - IDENT[i]) < 1e-6 for i in range(16))
-    mats = glb.json.get('materials', [])
     for pr in glb.json['meshes'][mesh_i]['primitives']:
         if pr.get('mode', 4) != 4 or 'POSITION' not in pr['attributes']:
             continue
-        name = mats[pr['material']].get('name', 'mat%d' % pr['material']) if 'material' in pr else 'default'
-        p = shape.prim(name)
+        p = shape.prim(glb.mat_names[pr['material']] if 'material' in pr else NO_MAT)
         at = pr['attributes']
         pos, _ = glb.accessor(at['POSITION'])
         n = len(pos) // 3
@@ -367,21 +372,55 @@ def write_glb(path, shape, name="mesh"):
     return [p.mat for p in shape.prims.values() if p.count() and p.idx]
 
 
+def has_alpha(data, mime):
+    """画像に「透け具合」が入っているか。PNG だけを見る（JPEG には無い）"""
+    if mime != 'image/png' or len(data) < 33 or data[:8] != b'\x89PNG\r\n\x1a\n':
+        return False
+    return data[25] in (4, 6) or b'tRNS' in data[33:4096]
+
+
 def materials_of(glb):
-    """素材の設定を、UE側で作り直しやすい形で返す"""
+    """素材の設定を、UE側で作り直しやすい形で返す。{呼び分けた名前: 設定}
+
+    名前は見ない（知らない名前の素材が来ても、書いてある数字と絵だけで作れるように）。
+     kind … solid=ふつう / cut=葉や印刷のように絵の形で切り抜く / see=ガラスのように透ける
+    「半透明」と書いてあっても、絵の側に透け具合が入っていれば切り抜きにする（影・Nanite・重なり順のため）。
+    """
     out = {}
     tex = glb.json.get('textures', [])
+    alpha = {}
 
     def img(t):
         if not t:
             return None
         s = tex[t['index']]
         return s.get('source', s.get('extensions', {}).get('EXT_texture_webp', {}).get('source'))
-    for i, m in enumerate(glb.json.get('materials', [])):
-        p = m.get('pbrMetallicRoughness', {})
-        out[m.get('name', 'mat%d' % i)] = {
-            'color': p.get('baseColorFactor', [1, 1, 1, 1]), 'rough': p.get('roughnessFactor', 1.0), 'metal': p.get('metallicFactor', 1.0),
-            'base': img(p.get('baseColorTexture')), 'orm': img(p.get('metallicRoughnessTexture')), 'normal': img(m.get('normalTexture')),
-            'emissive': m.get('emissiveFactor', [0, 0, 0]), 'emissive_strength': m.get('extensions', {}).get('KHR_materials_emissive_strength', {}).get('emissiveStrength', 1.0),
-            'emissive_tex': img(m.get('emissiveTexture')), 'alpha': m.get('alphaMode', 'OPAQUE'), 'cutoff': m.get('alphaCutoff', 0.5), 'two_sided': bool(m.get('doubleSided'))}
+
+    def uv(t):
+        q = ((t or {}).get('extensions') or {}).get('KHR_texture_transform') or {}
+        return list(q.get('scale', [1, 1])) + list(q.get('offset', [0, 0]))
+
+    def clear(i):
+        if i is None:
+            return False
+        if i not in alpha:
+            b, mime, _ = glb.image_bytes(i)
+            alpha[i] = has_alpha(b, mime)
+        return alpha[i]
+    src = list(zip(glb.mat_names, glb.json.get('materials', [])))
+    if any('material' not in pr for me in glb.json.get('meshes', []) for pr in me['primitives']):
+        src.append((NO_MAT, {}))
+    for name, m in src:
+        p, ex = m.get('pbrMetallicRoughness', {}), m.get('extensions', {})
+        bt, nt, coat = p.get('baseColorTexture'), m.get('normalTexture'), ex.get('KHR_materials_clearcoat', {})
+        base, mode = img(bt), m.get('alphaMode', 'OPAQUE')
+        kind = 'cut' if mode == 'MASK' or (mode == 'BLEND' and clear(base)) else 'see' if mode == 'BLEND' else 'solid'
+        ior = ex.get('KHR_materials_ior', {}).get('ior', 1.5)
+        out[name] = {
+            'kind': kind, 'color': p.get('baseColorFactor', [1, 1, 1, 1]), 'rough': p.get('roughnessFactor', 1.0), 'metal': p.get('metallicFactor', 1.0 if p else 0.0),
+            'base': base, 'orm': img(p.get('metallicRoughnessTexture')), 'normal': img(nt), 'uv': uv(bt or nt), 'bump': (nt or {}).get('scale', 1.0),
+            'emissive': m.get('emissiveFactor', [0, 0, 0]), 'emissive_strength': ex.get('KHR_materials_emissive_strength', {}).get('emissiveStrength', 1.0),
+            'emissive_tex': img(m.get('emissiveTexture')), 'cutoff': m.get('alphaCutoff', 0.5) if mode == 'MASK' else 0.4, 'two_sided': bool(m.get('doubleSided')),
+            'coat': coat.get('clearcoatFactor', 0.0), 'coat_rough': coat.get('clearcoatRoughnessFactor', 0.0),
+            'spec': min(1.0, ((ior - 1.0) / (ior + 1.0)) ** 2 / 0.08)}      # UE の Specular は 0.5 が屈折率 1.5
     return out

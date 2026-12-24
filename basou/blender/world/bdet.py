@@ -66,12 +66,11 @@ def shoji(nx, ny, koshi):
     return f
 add('shoji', 384, 768, shoji(4, 9, .14)); add('win_shoji', 384, 384, lambda: np.asarray(Image.fromarray((shoji(6, 7, 0)() * 255).astype(np.uint8)).resize((384, 384), Image.LANCZOS), float) / 255)
 @cell('fusuma', 768, 768)
-def _():
-    w = h = 768; a = np.ones((h, w, 3)) * col(222, 212, 186); a = mul(a, .94 + .1 * noise(h, w, 260, 200, 20, .7)); y, x = np.mgrid[0:h, 0:w]
-    for i, (b, k, s) in enumerate(((430, (190, 186, 166), 60), (510, (160, 160, 142), 46), (600, (126, 130, 114), 34))): r = np.random.default_rng(30 + i); f = sum(np.sin(x[0] / w * 6.28 * q + r.uniform(0, 6)) * s / q for q in (1, 2, 3, 5)); a = mix(a, col(*k), smooth(0, 30, y - b - f[None]) * smooth(260, 20, y - b - f[None]) * .75)
-    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)); from PIL import ImageDraw; d = ImageDraw.Draw(im); r = np.random.default_rng(5)
-    for q in range(6): x0 = 60 + q * 26; pts = [(x0 + (t * t) * 30, 740 - t * (430 - q * 24)) for t in np.linspace(0, 1, 9)]; d.line(pts, (92, 100, 74), 5); [d.polygon([(px, py), (px + r.uniform(22, 44), py + r.uniform(-4, 22)), (px + 8, py + 6)], (98, 108, 78)) for px, py in pts[4:] for _ in range(2)]
-    d.ellipse((560, 120, 660, 220), (206, 176, 118)); a = np.asarray(im.filter(ImageFilter.GaussianBlur(.8)), float) / 255; a = mul(a, .96 + .08 * noise(h, w, 200, 200, 21, .5)); a = mix(a, col(150, 126, 84), smooth(.62, .8, noise(h, w, 4, 4, 22)) * .25); lac = tn(ph('dark_wood', w, h, 2.0, 1, 500), col(42, 28, 24), .3, .5)
+def _():     # 唐紙: 雲母で刷った五弁の小紋と淡い霞、日焼けと小さなしみ
+    w = h = 768; W2 = ph('rough_linen', w, h, .2707, 4, 700); a = tn(W2, col(214, 203, 176), .35, .1); y, x = np.mgrid[0:h, 0:w]; a = mul(a, .95 + .08 * noise(h, w, 260, 200, 20, .7)); st = 58; pat = np.zeros((h, w))
+    for i in range(-1, w // st + 2):
+        for j in range(-1, h // st + 2): cx, cy = i * st + (j % 2) * st / 2, j * st; x0, x1, y0, y1 = max(0, int(cx - 20)), min(w, int(cx + 20)), max(0, int(cy - 20)), min(h, int(cy + 20)); X, Y = x[y0:y1, x0:x1] - cx, y[y0:y1, x0:x1] - cy; r = np.hypot(X, Y); q = np.arctan2(Y, X) + (i + j) % 2 * .6; pat[y0:y1, x0:x1] = np.maximum(pat[y0:y1, x0:x1], smooth(1, -1, r - 12 * (.72 + .28 * np.abs(np.cos(2.5 * q)))) - smooth(1, -1, r - 3))
+    a = mix(a, col(232, 224, 202), pat * (.45 + .3 * noise(h, w, 5, 5, 23))); m = smooth(.45, .75, noise(h, w, 2, 5, 24)); a = mix(a, col(196, 180, 146), m * .28); a = mix(a, col(150, 126, 84), smooth(.66, .82, noise(h, w, 5, 5, 22)) * .22); a = mix(a, col(168, 146, 106), smooth(600, 768, y) * .30); lac = tn(ph('dark_wood', w, h, 2.0, 1, 500), col(42, 28, 24), .3, .5)
     for x0 in (0, w // 2 - 10, w // 2 + 10 - 12, w - 12): a[:, x0:x0 + 12] = lac[:, x0:x0 + 12]
     a[:12] = lac[:12]; a[-12:] = lac[-12:]
     for cx in (w // 2 - 46, w // 2 + 46): e = np.hypot(x - cx, y - 400); a = mix(a, col(38, 30, 26), smooth(16, 14.5, e)); a = mix(a, col(120, 96, 60), smooth(16, 15, e) * smooth(12.5, 14, e))

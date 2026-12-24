@@ -15,8 +15,9 @@ def vn(x, y, z):
 def lerp(a, b, t): return a + (b - a) * t
 def dirt(m, c, y0, y1, k=1.0, base='mud'):
     """外壁の経年を頂点色で: 足元の泥はね、軒下の煤、雨筋、日焼け、北側の苔"""
-    c = V(c if c is not None else m.tint); k *= 1 - m.__dict__.get('clean', 0)
-    def f(p):
+    cb = c if callable(c) else None; c = V(1, 1, 1) if cb else V(c if c is not None else m.tint); k *= 1 - m.__dict__.get('clean', 0)
+    def f(p, c=c):
+        c = V(cb(p)) if cb else c
         y = p[1]; n = vn(p[0] * .8 + 9, y * .5, p[2] * .8 + 5); n2 = vn(p[0] * 2.3, y * 1.1 + 7, p[2] * 2.3); a = max(0, 1 - (y - y0) / (.35 + .5 * n)) * (.35 + .5 * n2) * k; b = max(0, 1 - (y1 - y) / .55) * .22 * k; q = c * (1 - b) * (.9 + .17 * n * k + .03)
         q = q * (1 - a * .75) + q * V(.62, .52, .40) * a * .75; g = max(0, n - .55) * 1.1 * k * max(0, 1 - (y - y0) / 1.7) * (1.0 if p[2] < 0 else .35); return tuple(q * (1 - g) + q * V(.74, .80, .58) * g)
     return f
@@ -138,24 +139,28 @@ def opening(m, w, h, kind='alu', n=2, back='win_curtain', c=None, brk=True, z=-.
             if m.rng.random() < .55: curtain(m, w * f * .8, w * (1 - g * .8), y0, h - .01, -.19, 'cloth_lace', (.86, .86, .84))
 # ---------------------------------------------------------------- 屋根
 KF = (0, .42, .83); KH = (-.002, -.013, .031); TWK = PER / 30
-def _kh(fx): return float(np.interp(fx, (*KF, 1.0), (*KH, KH[0])))
+KF2 = (0, .22, .46, .66, .81, .92); KH2 = (.002, -.012, -.0135, .003, .031, .021)      # 軒先1段目用の細かい断面
+def _kn(F, H, sl=1.0):
+    """断面の各点の傾き(周期 TWK)"""
+    fx = [F[-1] - 1, *F, 1.0]; hx = [H[-1], *H, H[0]]; return [(hx[i + 2] - hx[i]) / ((fx[i + 2] - fx[i]) * TWK) * sl for i in range(len(F))]
+def _kh(fx): return float(np.interp(fx, (*KF2, 1.0), (*KH2, KH2[0])))
 def roofc(m, c, p, k=1.0):
     n = vn(p[0] * .45 + 3, p[1] * .6, p[2] * .45); n2 = vn(p[0] * 1.6, p[1] * 1.3 + 5, p[2] * 1.6); q = V(c) * (.86 + .26 * n); g = max(0, n2 * .6 + n * .5 - .62) * 1.3 * k; g = min(.4, g); return tuple(q * (1 - g) + q * V(.92, .96, .72) * g)
-def kawara_field(m, P, xl, xr, L, s0, u, c, rows, z0=0.0):
+def kawara_field(m, P, xl, xr, L, s0, u, c, rows, z0=0.0, fine=1, eave=True):
     """桟瓦を1枚ずつの波と重なりで葺く。面と小口は頂点を共有し、法線は波の式から与える"""
-    N = rows; b = TL['kawara_g']; W_ = b['W']; Vv = lambda t: 1 - (b['y'] + b['h'] * (1 - t)) / W_; lf = .030; mt = 'M_arch2!'; U_ = P(1, 0) - P(0, 0); A_ = P(0, 1) - P(0, 0); N_ = P(0, 0, 1) - P(0, 0); q_ = len(KF); fx = [KF[-1] - 1, *KF, 1.0]; hx = [KH[-1], *KH, KH[0]]
-    nm = [unit(N_ - U_ * ((hx[i + 2] - hx[i]) / ((fx[i + 2] - fx[i]) * TWK))) for i in range(q_)]; nf = [unit(n * .35 - A_) for n in nm]
+    N = rows; b = TL['kawara_g']; W_ = b['W']; Vv = lambda t: 1 - (b['y'] + b['h'] * (1 - t)) / W_; lf = .030; mt = 'M_arch2!'; U_ = P(1, 0) - P(0, 0); A_ = P(0, 1) - P(0, 0); N_ = P(0, 0, 1) - P(0, 0)
     for i in range(N):
-        a0, a1 = L * i / N, L * (i + 1) / N; xa, xb, ya, yb = xl(a0), xr(a0), xl(a1), xr(a1)
+        a0, a1 = L * i / N, L * (i + 1) / N; xa, xb, ya, yb = xl(a0), xr(a0), xl(a1), xr(a1); kf, kh = (KF2, KH2) if i < fine else (KF, KH); q_ = len(kf); nm = [unit(N_ - U_ * v) for v in _kn(kf, kh)]; ev = eave and i == 0; nf = [unit(n * (.35 if not ev else .12) - A_) for n in nm]
         if xb - xa < .03: continue
-        X0, X1 = min(xa, ya), max(xb, yb); k0, k1 = math.floor((s0 + X0) / TWK), math.ceil((s0 + X1) / TWK); xs = [(k + f) * TWK - s0 for k in range(k0, k1) for f in KF] + [k1 * TWK - s0]; fr = [(k, t) for k in range(k0, k1) for t in range(q_)] + [(k1, 0)]; sh = (i * 7 + (i // 3) * 11) % 30; r = i % 4; v0, v1 = Vv(r / 4 + .006), Vv((r + 1) / 4 - .006); A = []; B = []; F = []; CA = []; CB = []
+        X0, X1 = min(xa, ya), max(xb, yb); k0, k1 = math.floor((s0 + X0) / TWK), math.ceil((s0 + X1) / TWK); xs = [(k + f) * TWK - s0 for k in range(k0, k1) for f in kf] + [k1 * TWK - s0]; fr = [(k, t) for k in range(k0, k1) for t in range(q_)] + [(k1, 0)]; sh = (i * 7 + (i // 3) * 11) % 30; r = i % 4; v0, v1 = Vv(r / 4 + .006), Vv((r + 1) / 4 - .006); A = []; B = []; F = []; CA = []; CB = []
         for x, (k, t) in zip(xs, fr):
-            h = KH[t]; j = (_h(k, i, 3) - .5) * .007; x0 = min(max(x, xa), xb); x1 = min(max(x, ya), yb); A.append((P(x0, a0 - .012, h + lf + j + z0), x0)); B.append((P(x1, a1 + .004, h + .002 + z0), x1)); F.append(P(x0, a0 - .008, h + j - .004 + z0)); CA.append(roofc(m, c, m.X(A[-1][0]))); CB.append(tuple(v * .72 for v in roofc(m, c, m.X(B[-1][0]))))
+            h = kh[t]; j = (_h(k, i, 3) - .5) * .007; x0 = min(max(x, xa), xb); x1 = min(max(x, ya), yb); A.append((P(x0, a0 - (.031 if ev else .012), h + lf + (0 if ev else j) + z0), x0)); B.append((P(x1, a1 + .004, h + .002 + z0), x1)); F.append(P(x0, a0 - .028, h * .7 - .046) if ev else P(x0, a0 - .008, h + j - .004 + z0)); tj = .93 + .14 * _h(k, i, 8); CA.append(tuple(min(1.6, v * 1.06 * tj) for v in roofc(m, c, m.X(A[-1][0])))); CB.append(tuple(v * .52 * tj for v in roofc(m, c, m.X(B[-1][0]))))
         for q in range(len(xs) - 1):
             wa, wb = A[q + 1][1] - A[q][1], B[q + 1][1] - B[q][1]
             if wa < 1e-4 and wb < 1e-4: continue
-            k, t = fr[q]; f0 = KF[t]; f1 = KF[t + 1] if t + 1 < q_ else 1.0; t1 = fr[q + 1][1]; uu = lambda f: ((k + sh) % 30 + f) / 30; m.face([A[q][0], A[q + 1][0], B[q + 1][0], B[q][0]], [(uu(f0), v0), (uu(f1), v0), (uu(f1), v1), (uu(f0), v1)], mt, 1, [CA[q], CA[q + 1], CB[q + 1], CB[q]], normals=[nm[t], nm[t1], nm[t1], nm[t]])
-            if wa > 1e-4: d0, d1 = (tuple(v * .13 for v in CA[w]) for w in (q, q + 1)); m.face([F[q], F[q + 1], A[q + 1][0], A[q][0]], [(uu(f0), v0), (uu(f1), v0), (uu(f1), v0), (uu(f0), v0)], mt, 1, [d0, d1, CA[q + 1], CA[q]], normals=[nf[t], nf[t1], nm[t1], nm[t]])
+            k, t = fr[q]; f0 = kf[t]; f1 = kf[t + 1] if t + 1 < q_ else 1.0; t1 = fr[q + 1][1]; uu = lambda f: ((k + sh) % 30 + f) / 30; m.face([A[q][0], A[q + 1][0], B[q + 1][0], B[q][0]], [(uu(f0), v0), (uu(f1), v0), (uu(f1), v1), (uu(f0), v1)], mt, 1, [CA[q], CA[q + 1], CB[q + 1], CB[q]], normals=[nm[t], nm[t1], nm[t1], nm[t]])
+            if wa > 1e-4 and ev: d0, d1 = (tuple(v * .84 for v in CA[w]) for w in (q, q + 1)); m.face([F[q], F[q + 1], A[q + 1][0], A[q][0]], [(uu(f0), v0), (uu(f1), v0), (uu(f1), lerp(v0, v1, .28)), (uu(f0), lerp(v0, v1, .28))], mt, 1, [d0, d1, CA[q + 1], CA[q]], normals=[nf[t], nf[t1], nf[t1], nf[t]])
+            elif wa > 1e-4: d0, d1 = (tuple(v * .10 for v in CA[w]) for w in (q, q + 1)); m.face([F[q], F[q + 1], A[q + 1][0], A[q][0]], [(uu(f0), v0), (uu(f1), v0), (uu(f1), v0), (uu(f0), v0)], mt, 1, [d0, d1, CA[q + 1], CA[q]], normals=[nf[t], nf[t1], nm[t1], nm[t]])
 def slope(m, O, u, up, L, xl, xr, band='kawara', c=None, over=.7, eave=True, rafters=.455, gutter=True, th=.11, step=.25, soffit=True, vergeL=False, vergeR=False, lod=True, colm=True, eavec=None, geo=True):
     """屋根面。O=軒先中央, u=水平右向き(外から見て), up=流れ方向単位(上向き), xl(a),xr(a)=左右端"""
     O, u, up = V(O), unit(u), unit(up); n = unit(np.cross(u, up)); P = lambda x, a, h=0: O + u * x + up * a + n * h; brk = sorted({0, L} | {a for a in getattr(xl, 'k', ())}); c = c or WHITE; w0, w1 = xl(0), xr(0); nm = getattr(m, 'nami', False)
@@ -164,16 +169,12 @@ def slope(m, O, u, up, L, xl, xr, band='kawara', c=None, over=.7, eave=True, raf
         rows = max(2, round(L / m.__dict__.get('kstep', .275)))
         for i in range(1):
             m.poly([P(xl(0), 0, -.03), P(xr(0), 0, -.03)] + [P(xr(a), a, -.03) for a in brk[1:]] + [P(xl(a), a, -.03) for a in brk[:0:-1]], 'rubber', u=u, c=(.5, .5, .5))
-        kawara_field(m, P, xl, xr, L, s0, u, c, rows)
-        if eave:       # 軒瓦: 垂れと万十の瓦当
-            k0, k1 = math.ceil((s0 + w0) / TWK), math.floor((s0 + w1) / TWK); bt = TL['kawara_g']; g = m.gid()
-            xs = [(k + f) * TWK - s0 for k in range(k0, k1) for f in KF] + [k1 * TWK - s0]; hs = [_kh(f) for k in range(k0, k1) for f in KF] + [KH[0]]
-            for q in range(len(xs) - 1): h0, h1 = hs[q], hs[q + 1]; m.poly([P(xs[q], -.028, h0 - .045), P(xs[q + 1], -.028, h1 - .045), P(xs[q + 1], -.030, h1 + .032), P(xs[q], -.030, h0 + .032)], 'kawara_g', u=u, c=tuple(v * .92 for v in c), smooth=g, mat='M_arch2!'); m.poly([P(xs[q], -.030, h0 + .032), P(xs[q + 1], -.030, h1 + .032), P(xs[q + 1], .0, h1 + .034), P(xs[q], .0, h0 + .034)], 'kawara_g', u=u, c=c, mat='M_arch2!')
-            for k in range(k0, k1):
-                xc = (k + .85) * TWK - s0; cv = tuple(v * (.9 + .2 * _h(k, 5)) for v in c); g = m.gid(); R_ = lambda r, a, z: [P(xc + r * math.cos(t), a, .005 + r * math.sin(t)) for t in [PI * 2 * j / 9 for j in range(9)]]; A, B_, C_ = R_(.047, -.03, 0), R_(.047, -.052, 0), R_(.034, -.052, 0); D = R_(.032, -.044, 0)
-                for a, b in ((A, B_), (B_, C_), (C_, D)):
-                    for j in range(9): j2 = (j + 1) % 9; m.poly([a[j2], a[j], b[j], b[j2]], 'kawara_g', c=cv if b is not D else tuple(v * .5 for v in cv), smooth=g if b is B_ else 0, mat='M_arch2!')
-                m.poly(D[::-1] if np.dot(np.cross(D[1] - D[0], D[2] - D[0]), up) > 0 else D, 'kawara_g', c=tuple(v * .8 for v in cv), mat='M_arch2!')
+        kawara_field(m, P, xl, xr, L, s0, u, c, rows, eave=eave)
+        if eave:       # 軒瓦の万十
+            k0, k1 = math.ceil((s0 + w0) / TWK), math.floor((s0 + w1) / TWK); bk = TL['kawara_g']; VV = lambda t: 1 - (bk['y'] + bk['h'] * t) / bk['W']
+            for k in range(k0, k1):      # 丸い瓦当(縁→くぼみ)。頂点は輪の間で共有
+                xc = (k + .85) * TWK - s0; cv = tuple(v * (.9 + .2 * _h(k, 5)) for v in c); g = m.gid(); TH = [PI * 2 * j / 10 for j in range(10)]; R_ = lambda r, a: [P(xc + r * math.cos(t), a, .005 + r * math.sin(t)) for t in TH]; A, B_ = R_(.047, -.03), R_(.047, -.053); ct = P(xc, -.044, .005); dk = tuple(v * .42 for v in cv); u0 = _h(k, 3) * .95; nr = [unit(u * math.cos(t) + n * math.sin(t)) for t in TH]; fn = -up
+                for j in range(10): j2 = (j + 1) % 10; U2 = [(u0 + .004 * w, VV(.3)) for w in (j2, j)]; m.face([A[j2], A[j], B_[j], B_[j2]], [U2[0], U2[1], (U2[1][0], VV(.33)), (U2[0][0], VV(.33))], 'M_arch2!', 1, cv, normals=[nr[j2], nr[j], nr[j], nr[j2]]); m.face([B_[j2], B_[j], ct], [(U2[0][0], VV(.36)), (U2[1][0], VV(.36)), (u0 + .02, VV(.40))], 'M_arch2!', 1, [cv, cv, dk], normals=[fn, fn, fn])
     elif band == 'slate':
         rh = .228; N = max(1, round(L / rh))
         for i in range(N):
@@ -485,3 +486,162 @@ def woodpile(m, x0, x1, z0, z1, y0, h, r=.055):
 def lodbox(m, *a, **k):
     if m.lod is not None:
         with m.lod1(): m.bx(*a, **k)
+
+# ---------------------------------------------------------------- 床・天井・小屋組
+def floor(m, x0, x1, z0, z1, y, band, c=None, step=.8, f=None, u=(1, 0, 0), off=(0, 0), lod=False):
+    """床: 頂点ごとに汚れ・擦れを持つ格子。f(p)->倍率"""
+    nx, nz = max(1, int(round((x1 - x0) / step))), max(1, int(round((z1 - z0) / step))); c = V(c or (1, 1, 1)); cc = lambda p: tuple(c * (.86 + .24 * vn(p[0] * 1.1 + 3, 1.7, p[2] * 1.1)) * (f(p) if f else 1))
+    for lo in ((0, 1) if lod and m.lod is not None else (0,)):
+        with (m.lod1() if lo else m.at()):
+            a, b = (1, 1) if lo else (nx, nz)
+            for i in range(a):
+                for j in range(b): X0, X1, Z0, Z1 = lerp(x0, x1, i / a), lerp(x0, x1, (i + 1) / a), lerp(z0, z1, j / b), lerp(z0, z1, (j + 1) / b); m.poly([(X0, y, Z1), (X1, y, Z1), (X1, y, Z0), (X0, y, Z0)], band, u=u, c=cc, off=off)
+def tatami1(m, x0, x1, z0, z1, y, c=(1, .98, .92), along='x', heri=(.20, .27, .17)):
+    """畳1枚: 縁の布つき。隙間は下の暗い面が覗く"""
+    e = .0025; y += m.rng.uniform(-.0015, .0025); k = m.rng.uniform(.90, 1.06); cc = lambda p: tuple(V(c) * k * (.90 + .18 * vn(p[0] * 1.3, 4.2, p[2] * 1.3))); x0 += e; x1 -= e; z0 += e; z1 -= e; h = .032; of = (float(m.rng.uniform(0, 8)), 0); nx = 2 if along == 'x' else 1; nz = 3 - nx
+    for i in range(nx):
+        for j in range(nz): X0, X1, Z0, Z1 = lerp(x0, x1, i / nx), lerp(x0, x1, (i + 1) / nx), lerp(z0, z1, j / nz), lerp(z0, z1, (j + 1) / nz); m.poly([(X0, y, Z1), (X1, y, Z1), (X1, y, Z0), (X0, y, Z0)], 'tatami', u=(1, 0, 0) if along == 'x' else (0, 0, 1), c=cc, off=of)
+    hc = tuple(v * k for v in heri); yy = y + .0022
+    if along == 'x': [m.cellq((x0, yy, b), (x1, yy, b), (x1, yy, a), (x0, yy, a), 'cloth_green', c=hc, sub=(0, 0, 1, .12)) for a, b in ((z0, z0 + h), (z1 - h, z1))]
+    else: [m.cellq((a, yy, z1), (b, yy, z1), (b, yy, z0), (a, yy, z0), 'cloth_green', c=hc, sub=(0, 0, .12, 1)) for a, b in ((x0, x0 + h), (x1 - h, x1))]
+def tatami_room(m, x0, x1, z0, z1, y, c=(1, .98, .92)):
+    """奥行きに合わせ、縦敷き・横敷き・縦敷きの3段で敷く"""
+    m.plain([(x0, y - .006, z1), (x1, y - .006, z1), (x1, y - .006, z0), (x0, y - .006, z0)], 'M_plastic', (.05, .045, .03)); W, D = x1 - x0, z1 - z0; n = max(1, int(round(W / .91))); w = W / n; l = w * 2; a = (D - w) / 2 if D > l * 1.6 else 0; r = [(z0, z0 + a, 0), (z0 + a, z1 - a, 1), (z1 - a, z1, 0)] if a else [(z0 + D * i / max(1, round(D / w)), z0 + D * (i + 1) / max(1, round(D / w)), 1) for i in range(max(1, round(D / w)))]
+    for za, zb, hz in r:
+        if hz:
+            i = 0
+            while i < n: k = 2 if i + 2 <= n else 1; tatami1(m, x0 + w * i, x0 + w * (i + k), za, zb, y, c, 'x'); i += k
+        else: [tatami1(m, x0 + w * i, x0 + w * (i + 1), za, zb, y, c, 'z') for i in range(n)]
+def ceiling(m, x0, x1, z0, z1, y, c=(.72, .60, .50), pitch=.455, along='x', bc=None):
+    """竿縁天井: 杉板+細い竿"""
+    m.poly([(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], 'wplank', u=(0, 0, 1) if along == 'x' else (1, 0, 0), c=c); bc = bc or tuple(v * .8 for v in c); L = (z1 - z0) if along == 'x' else (x1 - x0); n = max(1, int(round(L / pitch)))
+    for i in range(1, n):
+        if along == 'x': z = z0 + L * i / n; m.bx(x0, x1, y - .032, y, z - .014, z + .014, 'beam', c=bc, skip='+y-x+x')
+        else: x = x0 + L * i / n; m.bx(x - .014, x + .014, y - .032, y, z0, z1, 'beam', c=bc, skip='+y-z+z')
+def logbeam(m, a, b, r=.15, bow=.10, c=(.55, .46, .38), n=10, seg=7, seed=0):
+    """曲がった丸太梁(手斧目の太鼓落とし)"""
+    a, b = V(a), V(b); g = np.random.default_rng(seed * 13 + 5); ph = g.uniform(0, 6); P = [lerp(a, b, t) + V(0, bow * math.sin(PI * t) + .02 * math.sin(t * 9 + ph), .025 * math.sin(t * 5 + ph)) for t in np.linspace(0, 1, seg + 1)]; R = [r * (1.08 - .2 * t + .05 * math.sin(t * 11 + ph)) for t in np.linspace(0, 1, seg + 1)]; m.tube(P, R, n, 'beam', c=c, sq=1.1)
+def fusuma(m, a, b, z, y0, y1, openr=0.0, cell='fusuma', c=(1, 1, 1), rail=True):
+    """引き違いの襖2枚(縁の厚みつき)。openr=右の戸を左へ引いた量"""
+    w = (b - a) / 2 + .015
+    for k, (x0, zz, u0) in enumerate(((a, z + .010, 0), (b - w - openr, z + .032, .5))):
+        x1 = x0 + w; m.cellq((x0, y0, zz), (x1, y0, zz), (x1, y1, zz), (x0, y1, zz), cell, sub=(u0, 0, u0 + .5, 1), c=c); lc = (.16, .11, .09); [m.bx(p, q, r, s, zz - .012, zz + .006, mat='M_paint', c=lc, skip='-z') for p, q, r, s in ((x0, x0 + .018, y0, y1), (x1 - .018, x1, y0, y1), (x0 + .018, x1 - .018, y0, y0 + .02), (x0 + .018, x1 - .018, y1 - .02, y1))]
+    if rail: m.bx(a - .04, b + .04, y1, y1 + .10, z - .005, z + .055, 'beam', c=(.85, .76, .68), bev=.005, skip='-z'); m.bx(a - .02, b + .02, y0 - .004, y0 + .008, z, z + .05, 'whitewood', c=(.8, .7, .6), skip='-z-y')
+def ranma(m, L, h, c=(.80, .70, .62), pitch=.055, t=.03):
+    """筬欄間(原点=左下、Z中心)。細い組子が抜ける"""
+    [m.bx(p, q, r, s, -t / 2, t / 2, 'beam', c=c) for p, q, r, s in ((0, .03, 0, h), (L - .03, L, 0, h), (.03, L - .03, 0, .025), (.03, L - .03, h - .025, h))]; n = int((L - .06) / pitch)
+    for i in range(1, n): x = .03 + (L - .06) * i / n; m.bx(x - .005, x + .005, .025, h - .025, -.006, .006, 'whitewood', c=c, skip='-y+y')
+    [m.bx(.03, L - .03, h * q - .005, h * q + .005, -.009, .009, 'whitewood', c=c, skip='-x+x') for q in (.36, .64)]
+def sudare(m, x0, x1, y0, y1, z, c=(.85, .74, .50), roll=.05):
+    """巻きかけのすだれ"""
+    w = x1 - x0; k = max(1, int(round(w / .9)))
+    for s in (1, -1):
+        q = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]; q = q if s > 0 else [q[1], q[0], q[3], q[2]]; m.poly(q, 'straw', u=(1, 0, 0), c=c)
+    n = int((y1 - y0) / .05); [m.bx(x0, x1, y0 + (y1 - y0) * i / n - .004, y0 + (y1 - y0) * i / n + .004, z - .005, z + .005, 'straw', c=tuple(v * (.75 + .5 * _h(i, 3)) for v in c), skip='-x+x') for i in range(n)]; m.tube([(x0, y0 - roll * .5, z), (x1, y0 - roll * .5, z)], roll, 9, 'straw', c=c); m.bx(x0, x1, y1, y1 + .03, z - .012, z + .012, 'whitewood', c=c)
+    for i in range(k + 1): x = lerp(x0 + .06, x1 - .06, i / k); m.bx(x - .012, x + .012, y0 - roll, y1, z - .007, z + .007, mat='M_plastic', c=(.35, .12, .10), skip='-y+y')
+# ---------------------------------------------------------------- 回転体(写真ベースの帯を正立で巻く)
+def revolve(m, prof, n=32, band='plaster', c=None, x=0, y=0, z=0, mat=None, smooth=True, a0=0, seam=PI):
+    """prof=[(半径,高さ)…]下から。u=周長、v=断面に沿う長さ(帯の高さで折り返し)。c は世界座標の関数でもよい"""
+    b = TL[band]; W_ = b['W']; mt = mat or b['mat']; g = m.gid() if smooth else 0; rr = max(r for r, _ in prof); circ = 2 * PI * rr; k = circ / PER; k = max(1, round(k * n / PER * 4) / (n / PER * 4)) if False else k; cc = lambda p: (c(p) if callable(c) else (c or m.tint)); t = 0
+    ang = [a0 + seam + 2 * PI * i / n for i in range(n + 1)]
+    for (r0, y0), (r1, y1) in zip(prof[:-1], prof[1:]):
+        L = math.hypot(r1 - r0, y1 - y0)
+        if L < 1e-6: continue
+        s = 0
+        while s < L - 1e-6:      # 帯の高さをまたがないように分ける
+            e = min(L, s + b['m'] - (t % b['m'])); v0, v1 = (t % b['m']) / b['m'], ((t % b['m']) + (e - s)) / b['m']; Vv = lambda v: 1 - (b['y'] + b['h'] * (1 - v)) / W_; ra, rb, ya, yb = lerp(r0, r1, s / L), lerp(r0, r1, e / L), lerp(y0, y1, s / L), lerp(y0, y1, e / L); F = lambda r, yy, q: (x + r * math.sin(q), y + yy, z + r * math.cos(q))
+            for i in range(n):
+                q0, q1 = ang[i], ang[i + 1]; u0, u1 = i / n * k, (i + 1) / n * k; f = math.floor(u0 + 1e-6); u0 -= f; u1 = min(1, u1 - f); pts = [F(ra, ya, q0), F(ra, ya, q1), F(rb, yb, q1), F(rb, yb, q0)]; uv = [(u0, Vv(v0)), (u1, Vv(v0)), (u1, Vv(v1)), (u0, Vv(v1))]
+                if rb < 1e-5: pts = pts[:3]; uv = [uv[0], uv[1], ((u0 + u1) / 2, Vv(v1))]
+                elif ra < 1e-5: pts = [pts[0], pts[2], pts[3]]; uv = [((u0 + u1) / 2, Vv(v0)), uv[2], uv[3]]
+                m.face(pts, uv, mt, g, [cc(m.X(p)) for p in pts])
+            t += e - s; s = e
+# ---------------------------------------------------------------- 外まわりの小さな設備と傷み
+def side(m, s, x0, x1, z0, z1):
+    """外壁の局所座標へ(外から見て左→右、z=0が壁面)。s: f=正面 r=右 b=裏 l=左"""
+    return m.at(*{'f': (x0, 0, z1, 0), 'r': (x1, 0, z1, PI / 2), 'b': (x1, 0, z0, PI), 'l': (x0, 0, z0, -PI / 2)}[s])
+def blob(m, x, y, w, h, z, band, c, n=11, k=.28, seed=0, mat=None, rim=None):
+    """不定形の面(漆喰の剥がれ・継ぎ当て・しみ)。rim=縁の色を与えると剥がれ口の段を付ける"""
+    r = np.random.default_rng(seed + int(abs(x * 97 + y * 31) * 10)); q = [(x + w / 2 * (1 - k * r.random()) * math.cos(a), y + h / 2 * (1 - k * r.random()) * math.sin(a), z) for a in np.arange(n) * 2 * PI / n]; m.poly(q, band, c=c, off=(r.uniform(0, 3), r.uniform(0, 1)), **({'mat': mat} if mat else {}))
+    if rim:
+        o = [(x + (p[0] - x) * 1.05, y + (p[1] - y) * 1.05, z + .007) for p in q]
+        for i in range(n): j = (i + 1) % n; m.poly([q[i], o[i], o[j], q[j]][::-1], 'plaster', c=rim)
+def crack(m, x, y, L, z=.003, a=-PI / 2, seed=0, c=(.30, .28, .25), w=.004, fill=False):
+    """ひび割れ(枝1本)。fill=補修の筋"""
+    r = np.random.default_rng(seed + 5); 
+    def run(x, y, L, a, w):
+        P = [(x, y)]; n = max(3, int(L / .13)); aa = a
+        for i in range(n): aa = a + r.uniform(-.75, .75); P.append((P[-1][0] + math.cos(aa) * L / n, P[-1][1] + math.sin(aa) * L / n))
+        for i in range(n):
+            (p, q), (s, t) = P[i], P[i + 1]; d = math.hypot(s - p, t - q); nx, ny = -(t - q) / d, (s - p) / d; w0, w1 = w * (1 - i / n * .75), w * (1 - (i + 1) / n * .75); m.poly([(p - nx * w0, q - ny * w0, z), (s - nx * w1, t - ny * w1, z), (s + nx * w1, t + ny * w1, z), (p + nx * w0, q + ny * w0, z)][::-1], 'plaster' if fill else 'rubber', c=c)
+        return P
+    P = run(x, y, L, a, w); k = len(P) // 2; run(*P[k], L * .45, a + r.choice([-1, 1]) * .9, w * .7)
+def tinpatch(m, x0, x1, y0, y1, z=.012, c=(.62, .60, .56), nails=True, band='tin', rz=0):
+    """トタンの継ぎ当て: 浮きと釘"""
+    with m.at((x0 + x1) / 2, (y0 + y1) / 2, z, 0, 0, rz):
+        w, h = (x1 - x0) / 2, (y1 - y0) / 2; m.bx(-w, w, -h, h, 0, .012, band, c=c, skip='-z')
+        if nails: [m.box(a * (w - .04), b * (h - .05), .015, .016, .016, .008, 'galva', c=(.45, .36, .3)) for a in (-1, 1) for b in (-1, 0, 1)]
+def hisashi(m, x0, x1, y, z=0, d=.42, band='tin', c=(.62, .60, .57), drop=.12):
+    """窓の霧除け: 薄い板金+腕木"""
+    t = .022; q = [(x0, y, z), (x1, y, z), (x1, y - drop, z + d), (x0, y - drop, z + d)]; m.poly([q[3], q[2], q[1], q[0]], band, u=(1, 0, 0), c=c); m.poly([(p[0], p[1] - t, p[2]) for p in q], 'beam', c=(.62, .58, .52)); m.poly([(x0, y - drop - t, z + d), (x1, y - drop - t, z + d), (x1, y - drop, z + d), (x0, y - drop, z + d)], 'metal', c=c)
+    for s, x in ((-1, x0), (1, x1)): e = [(x, y - drop - t, z + d), (x, y - drop, z + d), (x, y, z), (x, y - t, z)]; m.poly(e if s < 0 else e[::-1], 'metal', c=c)
+    for x in np.linspace(x0 + .12, x1 - .12, max(2, int((x1 - x0) / .9) + 1)): m.box(x, y - drop * .55 - t - .022, z + d * .45, .035, .04, d * .86, 'beam', c=(.72, .66, .6), rx=math.atan2(drop, d))
+    if m.lod is not None:
+        with m.lod1(): m.poly([q[3], q[2], q[1], q[0]], band, u=(1, 0, 0), c=c); m.poly(q, 'beam', c=(.4, .37, .33))
+def kyutoki(m, x, y, z=0, c=(.86, .85, .80)):
+    """ガス給湯器: 前板・排気口・配管(壁の局所座標)"""
+    m.box(x, y, z + .10, .36, .58, .20, 'metal', c=c, bev=.014); m.bx(x - .10, x + .10, y + .12, y + .22, z + .198, z + .206, mat='M_plastic', c=(.10, .10, .10), skip='-z'); [m.box(x, y + .13 + i * .022, z + .206, .19, .006, .008, 'galva') for i in range(5)]; m.box(x, y - .22, z + .202, .30, .006, .004, mat='M_plastic', c=(.3, .3, .3))
+    for i, (dx, c2, r) in enumerate(((-.12, (.82, .78, .66), .017), (-.05, (.82, .78, .66), .017), (.03, (.62, .60, .56), .010), (.11, (.45, .45, .44), .008))): m.tube([(x + dx, y - .29, z + .10), (x + dx, y - .55, z + .10), (x + dx, y - .62, z + .04 + .01 * i), (x + dx, .10, z + .04)], r, 6, 'paint', c=c2)
+def faucet(m, x, z, ry=0, bk=True):
+    """立水栓: 角柱・蛇口・受け皿"""
+    with m.at(x, 0, z, ry):
+        m.box(0, .42, 0, .12, .84, .12, 'granite', c=(1.05, 1.02, .98), bev=.012, skip='-y'); m.tube([(0, .72, .06), (0, .72, .13), (0, .70, .16), (0, .64, .165)], .013, 7, 'galva', c=(1.0, .82, .45)); m.tube([(-.035, .775, .115), (.035, .775, .115)], .007, 5, 'galva', c=(1.0, .82, .45)); m.tube([(0, .73, .115), (0, .775, .115)], .007, 5, 'galva', c=(1.0, .82, .45))
+        for a, b, d, e in ((-.26, .26, .52, .58), (-.26, .26, .06, .10), (-.26, -.21, .10, .52), (.21, .26, .10, .52)): m.bx(a, b, 0, .13, d, e, 'concrete', c=(.86, .84, .80), bev=.01, skip='-y')
+        m.poly([(-.21, .04, .52), (.21, .04, .52), (.21, .04, .10), (-.21, .04, .10)], 'concrete', c=(.42, .46, .40)); bucket(m, .06, .30, (.18, .36, .62), .04) if bk else None; m.COLc(0, .4, .2, .5, .8, .6)
+def parabola(m, x, y, z, ry=0):
+    """衛星アンテナ"""
+    with m.at(x, y, z, ry):
+        m.tube([(0, 0, -.20), (0, 0, -.06), (0, .12, -.04)], .016, 6, 'galva')
+        with m.at(0, .16, 0, 0, -.75): m.lathe([(0, 0), (.09, .008), (.17, .032), (.225, .062), (.232, .062), (.172, .022), (.09, -.004), (0, -.012)], 0, 0, 0, 18, mat='M_paint', c=(.88, .88, .86), axis='z'); m.tube([(0, -.21, .05), (0, -.13, .26)], .008, 5, 'galva'); m.box(0, -.11, .27, .045, .06, .07, mat='M_plastic', c=(.80, .80, .78), bev=.01)
+def shutotsu(m, x, z, h, c=(.55, .53, .48)):
+    """便所の臭突: 塩ビ管+回る頭"""
+    m.tube([(x, 0, z), (x, h, z)], .048, 9, 'paint', c=c); m.lathe([(.05, 0), (.075, .02), (.105, .08), (.11, .13), (.085, .19), (.03, .22), (0, .225)], x, h, z, 14, mat='M_paint', c=(.42, .50, .50)); [m.box(x + .10 * math.sin(a), h + .115, z + .10 * math.cos(a), .012, .13, .03, mat='M_paint', c=(.30, .37, .38), ry=a + .6) for a in np.arange(10) * PI / 5]; m.box(x, h * .55, z, .13, .03, .13, 'galva')
+def hood(m, x, y, z=0, s=.26):
+    """換気扇の屋外フード"""
+    q = [(-s / 2, s / 2, 0), (s / 2, s / 2, 0), (s / 2, -s * .2, s * .62), (-s / 2, -s * .2, s * .62)]; T = [(x + a, y + b, z + c_) for a, b, c_ in q]; m.poly([T[3], T[2], T[1], T[0]], 'galva', c=(.80, .80, .76)); m.poly([T[3], (x - s / 2, y - s * .5, z + s * .62), (x + s / 2, y - s * .5, z + s * .62), T[2]], 'galva', c=(.72, .70, .66)); [m.poly([(x + e * s / 2, y - s * .5, z), (x + e * s / 2, y - s * .5, z + s * .62), (x + e * s / 2, y - s * .2, z + s * .62), (x + e * s / 2, y + s / 2, z)][::e], 'galva', c=(.68, .66, .62)) for e in (1, -1)]; m.poly([(x - s / 2, y - s * .5, z), (x + s / 2, y - s * .5, z), (x + s / 2, y - s * .5, z + s * .62), (x - s / 2, y - s * .5, z + s * .62)], mat='M_plastic', band='rubber', c=(.05, .05, .05)) if False else m.plain([(x - s / 2, y - s * .48, z), (x + s / 2, y - s * .48, z), (x + s / 2, y - s * .48, z + s * .6), (x - s / 2, y - s * .48, z + s * .6)], 'M_plastic', (.05, .05, .05))
+def postbox(m, x, y, z=0, c=(.62, .10, .07)):
+    """壁付けの郵便受け"""
+    m.box(x, y, z + .06, .30, .34, .12, 'paint', c=c, bev=.012); m.box(x, y + .11, z + .125, .24, .035, .012, 'galva', c=(.8, .8, .78)); m.box(x, y - .05, z + .124, .20, .16, .006, 'paint', c=tuple(v * .82 for v in c)); m.box(x, y + .182, z + .065, .33, .015, .15, 'paint', c=tuple(v * .9 for v in c), rx=.10)
+def genkanset(m, x, y, z=0, cell='sg_hyosatsu2', lamp=True):
+    """表札・呼び鈴・玄関灯(壁の局所座標、x=中心)"""
+    m.box(x, y, z + .012, .125, .30, .024, 'whitewood', c=(.9, .82, .7), bev=.004); m.cellq((x - .055, y - .14, z + .026), (x + .055, y - .14, z + .026), (x + .055, y + .14, z + .026), (x - .055, y + .14, z + .026), cell); m.box(x, y - .34, z + .015, .07, .11, .03, mat='M_plastic', c=(.78, .76, .70), bev=.006); m.lathe([(.013, 0), (.012, .008), (0, .010)], x, y - .36, z + .030, 9, mat='M_plastic', c=(.25, .24, .22), axis='z')
+    if lamp: m.box(x, y + .50, z + .02, .10, .14, .04, 'galva', c=(.42, .38, .34), bev=.006); m.lathe([(.045, 0), (.075, .02), (.08, .11), (.06, .15), (0, .16)], x, y + .38, z + .10, 12, mat='M_glass', c=(1, .97, .88)); m.lathe([(.082, .15), (.05, .18), (0, .185)], x, y + .38, z + .10, 12, 'galva', c=(.42, .38, .34)); m.sphere(x, y + .455, z + .10, .032, 8, 6, mat='M_plastic', c=(1, .96, .84))
+def futon_hang(m, x, y, z, w=1.0, l=.85, cell='fab_futon', c=(1, 1, 1), t=.055, seed=0):
+    """手すりに干した布団(厚み・縁・垂れ)。手すりはX方向、(x,y,z)=上端中央"""
+    r = np.random.default_rng(seed + 3); n = 8; g = m.gid()
+    pr = lambda q: [(-l * .86, .045 + .05), (-l * .5, .05 + .03 * math.sin(q * 5)), (-.12, .05), (.0, .052), (.030, .0)]
+    X = [x - w / 2 + w * i / n for i in range(n + 1)]; ph = r.uniform(0, 6)
+    for s in (1, -1):
+        L_ = l if s > 0 else l * .8; F = [[(xx, y + yy, z + s * (zz + .018 * math.sin(i * 1.6 + ph) * (-yy / l))) for i, xx in enumerate(X)] for yy, zz in ((-L_ + r.uniform(-.02, .02), .085), (-L_ * .55, .095), (-.14, .080), (-.02, .062), (.035, .0))]
+        for j in range(4):
+            v0, v1 = j / 8, (j + 1) / 8
+            for i in range(n): q = (F[j][i], F[j][i + 1], F[j + 1][i + 1], F[j + 1][i]); sb = (i / n, v0 if s > 0 else 1 - v0, (i + 1) / n, v1 if s > 0 else 1 - v1); m.cellq(*(q if s > 0 else (q[1], q[0], q[3], q[2])), cell, sub=sb, c=c, smooth=g)
+        B = [(xx, F[0][i][1], z + s * .02) for i, xx in enumerate(X)]; [m.plain([B[i], B[i + 1], F[0][i + 1], F[0][i]][::(1 if s > 0 else -1)], 'M_plastic', (.75, .72, .66)) for i in range(n)]
+        for i in (0, n): e = [(X[i], F[0][i][1], z + s * .02)] + [f[i] for f in F] + [(X[i], y - .03, z + s * .015)]; e = e if (s > 0) == (i == 0) else e[::-1]; m.plain(e, 'M_plastic', (.75, .72, .66))
+def tesuri(m, x0, x1, y, z, h=.72, band='beam', c=(.80, .72, .64), step=.16, ends=0):
+    """二階の木の手すり: 笠木・貫・縦格子・持ち送り"""
+    m.bx(x0, x1, y + h - .03, y + h + .03, z - .035, z + .035, band, c=c, bev=.008); m.bx(x0, x1, y + .06, y + .10, z - .02, z + .02, band, c=c, skip='-x+x'); m.bx(x0, x1, y + h - .16, y + h - .13, z - .015, z + .015, band, c=c, skip='-x+x')
+    for x in np.arange(x0 + .1, x1 - .05, step): m.bx(x - .010, x + .010, y + .10, y + h - .16, z - .010, z + .010, band, c=c, skip='-y+y')
+    for x in np.linspace(x0 + .04, x1 - .04, max(2, int((x1 - x0) / 1.8) + 1)): m.bx(x - .035, x + .035, y - .06, y + h - .03, z - .035, z + .035, band, c=c, skip='+y', bev=.006)
+    if ends: [m.bx(x - .02, x + .02, yy - .02, yy + .02, z - ends, z, band, c=c, skip='-z+z') for x in (x0 + .04, x1 - .04) for yy in (y + h - .02, y + .08)]
+    if m.lod is not None:
+        with m.lod1(): m.bx(x0, x1, y + h - .05, y + h + .03, z - .03, z + .03, band, c=c, skip='-z'); m.bx(x0, x1, y + .04, y + .12, z - .02, z + .02, band, c=c, skip='-z')
+def porch(m, xc, z1, w=2.3, d=1.35, y=2.42, pitch=.46, c=None, col=True, wallband='plaster', wt=None, side_=.32, over=.0, step=True, pw_=.12, back=.9):
+    """玄関の妻入り庇(切妻)。奥は主屋根の下へ差し込む"""
+    m_k = m.__dict__.get('kstep', .275); D = d + back; cz = z1 + d - D / 2
+    gable_roof(m, xc, cz, w, D, y, pitch, side_, .30, c=c, axis='z', wallband=wallband, wtint=wt, rafters=0, gutter=False, rh=.15, oni=True)
+    m.bx(xc - w / 2 - .02, xc + w / 2 + .02, y - .16, y + .02, z1 + d - .14, z1 + d + .02, 'beam', c=(.84, .76, .68), bev=.012); [m.bx(xc + s * (w / 2 - .06) - .06, xc + s * (w / 2 - .06) + .06, y - .15, y + .01, z1, z1 + d - .1, 'beam', c=(.80, .72, .64), bev=.01, skip='+z-z') for s in (1, -1)]
+    m.poly([(xc - w / 2, y - .02, z1), (xc + w / 2, y - .02, z1), (xc + w / 2, y - .02, z1 + d - .1), (xc - w / 2, y - .02, z1 + d - .1)], 'whitewood', u=(1, 0, 0), c=(.80, .70, .60)); posts(m, (xc - w / 2 + .06, xc + w / 2 - .06), z1 + d - .06, .12 if step else 0, y - .15, pw_, c=(.92, .84, .76), col=col, base=True)
+    # 妻の飾り: 木連格子
+    H = w / 2 * pitch; zf = z1 + d + .02; [m.bx(xc + a - .012, xc + a + .012, y + .02, max(y + .06, y + H - .06 - abs(a) * pitch), zf, zf + .03, 'beam', c=(.80, .72, .64), skip='-z-y') for a in np.arange(-w / 2 + .18, w / 2 - .1, .13)]; m.bx(xc - w / 2 + .1, xc + w / 2 - .1, y + H * .38, y + H * .38 + .035, zf + .005, zf + .035, 'beam', c=(.80, .72, .64), skip='-z')
+    if step: m.box(xc, .06, z1 + d / 2 + .05, w + .5, .14, d + .3, 'concrete', c=(.95, .93, .88), bev=.02, skip='-y'); m.COLc(xc, .06, z1 + d / 2 + .05, w + .5, .14, d + .3)

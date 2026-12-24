@@ -106,6 +106,16 @@ class Tri:
         s.lab[cond(s.V[s.F].mean(1), s.fn(), s.lab)] = s.names.index(name)
     def sub(s, names):
         i = np.isin(s.lab, [s.names.index(n) for n in np.atleast_1d(names) if n in s.names]); F = s.F[i]; u, inv = np.unique(F, return_inverse=True); s.sublock = s.lock[u] | ((np.abs(s.V[u][:, 0]) < 1e-4) & s.mirror); return s.V[u].copy(), inv.reshape(-1, 3)
+    def thin(s, err=.0005, w=.010):
+        """板ごとに間引く(切断線の余分な点と、平らな所の三角形を減らす)。頂点は動かさず減らすだけ"""
+        N = s.grad(s.V); J = []; L = [l for l in np.unique(s.lab)]
+        for l in L: u, inv = np.unique(s.F[s.lab == l], return_inverse=True); J.append((s.V[u], N[u], inv.reshape(-1, 3), u))
+        R = mopt([(a, b, f, err, w) for a, b, f, u in J]); s.F = np.vstack([u[r] for r, (a, b, f, u) in zip(R, J)]); s.lab = np.concatenate([np.full(len(r), l) for r, l in zip(R, L)]); return s
+def mopt(jobs):
+    """meshoptimizer(node) で間引く。jobs=[(位置,法線,三角形,許す誤差m,法線の重み)]"""
+    import subprocess
+    h = json.dumps([dict(nv=len(P), nf=len(F), err=e, w=w) for P, N, F, e, w in jobs]).encode(); h += b' ' * (-len(h) % 4); d = struct.pack('<I', len(h)) + h + b''.join(np.asarray(P, np.float32).tobytes() + np.asarray(N, np.float32).tobytes() + np.asarray(F, np.uint32).tobytes() for P, N, F, e, w in jobs)
+    r = np.frombuffer(subprocess.run(['node', os.path.join(HERE, 'simp.mjs')], input=d, stdout=subprocess.PIPE, check=True).stdout, np.uint32); n = r[:len(jobs)]; o = np.cumsum(np.r_[len(jobs), n * 3]); return [r[o[i]:o[i + 1]].reshape(-1, 3).astype(int) for i in range(len(jobs))]
 def nets(f, lo, hi, h):
     """Surface nets。一様格子から滑らかな閉曲面を張る"""
     lo, hi = V(lo), V(hi); n = np.ceil((hi - lo) / h).astype(int) + 1; ax = [lo[i] + np.arange(n[i]) * h for i in range(3)]; D = np.empty(n)
@@ -160,7 +170,7 @@ import car_atlas as AT
 class Part:
     def __init__(s, name, pivot=(0, 0, 0), extras=None, ao=True, parent=None): s.name = name; s.pivot = V(pivot); s.g = []; s.extras = extras or {}; s.ao = ao; s.parent = parent
 class Model:
-    def __init__(s, id, tags=()): s.id = id; s.tags = list(tags); s.root = Part('MESH'); s.parts = [s.root]; s.lod = Part('LOD1', extras={'lod': 1}, ao=False); s.cur = s.root; s.M = [np.eye(4)]; s.cols = []; s.empties = []; s.tintc = None; s.rng = np.random.default_rng(sum(map(ord, id)) * 7919); s.aodist = .9; s.aomin = .28; s.surf = []; s.dust = .5
+    def __init__(s, id, tags=()): s.id = id; s.tags = list(tags); s.root = Part('MESH'); s.parts = [s.root]; s.lod = Part('LOD1', extras={'lod': 1}, ao=False); s.cur = s.root; s.M = [np.eye(4)]; s.cols = []; s.empties = []; s.tintc = None; s.rng = np.random.default_rng(sum(map(ord, id)) * 7919); s.aodist = .9; s.aomin = .28; s.surf = []; s.dust = .5; s.stat = {} if os.environ.get('CARSTAT') else None
     # -- 変換
     def at(s, x=0, y=0, z=0, r=None, sc=1):
         m = np.eye(4); m[:3, :3] = (np.eye(3) if r is None else r) @ np.diag(np.broadcast_to(sc, 3)); m[:3, 3] = (x, y, z); return _C(s.M, s.M[-1] @ m)
@@ -171,6 +181,10 @@ class Model:
     def add(s, P, F, mat='M_plastic', c=WHITE, N=None, sw='plastic', uv=None):
         P = np.asarray(P, float).reshape(-1, 3); F = np.asarray(F, int).reshape(-1, 3); m = s.M[-1]; fl = np.linalg.det(m[:3, :3]) < 0; c = np.asarray(c, float)
         if N is None: P = P[F].reshape(-1, 3); c = c[F].reshape(-1, 3) if c.ndim == 2 else c; uv = np.asarray(uv, float)[F].reshape(-1, 2) if uv is not None else None; F = np.arange(len(P)).reshape(-1, 3); a, b, d = P[::3], P[1::3], P[2::3]; N = np.repeat(unit(np.cross(b - a, d - a)), 3, 0)
+        if s.stat is not None:
+            fr = sys._getframe(1)
+            while fr.f_back and not os.path.basename(fr.f_code.co_filename).startswith('cars_'): fr = fr.f_back
+            k = f'{fr.f_code.co_name}:{fr.f_lineno}'; s.stat[k] = s.stat.get(k, 0) + len(F)
         P = s.X(P); N = unit(np.asarray(N, float) @ np.linalg.inv(m[:3, :3])); fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); bad = np.einsum('ij,ij->i', fn, N[F].sum(1)) < 0; F = np.where(bad[:, None], F[:, ::-1], F); c = np.broadcast_to(c, (len(P), 3)).copy(); s.cur.g.append([P, F, N, c, mat, sw, None if uv is None else np.asarray(uv, float)])
     def grid(s, G, close_u=False, close_v=False, flip=False, smooth=True, N=None, uvg=None, **k):
         """点格子 [v][u] を面にする"""
@@ -307,13 +321,16 @@ def panel(m, T, names, mat='M_paint', c=WHITE, gap=.0045, bev=.0026, depth=.014,
         if fl: st.append((p + w * ((gap / 2) * k)[:, None], n, w, mid, closed, L))
     def go(sg):
         if sg not in sides: return
-        m.add(Pn + N * off, F, mat, c, N=N, sw=sw)
+        if callable(c):     # 塗り分け: 面の中心で色を決め、色ごとに分けて登録
+            cf = c((Pn + N * off)[F].mean(1)); u, iv = np.unique(cf, axis=0, return_inverse=True); iv = iv.ravel()
+            for t in range(len(u)): vs, fi = np.unique(F[iv == t], return_inverse=True); m.add((Pn + N * off)[vs], fi.reshape(-1, 3), mat, u[t], N=N[vs], sw=sw)
+        else: m.add(Pn + N * off, F, mat, c, N=N, sw=sw)
         for q, n, w, mid, closed, L in st:
             k = len(q); R = np.stack([Pn[L] + n * off, q + n * (off - bev), q + n * (off - depth)]); Nr = np.stack([n, -w, -w]); i = np.arange(k); j = (i + 1) % k; ok = ~(mid[i] & mid[j]) & (closed | (j > i)); i, j = i[ok], j[ok]; Q = []
             for r in (0, 1): a, b = r * k, (r + 1) * k; Q += [np.stack([a + i, b + i, b + j], 1), np.stack([a + i, b + j, a + j], 1)]
             f = np.vstack(Q); pp = R.reshape(-1, 3); t = f[0]; fnn = np.cross(pp[f[:, 1]] - pp[f[:, 0]], pp[f[:, 2]] - pp[f[:, 0]]); 
             if np.sum(fnn * Nr.reshape(-1, 3)[f[:, 0]]) < 0: f = f[:, ::-1]
-            m.add(pp, f, mat, c if flc is None else flc, N=Nr.reshape(-1, 3), sw=sw)
+            m.add(pp, f, mat, (np.tile(c(q), (3, 1)) if callable(c) else c) if flc is None else flc, N=Nr.reshape(-1, 3), sw=sw)
     _mir(m, T.mirror, go)
 def glass(m, T, name, off=-.005, mat='M_carglass', c=WHITE, seal=.013, sealc=(.028, .028, .03), sides=(1, -1), seal_h=.0035, sealsw='rubber'):
     """窓ガラス+ゴムモール"""
@@ -340,8 +357,22 @@ def liner(m, T0, cuts, off=.02, tris=900, col=(.42, .42, .40), out=(.02, .02, .0
     T = Tri(P, F, f, T0.mirror)
     for nm, pl, ax, wh in cuts: T.region('_hole', pl, ax, wh)
     keep = [n for n in T.names if n != '_hole']; P, F = T.sub(keep); N = T.grad(P); Q = P - N * off
+    for _ in range(10):     # へこんだ折れ目で外板の外へ出ないよう、三角形の中ほどまで内側に入るまで沈める
+        A3 = Q[F]; push = np.zeros(len(Q))
+        for w in ((1 / 3,) * 3, (.5, .5, 0), (0, .5, .5), (.5, 0, .5)):
+            v = f(A3[:, 0] * w[0] + A3[:, 1] * w[1] + A3[:, 2] * w[2]) + off * .5; b = v > 0
+            if b.any(): [np.maximum.at(push, F[b, k], v[b] * .7 + .001) for k in range(3)]
+        if not push.any(): break
+        Q -= N * push[:, None]
     if T.mirror: Q[np.abs(P[:, 0]) < 1e-5, 0] = 0
-    def go(sg): m.add(Q, F[:, ::-1], 'M_plastic', col, N=-N, sw='plastic'); m.add(Q + N * .002, F, 'M_plastic', out, N=N, sw='rubber')
+    F2 = mopt([(Q, N, F, .0016, .004), (Q, N, F, .006, .0005)]); W3 = ((1 / 3,) * 3, (.5, .5, 0), (0, .5, .5), (.5, 0, .5))
+    for i in (0, 1):     # 外板から飛び出す面・窓を横切る面は捨てる
+        A3 = Q[F2[i]]; bad = np.zeros(len(A3), bool)
+        for w in W3:
+            q = A3[:, 0] * w[0] + A3[:, 1] * w[1] + A3[:, 2] * w[2]; bad |= f(q) > -.004
+            for nm, pl, ax, wh in cuts: k = {0: (2, 1), 1: (0, 2), 2: (0, 1)}[ax]; g = T.grad(q); bad |= (psdf(np.asarray(pl, float))(q[:, k[0]], q[:, k[1]]) < -.006) & wh(q, g)
+        F2[i] = F2[i][~bad]
+    def go(sg): m.add(Q, F2[0][:, ::-1], 'M_plastic', col, N=-N, sw='plastic'); m.add(Q + N * .002, F2[1], 'M_plastic', out, N=N, sw='rubber')
     _mir(m, T.mirror, go)
 class Surf:
     """投影(デカール・部品の据え付け)用"""
@@ -356,6 +387,11 @@ class Surf:
             if s.f((p + c * d)[None])[0] > 0: a = c
             else: b = c
         q = p + a * d; return q, unit(np.array([s.f((q + e)[None])[0] - s.f((q - e)[None])[0] for e in np.eye(3) * 6e-4]))
+    def hits(s, P, d, L=1.6, st=.012):
+        """hit をまとめて: P=(n,3) → 当たったか, 位置, 法線"""
+        P = np.asarray(P, float); d = unit(V(d)); n = len(P); t = np.arange(0, L, st); v = s.f((P[:, None] + t[None, :, None] * d).reshape(-1, 3)).reshape(n, -1); c = (v[:, :-1] > 0) & (v[:, 1:] <= 0); ok = c.any(1); i = np.argmax(c, 1); a = t[i]; b = t[np.minimum(i + 1, len(t) - 1)]
+        for _ in range(16): m = (a + b) / 2; g = s.f(P + m[:, None] * d) > 0; a = np.where(g, m, a); b = np.where(g, b, m)
+        Q = P + a[:, None] * d; return ok, Q, unit(np.stack([s.f(Q + e) - s.f(Q - e) for e in np.eye(3) * 6e-4], 1))
     def side(s, z, y, sg=1): return s.hit((sg * 3, y, z), (-sg, 0, 0))
     def front(s, x, y): return s.hit((x, y, 9), (0, 0, -1), 18)
     def back(s, x, y): return s.hit((x, y, -9), (0, 0, 1), 18)
@@ -363,29 +399,33 @@ class Surf:
 def frame(n, up=(0, 1, 0)):
     """面法線を +Z、上を +Y にした回転"""
     n = unit(V(n)); u = unit(np.cross(up, n)); return np.stack([u, np.cross(n, u), n], 1)
-def decal(m, S, cell, a, b, c, d, dirn, nx=6, ny=4, off=.0025, mat='M_detail', col=WHITE, flip=False, sub=(0, 0, 1, 1), alpha=None):
-    """車体へ絵を貼る。a左下 b右下 c右上 d左上(外から見て)。dirn=投影の進む向き"""
-    a, b, c, d = map(V, (a, b, c, d)); P = np.zeros((ny + 1, nx + 1, 3)); N = np.zeros_like(P); ok = np.ones((ny + 1, nx + 1), bool); dirn = unit(V(dirn)); uv = np.zeros((ny + 1, nx + 1, 2))
-    for j in range(ny + 1):
-        for i in range(nx + 1):
-            u, v = i / nx, j / ny; p = (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + c * u) * v; h, n = S.hit(p - dirn * 1.0, dirn, 1.6, .012)
-            if h is None or (abs(n[0]) > .3 and any(math.hypot(h[2] - z, h[1] - y) < r for z, y, r in S.wells)): ok[j, i] = False; continue
-            P[j, i] = h + n * off; N[j, i] = n; uv[j, i] = AT.uv(cell, sub[0] + (sub[2] - sub[0]) * ((1 - u) if flip else u), sub[1] + (sub[3] - sub[1]) * v, alpha=mat == 'M_detail')
+def decal(m, S, cell, a, b, c, d, dirn, nx=6, ny=4, off=.0025, mat='M_detail', col=WHITE, flip=False, sub=(0, 0, 1, 1), fade=(0, 0, 0, 0), op=1.):
+    """車体へ絵を貼る。a左下 b右下 c右上 d左上(外から見て)。dirn=投影の進む向き。fade=(左,下,右,上)の縁をぼかす幅(0..1)。車輪の穴にかかる所は縁に沿わせる"""
+    a, b, c, d = map(V, (a, b, c, d)); dirn = unit(V(dirn)); eu, ev = b - a, d - a
+    at = lambda u, v: (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + c * u) * v
+    vv, uu = np.meshgrid(np.arange(ny + 1) / ny, np.arange(nx + 1) / nx, indexing='ij'); u, v = uu.ravel().copy(), vv.ravel().copy(); AT_ = lambda u, v: np.array([at(x, y) for x, y in zip(u, v)]); ok, h, n = S.hits(AT_(u, v) - dirn, dirn); ins = np.zeros(len(u), bool)
+    if abs(dirn[0]) > .5:
+        for z, y, r in S.wells:
+            q = np.stack([h[:, 2] - z, h[:, 1] - y], 1); L_ = np.linalg.norm(q, axis=1); k = np.nonzero(ok & (L_ < r) & ~ins)[0]
+            if not len(k): continue
+            ins[k] = True; q = q[k] / np.maximum(L_[k], 1e-6)[:, None] * r * 1.003; p = np.stack([h[k, 0], y + q[:, 1], z + q[:, 0]], 1) - a; u[k], v[k] = np.clip(p @ eu / (eu @ eu), 0, 1), np.clip(p @ ev / (ev @ ev), 0, 1); o2, h2, n2 = S.hits(AT_(u[k], v[k]) - dirn, dirn); ok[k] = o2; h[k] = h2; n[k] = n2
+    sh = (ny + 1, nx + 1); P = (h + n * off).reshape(*sh, 3); N = n.reshape(*sh, 3); ok = ok.reshape(sh); ins = ins.reshape(sh); fv = lambda t, w: np.ones_like(t) if w <= 0 else np.clip(t / w, 0, 1)
+    uv = np.zeros((len(u), 3)); uv[:, :2] = [AT.uv(cell, sub[0] + (sub[2] - sub[0]) * ((1 - x) if flip else x), sub[1] + (sub[3] - sub[1]) * y, alpha=mat == 'M_detail') for x, y in zip(u, v)]; uv[:, 2] = op * fv(u, fade[0]) * fv(v, fade[1]) * fv(1 - u, fade[2]) * fv(1 - v, fade[3]); uv = uv.reshape(*sh, 3)
     F = []; I = lambda j, i: j * (nx + 1) + i
     for j in range(ny):
         for i in range(nx):
             q = [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)]
-            if not all(ok[t] for t in q): continue
+            if not all(ok[t] for t in q) or all(ins[t] for t in q): continue
             z = np.array([P[t] for t in q]); e = np.linalg.norm(np.roll(z, -1, 0) - z, axis=1); w = max(np.linalg.norm(b - a) / nx, np.linalg.norm(d - a) / ny)
             if e.max() > w * 2.6: continue
             F += [(I(*q[0]), I(*q[1]), I(*q[2])), (I(*q[0]), I(*q[2]), I(*q[3]))]
     if not F: print('  decal miss', m.id, cell); return
-    m.add(P.reshape(-1, 3), F, mat, col, N=N.reshape(-1, 3), uv=uv.reshape(-1, 2))
+    m.add(P.reshape(-1, 3), F, mat, col, N=N.reshape(-1, 3), uv=uv.reshape(-1, 3))
 
 # ================= 書き出し =================
 TILED = ('M_paint', 'M_enamel', 'M_coat')
 MATS = {   # base/orm/normal は out/ の絵。name→glTF material
-    'M_paint': dict(tile=1, rough=.55, coat=(1., .17), nscale=.35), 'M_enamel': dict(tile=1, rough=.6, coat=(.4, .15), nscale=.35),
+    'M_paint': dict(tile=1, rough=.55, coat=(1., .10), nscale=.35), 'M_enamel': dict(tile=1, rough=.6, coat=(.4, .15), nscale=.35),
     'M_plastic': dict(atlas=1), 'M_tire': dict(atlas=1), 'M_lamp': dict(atlas=1, rough=.35, ior=1.7), 'M_detail': dict(decal=1, rough=.85),
     'M_carglass': dict(color=(.018, .026, .026), rough=.13, opacity=.42, ior=2.1), 'M_glass': dict(color=(.75, .8, .82), rough=.13, opacity=.20, ior=1.9), 'M_coat': dict(fur=1, rough=.62)}
 def uv_tile(P, a, per=1.6):
@@ -406,10 +446,10 @@ def bake_ao(m):
     vs += [(-60, -.002, 60), (60, -.002, 60), (60, -.002, -60), (-60, -.002, -60)]; fs += [(k, k + 1, k + 2), (k, k + 2, k + 3)]; T = BVHTree.FromPolygons(vs, fs); R = []; nr = 24; cache = {}
     for i in range(nr): z = math.sqrt(1 - (i + .5) / nr); q = i * 2.399963; r = math.sqrt(1 - z * z); R.append((r * math.cos(q), r * math.sin(q), z))
     D = m.aodist
-    def ao(p, n):
-        key = (round(p[0], 3), round(p[1], 3), round(p[2], 3), round(n[0], 1), round(n[1], 1), round(n[2], 1)); 
+    def ao(p, n, lift=.006):
+        key = (round(p[0], 3), round(p[1], 3), round(p[2], 3), round(n[0], 1), round(n[1], 1), round(n[2], 1), lift); 
         if key in cache: return cache[key]
-        n = Vector(n); a = n.orthogonal().normalized(); b = n.cross(a); o = Vector(p) + n * .006; s = 0
+        n = Vector(n); a = n.orthogonal().normalized(); b = n.cross(a); o = Vector(p) + n * lift; s = 0
         for x, y, z in R:
             h = T.ray_cast(o, a * x + b * y + n * z, D)
             if h[0] is not None: s += 1 - h[3] / D * .85
@@ -419,7 +459,11 @@ def bake_ao(m):
         for g in p.g:
             if g[4] in ('M_carglass', 'M_glass'): continue
             if g[4] == 'M_lamp': continue
-            f = np.array([ao(P, N) for P, N in zip(g[0].tolist(), g[2].tolist())]); g[3] = np.concatenate([g[3], f[:, None]], 1)
+            pt = g[4] in ('M_paint', 'M_enamel', 'M_detail'); f = np.array([ao(P, N, .022 if pt else .006) for P, N in zip(g[0].tolist(), g[2].tolist())])
+            if pt and len(g[1]):     # 面に沿ってならす(三角形の大きさに引きずられた影のとげを消す)
+                E = np.vstack([g[1][:, [0, 1]], g[1][:, [1, 2]], g[1][:, [2, 0]]]); E = np.vstack([E, E[:, ::-1]]); w = np.bincount(E[:, 0], minlength=len(f)) + 1e-9
+                for _ in range(3): f = f * .4 + .6 * np.where(w > .5, np.bincount(E[:, 0], f[E[:, 1]], minlength=len(f)) / w, f)
+            g[3] = np.concatenate([g[3], f[:, None]], 1)
 def face_axis(P, F, N, C):
     """投影軸を面ごとに決め、軸が変わる境で頂点を分ける(UVのつぶれ=黒い点を防ぐ)"""
     fn = np.abs(np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])); n = np.abs(N[F].sum(1)); a0 = np.argmax(n, 1); ax = np.where(np.take_along_axis(fn, a0[:, None], 1)[:, 0] > .4 * np.linalg.norm(fn, axis=1), a0, np.argmax(fn, 1)); K = F * 3 + ax[:, None]; u, inv = np.unique(K, return_inverse=True); return P[u // 3], inv.reshape(-1, 3), N[u // 3], C[u // 3], u % 3
@@ -429,16 +473,18 @@ def finish(m, p):
     for g in p.g:
         P, F, N, c, mat, sw, uv = g
         if not len(F): continue
+        if mat == 'M_tire': mat = 'M_plastic'     # 同じ絵なので1つの描画にまとめる
         a = np.ones(len(P)) if c.shape[1] == 3 else m.aomin + (1 - m.aomin) * c[:, 3] ** 1.1; C = srgb(c[:, :3]) * a[:, None]
         if uv is None and mat not in ('M_carglass', 'M_glass'): P, F, N, C, ax_ = face_axis(P, F, N, C)
         if uv is None: uv = uv_tile(P, ax_) if mat in ('M_paint', 'M_enamel', 'M_coat') else np.zeros((len(P), 2)) if mat in ('M_carglass', 'M_glass') else uv_sw(P, ax_, F, sw, rng)
+        al = uv[:, 2] if uv.shape[1] == 3 else np.ones(len(P)); uv = np.column_stack([uv[:, :2], al])
         b = by.setdefault(mat, [[], [], [], [], [], 0]); b[0].append(P - p.pivot); b[1].append(N); b[2].append(C); b[3].append(uv); b[4].append(F + b[5]); b[5] += len(P)
     out = {}
     for k, b in by.items():
-        A = np.hstack([np.vstack(b[0]), np.vstack(b[1]), np.vstack(b[2]), np.vstack(b[3])]); F = np.vstack(b[4]); Q = np.round(A * [1e4] * 1 if False else A * np.r_[np.full(3, 2e4), np.full(3, 200), np.full(3, 255), np.full(2, 8192)]).astype(np.int64); _, i, inv = np.unique(Q, axis=0, return_index=True, return_inverse=True); F = inv.ravel()[F]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]; out[k] = (A[i], F)
+        A = np.hstack([np.vstack(b[0]), np.vstack(b[1]), np.vstack(b[2]), np.vstack(b[3])]); F = np.vstack(b[4]); Q = np.round(A * [1e4] * 1 if False else A * np.r_[np.full(3, 2e4), np.full(3, 200), np.full(3, 255), np.full(2, 8192), 255]).astype(np.int64); _, i, inv = np.unique(Q, axis=0, return_index=True, return_inverse=True); A[:, :3] = np.round(A[:, :3], 5); F = inv.ravel()[F]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]; out[k] = (A[i], F)
     return out
 class Glb:
-    def __init__(s): s.b = bytearray(); s.j = dict(asset=dict(version='2.0', generator='basou carkit'), scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], accessors=[], bufferViews=[], materials=[], textures=[], images=[], samplers=[dict(magFilter=9729, minFilter=9987, wrapS=10497, wrapT=10497)], extensionsUsed=['KHR_materials_clearcoat', 'KHR_materials_ior', 'KHR_texture_transform']); s.mi = {}; s.im = {}
+    def __init__(s): s.b = bytearray(); s.j = dict(asset=dict(version='2.0', generator='basou carkit'), scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], accessors=[], bufferViews=[], materials=[]); s.mi = {}
     def view(s, d, tgt=None):
         while len(s.b) % 4: s.b.append(0)
         v = dict(buffer=0, byteOffset=len(s.b), byteLength=len(d)); s.b += d
@@ -448,32 +494,16 @@ class Glb:
         a = dict(bufferView=s.view(A.tobytes(), tgt), componentType=ct, count=len(A), type=ty)
         if mm: a['min'] = [float(x) for x in A.min(0)]; a['max'] = [float(x) for x in A.max(0)]
         s.j['accessors'].append(a); return len(s.j['accessors']) - 1
-    def tex(s, f):
-        if f not in s.im:
-            d = open(os.path.join(OUT, f), 'rb').read(); s.j['images'].append(dict(name=f.rsplit('.', 1)[0], mimeType='image/png' if f.endswith('png') else 'image/jpeg', bufferView=s.view(d))); s.j['textures'].append(dict(sampler=0, source=len(s.j['images']) - 1)); s.im[f] = len(s.j['textures']) - 1
-        return dict(index=s.im[f], **({'extensions': {'KHR_texture_transform': dict(scale=[16, 16])}} if '_tile_' in f or '_fur_' in f else {}))
     def mat(s, n):
-        if n in s.mi: return s.mi[n]
-        d = MATS[n]; pb = dict(roughnessFactor=d.get('rough', 1.), metallicFactor=0.); m = dict(name=n, pbrMetallicRoughness=pb); ex = {}
-        if d.get('tile'): pb['baseColorTexture'] = s.tex('car_tile_base.png'); pb['metallicRoughnessTexture'] = s.tex('car_tile_orm.png'); m['normalTexture'] = dict(**s.tex('car_tile_normal.png'), scale=d['nscale'])
-        if d.get('atlas'):
-            pb['baseColorTexture'] = s.tex('car_atlas_base.png')
-            if 'rough' not in d: pb['metallicRoughnessTexture'] = s.tex('car_atlas_orm.png'); pb['metallicFactor'] = 1.
-            m['normalTexture'] = dict(**s.tex('car_atlas_normal.png'), scale=1.)
-        if d.get('decal'): pb['baseColorTexture'] = s.tex('car_decal.png'); m['alphaMode'] = 'BLEND'
-        if d.get('fur'): pb['baseColorTexture'] = s.tex('car_fur_base.png'); m['normalTexture'] = dict(**s.tex('car_fur_normal.png'), scale=.8)
-        if d.get('opacity'): pb['baseColorFactor'] = [*d['color'], d['opacity']]; m['alphaMode'] = 'BLEND'
-        if d.get('coat'): ex['KHR_materials_clearcoat'] = dict(clearcoatFactor=d['coat'][0], clearcoatRoughnessFactor=d['coat'][1])
-        if d.get('ior'): ex['KHR_materials_ior'] = dict(ior=d['ior'])
-        if d.get('double'): m['doubleSided'] = True
-        if ex: m['extensions'] = ex
-        s.j['materials'].append(m); s.mi[n] = len(s.j['materials']) - 1; return s.mi[n]
+        """材質は名前だけ。絵と塗りの設定(MATS)は carpack.mjs が付ける"""
+        if n not in s.mi: s.j['materials'].append(dict(name=n)); s.mi[n] = len(s.j['materials']) - 1
+        return s.mi[n]
     def mesh(s, d):
         pr = []
         for k in sorted(d):
             A, F = d[k]
             if not len(F): continue
-            C = np.hstack([A[:, 6:9], np.ones((len(A), 1))]); C = np.round(np.clip(C, 0, 1) * 65535).astype(np.uint16); uv = A[:, 9:11].copy(); uv[:, 1] = 1 - uv[:, 1]
+            C = np.hstack([A[:, 6:9], A[:, 11:12]]); C = np.round(np.clip(C, 0, 1) * 65535).astype(np.uint16); uv = A[:, 9:11].copy(); uv[:, 1] = 1 - uv[:, 1]
             if k in TILED: uv -= np.floor(uv.min(0)); uv /= 16
             at = dict(POSITION=s.acc(A[:, :3].astype(np.float32), 5126, 'VEC3', 34962, True), NORMAL=s.acc(A[:, 3:6].astype(np.float32), 5126, 'VEC3', 34962), COLOR_0=s.acc(C, 5123, 'VEC4', 34962)); s.j['accessors'][at['COLOR_0']]['normalized'] = True
             if k not in ('M_carglass', 'M_glass'): at['TEXCOORD_0'] = s.acc(uv.astype(np.float32), 5126, 'VEC2', 34962)
@@ -492,7 +522,7 @@ class Glb:
         else: s.j['nodes'][parent].setdefault('children', []).append(i)
         return i
     def save(s, path):
-        s.j['buffers'] = [dict(byteLength=len(s.b))]; J = json.dumps(s.j).encode(); J += b' ' * (-len(J) % 4); B = bytes(s.b) + b'\0' * (-len(s.b) % 4)
+        s.j['buffers'] = [dict(byteLength=len(s.b))]; J = json.dumps({k: v for k, v in s.j.items() if v or k in ('asset', 'scene')}).encode(); J += b' ' * (-len(J) % 4); B = bytes(s.b) + b'\0' * (-len(s.b) % 4)
         with open(path, 'wb') as f: f.write(struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(J) + 8 + len(B)) + struct.pack('<II', len(J), 0x4E4F534A) + J + struct.pack('<II', len(B), 0x004E4942) + B)
 def emit(m, G):
     ex = {'tint': m.tintc} if m.tintc else {}; root = G.node(m.id, ex=ex); bake_ao(m); tris = ltris = 0; ids = {}; lo = np.full(3, 1e9); hi = -lo; mc = {}
@@ -505,5 +535,6 @@ def emit(m, G):
     if m.cols and not hasattr(G, 'cb'): P = np.array([(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], np.float32); F = np.array([(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)], np.uint32); G.j['meshes'].append(dict(primitives=[dict(attributes=dict(POSITION=G.acc(P, 5126, 'VEC3', 34962, True)), indices=G.acc(F.ravel()[:, None], 5125, 'SCALAR', 34963))])); G.cb = len(G.j['meshes']) - 1
     for i, c in enumerate(m.cols): G.node(f'COL_{i}', root, G.cb, c[:3], c[6], {'col': 1}, c[3:6])
     for n, p, r, e in m.empties: G.node(n, root, None, p, r, e)
+    if m.stat: print('  内訳', sorted(m.stat.items(), key=lambda t: -t[1])[:28], flush=True)
     r = lambda v: round(float(v), 3); print(f'{m.id:14s} tris {tris:6d} lod {ltris:5d}', {k[2:]: v for k, v in mc.items()}, flush=True)
     return dict(**ex, size=[r(v) for v in hi - lo], min=[r(v) for v in lo], max=[r(v) for v in hi], cols=len(m.cols), tris=tris, lod1=ltris, tags=m.tags, boxes=[[r(v) for v in c] for c in m.cols], nodes=[p.name for p in m.parts if p.name != 'MESH' and (p.g or p.extras.get('empty'))] + [e[0] for e in m.empties])

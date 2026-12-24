@@ -3,13 +3,14 @@
 import * as THREE from 'three';
 import { bakeClip, sample, blend, preX, preY, preZ, gait, upperMask } from './pose.js';
 import { Ragdoll } from './ragdoll.js';
+import { Legs, gaitVec, GP } from './legs.js';
 import { humanMaterial, partMaterial } from './material.js';
 export const ARCHETYPES = ['ume', 'kiyo', 'jiji', 'baba', 'oyaji', 'okami', 'wakamono', 'musume', 'police', 'riot', 'saionji', 'worker', 'jockey'];
 const ALIAS = { head: 'head', handR: 'hand_r', handL: 'hand_l', hips: 'pelvis', chest: 'spine_03', footL: 'foot_l', footR: 'foot_r' };
-const STYLE = { ume: ['walk_old', 'walk', 'run', 'run_mad'], jiji: ['walk_old', 'walk', 'run'], baba: ['walk_old', 'walk', 'run', 'run_mad'], kiyo: ['walk', 'run', 'run_mad'] }, NORMAL = ['walk', 'run'], CROUCH = ['crouch_walk'];
+const OLD_ = ['walk_old', 'walk_old2', 'trot_old', 'run_mad'], STYLE = { ume: OLD_, jiji: OLD_.slice(0, 3), baba: OLD_, kiyo: ['walk_old2', 'trot_old', 'run_mad'] }, NORMAL = ['walk', 'run', 'sprint'], CROUCH = ['crouch_walk'];
 // 腰の曲がりを動きごとにどれだけ残すか
-const STOOP = { walk_old: 0.35, run: 0.55, run_mad: 0.25, sit: 0.5, drive: 0.4, ride_scooter: 0.4, ride_bike: 0.3, eat: 0.5, sleep: 0, knockdown: 0, getup: 0.2, swim: 0, roll: 0, jump: 0.3, fall: 0.3, idle2: 0.35, taiso: 0.15, pull: 0.2, cower: 0, stunned: 0.4, crouch_idle: 0, crouch_walk: 0, farm: 0.2, handsup: 0.3 };
-const V = THREE.Vector3, Q = THREE.Quaternion, _v = new V(), _w = new V(), _u = new V(), _q = new Q(), _r = new Q(), _s = new Q(), _m = new THREE.Matrix4(), G = { a: 0, b: 0, w: 0, idle: 1, rate: 0 };
+const STOOP = { walk_old: 0.35, walk_old2: 0.45, trot_old: 0.3, run: 0.55, sprint: 0.3, run_mad: 0.25, sit: 0.5, drive: 0.4, ride_scooter: 0.4, ride_bike: 0.3, eat: 0.5, sleep: 0, knockdown: 0, getup: 0.2, swim: 0, roll: 0, jump: 0.3, fall: 0.3, idle2: 0.35, taiso: 0.15, pull: 0.2, cower: 0, stunned: 0.4, crouch_idle: 0, crouch_walk: 0, farm: 0.2, handsup: 0.3 };
+const V = THREE.Vector3, Q = THREE.Quaternion, _v = new V(), _w = new V(), _u = new V(), _q = new Q(), _r = new Q(), _s = new Q(), _m = new THREE.Matrix4(), G = { a: 0, b: 0, w: 0, idle: 1, rate: 0, g: null }, LG = { w: 1, walk: 0, g: null, S: 0, u: 0, dir: 0, face: 0, back: false, pos: null, q: null, s: 1, gx: 0, gz: 0 };
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = THREE.MathUtils.clamp, LIBS = new WeakMap(), hash = (n) => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 
 const lib = (game) => { let l = LIBS.get(game.assets); if (!l) LIBS.set(game.assets, l = { anims: null, tpl: new Map(), seq: 0 }); return l; };
@@ -61,10 +62,10 @@ export class Character {
     const vi = this.variant == null ? (hero ? 0 : Math.floor(hash(s + 2) * t.mats.length)) : ((this.variant % t.mats.length) + t.mats.length) % t.mats.length; this.variant = vi; this.meshes = {}; this.inner.updateMatrixWorld(true);
     for (const o of t.meshes) { const m = new THREE.SkinnedMesh(o.geometry, partMaterial(t, o, vi, this.game)); m.name = o.name; if (o.morphTargetDictionary) { m.morphTargetDictionary = o.morphTargetDictionary; m.morphTargetInfluences = o.morphTargetInfluences.map(() => 0); } m.bind(this.skel, o.bindMatrix); m.boundingSphere = new THREE.Sphere(new V(0, this.height * 0.5, 0), this.height * 0.85); m.castShadow = o.name !== 'LENS'; m.receiveShadow = o.name !== 'LENS'; this.inner.add(m); this.meshes[o.name] = m; }
     const h = this.meshes.HEAD || this.meshes.LOD0; this.morph = h?.morphTargetDictionary || {}; if (h?.morphTargetInfluences && this.morph.id1 != null) h.morphTargetInfluences[this.morph.id1] = hash(s + 3);
-    const S = nb * 4 + 3; this.P = new Float32Array(S); this.F = new Float32Array(S); this.A = new Float32Array(S); this.B = new Float32Array(S); this.W = new Float32Array(S); this.clips = an.clips; this.nodes = this._nodes(STYLE[this.id] || NORMAL); this.cnodes = this._nodes(CROUCH); this.stoop = t.ex.stoop || 0; this.sway = 0.92 + hash(s + 4) * 0.16;
+    const S = nb * 4 + 3; this.P = new Float32Array(S); this.F = new Float32Array(S); this.A = new Float32Array(S); this.B = new Float32Array(S); this.W = new Float32Array(S); this.clips = an.clips; this.nodes = this._nodes(STYLE[this.id] || NORMAL); this.cnodes = this._nodes(CROUCH); this.stoop = t.ex.stoop || 0; this.sway = 0.92 + hash(s + 4) * 0.16; this.legs = this.nodes[0].g ? new Legs(t.rest, this.index) : null; this.gv = new Float32Array(GP.length); this.gx = this.gz = 0; this.dir = 0;
     for (const h_ of this.held) this._sock(h_[0]).add(h_[1]); this.loaded = true; this.setLOD(this.lod); if (this.base.want) { const w = this.base.want; this.base.want = null; this.play(w[0], w[1]); } this.fadeT = this.fadeD; this.update(0);
   }
-  _nodes(names) { const k = this.tpl.k * this.scale; return names.map((n) => { const c = this.clips.get(n); return { c, v: c.speed * k, L: c.speed * k * c.dur }; }); }
+  _nodes(names) { const k = this.tpl.k * this.scale; return names.map((n) => this.clips.get(n) || this.clips.get(ALT[n])).filter(Boolean).map((c) => ({ c, v: c.speed * k, L: c.speed * k * c.dur, g: c.gait && gaitVec(c.gait, this.tpl.k) })); }
   has(clip) { return !!this.clips?.has(clip); }
   clipDur(clip) { return this.clips?.get(clip)?.dur || 0; }
   _snap(d) { if (!this.loaded) return; this.F.set(this.P); this.fadeT = 0; this.fadeD = d; }
@@ -93,7 +94,7 @@ export class Character {
   bone(alias) { return this.loaded ? this._sock(alias) : this.root; }
   setExpression(name, w = 1) { this.expr[name] = w; }
   setTalking(b) { this.talking = !!b; }
-  setLOD(l) { this.lod = l; const m = this.meshes; if (!m) return; const hi = l === 0 || !m.LOD1; for (const k of ['LOD0', 'HEAD', 'HAIR']) if (m[k]) m[k].visible = hi; if (m.LOD1) m.LOD1.visible = !hi; if (m.LENS) m.LENS.visible = hi; }
+  setLOD(l) { this.lod = l; const m = this.meshes; if (!m) return; const hi = l === 0 || !m.LOD1, far = !hi && l > 1 && !!m.LOD2; for (const k of HI) if (m[k]) m[k].visible = hi; if (m.LOD1) m.LOD1.visible = !hi && !far; if (m.LOD2) m.LOD2.visible = far; }
 
   /** 骨の現在の世界姿勢 */
   world(name, p, q) { const b = this.bones[this.index[name]]; b.updateWorldMatrix(true, false); b.matrixWorld.decompose(p, q, _u); }
@@ -137,15 +138,22 @@ export class Character {
     if (Math.abs(this.yaw) > 0.01 && this.base.loco && !sh) { preY(live, ix.pelvis, this.yaw); preY(live, ix.spine_01, -this.yaw * 0.6); preY(live, ix.spine_02, -this.yaw * 0.4); }
     this.lean = damp(this.lean, this.base.loco && !sh ? clamp(l.turn * Math.abs(this.sv) * 0.012, -0.22, 0.22) : 0, 6, dt); if (Math.abs(this.lean) > 0.004) preZ(live, ix.pelvis, -this.lean);
     for (const side of SIDES) { const on = this.held.some((h) => h[0] === (side === 'r' ? 'handR' : 'handL')) ? 1 : 0, w = this['grip_' + side] = damp(this['grip_' + side] || 0, on || (this.st ? 1 : 0), 14, dt); if (w > 0.02) this._curl(live, side, w); }   // 物を持つ手は握る
-    this._look(dt, live); this._write(live); if (this.lod < 2) { this._steer(); this._stick(dt); } if (this.lod < 2) this._face(dt); if (this.sock.carry) this._carry();
+    this._look(dt, live); if (this.legs) this._plant(dt, live, sh, bc); this._write(live); if (this.lod < 2) { this._steer(); this._stick(dt); } if (this.lod < 2) this._face(dt); if (this.sock.carry) this._carry();
   }
   _loco(dt) {
-    const l = this.loco, P = this.P, c = this.cr, N = c > 0.5 ? this.cnodes : this.nodes, turn = Math.abs(l.turn) > 1.2 && Math.abs(this.sv) < 0.15 ? 0.3 : 0, v = Math.abs(this.sv) > turn ? this.sv : turn; gait(N, v, G); const side = Math.min(1, Math.abs(l.speed)), a = side > 0.05 ? Math.asin(clamp(l.strafe / side, -1, 1)) : 0; this.yaw = damp(this.yaw, clamp(l.speed < 0 ? a : -a, -1.15, 1.15), 9, dt);
+    const l = this.loco, P = this.P, c = this.cr, N = c > 0.5 ? this.cnodes : this.nodes, turn = Math.abs(l.turn) > 1.2 && Math.abs(this.sv) < 0.15 && !(this.legs && this.lod === 0) ? 0.3 : 0, v = Math.abs(this.sv) > turn ? this.sv : turn; G.g = this.gv; gait(N, v, G); this.rate = G.rate; const side = Math.min(1, Math.abs(l.speed)), a = side > 0.05 ? Math.asin(clamp(l.strafe / side, -1, 1)) : 0; this.yaw = damp(this.yaw, clamp(l.speed < 0 ? a : -a, -1.15, 1.15), 9, dt); this.dir = damp(this.dir, l.speed < 0 ? a : -a, 14, dt);
     this.ph += G.rate * dt; this.ph -= Math.floor(this.ph); const A = N[G.a], B = N[G.b], id = c > 0.5 ? this.clips.get('crouch_idle') : this.clips.get('idle'), idle = G.idle; let st = 1;
     if (idle < 1) { this._take(A.c, this.ph, P); st = STOOP[A.c.name] ?? 1; if (G.w > 0 && B !== A) { this._take(B.c, this.ph, this.A); blend(P, this.A, G.w); st += ((STOOP[B.c.name] ?? 1) - st) * G.w; } }
     if (idle > 0) { this.idleT += dt * this.sway; const T = 21 + hash(this.seed + 6) * 17, k = this.idleT % T, i2 = this.clips.get('idle2'); let ic = id, u = this.idleT / id.dur + hash(this.seed + 7); if (c < 0.5 && k > T - i2.dur) { ic = i2; u = (k - T + i2.dur) / i2.dur; } const o = idle < 1 ? this.A : P; this._take(ic, u, o); if (ic === i2) { const e = Math.min(1, Math.min(u, 1 - u) * i2.dur / 0.4); if (e < 1) { this._take(id, this.idleT / id.dur + hash(this.seed + 7), this.B); blend(o, this.B, 1 - e); } } if (idle < 1) blend(P, this.A, idle); const is = STOOP[ic.name] ?? 1; st += (is - st) * idle; } else this.idleT = 0;
-    if (c > 0 && c < 1) { const g = this._cp ||= new Float32Array(P.length); if (c > 0.5) { gait(this.nodes, v, G); this._take(G.idle > 0.5 ? this.clips.get('idle') : this.nodes[G.a].c, this.ph, g); blend(P, g, 1 - c); } else { gait(this.cnodes, v, G); this._take(G.idle > 0.5 ? this.clips.get('crouch_idle') : this.cnodes[0].c, this.ph, g); blend(P, g, c); st *= 1 - c; } }
+    if (c > 0 && c < 1) { const g = this._cp ||= new Float32Array(P.length); G.g = null; if (c > 0.5) { gait(this.nodes, v, G); this._take(G.idle > 0.5 ? this.clips.get('idle') : this.nodes[G.a].c, this.ph, g); blend(P, g, 1 - c); } else { gait(this.cnodes, v, G); this._take(G.idle > 0.5 ? this.clips.get('crouch_idle') : this.cnodes[0].c, this.ph, g); blend(P, g, c); st *= 1 - c; } }
     return c > 0.5 ? st * (1 - c) : st;
+  }
+  /** 足を地面に留める（近い人だけ）。歩く・立つあいだ効かせ、打つ・座るなどは動きのまま */
+  _plant(dt, P, sh, bc) {
+    const L = this.legs, on = this.lod === 0 && !sh && (this.base.loco || CALM.test(this.base.clip?.name)) && dt > 0 && (!this.root.parent || this.root.parent === this.game.scene); L.w = damp(L.w, on ? 1 : 0, on ? 9 : 16, dt); if (L.w < 0.01) { L.reset(); return; } if (!on && L.w < 0.9) for (const s of L.side) s.set = false;
+    const v = this.base.loco ? this.sv : 0, r = Math.abs(this.rate || 0), pos = this.root.position, W = this.game.world, H = W?.heightAt; LG.walk = Math.abs(v) > 0.1 && r > 0.01 ? 1 : 0; LG.g = this.gv; LG.S = LG.walk ? Math.abs(v) / r * this.gv[0] / this.scale : 0; LG.u = this.ph; LG.back = v < 0; LG.dir = this.dir; if (LG.walk && !L.walked) { this.ph = this.gv[0] + (L.first = 0.5 - (L.first || 0)); this.ph -= Math.floor(this.ph); LG.u = this.ph; } LG.face = LG.walk ? this.yaw : 0; LG.pos = pos; LG.q = this.root.quaternion; LG.s = this.scale; LG.w = L.w;
+    let gx = 0, gz = 0; if (H && ((this.slopeN = (this.slopeN | 0) + 1) & 1)) { const y0 = H.call(W, pos.x, pos.z, pos.y); if (Math.abs(y0 - pos.y) < 0.14) { const y = 2 * Math.atan2(LG.q.y, LG.q.w), c = Math.cos(y) * 0.3, s = Math.sin(y) * 0.3; gx = clamp((H.call(W, pos.x + c, pos.z - s, pos.y) - H.call(W, pos.x - c, pos.z + s, pos.y)) / 0.6, -0.7, 0.7); gz = clamp((H.call(W, pos.x + s, pos.z + c, pos.y) - H.call(W, pos.x - s, pos.z - c, pos.y)) / 0.6, -0.7, 0.7); } this.gx = damp(this.gx, gx, 16, dt); this.gz = damp(this.gz, gz, 16, dt); }
+    LG.gx = this.gx; LG.gz = this.gz; L.update(P, dt, LG);
   }
   _look(dt, P) {
     let ty = 0, tp = 0; if (this.look && this.lod < 2) { _v.copy(this.look); this.root.updateWorldMatrix(true, false); this.root.worldToLocal(_v); _v.y -= this.height * 0.92 + (P[P.length - 3 + 1] - this.tpl.rest.pelvis.y); const h = Math.hypot(_v.x, _v.z); if (h > 0.15) { ty = Math.atan2(_v.x, _v.z); if (Math.abs(ty) > 1.9) ty = 0; else { ty = clamp(ty, -1.15, 1.15); tp = clamp(-Math.atan2(_v.y, h), -0.55, 0.6); } } }
@@ -195,6 +203,6 @@ export class Character {
   dispose() { this.disposed = true; if (this.ragdoll) { this.ragdoll.dispose(); this.ragdoll = null; } for (const h of this.held.splice(0)) h[1].removeFromParent(); this.skel?.dispose(); this.root.removeFromParent(); }
 }
 const MOOD = { ume: 0.22, kiyo: 0.18, baba: 0.25, okami: 0.15, musume: 0.12 };   // 素の表情（口角）
-const SIDES = ['l', 'r'], FEET = ['hand_', 'foot_', 'ball_'], ID = new Q(), _r2 = new Q();
+const ALT = { walk_old2: 'walk', trot_old: 'run' }, HI = ['LOD0', 'HEAD', 'HAIR', 'LENS'], SIDES = ['l', 'r'], FEET = ['hand_', 'foot_', 'ball_'], ID = new Q(), _r2 = new Q();
 const CALM = /^(idle|talk|bow|nod)/, DRIVE = new Set(['drive', 'ride_scooter', 'ride_bike']), GRIPS = [[/^bicycle/, [0.265, 0.28, -0.31]], [/^scooter/, [0.28, 0.26, -0.2]], [/^seniorcar/, [0.27, 0.39, -0.23]]];
 const _tp = new V(), _ta = new V(), _tf = new V(), _tn = new V(), _a0 = new V(), _a1 = new V(), _a2 = new V(), _d = new V(), _pl = new V(), _e = new V(), _w2 = new V(), _tq = new Q(), _qa = new Q(), _qb = new Q(), _q1 = new Q();

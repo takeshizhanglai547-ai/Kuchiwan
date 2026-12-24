@@ -22,6 +22,39 @@ SPEC = {
  'deadwood': dict(size=(4.2, .75, 1.1), parts=[('dead_tree_trunk_02', '', 1.0, 0, (0, 0, 0), .8)], tris=(1800, 160), moss=.5, vox=150, skirt=0, sink=.10),
  'stump': dict(size=(1.5, .62, 1.6), parts=[('tree_stump_01', '', 1.0, 0, (0, 0, 0), .85)], tris=(1300, 120), moss=.4, vox=110, sink=.02),
  'pebbles': dict(size=(2.5, .16, 2.1), tris=(0, 0), moss=0)}
+def charts(me):
+    """展開の縫い目: 強くならした形の面の向きで5方向に分け、小さな飛び地は周りに吸収させる(細切れの島を作らない)"""
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bm.verts.ensure_lookup_table(); P = np.array([tuple(v.co) for v in bm.verts]); E = np.array([(e.verts[0].index, e.verts[1].index) for e in bm.edges]); dg = np.bincount(E.ravel(), minlength=len(P))[:, None].clip(1); Q = P.copy()
+    for _ in range(60): m = np.zeros_like(Q); np.add.at(m, E[:, 0], Q[E[:, 1]]); np.add.at(m, E[:, 1], Q[E[:, 0]]); Q = Q * .4 + m / dg * .6
+    F = [[v.index for v in f.verts] for f in bm.faces]; N = np.array([np.cross(Q[f[1]] - Q[f[0]], Q[f[2]] - Q[f[0]]) for f in F]); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12; ex = P.max(0) - P.min(0); D = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1)], float); W = N @ D.T; W[:, 4] *= .92; lab = W.argmax(1); nb = [[(e.link_faces[0].index if e.link_faces[1].index == f.index else e.link_faces[1].index, e.calc_length()) for e in f.edges if len(e.link_faces) == 2] for f in bm.faces]
+    def comps():
+        c = np.full(len(F), -1); k = 0
+        for i in range(len(F)):
+            if c[i] >= 0: continue
+            st = [i]; c[i] = k
+            while st:
+                x = st.pop()
+                for y, _ in nb[x]:
+                    if c[y] < 0 and lab[y] == lab[x]: c[y] = k; st.append(y)
+            k += 1
+        return c, np.bincount(c)
+    for _ in range(14):
+        new = lab.copy()
+        for i, L in enumerate(nb):
+            w = np.zeros(5); w[lab[i]] += .35 * sum(l for _, l in L)
+            for j, l in L: w[lab[j]] += l
+            new[i] = w.argmax()
+        lab = new
+    for _ in range(40):
+        c, n = comps(); k = int(n.argmin())
+        if n[k] >= max(24, len(F) * .02) or len(n) < 4: break
+        w = np.zeros(5); own = lab[np.flatnonzero(c == k)[0]]
+        for i in np.flatnonzero(c == k): [w.__setitem__(lab[j], w[lab[j]] + l) for j, l in nb[i] if c[j] != k]
+        if w.max() <= 0: break
+        lab[c == k] = w.argmax()
+    for e in bm.edges: e.seam = bool(len(e.link_faces) == 2 and lab[e.link_faces[0].index] != lab[e.link_faces[1].index])
+    print('charts', len(comps()[1]), flush=True); bm.to_mesh(me); bm.free()
 def bake(id):
     import bpy, bmesh
     from mathutils import Vector, Matrix
@@ -40,7 +73,7 @@ def bake(id):
             bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=5, radius=1); ph = r.uniform(0, 6, 6)
             for v in bm.verts: c = v.co.copy(); f = 1 + .07 * math.sin(3 * c.x + ph[0]) + .06 * math.sin(4 * c.y + ph[1] + c.z * 2) + .05 * math.sin(5 * c.z + ph[2]); v.co = Vector((c.x * 1.0, c.y * (.62 + .05 * k), c.z * (.42 + .04 * (k % 3)))) * f * .5 + Vector((k * 1.3, 0, 0))
             me = bpy.data.meshes.new('p'); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('p', me); sc.collection.objects.link(o); me.materials.append(mat(img(f'{PH}/{["rock_boulder_dry", "rock_face_03", "lichen_rock"][k % 3]}/{["rock_boulder_dry", "rock_face_03", "lichen_rock"][k % 3]}_diff_1k.jpg'), [.35, .2, .5][k % 3], .8)); hi.append(o)
-            lw = me.copy(); l = bpy.data.objects.new('l', lw); sc.collection.objects.link(l); lw.materials.clear(); d = l.modifiers.new('d', 'DECIMATE'); d.ratio = 64 / len(lw.polygons); cache[k] = l
+            lw = me.copy(); l = bpy.data.objects.new('l', lw); sc.collection.objects.link(l); lw.materials.clear(); d = l.modifiers.new('d', 'DECIMATE'); d.ratio = 40 / len(lw.polygons); cache[k] = l
         bpy.context.view_layer.update(); lows = list(cache.values()); bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in lows]; bpy.context.view_layer.objects.active = lows[0]; [setattr(bpy.context.view_layer.objects, 'active', o) or bpy.ops.object.modifier_apply(modifier='d') for o in lows]; bpy.context.view_layer.objects.active = lows[0]; bpy.ops.object.join(); lo = lows[0]; K = None
     else:
         for f, sub, s, rz, loc, sat in sp['parts']:
@@ -77,7 +110,7 @@ def bake(id):
         B = set(best); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v not in B], context='VERTS')
         z0 = S[1] * sp.get('sink', .06); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, z0), plane_no=(0, 0, 1), clear_inner=True); bm.to_mesh(lo.data); bm.free()    # 底は見えないので捨てる
         d = lo.modifiers.new('d', 'DECIMATE'); d.ratio = sp['tris'][0] / (len(lo.data.polygons) * 2); d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d'); K = z0
-    print(id, 'low', len(lo.data.polygons), flush=True); me = lo.data; [me.uv_layers.remove(u) for u in list(me.uv_layers)]; me.uv_layers.new(name='U'); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); bpy.ops.object.select_all(action='DESELECT'); lo.select_set(True); bpy.context.view_layer.objects.active = lo; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.006, area_weight=.3, scale_to_bounds=False); bpy.ops.uv.pack_islands(margin=.008, rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
+    print(id, 'low', len(lo.data.polygons), flush=True); me = lo.data; [me.uv_layers.remove(u) for u in list(me.uv_layers)]; me.uv_layers.new(name='U'); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); bpy.ops.object.select_all(action='DESELECT'); lo.select_set(True); bpy.context.view_layer.objects.active = lo; charts(me); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=.002) if id != 'pebbles' else bpy.ops.uv.smart_project(angle_limit=math.radians(75), island_margin=.004, area_weight=.3, scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=.006, rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
     R = CELL[id][2] * (1 if CELL[id][2] > 600 else 2); res = {}; m = bpy.data.materials.new('bk'); m.use_nodes = True; me.materials.clear(); me.materials.append(m); tn = m.node_tree.nodes.new('ShaderNodeTexImage'); m.node_tree.nodes.active = tn; ds = max(sp['size']) if id != 'pebbles' else .5
     for typ, spp in (('EMIT', 4), ('NORMAL', 4), ('AO', 24)):
         im = bpy.data.images.new(typ, R, R, float_buffer=typ != 'EMIT', alpha=True); im.colorspace_settings.name = 'sRGB' if typ == 'EMIT' else 'Non-Color'; tn.image = im; sc.cycles.samples = spp; bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in hi]; lo.select_set(True); bpy.context.view_layer.objects.active = lo
@@ -91,19 +124,23 @@ def bake(id):
     if id != 'pebbles':
         d = lo.modifiers.new('d', 'DECIMATE'); d.ratio = sp['tris'][1] / len(me.polygons); d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d'); dump(lo, 'l'); out['z0'] = K
     np.savez(OUT + f'/rk_{id}.npz', **out); print(id, 'done', len(out['F']), flush=True)
+def fill(a, hole):
+    from scipy import ndimage as nd
+    if not hole.any() or hole.all(): return a
+    i = nd.distance_transform_edt(hole, return_distances=False, return_indices=True); return a[i[0], i[1]]
 def pack():
     from PIL import Image
     A = Image.new('RGB', (AW, AH), (110, 108, 100)); N = Image.new('RGB', (AW, AH), (128, 128, 255)); Z = {}
     for id, (x, y, s) in CELL.items():
         f = OUT + f'/rk_{id}'
         if not os.path.exists(f + '.npz'): print('無し', id); continue
-        a = np.asarray(Image.open(f + '_c.png').convert('RGB').resize((s, s), Image.LANCZOS)).astype('f4'); m = a[a.sum(-1) > 20].mean(); a = a * np.clip(118 / m, .8, 1.5) if id not in ('deadwood', 'stump') else a * np.clip(100 / m, .8, 1.5); print(id, 'mean', round(float(m))); A.paste(Image.fromarray(np.clip(a, 0, 255).astype('u1')), (x, y)); N.paste(Image.open(f + '_n.png').convert('RGB').resize((s, s), Image.LANCZOS), (x, y)); D = np.load(f + '.npz'); uv = lambda U: np.c_[(x + U[:, 0] * s) / AW, 1 - (y + (1 - U[:, 1]) * s) / AH]; S = SPEC[id]['size']
+        a = np.asarray(Image.open(f + '_c.png').convert('RGB')); nm = np.asarray(Image.open(f + '_n.png').convert('RGB')); hole = (a.astype(int).sum(-1) < 6) | (nm.astype(int).sum(-1) < 30); m = a[~hole].mean(); rs = lambda z: np.asarray(Image.fromarray(fill(z, hole)).resize((s, s), Image.LANCZOS)); nm = rs(nm); a = rs(a).astype('f4'); a = a * np.clip(118 / m, .8, 1.5) if id not in ('deadwood', 'stump') else a * np.clip(100 / m, .8, 1.5); print(id, 'mean', round(float(m))); A.paste(Image.fromarray(np.clip(a, 0, 255).astype('u1')), (x, y)); N.paste(Image.fromarray(nm), (x, y)); D = np.load(f + '.npz'); uv = lambda U: np.c_[(x + U[:, 0] * s) / AW, 1 - (y + (1 - U[:, 1]) * s) / AH]; S = SPEC[id]['size']
         if id == 'pebbles':
             P, Nn, U, F = D['P'], D['N'], uv(D['U']), D['F']; k_ = np.round(P[:, 0] / 1.3).astype(int); r = np.random.default_rng(8); pp = {'': [], '_l': []}; pos = []
-            for i in range(95):
+            for i in range(62):
                 k = int(r.integers(6)); rad = 1.15 * math.sqrt(r.random()); a = r.uniform(0, 6.283); sz = r.uniform(.07, .17) * (1.25 - .35 * rad) * (1.8 if r.random() < .08 else 1); ry = r.uniform(0, 6.283); c, s_ = math.cos(ry), math.sin(ry); M = np.array([[c, 0, s_], [0, 1, 0], [-s_, 0, c]]); sel = k_ == k; Q = (P[sel] - [1.3 * k, 0, 0]) @ M.T * sz * 1.6 + [rad * math.cos(a) * 1.1, sz * .10, rad * math.sin(a) * .92]; ft = sel[F[:, 0]]; mp = np.cumsum(sel) - 1; g = r.uniform(.72, 1.05); w = r.normal(0, .035); it = (Q, Nn[sel] @ M.T, U[sel], np.tile([g * (1 + w), g, g * (1 - w)], (sel.sum(), 1)), mp[F[ft]])
                 pp[''].append(it)
-                if sz > .13: n = len(it[4]); pp['_l'].append((*it[:4], it[4][::1]))
+                if len(pp['_l']) < 14 and sz > .10: n = len(it[4]); pp['_l'].append((*it[:4], it[4][::1]))
             for s_, L in pp.items():
                 k = 0; F2 = []
                 for it in L: F2.append(it[4] + k); k += len(it[0])

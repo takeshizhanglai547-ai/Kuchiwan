@@ -1,9 +1,9 @@
 // 手続きメッシュの組み立て補助
 import * as THREE from 'three';
 export class GeoB {
-  constructor(attrs = {}) { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.x = {}; this.dim = attrs; for (const k in attrs) this.x[k] = []; }
+  constructor(attrs = {}, cd = 3) { this.cd = cd; this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.x = {}; this.dim = attrs; for (const k in attrs) this.x[k] = []; }
   get count() { return this.p.length / 3; }
-  v(x, y, z, nx, ny, nz, u = 0, v = 0, col = null, ex = null) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); if (col) this.c.push(col[0], col[1], col[2]); for (const k in this.x) this.x[k].push(...ex[k]); return this.p.length / 3 - 1; }
+  v(x, y, z, nx, ny, nz, u = 0, v = 0, col = null, ex = null) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); if (col) { this.c.push(col[0], col[1], col[2]); if (this.cd === 4) this.c.push(col[3] ?? 0); } for (const k in this.x) this.x[k].push(...ex[k]); return this.p.length / 3 - 1; }
   tri(a, b, c) { this.i.push(a, b, c); }
   quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
   /** 平面四角形 a→b→c→d（反時計回り） */
@@ -12,7 +12,7 @@ export class GeoB {
   box(x, y, z, hx, hy, hz, ry, col, ex = null, skipBottom = true) { const s = Math.sin(ry), c = Math.cos(ry), P = (a, b, d) => [x + a * hx * c + d * hz * s, y + b * hy, z - a * hx * s + d * hz * c]; const F = [[[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]], [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]]]; if (!skipBottom) F.push([[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]]); for (const f of F) this.face(...f.map((q) => P(...q)), col, null, ex); }
   /** 2点間の角柱 */
   beam(a, b, r, col, sides = 6, ex = null) { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); d.normalize(); const u = new THREE.Vector3(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0).cross(d).normalize(), w = new THREE.Vector3().crossVectors(d, u), k = this.count; for (let i = 0; i <= sides; i++) { const t = i / sides * 6.28319, c = Math.cos(t), s = Math.sin(t), nx = u.x * c + w.x * s, ny = u.y * c + w.y * s, nz = u.z * c + w.z * s; this.v(a[0] + nx * r, a[1] + ny * r, a[2] + nz * r, nx, ny, nz, i / sides, 0, col, ex); this.v(b[0] + nx * r, b[1] + ny * r, b[2] + nz * r, nx, ny, nz, i / sides, L, col, ex); } for (let i = 0; i < sides; i++) { const q = k + i * 2; this.quad(q, q + 2, q + 3, q + 1); } }
-  geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); if (this.c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); for (const k in this.x) g.setAttribute(k, new THREE.Float32BufferAttribute(this.x[k], this.dim[k])); g.setIndex(this.i); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }
+  geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); if (this.c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, this.cd)); for (const k in this.x) g.setAttribute(k, new THREE.Float32BufferAttribute(this.x[k], this.dim[k])); g.setIndex(this.i); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }
 }
 export const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 /** 大きな静的メッシュを区画ごとの索引に分け、視錐台カリングを効かせる（頂点は共有） */

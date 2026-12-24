@@ -1,0 +1,7 @@
+#!/usr/bin/env node
+// carkit.py から呼ぶ間引き: 標準入力 = [u32 頭の長さ][JSON][生データ]、標準出力 = 三角形番号(u32)を続けて並べたもの。 JSON=[{nv,nf,err,w}]、生データは job ごとに 位置f32×3・法線f32×3・番号u32×3
+import { createRequire } from 'node:module'; import fs from 'node:fs';
+const NM = process.env.BASOU_NPM || '/tmp/claude-0/s/591176821164/scratchpad/npm/node_modules/', rq = createRequire(NM + 'x.js'), { MeshoptSimplifier: M } = await import(rq.resolve('meshoptimizer')); await M.ready;
+const b = fs.readFileSync(0), n = b.readUInt32LE(0), J = JSON.parse(b.subarray(4, 4 + n)); let o = 4 + n; const take = (T, k) => { const a = new T(b.buffer.slice(b.byteOffset + o, b.byteOffset + o + k * 4)); o += k * 4; return a; }; const out = [], len = [];
+for (const j of J) { const p = take(Float32Array, j.nv * 3), q = take(Float32Array, j.nv * 3), f = take(Uint32Array, j.nf * 3); let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < p.length; i++) { lo[i % 3] = Math.min(lo[i % 3], p[i]); hi[i % 3] = Math.max(hi[i % 3], p[i]); } const x = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 1e-4), w = j.w / x; const [r] = M.simplifyWithAttributes(f, p, 3, q, 3, [w, w, w], null, 0, j.err, ['ErrorAbsolute']); out.push(Buffer.from(r.buffer, r.byteOffset, r.byteLength)); len.push(r.length / 3); }
+const h = Buffer.alloc(len.length * 4); len.forEach((v, i) => h.writeUInt32LE(v, i * 4)); process.stdout.write(Buffer.concat([h, ...out]));

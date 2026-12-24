@@ -11,12 +11,14 @@ export const LANES = [
   { id: 'race_in', name: '競馬場入口', width: 4.5, surface: 'asphalt', lanes: 1, points: [[330, 10], [350, 55], [354, 110], [350, 160], [347, 190]] },
   { id: 'west_farm', name: '川向こうの農道', width: 3, surface: 'dirt', lanes: 1, points: [[-190, 92], [-186, 50], [-184, 5], [-186, -56.5]] },
 ];
-/** 漁港へ下る道: 岸壁との高低差4mを1割の勾配で下りるよう、斜面に沿って西へ回す */
-const HARBOR = [[114, 343], [112.6, 346.6], [105, 350.2], [95, 352.2], [86, 354], [81.2, 357.6], [83, 362], [91, 366.4], [108, 367]];
+/** 漁港へ下る道: 県道の曲がりの外側から西へ下り、折り返して岸壁の広場へ出る（高低差4m・1割強） */
+const HARBOR = [[101.6, 345.6], [95, 349.6], [86.5, 352.6], [78.6, 354.6], [74.9, 359], [77.6, 363.2], [85.5, 365.2], [97, 366.2], [109, 366.6]];
+/** 浜の道は県道の直線部に斜めに取り付ける。漁港の道は上の線 */
+const ENDS = { harbor: () => HARBOR, beach: (p) => [...p.slice(0, 4), [58, 352], [74, 343.6], [84, 332.5], [88.9, 322]] };
 /** 新しい区間の計画高 [道のり割合, 高さ] */
-const PLAN = { beach: [[0, 2.4], [0.25, 1.6], [0.6, 1.7], [1, 2.3]], harbor: [[0, 3.1], [0.05, 3.0], [0.62, -1.05], [1, -1.05]], cape: [[0, 2.4], [0.1, 1.9], [0.32, 1.9], [0.5, 7], [0.72, 14], [0.9, 18.6], [1, 19.6]], pref: [[0.80, 3.1], [0.835, 2.5], [0.865, 2.3], [0.9, 2.4], [0.93, 2.7], [0.955, 2.5], [0.975, 2.6], [1, 4]] };
+const PLAN = { beach: [[0, 2.4], [0.25, 1.6], [0.6, 1.7], [1, 2.3]], harbor: [[0, 3.0], [0.07, 2.85], [0.68, -1.05], [1, -1.05]], cape: [[0, 2.4], [0.1, 1.9], [0.32, 1.9], [0.5, 7], [0.72, 14], [0.9, 18.6], [1, 19.6]], pref: [[0.80, 3.1], [0.835, 2.5], [0.865, 2.3], [0.9, 2.4], [0.93, 2.7], [0.955, 2.5], [0.975, 2.6], [1, 4]] };
 export function makeRoads(roadsIn, rivers, rail) {
-  const roads = [...roadsIn.roads, ...LANES].map((r) => (r.id === 'harbor' ? { ...r, points: HARBOR } : r)).map((r) => ({ ...r, pts: resample(r.points, 2) })), nodes = [];
+  const roads = [...roadsIn.roads, ...LANES].map((r) => (ENDS[r.id] ? { ...r, points: ENDS[r.id](r.points) } : r)).map((r) => ({ ...r, pts: resample(r.points, 2) })), nodes = [];
   for (const r of roads) { const old = V1.roads.find((q) => q.id === r.id), op = old?.pts.map((p) => [p[0], p[2], p[1]]); let S = 0; const L = r.pts.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - r.pts[i - 1][0], p[1] - r.pts[i - 1][1]) : 0), 0);
     r.pts.forEach((p, i) => { if (i) S += Math.hypot(p[0] - r.pts[i - 1][0], p[1] - r.pts[i - 1][1]); const n = p.n = { x: p[0], z: p[1], nb: [], fix: false, y: 2, w: r.width }; p.out = Math.max(Math.abs(p[0]), Math.abs(p[1])) > 474; if (op) { const q = near2(op, p[0], p[1]); if (q.d < 0.35 && !(r.id === 'pref' && p[1] > 296)) { n.fix = true; n.y = lerp(op[q.i][2], op[q.i + 1][2], q.t); } } if (!n.fix) { const pl = PLAN[r.id], t = S / L; if (pl) { let k = 0; while (k < pl.length - 2 && pl[k + 1][0] <= t) k++; n.y = lerp(pl[k][1], pl[k + 1][1], r.id === 'harbor' ? clamp((t - pl[k][0]) / (pl[k + 1][0] - pl[k][0]), 0, 1) : smooth(pl[k][0], pl[k + 1][0], t)); n.b = n.y; } else { const e = r.pts.slice(0, i).reverse().find((o) => o.n?.fix); n.y = e ? e.n.y : 3; n.b = n.y; } } nodes.push(n); }); }
   for (const r of roads) for (let i = 1; i < r.pts.length; i++) { r.pts[i].n.nb.push(r.pts[i - 1].n); r.pts[i - 1].n.nb.push(r.pts[i].n); }
@@ -28,6 +30,8 @@ export function makeRoads(roadsIn, rivers, rail) {
   const relax = () => { for (let it = 0; it < 500; it++) for (const n of nodes) { if (n.fix) continue; let s = 0; for (const m of n.nb) s += m.y; n.y = lerp(s / n.nb.length, n.b, 0.05); } };
   relax(); { const RANK = ['pref', 'main'], rk = (r) => (RANK.includes(r.id) ? 0 : r.points && LANES.some((l) => l.id === r.id) && !PLAN[r.id] ? 1 : PLAN[r.id] ? 2 : 1); for (const id of ['lane_south', 'beach', 'harbor', 'cape']) { const r = roads.find((q) => q.id === id); if (!r) continue; for (const p of r.pts) { if (p.bridge) continue; let best = null, bd = 0; for (const o of roads) { if (o === r || rk(o) > rk(r) || (rk(o) === rk(r) && o.id > r.id && o.id !== 'beach')) continue; const L2 = o.pts.map((q) => [q[0], q[1]]), q = near2(L2, p[0], p[1]), m = (o.width + r.width) / 2 + 1.2; if (q.d < m && (!best || q.d < bd)) { bd = q.d; const j = Math.min(q.i + 1, o.pts.length - 1); best = lerp(o.pts[q.i].n.y, o.pts[j].n.y, q.t); } } if (best !== null) { p.n.y = best; p.n.fix = true; } } relax(); } }
   for (let it = 0; it < 0; it++) for (const n of nodes) { if (n.fix) continue; let s = 0; for (const m of n.nb) s += m.y; n.y = lerp(s / n.nb.length, n.b, 0.05); }
+  // 県道の海沿いの曲がりは片勾配(最大7%)
+  { const P = roads.find((r) => r.id === 'pref').pts, K = P.map((p, i) => { const a = P[Math.max(0, i - 2)], b = P[Math.min(P.length - 1, i + 2)], u = [p[0] - a[0], p[1] - a[1]], v = [b[0] - p[0], b[1] - p[1]], l = Math.hypot(...u) * Math.hypot(...v) || 1; return p[1] > 296 && !p.out ? -(u[0] * v[1] - u[1] * v[0]) / l / 4 : 0; }); let e = K; for (let q = 0; q < 6; q++) e = e.map((v, i) => (e[Math.max(0, i - 1)] + 2 * v + e[Math.min(e.length - 1, i + 1)]) / 4); P.forEach((p, i) => { p.bank = clamp(e[i] * 2.6, -0.07, 0.07); if (Math.abs(p.bank) < 0.006 || p.bridge) p.bank = 0; }); }
   const rb = []; rivers.forEach((R, ri) => { let s = -1; rail.forEach((p, i) => { const q = near2(rv[ri], p[0], p[1]), a = R.pts[q.i], on = q.d < a.hw + (ri === 0 ? 5 : 3.6) && q.i > 1 && q.i < R.pts.length - 3; if (on && s < 0) s = i; if (!on && s >= 0) { rb.push({ s, e: i - 1, river: R.id }); s = -1; } }); });
   return { roads, bridges, railBridges: rb };
 }
