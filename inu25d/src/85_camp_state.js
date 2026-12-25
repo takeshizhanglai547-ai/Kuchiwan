@@ -4,6 +4,10 @@ const copy=x=>JSON.parse(JSON.stringify(x)),integer=x=>Number.isFinite(x)?Math.m
 // Everyone can wear an unlocked piece, but each hero and player seat keeps a
 // separate outfit. Only IDs are saved. Prices and defense come from this shop.
 const armorSlots=['head','chest','legs','cape'],slots=[...armorSlots,'costume'],stock=new Map();
+garment('prison','costume','#eee8d9','#30334a','しましま脱獄隊',240);
+garment('panda','costume','#fff8ef','#342f46','笹もちパンダ',260);
+garment('dragon','costume','#529d9e','#ffd780','ちびドラゴン',300);
+garment('penguin','costume','#384d79','#ffb548','氷海ペンギン',280);
 function garment(series,slot,color,trim,name,cost,defense=0){
  const id=series+'_'+slot;
  stock.set(id,Object.freeze({id,series,slot,color,trim,name,cost,defense}));
@@ -97,6 +101,7 @@ function wardrobeKey(p){
  return (seat===1?1:0)+':'+p.type;
 }
 function equipped(p){
+ if(p?.prisoner&&!G.scenes?.play?.cleared)return {costume:stock.get('prison_costume')};
  const worn=p&&!p.companion?load().wardrobe.worn[wardrobeKey(p)]:null;
  return Object.fromEntries(slots.map(slot=>[slot,stock.get(worn?.[slot])||null]));
 }

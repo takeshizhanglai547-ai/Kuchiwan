@@ -2,7 +2,7 @@
 // then split or weave between visible rocks: depth is a route choice, not a way
 // to walk through/under a staircase. All changes stay outside combat arenas.
 (function(){'use strict';const G=window.G,T=window.THREE,owned=[];let current=null,root=null;const min=G.cfg.ZMIN,max=G.cfg.ZMAX,mid=(min+max)/2,depth=max-min+1.4;
-const palettes={1:['#b9cba0','#b6ac91','#ebd7ac'],2:['#a4c69d','#8e9e7d','#e8c8d3'],3:['#b6c3cf','#7b8d9e','#bfe2e4'],4:['#b2d5c9','#8aacae','#e9dfbe'],5:['#c8c6a1','#a48f7d','#e7d2b1'],6:['#a4b9b4','#6e818c','#dbb78c'],7:['#d8c6a1','#b2a38a','#f0d9b0'],8:['#b8c6a6','#a49ca7','#e4c3d0'],9:['#b8c990','#ad745b','#ffe0ad']};
+const palettes={10:['#8799af','#434e69','#ffb65e'],1:['#b9cba0','#b6ac91','#ebd7ac'],2:['#a4c69d','#8e9e7d','#e8c8d3'],3:['#b6c3cf','#7b8d9e','#bfe2e4'],4:['#b2d5c9','#8aacae','#e9dfbe'],5:['#c8c6a1','#a48f7d','#e7d2b1'],6:['#a4b9b4','#6e818c','#dbb78c'],7:['#d8c6a1','#b2a38a','#f0d9b0'],8:['#b8c6a6','#a49ca7','#e4c3d0'],9:['#b8c990','#ad745b','#ffe0ad']};
 for(const r of G.platforms.profiles){const routes=[];r.hills=[];
  for(const c of r.crossings||[])for(const p of c.platforms)if(p.solid){p.z=mid;p.d=depth;}
  for(const [j,h]of r.legacyHills.entries()){

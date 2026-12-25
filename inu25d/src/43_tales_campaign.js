@@ -128,5 +128,5 @@ for(const [i,tale]of chapters.entries()){
   waves:[{at:a,width:17,foes:[[small,2],['madPup',1]]},{at:b,width:18,foes:[[small,2],[guest,1]],reward:'bone'},{at:c,width:19,foes:[[small,1],[guest,1],['madPup',1]],reward:'coin'}],
   hints:[{at:6,name:'チャム',text:tale.hint}]});
 }
-G.tales={chapters,decks};
+G.tales={chapters,decks,fight};
 })();

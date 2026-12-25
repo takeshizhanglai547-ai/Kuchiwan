@@ -2,7 +2,7 @@
 // Modify individual actors only. The same soldier can visit multiple chapters.
 (function(){'use strict';
 const G=window.G,T=window.THREE,F=G.foes,H=F.h,PI=Math.PI;
-const palettes=['#e36060','#77a64e','#539dd9','#298e96','#a04354','#5e718c','#994e78','#9377bb','#c75037'];
+const palettes=['#e36060','#77a64e','#539dd9','#298e96','#a04354','#5e718c','#994e78','#9377bb','#c75037','#ff9f55'];
 const ornaments=new Map();
 function dress(e,lap,ch,k){
  const rig=e.rig;if(!rig?.root)return;

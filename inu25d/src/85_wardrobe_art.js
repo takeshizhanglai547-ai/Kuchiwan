@@ -61,6 +61,10 @@ function cape(row){
 function suit(row){
  const c=row.color,t=row.trim,s=row.series;
  const ears={
+  panda:dot(38,23,12,t)+dot(38,23,6,'#edaeb3',false),
+  dragon:path('M30 36L19 9L46 24Z',t),
+  prison:path('M32 27L36 10H61V26Z',c)+path('M34 18H61V23H33Z',t),
+  penguin:path('M43 29L60 23V36Z',t),
   rabbit:path('M39 34C12 4 42-9 48 30Z',c)+path('M40 25Q31 6 42 15',t),
   bear:dot(38,23,11,c)+dot(38,23,5,t,false),
   frog:dot(42,22,12,c)+dot(42,21,6,cream,false)+dot(42,21,3,ink,false),

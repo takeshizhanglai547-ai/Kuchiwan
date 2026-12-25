@@ -23,6 +23,7 @@ const api=G.coop={get enabled(){return enabled;},players,channels,press,release,
  enable(a,b){clearInputs();ids=[a,b];enabled=true;carry=null;lastStage=-1;if(G.game)Object.assign(G.game,{level:1,xp:0,xpNext:60,coins:0,bestCombo:0,ultCarry:0,publishedCarry:null});},
  disable(){clearInputs();enabled=false;players.length=0;carry=null;primary.input.player=null;secondary.input.player=null;if(controls)controls.hidden=true;},
  updateInputs(){secondary.update();},
+ replace(slot,p){players[slot]=p;ids[slot]=p.type;p.coopSlot=slot;channels[slot].input.player=p;clearInputs();restoreCamera();},
  enter(p){if(!enabled)return;players.length=0;players.push(p);p.coopSlot=0;primary.input.player=p;
   if(G.game.stageIndex<=lastStage)carry=null;const previous={level:G.game.level,xp:G.game.xp,xpNext:G.game.xpNext,publishedCarry:G.game.publishedCarry};G.game.publishedCarry=carry;if(carry)for(const k of ['level','xp','xpNext'])G.game[k]=carry[k]??G.game[k];let q;try{q=G.playerCtl.create(ids[1],p.x+1.1,.35);}finally{Object.assign(G.game,previous);}
   q.coopSlot=1;players.push(q);secondary.input.player=q;G.world.add(q);clearInputs();buildControls();restoreCamera();},
@@ -31,7 +32,7 @@ const api=G.coop={get enabled(){return enabled;},players,channels,press,release,
  queueHeroes(){if(!enabled)return false;for(const p of players)scoped(p,()=>G.playerCtl.queue(p));return true;},
  tickFoe(e){if(!enabled||!players.length)return false;scoped(nearest(e),()=>{G.foes.tick(e);G.foes.h.alignPublishedLane(e);});return true;},
  afterCombat(scene){if(!enabled||players.length!==2)return;const q=players[1];if(G.stage.done)api.winGuard();
-  if(q.dead){q.coopKo=(q.coopKo||0)+1;if(q.coopKo>=100){q.coopKo=0;if(G.game.lives!==Infinity&&!G.stage.done){G.game.lives--;if(G.game.lives<=0){scene.gameOver();return;}}q.dead=false;q.hp=q.maxHp;q.inv=180;q.vy=.12;q.onGround=false;G.game.revives++;G.bus.emit('revive',{ent:q});}}
+  if(q.dead){q.coopKo=(q.coopKo||0)+1;if(q.coopKo>=100){q.coopKo=0;if(G.game.escape&&!G.stage.done){scene.relay(q);return;}if(G.game.lives!==Infinity&&!G.stage.done){G.game.lives--;if(G.game.lives<=0){scene.gameOver();return;}}q.dead=false;q.hp=q.maxHp;q.inv=180;q.vy=.12;q.onGround=false;G.game.revives++;G.bus.emit('revive',{ent:q});}}
   else q.coopKo=0;
   // Shared-screen tether is symmetric: neither player can drag the other offscreen.
   const half=Math.max(1.2,(G.cam.halfW||5)-1.2),cx=(players[0].x+q.x)/2;

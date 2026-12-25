@@ -835,6 +835,10 @@ function poseDamp(C, T, K){
   C.tz += (T.tz - C.tz)*K; C.ty += (T.ty - C.ty)*K; C.eF += (T.eF - C.eF)*K; C.eB += (T.eB - C.eB)*K;
   C.sway += (T.sway - C.sway)*K; C.puff += (T.puff - C.puff)*K;
 }
+G.uniformDog=(type,options,scale=1)=>{
+ LOOK[type]=()=>({...dogBP({...options,id:type}),uniformScale:scale});
+ return ent=>makeRig(type,ent);
+};
 function makeRig(type, ent){
   const bp = blueprint(type);
   if(!bp) return null;
@@ -970,7 +974,7 @@ function update(r, e){
   r.turn.rotation.y = r.headA;
   r.flip.scale.z = r.headA < -HP ? -1 : 1;
   const B = r.B, root = B.root;
-  const sy = Math.max(0.5, 1 + C.sq + r.sqp), sxz = 1/Math.sqrt(sy), pf = 1 + C.puff;
+  const sy = Math.max(0.5, 1 + C.sq + r.sqp), sxz = 1/Math.sqrt(sy), pf = (1 + C.puff)*(bp.uniformScale||1);
   root.position.set(C.px + r.shake + C.lie*r.lieShift, C.bob + C.lie*r.lieLift, 0);
   if(bp.kind==='quad'){ root.rotation.set(-C.lie*HP, 0, C.spin); }
   else root.rotation.set(C.roll, 0, C.lie*HP + C.spin);

@@ -95,6 +95,7 @@ function ride(p,ctx,old,base){
  let s=states.get(p);if(!s){s={};states.set(p,s);}
  const vertical=G.input.z||0,moving=G.input.x||0;
  const free=['idle','walk','jump','land'].includes(r.state)&&!r.grabEnemy&&!r.tumble&&!p.dead&&r.hp>0&&!r.jAtk;
+ if(s.boost>0)s.boost--;
  if(!free){s.stop=0;s.ladder=s.hop=null;p.skyClimb=false;return base(p,ctx,old);}
  if(s.stop){
   if(Math.sign(vertical)===s.stop&&Math.abs(moving)<.4&&r.state!=='jump'){
@@ -147,11 +148,11 @@ function ride(p,ctx,old,base){
   const msg=G.camp?.cache?.(p,route.index);
   if(msg){claimed.add(p);treasure.visible=!!G.coop?.enabled&&!G.coop.players.every(e=>claimed.has(e));G.audio?.sfx('levelup');notify(msg);}
  }
- if(old.onGround&&Math.abs(moving)>.2&&route.ramps.some(a=>Math.abs(old.x-a.x)<1.65&&Math.abs(old.z-a.z)<1.125)){
+ if(old.onGround&&route.ramps.some(a=>Math.abs(old.y-a.y)<.18&&Math.abs(old.x-a.x)<1.65&&Math.abs(old.z-a.z)<1.125)){
   if(!s.boost)G.audio?.sfx('ok',{vol:.45});
-  s.boost=15;
+  s.boost=48;
  }
- if(s.boost>0){s.boost--;if(old.onGround)r.x+=(r.x-old.x*60)*.64;}
+ if(s.boost>0&&Math.abs(moving)>.1)r.x+=(r.x-old.x*60)*(s.boost/48);
  base(p,ctx,old);
 }
 const loadStage=G.stage.load,unload=G.stage.unload,native=G.platforms.native;

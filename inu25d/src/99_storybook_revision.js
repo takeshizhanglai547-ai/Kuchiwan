@@ -23,8 +23,25 @@ const frames=[];for(const [chapter,start,bounds,src]of atlases)for(let i=0;i<bou
  const rect=[(clear?512:0)+4,bounds[i]+4,504,bounds[i+1]-bounds[i]-8];
  frames.push({stage:start+i,clear,chapter,src,rect,ratio:rect[2]/rect[3],id:'story-v3-'+(start+i)+'-'+(clear?'clear':'start')});
 }
+// Lighthouse route and eight chapter panels drawn at display resolution.
+function prisonPanel(i,clear,map=false){
+ const accent=['#e74d56','#da945a','#ec7393','#f8f1cf'][i],sky=clear?'#ffc581':['#514373','#435b8d','#806397','#cb7371'][i];
+ const towers=Array.from({length:8},(_,j)=>{
+  const y=195-(j*53+i*31)%89;
+  return '<g transform="translate('+j*128+' '+y+')"><rect width="126" height="230" rx="9" fill="#434663"/><path d="M8 0V-18H28V0H92V-18H114V0" fill="#434663"/><path d="M22 34h12m21 0h12m21 0h12M22 69h12m54 0h12" stroke="#ffd77c" stroke-width="16"/></g>';
+ }).join('');
+ const badge=['<circle cx="-95" cy="42" r="44" fill="#ef4645"/><circle cx="95" cy="42" r="44" fill="#ef4645"/>','<path d="M-88 40Q-124 10-132 45Q-164 82-108 85L80 85Q125 115 122 73Q146 23 90 40Z" fill="#fff1cb"/>','<path d="M-42-86L-90-114V-51ZM-42-86L0-112V-55Z" fill="#ff586e"/>','<g fill="none" stroke="#282438" stroke-width="10"><circle cx="-38" cy="-18" r="30"/><circle cx="38" cy="-18" r="30"/><path d="M-8-18H8"/></g>'][i];
+ const pup='<g transform="translate(490 161)" stroke="#39314b" stroke-width="6" stroke-linejoin="round"><ellipse cy="78" rx="83" ry="70" fill="'+accent+'"/><ellipse rx="110" ry="90" fill="'+(i===3?'#fff8e8':i===0?'#9091a8':'#eda878')+'"/><path d="M-77-62Q-144-67-115 19Q-80 9-77-62M77-62Q144-67 115 19Q80 9 77-62" fill="'+accent+'"/><ellipse cy="27" rx="53" ry="31" fill="#fff0dc"/><ellipse cy="12" rx="12" ry="8" fill="#352e44"/><path d="M-17 31Q0 49 17 31" fill="none"/><path d="'+(clear?'M-53-13q15-24 30 0M23-13q15-24 30 0':'M-48-23v12M48-23v12')+'" stroke-linecap="round" stroke-width="11"/>'+badge+'</g>';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 600"><defs><linearGradient id="d" x2="0" y2="1"><stop stop-color="'+sky+'"/><stop offset="1" stop-color="#ffdfa1"/></linearGradient></defs><rect width="1024" height="600" fill="url(#d)"/><circle cx="756" cy="87" r="61" fill="#fff1bd"/>'+towers+'<path d="M822 307L853 82H912L946 307Z" fill="#ffe2b1"/><path d="M822 82L881 30L942 82Z M842 175H923V215H842Z" fill="#d85852"/><path d="M851 96L43 0V122Z" fill="#fff8c2" opacity=".42"/><rect y="300" width="1024" height="300" fill="#5391a6"/><path d="M0 415Q225 235 417 365T1024 286V445Q658 535 463 452T0 564Z" fill="#778091" stroke="#f9ca92" stroke-width="17"/>'+(map?'':pup)+'</svg>';
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg).replace(/'/g,'%27');
+}
+if(G.stages.some(s=>s.lap===10)){
+ G.mapArt[10]=prisonPanel(3,true,true);G.mapPins[10]=[[12,66],[36,44],[60,68],[85,33]];
+ for(const [stage,s] of G.stages.entries())if(s.lap===10)for(const clear of [false,true])
+  frames.push({stage,clear,chapter:'prison',src:prisonPanel(s.chapter-1,clear),rect:[0,0,1024,304],ratio:1024/304,id:'prison-'+stage+'-'+clear});
+}
 function frame(stage,clear){const f=frames.find(f=>f.stage===stage&&f.clear===!!clear);if(!f)throw Error('Missing illustrated scene '+stage+'/'+clear);return f;}
-function crop(src,rect,width,height,label,id){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+rect.join(' ')+'" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+label+'" data-scene="'+id+'"><image href="'+src+'" width="'+width+'" height="'+height+'"/></svg>';}
+function crop(src,rect,width,height,label,id){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+rect.join(' ')+'" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+label+'" data-scene="'+id+'"><image href="'+src+'" width="'+width+'" height="'+(id.startsWith("prison-")?600:height)+'"/></svg>';}
 function environment(stage,id,clear){const f=frame(stage,clear);return crop(f.src,f.rect,1024,1536,G.stages[stage].name+(clear?'・救出後の手描き挿絵':'・出発の手描き挿絵'),f.id);}
 function portrait(hero,clear){if(hero==='genghis'){const src=G.heroes.portrait(hero,{size:420,expr:clear?'happy':'normal'});return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512" role="img" aria-label="チンギスワーン" data-phase="'+(clear?'clear':'start')+'"><image href="'+src+'" x="-25" y="40" width="434" height="434"/></svg>';}const i=Math.max(0,ids.indexOf(hero));return crop(clear?happy:ready,[i%4*384+2,Math.floor(i/4)*512+2,380,508],1536,1024,(G.story.heroes[hero]?.name||hero)+(clear?'の笑顔':'の構え'),'hero-v3-'+hero+'-'+!!clear);}
 G.storyComic={frame,frames,portrait,environment,vignette(hero,clear,stage){const f=frame(stage,clear),r=[...f.rect];r[0]+=r[2]*.48;r[2]*=.52;return crop(f.src,r,1024,1536,G.stages[stage].name+'のひとこま',f.id+'-detail');}};

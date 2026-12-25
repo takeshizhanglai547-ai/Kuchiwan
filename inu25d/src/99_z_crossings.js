@@ -3,7 +3,7 @@
 // restores only the falling player from above; P2 and the world keep running.
 (function(){'use strict';const G=window.G,T=window.THREE,PI=Math.PI,owned=[],cuts=[],recovering=new Set(),falling=new Set();let current=null,root=null;
 const ease=v=>{v=G.U.clamp(v,0,1);return v*v*(3-2*v);};
-const themes={1:['#d2c3a3','#aabf91','#9b8165','#8bbfc4'],2:['#c2b891','#a4c49b','#887b61','#9bc6b3'],3:['#8c9eae','#d5e0dc','#62788c','#83b9d4'],4:['#ded8c8','#b4d8cf','#91b6ba','#7dc5d1'],5:['#b3947e','#d7c29c','#785a59','#9ebfc1'],6:['#899c9e','#b7c4bd','#596e7b','#d8b292'],7:['#cfb58b','#ebd6a8','#9d8064','#8dd0c7'],8:['#c1b5af','#e4c5d4','#8b7e8b','#a8c9bd'],9:['#cc8767','#f6dc9b','#884936','#77c1ba']};
+const themes={10:['#63748e','#a6b7ca','#3e4860','#78bcd4'],1:['#d2c3a3','#aabf91','#9b8165','#8bbfc4'],2:['#c2b891','#a4c49b','#887b61','#9bc6b3'],3:['#8c9eae','#d5e0dc','#62788c','#83b9d4'],4:['#ded8c8','#b4d8cf','#91b6ba','#7dc5d1'],5:['#b3947e','#d7c29c','#785a59','#9ebfc1'],6:['#899c9e','#b7c4bd','#596e7b','#d8b292'],7:['#cfb58b','#ebd6a8','#9d8064','#8dd0c7'],8:['#c1b5af','#e4c5d4','#8b7e8b','#a8c9bd'],9:['#cc8767','#f6dc9b','#884936','#77c1ba']};
 for(const r of G.platforms.profiles){
  const h=r.legacyHills.find(h=>h.b-h.a>=16.6);if(!h)continue;
  const center=(h.a+h.b)/2,width=3.8+(r.index%3)*.25,a=center-width/2,b=center+width/2,z=r.index%2?-.25:.10;

@@ -1,7 +1,7 @@
 // Two/three-tier routes: solid ledges, one-way canopy decks, bridges and lifts.
 // Crossings can replace a ground section with a nonfatal gorge and upper bridge.
 (function(){'use strict';const G=window.G,T=window.THREE,PI=Math.PI,base=G.terrain,profiles=base.profiles,owned=[],traps=[];let current=null,root=null,age=0,meshMat=null;const hurts=new WeakMap();
-const colors={1:['#b6ca8d','#d8c7a7','#a98b70'],2:['#91ba99','#edb9ce','#8f9a6e'],3:['#a9bed4','#7485ad','#d6e5df'],4:['#9bc8bd','#dfd8c0','#7eabae'],5:['#c7c99e','#9a7c73','#e1cda9'],6:['#8cabb1','#647585','#d9b48e'],7:['#dfccaa','#a3c4af','#ab927d'],8:['#b5c29d','#c4a4be','#dcd3b6'],9:['#d9bb86','#b6544b','#f6d591']};
+const colors={10:['#8297ab','#404865','#ffb64d'],1:['#b6ca8d','#d8c7a7','#a98b70'],2:['#91ba99','#edb9ce','#8f9a6e'],3:['#a9bed4','#7485ad','#d6e5df'],4:['#9bc8bd','#dfd8c0','#7eabae'],5:['#c7c99e','#9a7c73','#e1cda9'],6:['#8cabb1','#647585','#d9b48e'],7:['#dfccaa','#a3c4af','#ab927d'],8:['#b5c29d','#c4a4be','#dcd3b6'],9:['#d9bb86','#b6544b','#f6d591']};
 const types=['terraces','canopy','bridges','ruins','lift','garden'];
 for(const r of profiles){const gaps=[...r.hills],platforms=[],features=[];r.legacyHills=[...r.hills];r.hills=r.hills.filter((h,i)=>i===0&&r.index%3===0);r.hazards=r.hazards.filter((h,i)=>(r.lap===5||r.lap===6)&&r.index%4===3&&i===0);
  for(const [j,h]of gaps.entries()){

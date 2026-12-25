@@ -220,7 +220,16 @@ function artwork(item, part){
     add(dome,c,[-.011,.303,0],[0,0,-HP],[.425,.418,.458]);dome.dispose();
     puff(e,.047,.303,0,.094,.39,.421);
     add(g.torus(.386,.035,8,32),fox?cream:e,[.173,.303,0],[0,HP,0],[1.066,.988,1]);
-    if(frog){
+    if(s==='prison'){
+      for(let i=0;i<4;i++)puff(i%2?c:e,-.02,.665+i*.04,0,.29-i*.019,.048,.33-i*.018);
+    }else if(s==='dragon'){
+      for(const i of both){puff(e,-.04,.691,i*.218,.074,.163,.08);puff(cream,.21,.597,i*.13,.065,.084,.064);}
+    }else if(s==='panda'){
+      for(const i of both){puff(e,-.02,.64,i*.312,.129,.132,.127);puff('#f7adb4',.079,.65,i*.312,.046,.077,.072);}
+    }else if(s==='penguin'){
+      for(const i of both){puff(cream,.095,.621,i*.128,.126,.117,.125);puff(ink,.20,.636,i*.12,.045,.053,.048);}
+      puff(e,.212,.594,0,.102,.044,.089);
+    }else if(frog){
       for(const i of both){
         puff(c,.084,.625,i*.251,.157,.163,.156);
         puff(cream,.185,.663,i*.257,.083,.105,.107);
@@ -254,7 +263,10 @@ function artwork(item, part){
     puff(e,.066,.161,0,.037,.172,.066);
   }else if(part==='suit'){
     puff(c,0,.14,0,.247,.247,.254);
-    puff(frog?e:cream,.158,.127,0,.104,.184,.17);
+    if(s==='prison'){
+      for(const y of [.01,.135,.26])band(e,y===.135?.255:.223,y,.061);
+      puff('#ffac46',.238,.18,0,.038,.064,.097);
+    }else puff(frog?e:cream,.158,.127,0,.104,.184,.17);
     band(fox?'#bd3341':e,.19,.31,.041);
     if(fox)dot(gold,.222,.267,0,.048);
     if(bear)bow(.212,.262,0,'#64b7ab',.071);

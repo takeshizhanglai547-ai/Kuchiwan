@@ -199,6 +199,7 @@ function chooseStage(continueRun=false){
 }
 G.chooseStage=chooseStage;
 function startRun(start){
+  game.escape=null;
   G._arena = false; G._autoplay = false;
   start = start|0;
   // starting later in the adventure: give the hero the level a player would roughly have by then
@@ -223,15 +224,20 @@ const play = G.scenes.play = {
     unloadStage(); ARENA.unload();
     try { S().load(game.stageIndex); } catch(err){ G.logError('stage.load', err); }
     const st = S().info || stages()[game.stageIndex] || { name:'', kana:'' };
+    if(st.lap===10&&!G._arena){
+      game.escape??={caught:new Set(),first:game.heroId};
+      game.lives=heroList().length-game.escape.caught.size;
+    }else if(game.escape){game.escape=null;game.lives=game.diff.lives;}
     game.stageName = st.kana || st.name || '';
     const p = G.player = G.playerCtl.create(game.heroId, 2.5, 0);
     G.world.add(p);G.coop?.enter(p);
+    if(game.escape)for(const h of G.coop?.enabled?G.coop.players:[p])h.prisoner=true;
     for(const hero of G.camp?.players()||[p])G.camp?.apply(hero);G.companions?.enter();
     if(G.heroes && G.heroes.portrait){ try { for(const ex of ['normal','hurt','happy']) G.heroes.portrait(game.heroId, { size:160, expr:ex }); G.heroes.portrait(game.heroId); } catch(err){ G.logError('portrait prewarm', err); } }
     G.cam.follow(p); G.cam.unlock(); G.cam.zoom = 0; G.cam.snap();
     uiShow('hud', {});
     touch(true);
-    banner('ステージ ' + (game.stageIndex+1), game.stageName, 150);
+    banner(game.escape?'脱獄編 ・ 残り'+game.lives+'人':'ステージ ' + (game.stageIndex+1), game.stageName, 150);
     bgm(st.bgm || ('stage'+(game.stageIndex+1)));
     G.bus.emit('stageStart', { index:game.stageIndex, stage:st });
     G.input.clear();
@@ -317,9 +323,10 @@ const play = G.scenes.play = {
     // hero knocked out → cheer up and revive (or lose a life on つよい)
     if(p && p.dead){
       game.koT++;
-      if(game.koT===30) banner('がんばれ！', game.lives===Infinity ? '' : 'のこり ' + Math.max(0, game.lives-1), 90);
+      if(game.koT===30) banner(game.escape?'つかまった！':'がんばれ！', game.lives===Infinity ? '' : 'のこり ' + Math.max(0, game.lives-1), 90);
       if(game.koT >= 100){
         game.koT = 0;
+        if(game.escape&&!this.cleared){this.relay(p);return;}
         // once the stage is won, falling costs nothing (one guard for both the life and the game over)
         if(game.lives!==Infinity && !this.cleared){ game.lives--; if(game.lives<=0){ this.gameOver(); return; } }
         p.dead = false; p.hp = p.maxHp; p.inv = 180; p.vy = 0.12; p.onGround = false; p.sp = 3;
@@ -369,13 +376,42 @@ const play = G.scenes.play = {
       nextLabel:G.cham?'チャムのお店へ':null,
       onNext:()=>{const advance=()=>{sfx('ok');if(last)G.go('ending');else{game.publishedCarry=G.published?.native(G.player)?.carry()||null;chooseStage(true);}};if(G.cham)G.cham.open({onDone:advance});else advance();} });
   },
+  relay(old){
+    const run=game.escape,all=heroList().map(h=>h.id),team=G.coop?.enabled?G.coop.players:[old];
+    run.caught.add(old.type);game.lives=all.length-run.caught.size;
+    const next=all.find(id=>!run.caught.has(id)&&!team.some(h=>h.type===id));
+    G.combat.cancel(old);G.published.releaseActor(old);G.equipmentVisual?.clear(old);
+    G.wardrobeVisual?.clear(old);G.world.remove(old);
+    if(!next){
+      const last=team.find(h=>h!==old&&!h.dead);
+      if(!last){this.gameOver();return;}
+      G.coop.disable();G.player=last;last.coopSlot=0;game.heroId=last.type;
+      game.publishedCarry=G.published.native(last).carry();G.cam.follow(last);
+      banner('最後のひとり！',last.meta.name+' に鍵を託した',110);return;
+    }
+    const slot=old.coopSlot||0,carry=game.publishedCarry;
+    game.publishedCarry=null;game.ultCarry=0;
+    const p=G.playerCtl.create(next,old.x,old.z);
+    if(slot)game.publishedCarry=carry;
+    else{G.player=p;game.heroId=next;G.cam.follow(p);}
+    p.prisoner=true;p.inv=180;G.published.native(p).player.invuln=180;
+    p.y=p.py=Math.max(0,old.y,G.terrain?.heightAt(p.x,p.z)||0);
+    p.supportSurface=old.supportSurface;
+    G.world.add(p);
+    if(G.coop?.enabled)G.coop.replace(slot,p);
+    G.camp?.apply(p);G.input.clear();game.revives++;
+    G.bus.emit('revive',{ent:p});banner(p.meta.name+' に交代！','脱獄隊 ・ 残り'+game.lives+'人',105);
+  },
   gameOver(){
     G.story?.reset();
     this.over = true; touch(false);
     G.input.clear();
     if(G.fx) G.fx.worldFrozen = true;
     bgm('over');
-    uiShow('over', { onRetry:()=>{ game.lives = game.diff.lives; G.go('play', { stage:game.stageIndex }); }, onTitle:()=> G.go('title') });
+    uiShow('over', { onRetry:()=>{ if(game.escape){
+      game.heroId=game.escape.first;game.escape=null;game.publishedCarry=null;game.ultCarry=0;
+      game.stageIndex=stages().findIndex(s=>s.lap===10);
+    }game.lives = game.diff.lives; G.go('play', { stage:game.stageIndex }); }, onTitle:()=> G.go('title') });
     G.paused = true;
   },
 };
@@ -536,7 +572,7 @@ G.debug = {
   anim(name, len, hitAt){ for(const e of showcase.ents) G.setAnim(e, name, len||0, hitAt); },
   ents: ()=> showcase.ents,
   // jump straight into a stage (tests): G.debug.play('inu', 0)
-  play(hero, stage, diff){ G._arena = false; if(hero) game.heroId = hero; if(diff) game.diffKey = diff; game.lives = game.diff.lives; G.go('play', { stage: stage|0 }); return G.player; },
+  play(hero, stage, diff){ game.escape=null; G._arena = false; if(hero) game.heroId = hero; if(diff) game.diffKey = diff; game.lives = game.diff.lives; G.go('play', { stage: stage|0 }); return G.player; },
   // flat arena run for testing foes/bosses: G.debug.arena('inu'); G.foes.spawn('wanhei', 8, 0)
   arena(hero, diff){ G._arena = true; if(hero) game.heroId = hero; if(diff) game.diffKey = diff; game.lives = game.diff.lives; G.go('play', { stage:0 }); return G.player; },
   // a simple bot drives the hero (walks to foes, attacks, jumps, uses specials / ult)
