@@ -96,7 +96,7 @@ const front=(()=>{
  '<g transform="translate(495 12) rotate(18) scale(1.45)" fill="#ffcc35" stroke="white" stroke-width="2">'+star+'</g></g>'+
  '<path d="M102 199L193 212 192 254 97 243 122 223ZM598 199L507 212 508 254 603 243 578 223Z" fill="#cb3d57" stroke="#843737" stroke-width="4"/>'+
  '<rect x="142" y="198" width="416" height="58" rx="20" fill="#f95368" stroke="#833e34" stroke-width="5"/><rect x="153" y="206" width="394" height="41" rx="14" fill="none" stroke="#ffd094" stroke-dasharray="5 6" stroke-width="2"/>'+
- '<text x="350" y="239" fill="#fffde3" font-weight="1000" text-anchor="middle" font-size="29" letter-spacing="1.2">ほしのしずく島 〜七つの試練〜</text></svg>';
+ '<text x="350" y="239" fill="#fffde3" font-weight="1000" text-anchor="middle" font-size="29" letter-spacing="1.2">ワンワン王国と空あるく城</text></svg>';
  let state='title',selected=data.hero,returning=false,elapsed=0,changed=0,scale=1,span=10,width=12,offset=0,base=0;
  const profile=['#ffbb40','#63bcec','#c692ff','#ff9666','#4bc0b0'];
  function layout(){
@@ -145,7 +145,7 @@ const front=(()=>{
  function battle(change=true){
   if(change){equip(selected);save()}
   display('game');mode='';last=performance.now();
-  if(!wave){beginWave();p.dir=PI/2}
+  if(!wave){beginWave();p.dir=PI/2;skyway.arrive()}
   music.set(boss&&!boss.dead?'boss':'battle');frame(.001)
  }
  function back(){if(returning)battle(false);else title()}
@@ -192,7 +192,7 @@ const front=(()=>{
  function boot(){
   let skip=false;
   try{skip=sessionStorage.getItem('mofu.start')==='1';sessionStorage.removeItem('mofu.start')}catch{}
-  if(skip)battle(false);else title()
+  if(skip||tour)battle(false);else title()
  }
  return {title,boot,choose,key,layout,draw,get state(){return state},get selected(){return selected}}
 })();

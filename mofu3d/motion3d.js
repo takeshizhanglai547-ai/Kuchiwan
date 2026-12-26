@@ -16,13 +16,13 @@ function camera(dt){
  const span=clamp((1.15-cam.aspect)/.68);
  const range=(data.range??1);
  camera.explore=mix(camera.explore||0,aim(12)?0:1,1-Math.exp(-dt*3));
- let pitch=clamp(tilt+.135*span-camera.explore*.19,.24+.17*span,1.08);
+ let pitch=clamp(tilt-.095+.105*span-camera.explore*.255,.075+.055*span,1.08);
  let r=(10.05+5.2*span)*[.83,1,1.23][range];
  if(portrait)r=Math.max(r,(range===2?8.9:7.3)/(2*cam.aspect*Math.tan(cam.fov*PI/360)));
  let dx=sin(angle),dz=cos(angle);
  camY=mix(camY,p.y-(p.grounded?0:clamp((p.y-floorAt(p.x,p.z))*.69,0,1.3)),1-Math.exp(-10*dt));
  const danger=boss&&!boss.dead?1:0;r+=danger*1.48;
- let h=camY+.88+danger*.37;
+ let h=camY+1.38+danger*.37+camera.explore*.51;
  let minPitch=pitch;
  for(let i=.18;i<1.05;i+=.1){
   let x=p.x+r*i*dx,z=p.z+r*i*dz,top=ground(x,z)+.5;

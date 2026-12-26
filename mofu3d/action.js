@@ -12,7 +12,7 @@ function atk(){return roles[data.hero][3]+stat(0)+effect(5)*1.5}
 function speed(){return roles[data.hero][4]*(1+stat(2)*.01)}
 function equip(i){
  const k=hero?p.hp/maxHP():1;
- if(hero)hero.dispose();data.hero=i;hero=G.heroes.build(heroes[i]);scene.add(hero.root);p.hp=Math.max(1,Math.round(k*maxHP()));
+ if(hero){heroAction.finish();hero.dispose()}data.hero=i;hero=G.heroes.build(heroes[i]);scene.add(hero.root);p.hp=Math.max(1,Math.round(k*maxHP()));
  $('photo').src=faces[i];$('who').textContent=names[i];p.act=null;p.chain=0;queued=null;
 }
 function wear(a){
@@ -128,7 +128,7 @@ function start(action,slot=null,auto=false){
  if(ult){p.power=0;p.inv=1.28}
  if(special){p.cool=4.8/(1+.09*effect(4));p.inv=.43}
  if(tech||ult||special)toast(tech?tech.name:roles[i][ult?7:6],.81);
- p.combo=d+.58;p.act={name,action,slot,tech,d,t:0,air,target,uid:++serial,fired:0,step:.33};
+ p.combo=d+.58;p.act={name,action,slot,tech,d,t:0,air,target,hitAt:heroAction.contact(i,action),uid:++serial,fired:0,step:.33};
  if(tech&&['dp','up'].includes(slot)&&!air&&i!==4&&i!==3){p.vy=6.3;p.grounded=false}
  if(tech&&air&&slot==='hadou'&&i===1)p.vy=-9;
  if(tech&&slot==='dash')p.inv=Math.max(p.inv,.32);
@@ -183,7 +183,8 @@ function damage(n){
  if(!p.hp){down=true;delay=0;p.act=null}
 }
 function slash(r,n,style='heavy',all=true){
- arc();wild.hit(p,r,n,all);for(let e of enemies)if(alive(e)&&dist(e,p)<r+e.s*.53&&(all||cos(toward(p,e)-p.dir)>.1))hurt(e,n,style)
+ if(data.hero===1||data.hero===4||p.act?.action==='ult')arc();
+ wild.hit(p,r,n,all);for(let e of enemies)if(alive(e)&&dist(e,p)<r+e.s*.53&&(all||cos(toward(p,e)-p.dir)>.1))hurt(e,n,style)
 }
 function shoot(n,count,style,spread=.19,pierce=false){
  for(let i=0;i<count;i++)projectile(p.x,p.z,p.dir+spread*(i-(count-1)*.5),style==='arrow'||style==='electric'?20:15,n,style,false,1.14,pierce)
@@ -256,7 +257,7 @@ function motion(a){
  if(!a?.action)return {};
  const bow=data.hero===4;
  if(!bow&&!a.tech)return {};
- const duration=36,t=duration*a.t/a.d;
+ const duration=36,t=duration*heroAction.phase(a);
  const id=a.tech?.id||'gwShot1',act=[12,22];
  const def={genghis:bow,act,dur:duration,rain:a.slot==='du'||a.action==='ult',slide:a.slot==='down',spiral:a.slot==='dp',rush:a.slot==='dash',fire:a.air&&a.slot==='hadou',element:a.slot==='hadou'?'thunder':''};
  return {published:true,type:heroes[data.hero],x:p.x,y:p.y,z:p.z,publishedMotion:{id,t,time:t,def,duration,air:a.air,act,serial:a.uid,chargeTicks:0}}
@@ -277,8 +278,12 @@ function move(dt){
  const running=dashHeld||dashGrace>0;
  dashGrace-=dt;sprint-=dt;
  let s=speed()*(running?1.92:1)*(sprint>0?1:v.v);
- if(stage===2&&p.y<.1)s*=.58;
- if(stage===1&&Math.abs(p.x)>4.3&&Math.abs(p.z)<1.3)s*=1.37;
+ if(running&&!aim(11))s*=1.57;
+ if(stage===2&&p.y<.1){
+  s*=running?1.45:.7;
+  if(running&&s>1&&stepTime<=0)burst(p.x,.2,p.z,0xbcffff,4)
+ }
+ if(stage===1&&road(p.x,p.z)<2.42)s*=1.37;
  if(a){
   a.t+=dt;
   if(a.name==='dodge')s=10.4;
@@ -288,7 +293,7 @@ function move(dt){
    s=a.air?v.v*speed()*.66:advance?(a.slot==='dash'?10:6.1)*(k<.55?1:0):i===4?v.v*speed()*.57:i===2?0:k<.34?3.8:0;
    if(aim(i===3?1.85:1.4)&&!(a.air||i===4))s=0;
    if(a.action==='ult')s=0;
-   if(!a.fired&&k>=.33){a.fired=true;swing(a);a.step=.46}
+   if(!a.fired&&k>=a.hitAt){a.fired=true;swing(a);a.step=.46}
    if(a.repeat>0&&k>=a.step){a.repeat--;a.step+=.128;slash(a.action==='ult'?6.2:3.5,atk()*(a.action==='ult'?1.95:1.14),'heavy')}
   }
   if(a.t>=a.d)p.act=null
@@ -315,9 +320,9 @@ function move(dt){
   else if(running)burst(p.x,y+.09,p.z,0xfff3a4,3)
  }
  const anim=won?'cheer':down?'dizzy':a?a.name:!p.grounded?p.vy>0?'jump':'fall':s>.2?'run':'idle';
- pose(hero,p.x,p.y,p.z,p.dir,anim,dt,1,{vx:s/92,vy:p.vy/60,animT:a?a.t*60:time*60,animLen:a?a.d*60:0,animHit:.33,flashT:p.inv>.5&&sin(time*24)>0?1:0,...motion(a)});
+ pose(hero,p.x,p.y,p.z,p.dir,anim,dt,1,{vx:s/92,vy:p.vy/60,animT:a?a.t*60:time*60,animLen:a?a.d*60:0,animHit:a?.hitAt??.33,flashT:p.inv>.5&&sin(time*24)>0?1:0,...motion(a)});
  if(running&&!a&&s>1)hero.n.hips.rotation.z-=.16;
- impact.stance(dt);
+ impact.stance(dt);heroAction.step(a);
  placeShade(playerShadow,p.x,p.z,y);playerShadow.scale.setScalar(.79-.083*(p.y-y))
 }
 function simulate(dt){
@@ -333,7 +338,7 @@ function simulate(dt){
    if(!won&&!down)wild.check();
   }
  }else{
-  delay+=dt;
+  delay+=dt;heroAction.step(null);
   pose(hero,p.x,p.y,p.z,p.dir,won?'cheer':'dizzy',dt);
   if(won?delay>1.14&&!rescues.live.length:delay>1.14){if(won)finishStage();else retryPanel()}
  }

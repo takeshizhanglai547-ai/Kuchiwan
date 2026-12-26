@@ -1,16 +1,17 @@
 <!doctype html>
 <html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#8dd6fa"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>もふもふイッヌ 3D　ほしのしずく島 〜七つの試練〜</title>
+<title>もふもふイッヌ 3D　ワンワン王国と空あるく城</title>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="arena.css?v=510">
+<link rel="stylesheet" href="arena.css?v=620">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='27'%3E🐾%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="impact.css?v=510">
-<link rel="stylesheet" href="welcome.css?v=510">
+<link rel="stylesheet" href="impact.css?v=620">
+<link rel="stylesheet" href="welcome.css?v=620">
+<link rel="stylesheet" href="skyway.css?v=620">
 <body>
 <div id="playframe">
 <canvas id="world"></canvas>
-<div id="loading">ほしのしずく島へ　おでかけ中…</div>
+<div id="loading">ワンワン王国へ　おでかけ中…</div>
 <div id="hud" hidden>
  <div id="status">
   <button id="face" aria-label="なかまをえらぶ"><img id="photo"><b>↺</b></button>
@@ -27,8 +28,9 @@
 <div id="waypoint" hidden>▲</div><div id="combo"></div><div id="hints"></div><div id="moves"></div><div id="markers"></div>
  <div id="toast"></div>
 </div>
+<div id="journey" hidden><div><small id="overture"></small><strong id="chapter"></strong><p id="chapterHint"></p></div><button id="skipRide">スキップ  ›</button></div>
 <div id="foyer" hidden>
-  <button id="musicBtn"></button>
+  <button id="worldsBtn">世界をみる</button><button id="musicBtn"></button>
   <section id="splash">
    <div id="emblem" aria-label="もふもふイッヌ 3D　ほしのしずく島　七つの試練"></div>
    <div class="startGroup"><button class="sunBtn" id="playBtn">ぼうけんを はじめる</button>
@@ -60,19 +62,23 @@ window.addEventListener('error',()=>{if(!$('loading').hidden)$('loading').textCo
 <script src="engine/three.min.js"></script>
 <script src="engine/10_look.js"></script>
 <script src="engine/20_heroes.js"></script>
-<script src="engine/motion.js?v=510"></script>
-<script src="campaign.js?v=510"></script>
-<script src="arena.js?v=510"></script>
-<script src="helpers.js?v=510"></script>
-<script src="motion3d.js?v=510"></script>
-<script src="bestiary.js?v=510"></script>
-<script src="action.js?v=510"></script>
-<script src="interface.js?v=510"></script>
-<script src="controls.js?v=510"></script>
-<script src="music.js?v=510"></script>
-<script src="rescue.js?v=510"></script>
-<script src="impact.js?v=510"></script>
-<script src="wild.js?v=510"></script>
-<script src="welcome.js?v=510"></script>
-<script src="loop.js?v=510"></script>
+<script src="engine/motion.js?v=620"></script>
+<script src="campaign.js?v=620"></script>
+<script src="realms.js?v=620"></script>
+<script src="arena.js?v=620"></script>
+<script src="helpers.js?v=620"></script>
+<script src="motion3d.js?v=620"></script>
+<script src="bestiary.js?v=620"></script>
+<script src="action.js?v=620"></script>
+<script src="interface.js?v=620"></script>
+<script src="controls.js?v=620"></script>
+<script src="music.js?v=620"></script>
+<script src="rescue.js?v=620"></script>
+<script src="impact.js?v=620"></script>
+<script src="wild.js?v=620"></script>
+<script src="heroaction.js?v=620"></script>
+<script src="welcome.js?v=620"></script>
+<script src="fortress.js?v=620"></script>
+<script src="skyway.js?v=620"></script>
+<script src="loop.js?v=620"></script>
 </body></html>

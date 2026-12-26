@@ -93,8 +93,8 @@ const wild=(()=>{
    })
   }
   if(mask&&data.lastCamp?.[stage]!=null)travelTo(camps[data.lastCamp[stage]]);
-  for(const [x,z] of [[-23,46],[32,35],[-26,-32],[25,-23],[-19,6],[20,8]]){
-   if(camps.some(q=>hypot(q.x-x,q.z-z)<19))continue;
+  for(const [x,z] of [[-23,46],[32,35],[-26,-32],[25,-23],[-19,6],[20,8],[-48,-13],[46,-26],[2,-54],[-64,36],[61,53],[12,-76]]){
+   if(coast(x,z)>reachEdge-6||camps.some(q=>hypot(q.x-x,q.z-z)<19))continue;
    const e=spawn((stage+patrols.length*3+1)%10,x,z);
    e.home={x,z};e.patrol={x,z};patrols.push(e);e.root.visible=e.shadow.visible=false
   }
@@ -108,7 +108,7 @@ const wild=(()=>{
   for(const q of camps.slice(0,3))if(!cleared(q)&&!remaining(q)){
    mask|=1<<q.i;(data.trails??={})[stage]=mask;(data.lastCamp??={})[stage]=q.i;
    p.hp=Math.min(maxHP(),p.hp+Math.ceil(maxHP()*.25));save();
-   toast(mask===7?'３つの旗が そろった！ 王の門へ':q.name+' を解放！　'+camps.filter(cleared).length+' / 3',2.6);
+   toast(mask===7?'３つの旗が そろった！ ★へ':q.name+' を解放！　'+camps.filter(cleared).length+' / 3',2.6);
    sound('pop');burst(q.x,q.y+1,q.z,gold,19);impact.release()
   }
   if(mask===7&&!startedBoss&&dist(p,keep)<13){
@@ -117,16 +117,16 @@ const wild=(()=>{
  }
  function map(canvas,mini){
   const c=canvas.getContext('2d'),n=canvas.width;
-  c.save();c.translate(n/2,n/2);c.scale(n/(mini?54:155),n/(mini?54:155));
+  c.save();c.translate(n/2,n/2);c.scale(n/(mini?54:2.22*spanWorld),n/(mini?54:2.22*spanWorld));
   if(mini){c.rotate(angle);c.translate(-p.x,-p.z)}
-  c.fillStyle='#6fd7e7';c.fillRect(-160,-160,320,320);c.drawImage(atlas,-80,-80,160,160);
+  c.fillStyle='#6fd7e7';c.fillRect(-160,-160,320,320);c.drawImage(atlas,-spanWorld,-spanWorld,2*spanWorld,2*spanWorld);
   {
-   c.beginPath();c.rect(-160,-160,320,320);
-   for(let i=0;i<=160;i++){const a=i*TAU/160;let r=69;for(let j=0;j<7;j++)r+=69-coast(r*cos(a),r*sin(a));c[i?"lineTo":"moveTo"](r*cos(a),r*sin(a))}
+   c.beginPath();c.rect(-195,-195,390,390);
+   for(let i=0;i<=160;i++){const a=i*TAU/160;let r=reachEdge;for(let j=0;j<7;j++)r+=reachEdge-coast(r*cos(a),r*sin(a));c[i?"lineTo":"moveTo"](r*cos(a),r*sin(a))}
    c.fill('evenodd')
   }
-  if(!stage||stage===2){
-   c.beginPath();for(let z=-75;z<=75;z++)c.lineTo(river(z),z);
+  if(!stage){
+   c.beginPath();for(let z=-reachEdge;z<=reachEdge;z++)c.lineTo(river(z),z);
    c.strokeStyle='#66c9f5';c.lineWidth=4;c.stroke();
    for(const z of bridges){c.fillStyle='#ac7440';c.fillRect(river(z)-4,z-1,8,2)}
   }
@@ -134,11 +134,11 @@ const wild=(()=>{
    c.beginPath();c.arc(o.x,o.z,r,0,TAU);c.fillStyle=col;c.fill();c.lineWidth=r*.19;c.strokeStyle=edge;c.stroke()
   }
   for(const q of camps){
-   const r=mini?2.6:5.3;dot(q,r,cleared(q)?'#2cb484':q===keep&&mask!==7?'#827987':'#e46738',q===target()?'#ffe73e':'#fff');
+   const r=mini?2.6:5.3*worldSize;dot(q,r,cleared(q)?'#2cb484':q===keep&&mask!==7?'#827987':'#e46738',q===target()?'#ffe73e':'#fff');
    c.save();c.translate(q.x,q.z);if(mini)c.rotate(-angle);c.scale(r/10,r/10);c.font='bold 14px sans-serif';c.textAlign='center';c.fillStyle='white';c.fillText(cleared(q)?'✓':q===keep?'★':q.i+1,0,5);c.restore()
   }
   if(mini)for(const e of enemies)if(alive(e))dot(e,1*e.s,'#ff2948');
-  c.translate(p.x,p.z);c.rotate(-p.dir);if(!mini)c.scale(1.65,1.65);
+  c.translate(p.x,p.z);c.rotate(-p.dir);if(!mini)c.scale(1.65*worldSize,1.65*worldSize);
   c.beginPath();c.moveTo(3.1,0);c.lineTo(-1.9,1.9);c.lineTo(-1.13,0);c.lineTo(-1.9,-1.9);c.closePath();c.fillStyle='#1b63de';c.fill();c.strokeStyle='#fff';c.lineWidth=.54;c.stroke();c.restore()
  }
  function open(){
@@ -152,11 +152,11 @@ const wild=(()=>{
    };
    return btn((cleared(q)?'✓ ':q===keep?'★ ':q.i+1+' ')+q.name+'<small>'+(cleared(q)?'ワープ':q===keep&&mask!==7?'封印中':Math.round(dist(q,p))+' m')+'</small>','q'+q.i,target()===q)
   });
-  panel('map','<h2>'+region.name+'　'+camps.filter(cleared).length+' / 3</h2><canvas id="atlasMap" width="600" height="600" style="display:block;margin:auto;width:min(100%,39dvh);border-radius:20px;border:3px solid #93563d"></canvas><small>目的地をえらぼう。３つの旗を助けて王の門へ！</small>'+menuRow(...buttons)+menuRow(btn('地域をえらぶ','stages'),btn('もどる','back')),actions);
+  panel('map','<h2>'+region.name+'　'+camps.filter(cleared).length+' / 3</h2><canvas id="atlasMap" width="600" height="600" style="display:block;margin:auto;width:min(100%,39dvh);border-radius:20px;border:3px solid #93563d"></canvas><small>目的地をえらぼう。３つの旗を助けて★へ！</small>'+menuRow(...buttons)+menuRow(btn('地域をえらぶ','stages'),btn('もどる','back')),actions);
   map($('atlasMap'),false)
  }
  function prop(x,z,type){
-  if(ground(x,z)<.23||enemies.some(e=>dist(e,{x,z})<1.4)||solids.some(b=>hypot(b.x-x,b.z-z)<b.r+.85)||platforms.some(b=>hypot(b.x-x,b.z-z)<2))return;
+  if((stage===3&&z>76)||ground(x,z)<.23||enemies.some(e=>dist(e,{x,z})<1.4)||solids.some(b=>hypot(b.x-x,b.z-z)<b.r+.85)||platforms.some(b=>hypot(b.x-x,b.z-z)<2))return;
   const o=group(),y=floorAt(x,z);o.position.set(x,y,z);o.rotation.y=rand(-.32,.32);
   const c=[0xe49745,0xef7160,0x9098bb][type];
   if(!type){
@@ -171,6 +171,7 @@ const wild=(()=>{
   }else{
    mesh(o,'stone',c,0,.3,0,.75,.67,.72);mesh(o,'stone',0x76e6ff,.22,.78,0,.2,.45,.21,-.45);mesh(o,'stone',0xffed87,-.17,.7,.23,.17,.32,.14,.34)
   }
+  o.visible=dist(p,{x,z})<24;
   const q={x,y,z,o,c,type,r:type===2?.62:.45,hp:type===2?20:8};props.push(q);solids.push(q)
  }
  function decorate(){
@@ -179,7 +180,7 @@ const wild=(()=>{
    for(let j=0;j<5;j++)prop(q.x+5-j*2.45,q.z-4,j%3)
   }
   for(let j=0;j<240;j++){
-   const x=rand(-58,58),z=rand(-58,58);if(coast(x,z)<64&&road(x,z)>1.91)prop(x,z,j%3)
+   const x=rand(-reachEdge,reachEdge),z=rand(-reachEdge,reachEdge);if(coast(x,z)<reachEdge-4&&road(x,z)>1.91)prop(x,z,j%3)
   }
  }
  function shakePlant(q,t){
@@ -192,7 +193,7 @@ const wild=(()=>{
  }
  function hit(src,r,n,all,seen){
   const inside=(q,d)=>!q.dead&&dist(q,src)<r+d&&(all||cos(toward(src,q)-src.dir)>.06)&&!seen?.has(q);
-  let contact=false;
+  let contact=terrainStrike(src,r,n,all,seen);
   for(const b of props)if(inside(b,b.r)){
    seen?.add(b);contact=true;b.hp-=n;b.bounce=.29;
    burst(b.x,b.y+.6,b.z,b.c,6);sound('hit');
@@ -205,8 +206,20 @@ const wild=(()=>{
    const reward=b.type===2?6:2;
    data.coins+=reward;impact.token(b);numberAt(b.x,b.y+1,b.z,'★ +'+reward,'#ffda41');save()
   }
-  for(const q of foliage)if(inside(q,.45)&&!shaking.has(q)){
-   seen?.add(q);
+  for(const q of foliage)if(inside(q,.45)&&(!shaking.has(q)||q.kind==='tree')){
+   seen?.add(q);shaking.delete(q);
+   if(q.kind==='tree'&&(n>=30||data.hero===3&&src===p||((q.cuts=(q.cuts||0)+1)>=3))){
+    q.dead=true;
+    const idx=solids.indexOf(q.trunk);if(idx>=0)solids.splice(idx,1);
+    const y=ground(q.x,q.z);
+    mesh(scene,'pole',wood,q.x,y+.12,q.z,q.trunk.r,.32,q.trunk.r);
+    mesh(scene,'pole',cream,q.x,y+.29,q.z,q.trunk.r*.84,.024,q.trunk.r*.84);
+    burst(q.x,y+1.44,q.z,leaf,14);sound('pop');
+    for(const {o,i} of q.parts){o.setMatrixAt(i,temp.makeScale(.0001,.0001,.0001));o.instanceMatrix.needsUpdate=true}
+    const amount=Math.min(4,maxHP()-p.hp);
+    if(amount>0){p.hp+=amount;numberAt(q.x,y+1,q.z,'♥ +'+amount,'#ff8195')}
+    continue
+   }
    if(q.kind==='fence'||q.kind==='sign'){
     q.dead=true;
     for(const {o,i} of q.parts){o.setMatrixAt(i,temp.makeScale(.0001,.0001,.0001));o.instanceMatrix.needsUpdate=true}
@@ -233,7 +246,7 @@ const wild=(()=>{
   }
   for(const q of shaking){q.t+=dt;shakePlant(q,q.t);if(q.t>=.56)shaking.delete(q)}
   for(const b of props)if(!b.dead){
-   b.o.visible=dist(p,b)<32;
+   b.o.visible=dist(p,b)<24;if(b.o.visible)b.o.position.y=floorAt(b.x,b.z);
    if(b.bounce>0){b.bounce=Math.max(0,b.bounce-dt);b.o.rotation.z=.3*sin(b.bounce*23)}
   }
   for(let j=pieces.length-1;j>=0;j--){
