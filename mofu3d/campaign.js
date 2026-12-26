@@ -3,7 +3,10 @@
 const key='inu3D.seven.v2';
 let data={stage:0,hero:0,cleared:0,loop:0,coins:0,bag:[],load:[null,null,null],next:1,kills:0,quiet:false,soft:false,auto:true,best:[],seen:[]},saved=true;
 try{Object.assign(data,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
-function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{saved=false}}
+const vista=Number(new URLSearchParams(location.search).get('view'));
+const tour=Number.isInteger(vista)&&vista>=1&&vista<=7;
+if(tour){data.stage=vista-1;data.trails={};data.lastCamp={};data.soft=true}
+function save(){if(tour)return;try{localStorage.setItem(key,JSON.stringify(data))}catch{saved=false}}
 const stage=data.stage;
 const heroes=['inu','shima','nuko','guard8','genghis'],names=['イッヌ','シマダックス','ヌコ','ガードワン８号','チンギスワーン'];
 const roles=[
@@ -14,13 +17,13 @@ const roles=[
  ['弓使い','遠くから連射。３射目は敵をつらぬく。',82,11,5.98,.34,'金鷹の五連矢','アローボムレイン']
 ];
 const regions=[
- {name:'風車の花道',lord:'花かんむりの ポポ',hint:'赤い輪から離れよう。花の種が飛んだら横によけよう。',grass:'#9bdc59',fog:0xc1eeff,sky:'1.,1.,1.',color:0xff768f,rocks:[],waves:[[0,1,0],[1,0,2,0]],pattern:['pulse','fan','pounce','ring']},
- {name:'さくらの迷い森',lord:'月うさぎ ミミル',hint:'花びらの道で加速！ 木をよけて着地の印から逃げよう。',grass:'#d2db70',fog:0xffdae1,sky:'1.12,.86,1.04',color:0xff85bb,rocks:[[-5,2,.9],[5,-3,.95]],waves:[[3,1,4,1],[4,3,1,2,1]],pattern:['pounce','pounce','burst','call']},
- {name:'ラムネの水路',lord:'潮ふき カニまる',hint:'水の中では足が遅くなる。二つの橋をダッシュで渡ろう。',grass:'#70d8a7',fog:0xb4f8ff,sky:'.82,1.,1.06',color:0x24c7dc,rocks:[[-7,-1,1],[7,2,1]],waves:[[5,3,2,0],[2,6,5,2,3]],pattern:['fan','dash','cross','ring']},
- {name:'きのこの段々丘',lord:'森の博士 ポルチーニ',hint:'きのこの上で大ジャンプ！ 胞子の輪と回復役に注意。',grass:'#88c876',fog:0xcfdbff,sky:'.85,.79,1.08',color:0xbe89ff,rocks:[[-4,-2,1.25],[0,1,1.35],[5,4,1.1],[-6,5,.9]],waves:[[7,4,0,3,0],[7,8,1,6,1,4]],pattern:['seeds','call','pulse','burst']},
- {name:'はちみつ火山',lord:'炎のこぐま マグマル',hint:'赤く光る地面は噴火の合図。噴火のあとに近づこう。',grass:'#f6b053',fog:0xffc48a,sky:'1.3,.72,.57',color:0xff7b2e,water:0xff8637,rocks:[[-4,0,.85],[4,0,.85],[0,-6,.88]],waves:[[8,6,3,2,5],[9,5,3,8,7,8]],pattern:['dash','seeds','pounce','pulse']},
- {name:'星ふる氷の庭',lord:'雪ぎつね ユキネ',hint:'氷の上は滑るよ。柱を盾にして、分身の弾をかわそう。',grass:'#b6ecff',fog:0xb9d3ff,sky:'.59,.72,1.08',color:0x7acaff,rocks:[[-5,-4,1.36],[5,4,1.36]],waves:[[9,4,6,9,2],[7,6,6,2,9,4]],pattern:['burst','blink','cross','fan']},
- {name:'虹のおしろ',lord:'星くも王 モック',hint:'外から迫る光の輪はジャンプ！ 後半は連続攻撃に気をつけて。',grass:'#b6a5eb',fog:0xd1befc,sky:'.75,.61,1.08',color:0xe692ff,rocks:[[-6,0,1],[6,0,1]],waves:[[6,7,8,3,5],[9,8,5,6,7,4],[6,1,4,8,3,5,0]],pattern:['call','cross','dash','ring','seeds','burst','pounce']}
+ {name:'ワンワン王国・城下町',lord:'花かんむりの ポポ',hint:'３つの旗を救って、お城の正門へ。ひびの入った岩は攻撃でくずせるよ。',grass:'#87d754',fog:0xa8e3fc,sky:'1.,1.,1.',color:0xff768f,rocks:[],waves:[[0,1,0],[1,0,2,0]],pattern:['pulse','fan','pounce','ring']},
+ {name:'星冠城の大広間',lord:'月うさぎ ミミル',hint:'赤いじゅうたんで加速！ 柱のかげで星の弾をよけよう。',grass:'#e2d7fc',fog:0xb4addf,sky:'1.12,.86,1.04',color:0xff85bb,rocks:[[-5,2,.9],[5,-3,.95]],waves:[[3,1,4,1],[4,3,1,2,1]],pattern:['pounce','pounce','burst','call']},
+ {name:'空映しの大湖',lord:'潮ふき カニまる',hint:'橋を走ろう。水に入ったらダッシュで波に乗れるよ。',grass:'#70d8a7',fog:0xb4f8ff,sky:'.88,1.,1.07',color:0x24c7dc,rocks:[[-7,-1,1],[7,2,1]],waves:[[5,3,2,0],[2,6,5,2,3]],pattern:['fan','dash','cross','ring']},
+ {name:'巨人たちの山嶺',lord:'森の博士 ポルチーニ',hint:'大昇降機で雲の上へ。金色の台で大ジャンプ！',grass:'#83cdb0',fog:0xcfdbff,sky:'1.,.98,1.04',color:0xbe89ff,rocks:[[-4,-2,1.25],[0,1,1.35],[5,4,1.1],[-6,5,.9]],waves:[[7,4,0,3,0],[7,8,1,6,1,4]],pattern:['seeds','call','pulse','burst']},
+ {name:'夕焼けの大鍛冶場',lord:'炎のこぐま マグマル',hint:'赤く光る地面は噴火の合図。噴火のあとに近づこう。',grass:'#f6b053',fog:0xffc48a,sky:'1.3,.72,.57',color:0xff7b2e,water:0xff8637,rocks:[[-4,0,.85],[4,0,.85],[0,-6,.88]],waves:[[8,6,3,2,5],[9,5,3,8,7,8]],pattern:['dash','seeds','pounce','pulse']},
+ {name:'極光の氷晶庭園',lord:'雪ぎつね ユキネ',hint:'氷の上は滑るよ。柱を盾にして、分身の弾をかわそう。',grass:'#a7d9ff',fog:0xb9d3ff,sky:'.59,.72,1.08',color:0x7acaff,rocks:[[-5,-4,1.36],[5,4,1.36]],waves:[[9,4,6,9,2],[7,6,6,2,9,4]],pattern:['burst','blink','cross','fan']},
+ {name:'天空要塞の甲板',lord:'星くも王 モック',hint:'外から迫る光の輪はジャンプ！ 後半は連続攻撃に気をつけて。',grass:'#ecbb82',fog:0xd1befc,sky:'.75,.61,1.08',color:0xe692ff,rocks:[[-6,0,1],[6,0,1]],waves:[[6,7,8,3,5],[9,8,5,6,7,4],[6,1,4,8,3,5,0]],pattern:['call','cross','dash','ring','seeds','burst','pounce']}
 ];
 const region=regions[stage];
 const layouts=[
@@ -32,19 +35,26 @@ const layouts=[
  [[0,27],[44,15],[-35,-38],[0,0]],
  [[0,24],[-45,-14],[46,-16],[0,-45]]
 ];
+const worldSize=stage===1?1:stage===6?1.35:1.88;
+const reachEdge=68*worldSize;
+for(const [i,q] of layouts[stage].entries())if(i){q[0]*=worldSize;q[1]*=worldSize}
+if(stage===1)layouts[1]=[[0,26],[-36,0],[36,0],[0,-44]];
+if(stage===2)layouts[2]=[[0,62],[78,22],[-74,-43],[0,-90]];
+if(stage===3)layouts[3]=[[0,74],[79,0],[-73,-24],[0,-85]];
 const landmarks=[
- ['風の丘','花の里','月の塔'],['花見の坂','桜の宿','月見台'],['川の市','潮の港','泉の森'],
- ['きのこ村','胞子の崖','森の庵'],['蜜の宿','火吹き峠','琥珀の塔'],['雪の村','氷の庭','星見台'],['虹の宿','雲の森','光の塔']
+ ['花の市場','風車の丘','水の庭'],['大回廊','月の間','陽の間'],['船着場','風待ち港','白鳥の島'],
+ ['空の駅','巨人の村','笛吹き峠'],['蜜の宿','火吹き峠','琥珀の塔'],['雪の村','氷の庭','星見台'],['主甲板','左の機関','右の機関']
 ];
-const camps=layouts[stage].map(([x,z],i)=>({x,z,i,name:landmarks[stage][i]||'王の門'}));
+const camps=layouts[stage].map(([x,z],i)=>({x,z,i,name:landmarks[stage][i]||['城の正門','玉座','水の門','天の関','火の門','星の門','操舵室'][stage]}));
 const [startCamp,west,east,keep]=camps;
 const pt=o=>[o.x,o.z];
-const routes=[[pt(startCamp),[startCamp.x,55],[-23,48],[-49,28],pt(west)],
- [pt(startCamp),[0,0],pt(keep)],[pt(west),[-17,3],pt(startCamp),[21,9],pt(east)],
- [pt(west),[-42,-37],pt(keep),[35,-43],pt(east)],
- [pt(east),[50,28],[28,47],[startCamp.x,55]],[[0,0],pt(east)],[[0,0],pt(west)]];
-if(stage===2)routes.push([[-45,4],[49,4]],[[-43,-5],[35,-5]]);
-const coast=(x,z)=>Math.hypot(x,z)+4*Math.sin(x*.14+stage)+3*Math.cos(z*.16-stage)+2*Math.sin((x+z)*.22);
+const routes=stage===1?[[[0,52],[0,-54]],[[-51,0],[51,0]],[[-36,26],[-36,-44],[36,-44],[36,26],[-36,26]]]:
+stage===2?[[pt(startCamp),pt(west),pt(keep),pt(east),pt(startCamp)],[pt(startCamp),[0,0],pt(keep)],[pt(east),[0,0],pt(west)]]:
+[[pt(startCamp),[0,reachEdge*.85],[-reachEdge*.64,reachEdge*.48],pt(west)],
+ [pt(startCamp),[0,0],pt(keep)],[pt(west),[-36,3],pt(startCamp),[31,9],pt(east)],
+ [pt(west),[-60,-57],pt(keep),[60,-57],pt(east)],
+ [pt(east),[reachEdge*.64,reachEdge*.49],[0,reachEdge*.85]],[[0,0],pt(east)],[[0,0],pt(west)]];
+const coast=(x,z)=>stage===1?Math.max(abs(x),abs(z))*1.18:stage===6?Math.max(abs(x)*1.11,abs(z)):Math.hypot(x,z)+4*Math.sin(x*.14+stage)+3*Math.cos(z*.16-stage)+2*Math.sin((x+z)*.22);
 // Blend the regional landforms into the approaches to the forts.
 function relief(x,z){
  const h=sin(.085*x+stage)*cos(.086*z-stage),ridge=sin(.12*x+.061*z);
@@ -69,13 +79,7 @@ function fieldHeight(x,z){
 }
 function paintField(c){
  if(!stage)return;
- if(stage===1){
-  for(const s of [-1,1]){
-   patch(s*7,0,2.84,1.33,'#ffa4c4');
-   for(let j=0;j<7;j++)patch(s*(4.9+j*.71),.24*cos(j*1.88),.29,.29,'#ffe5d7')
-  }
- }
-  if(stage===6){
+ if(stage===6){
   for(let j=0;j<4;j++){
    c.beginPath();c.arc(0,0,3.7+j*.146,0,TAU);c.strokeStyle=['#f2959c','#ffea85','#76e5c9','#bca0ea'][j];c.lineWidth=.16;c.stroke()
   }
@@ -90,7 +94,7 @@ function paintField(c){
  }
 }
 function buildField(){
-  if(!stage)return;
+  if(stage<4)return;
  if(stage===4||stage===5)for(const i of [-1,1])for(const j of [-1,1]){
   const x=4*i,z=4*j;
   for(let k=0;k<13;k++){
@@ -107,19 +111,11 @@ function buildField(){
  if(stage===3)for(let p of platforms){
   for(let i=0;i<8;i++)add('s',0xfff7d3,p.x+sin(i*PI/4)*.95,p.y+.02,p.z+cos(i*PI/4)*.95,.172,.044,.172)
  }
- if(stage===2){
-  for(let j=-8;j<=9;j+=1.23){
-   if(bridges.some(b=>abs(j-b)<1.63))continue;
-   let x=river(j)+cos(j*3)*1.21;
-   add('pole',0x52c683,x,.081,j,.44,.06,.43);
-   for(let k=0;k<5;k++)add('s',0xff9ad6,x+.13*sin(k*1.26),.17,j+.13*cos(k*1.26),.1,.139,.1)
-  }
- }
  for(let i=0;i<26;i++){
   let a=TAU*i/26,x=sin(a)*(17+i%5*8),z=cos(a)*(18+i%7*6);if(road(x,z)<4||camps.some(q=>hypot(x-q.x,z-q.z)<10)||ground(x,z)<.3)continue;
   if(abs(x)<2.8)continue;
   if(stage===1)tree(x,z,1.2,1);
-  if(stage===2||stage===6){
+  if(stage===6){
    if(i%2===0)tower(x,z,stage===2?.95:1.14,region.color,stage===6);
    else tree(x,z,1,stage===2?0:1)
   }
@@ -139,7 +135,7 @@ function buildField(){
  }
  for(const i of [-1,1])for(const j of [-1,1]){
   const x=i*(stage===1?2.8:6.1),z=j*(stage===1?3.6:2.2);
-  if(stage===1)tree(x,z,.92,1);
+
   if(stage===5||stage===6){
    const y=ground(x,z);solid(x,z,.62,2.8);canopy=[x,z,y+3,1.24];
    add('pole',0x9c89c3,x,y+.8,z,.59,1.66,.59);

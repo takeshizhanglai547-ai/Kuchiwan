@@ -5,6 +5,7 @@ function stickTo(x,z){
  $('knob').style.transform='translate('+stick.x*joyRadius+'px,'+stick.z*joyRadius+'px)'
 }
 canvas.onpointerdown=e=>{
+ if(skyway.playing){skyway.skip();return}
  if(paused)return;
  canvas.setPointerCapture(e.pointerId);
  if(e.clientX-canvas.getBoundingClientRect().left<canvas.clientWidth*.46&&stick.id===null){
@@ -35,6 +36,7 @@ const bindings={ShiftLeft:'dash',ShiftRight:'dash',KeyZ:'hit',KeyJ:'hit',Space:'
 addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
  const k=e.code;
+ if(skyway.playing){skyway.skip();return}
  if(front.state!=='game'){front.key(k,e);return}
  if(k==='Escape'&&(won||down))return;
  if(k==='Escape'){if(paused)resume();else menu();return}

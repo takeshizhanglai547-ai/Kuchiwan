@@ -64,8 +64,9 @@ function bodyOf(type,c,big){
  const obj=new T.Mesh(baseGeo.get(id),mat);G.look.outline(obj,.014,0x603d4c);return obj
 }
 function bound(o){
+ if(stage===3)o.z=Math.min(o.z,85);
  const d=coast(o.x,o.z);
- if(d>68){const f=1-(d-68)/hypot(o.x,o.z);o.x*=f;o.z*=f}
+ if(d>reachEdge){const f=stage===1||stage===6?reachEdge/d:1-(d-reachEdge)/hypot(o.x,o.z);o.x*=f;o.z*=f}
 }
 function spawn(id,x,z,big=false){
  const [name,color,kind,hp,spd]=species[id],type=big?sprites[stage]:forms[id];
@@ -273,7 +274,7 @@ function signature(e){
  }else if(stage===1){
   for(let i=0;i<3;i++)strike(p.x+clamp(p.ex,-4,4)*.62*i,p.z+clamp(p.ez,-4,4)*.62*i,2.65,wait+i*.58)
  }else if(stage===2){
-  for(const i of [-1,1])for(let j=-2;j<=2;j++)strike(river(i===1?4:-5)+2*j,i===1?4:-5,1.32,wait+i*.44+j*.105);
+  for(const i of [-1,1])for(let j=-2;j<=2;j++)strike(e.x+2*j,e.z+i*4,1.32,wait+i*.44+j*.105);
   fan(e,10,TAU,true)
  }else if(stage===3){
   const a=toward(e,p);

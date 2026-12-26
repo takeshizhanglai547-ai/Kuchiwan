@@ -1,0 +1,9 @@
+#worldsBtn,#skipRide{position:absolute;z-index:4;top:var(--t);left:var(--l);border:2px solid #754333;background:linear-gradient(#fffcdc,#ffda92);border-radius:25px;padding:.66em 1em;box-shadow:0 3px 0 #884639,inset 0 0 0 3px white;font-size:clamp(11px,min(2.1 * var(--y1),3.35 * var(--x1)),17px)}
+#foyer.picking #worldsBtn{display:none}
+#journey{position:absolute;inset:0;z-index:4;background:linear-gradient(transparent 56%,#092c4aaa);color:white;text-align:center;pointer-events:auto}
+#journey>div{position:absolute;width:100%;bottom:10%;text-shadow:0 2px 5px #11395a}
+#journey strong{display:block;font-size:clamp(21px,6vmin,42px);letter-spacing:.09em}
+#journey small{color:#ffeba2;font-size:clamp(11px,2.65vmin,20px);letter-spacing:.17em}
+#journey p{font-size:clamp(11px,2.6vmin,18px);margin:.26em 0}
+#skipRide{right:var(--r);left:auto;color:#563927}
+#playframe #panel .pick span{white-space:normal}
