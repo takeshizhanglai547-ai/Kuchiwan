@@ -253,11 +253,12 @@ const skyway=(()=>{
  function travelMenu(){
   const a={back:()=>{$('shade').hidden=true;mode='';if(front.state==='game')resume()}};
   panel('worlds','<h2>世界をみる</h2><small>気になる地域で自由に遊べるよ。見学中は記録が変わりません。</small><div class="routes">'+regions.map((r,i)=>{
-   a[i]=()=>location.href='?v=620&view='+(i+1);
+   a[i]=()=>location.href='?v=621&view='+(i+1);
    return '<button class="pick" data-id="'+i+'"><strong style="background:#'+r.color.toString(16)+'">'+(i+1)+'</strong><span>'+r.name+'<small>'+['花の市場と動く城','大理石の回廊','湖と帆船','大昇降機に乗る','炎の山','極光と氷の柱','空を行く甲板'][i]+'</small></span></button>'
-  }).join('')+'</div>'+menuRow(btn('冒険のタイトルへ','home')), {...a,home:()=>location.href='?v=620'})
+  }).join('')+'</div>'+menuRow(btn('冒険のタイトルへ','home')), {...a,home:()=>location.href='?v=621'})
  }
- $('worldsBtn').onclick=travelMenu;$('skipRide').onclick=skip;
- $('journey').onpointerdown=e=>{e.preventDefault();skip()};
+ $('worldsBtn').onclick=travelMenu;
+ // Wait for the synthesized tap before revealing the HUD below the skip button.
+ $('journey').onclick=e=>{e.preventDefault();e.stopPropagation();skip()};
  return {arrive,animate,skip,update,vista,travelMenu,get playing(){return playing}}
 })();
