@@ -4,7 +4,7 @@
 
 - 照合の仕方: 説明ページを機械で読み、このプロジェクトのソースに出てくる名前と突き合わせました。C++ は、ページから読み取った宣言で作った仮のヘッダー（`tests/stubs`）を使い、clang で引数の数と型まで検査しています。
 - 「使っている名前」は、ソースに出てくる名前のうち、そのクラスのページに載っているものです。名前が同じなら別クラスのものも含みうるので、少し多めに出ます。
-- C++ のページは 5.9 版です。**Python のページは、5.9 の住所で開いても見出しが 5.8 のまま**でした（2026-12-22 時点）。5.9 での変更を見落としている可能性があります。
+- C++ のページも Python のページも 5.9 版です（Python のページは 2026-12-22 には見出しが 5.8 のままでしたが、2026-12-27 に見出しが 5.9 になっているのを確かめ、使っている名前を全部取り直しました）。
 - 表にない `FString` `FVector` `FMath` `TArray` などの基本の型は、細かく照合していません。
 
 ## 1. C++
@@ -196,6 +196,7 @@
 | [BlendMode](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/BlendMode) | `BLEND_MASKED`, `BLEND_OPAQUE`, `BLEND_TRANSLUCENT` | ok |
 | [CollectionScalarParameter](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/CollectionScalarParameter) | `default_value`, `parameter_name` | ok |
 | [CollectionVectorParameter](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/CollectionVectorParameter) | `default_value`, `parameter_name` | ok |
+| [CollisionTraceFlag](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/CollisionTraceFlag) | `CTF_USE_COMPLEX_AS_SIMPLE`, `CTF_USE_SIMPLE_AS_COMPLEX` | ok |
 | [Color](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/Color) | `a`, `b`, `g`, `r` | ok |
 | [ComponentMobility](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/ComponentMobility) | `MOVABLE` | ok |
 | [CustomInput](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/CustomInput) | `input_name` | ok |
@@ -204,7 +205,7 @@
 | [DirectionalLight](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/DirectionalLight) | `hidden`, `layers`, `tags` | ok |
 | [DirectionalLightComponent](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/DirectionalLightComponent) | `atmosphere_sun_light`, `bloom_scale`, `cast_cloud_shadows`, `cast_shadows`, `contact_shadow_length`, `enable_light_shaft_bloom`, `enable_light_shaft_occlusion`, `intensity`, `light_color`, `light_source_angle`, `max_distance_fade_range`, `max_draw_distance`, `occlusion_mask_darkness` | ok |
 | [EditorActorSubsystem](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/EditorActorSubsystem) | `destroy_actors`, `get_all_level_actors`, `spawn_actor_from_class` | ok |
-| [EditorAssetLibrary](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/EditorAssetLibrary) | `delete_asset`, `does_asset_exist`, `does_directory_have_assets`, `list_assets`, `load_asset`, `make_directory`, `rename_asset`, `save_directory`, `save_loaded_asset` | ok |
+| [EditorAssetLibrary](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/EditorAssetLibrary) | `delete_asset`, `does_asset_exist`, `list_assets`, `load_asset`, `make_directory`, `rename_asset`, `save_directory`, `save_loaded_asset` | ok |
 | [ExponentialHeightFog](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/ExponentialHeightFog) | `hidden`, `layers`, `tags` | ok |
 | [ExponentialHeightFogComponent](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/ExponentialHeightFogComponent) | `enable_volumetric_fog`, `fog_density`, `fog_height_falloff`, `fog_max_opacity`, `second_fog_data`, `volumetric_fog_distance`, `volumetric_fog_scattering_distribution` | ok |
 | [InterchangeGenericAnimationPipeline](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/InterchangeGenericAnimationPipeline) | `import_animations` | ok |
@@ -213,7 +214,7 @@
 | [InterchangeGenericCommonSkeletalMeshesAndAnimationsProperties](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/InterchangeGenericCommonSkeletalMeshesAndAnimationsProperties) | `import_only_animations`, `skeleton` | ok |
 | [InterchangeGenericMaterialPipeline](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/InterchangeGenericMaterialPipeline) | `import_materials`, `texture_pipeline` | ok |
 | [InterchangeGenericMeshPipeline](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/InterchangeGenericMeshPipeline) | `build_nanite`, `collision`, `combine_static_meshes`, `create_physics_asset`, `generate_lightmap_u_vs`, `import_collision`, `import_morph_targets`, `import_skeletal_meshes`, `import_static_meshes`, `lod_group` | ok |
-| [InterchangeGenericTexturePipeline](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/InterchangeGenericTexturePipeline) | `import_textures` | ok |
+| [InterchangeGenericTexturePipeline](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/InterchangeGenericTexturePipeline) | `allow_non_power_of_two`, `detect_long_lat_cubemap`, `detect_normal_map_texture`, `import_textures` | ok |
 | [InterchangePipelineBase](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/InterchangePipelineBase) | （型だけ） | ok |
 | [InterchangePipelineStackOverride](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/InterchangePipelineStackOverride) | `add_pipeline` | ok |
 | [InterchangeVertexColorImportOption](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/InterchangeVertexColorImportOption) | `IVCIO_REPLACE` | ok |
@@ -276,9 +277,9 @@
 | [SoundAttenuation](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/SoundAttenuation) | `attenuation` | ok |
 | [SoundAttenuationFactory](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/SoundAttenuationFactory) | `text` | ok |
 | [SoundWave](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/SoundWave) | `attenuation_settings`, `looping`, `pitch` | ok |
-| [StaticMesh](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/StaticMesh) | `generate_mesh_distance_field`, `get_static_mesh_description`, `lod_group`, `negative_bounds_extension`, `never_stream`, `positive_bounds_extension`, `set_material`, `static_materials` | ok |
+| [StaticMesh](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/StaticMesh) | `generate_mesh_distance_field`, `get_material`, `get_static_mesh_description`, `lod_group`, `negative_bounds_extension`, `never_stream`, `positive_bounds_extension`, `set_material`, `static_materials` | ok |
 | [StaticMeshActor](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/StaticMeshActor) | `hidden`, `layers`, `set_mobility`, `static_mesh_component`, `tags` | ok |
-| [StaticMeshEditorSubsystem](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/StaticMeshEditorSubsystem) | `get_nanite_settings`, `set_nanite_settings` | ok |
+| [StaticMeshEditorSubsystem](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/StaticMeshEditorSubsystem) | `get_collision_complexity`, `get_nanite_settings`, `get_simple_collision_count`, `set_nanite_settings` | ok |
 | [Texture](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/Texture) | `compression_settings`, `flip_green_channel`, `lod_group`, `mip_gen_settings`, `never_stream`, `srgb` | ok |
 | [Texture2D](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/Texture2D) | `address_x`, `address_y`, `compression_settings`, `flip_green_channel`, `lod_group`, `mip_gen_settings`, `never_stream`, `srgb` | ok |
 | [TextureAddress](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/TextureAddress) | `TA_CLAMP` | ok |
@@ -292,9 +293,19 @@
 | [VertexInstanceID](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/VertexInstanceID) | （型だけ） | ok |
 | [VolumetricCloud](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/VolumetricCloud) | `hidden`, `layers`, `tags` | ok |
 
+### 5.9 のページの文で確かめた決まり（2026-12-27）
+
+- `recompile_material` は、シェーダーの組み立てが終わるまで待ち、間違いを文字で返す。描画の係がいない起動（`-nullrhi`、または `-AllowCommandletRendering` の無いコマンド実行）では、部品のつなぎだけを素材へ届けてから**例外になる**。だから `tools/basou.ps1` は `-AllowCommandletRendering` を付け、それでも例外なら報告に `RETRY=EDITOR` を書いてエディターでやり直す
+- `connect_material_expressions` の名前は大文字小文字を区別しない。出力も入力も、空文字は「1番目」。`Custom` の1番目の出力（return の値）は空文字で指す
+- `get_material_expression_input_names` は画面に出ている名前を返す。画面で名前の無い端子は設定名（`Input` など）で返す。端子が見つからないと `False` が返るだけなので、`Mat.link` が失敗として数える
+- Single Layer Water の入力名は Scattering Coefficients / Absorption Coefficients / PhaseG / Color Scale Behind Water（水の説明ページ）
+- `ViewProperty` の設定名は `property_`
+- 絵の取り込みの設定（`InterchangeGenericTexturePipeline`）: `allow_non_power_of_two`、`detect_normal_map_texture`、`detect_long_lat_cubemap`、`import_textures`。初期値はページに書かれていないので、4つとも必ず指定する
+- 当たり判定の確かめは `StaticMeshEditorSubsystem.get_collision_complexity` と `get_simple_collision_count`
+
 ## 3. 設定ファイル（.ini）とコマンド
 
-`r.Nanite` などの設定名、`UnrealEditor-Cmd -run=pythonscript`、`RunUAT BuildCookRun` の引数は、C++ のように型で検査する方法が無く、実機で試すまで確かめられません。
+`r.Nanite` などの設定名、`UnrealEditor-Cmd -run=pythonscript -AllowCommandletRendering`、`RunUAT BuildCookRun` の引数は、C++ のように型で検査する方法が無く、実機で試すまで確かめられません。
 
 ## 4. 見た目に関わる、確かめられていない前提
 
@@ -305,12 +316,11 @@
 | glTF の法線の絵は緑の向きが逆 | 凹凸が裏返って見える | basou_mats.py の `flip_green_channel` |
 | 骨の回転は、基準の姿勢（回転ゼロ）どうしでそのまま使い回せる | 手足が変な向きになる | BasouAnimInstance.cpp |
 | 1つの GLB に入った53個の動きが、それぞれ AnimSequence になる | 人が立ったまま滑る。報告に「取り込めていない動き」と出る | basou_build.py の `import_chars` |
-| 水専用の陰影（Single Layer Water）の出力部品 `SingleLayerWaterMaterialOutput` の入力名は Scattering Coefficients / Absorption Coefficients / PhaseG。Python のページには部品の名前だけがあり、入力の名前は UI の説明ページから取った | 川と海が真っ黒か、底が透けない。報告に「素材 M_Sea に気になる点」と出る | basou_mats.py の `make_site_materials` |
 | 水の濃さの単位は 1cm あたり | 水が濃すぎる・透けすぎる | 素材の数値 `WaterUnit`（0.01 が初期値。1 と 0.0001 も試す）、濁りは `WaterMilk` |
-| `Custom` ノードの1番目の出力の名前は空文字で指せる | 地面・道・石垣・水が全部黒い | basou_ue.py の `Mat.code` と `Mat.out` |
-| `ViewProperty` の設定名は `property_`（ページの表記）。だめなら `property` を試すようにしてある | 遠くの地面がぼやけすぎる・ちらつく | basou_mats.py の `Site.base` |
+| `-AllowCommandletRendering` を付ければ、画面なしの起動でも素材を組み立てられる（説明ページの文からの読み取り。実機では未確認） | 自動でエディターが開き、同じ作業をやり直す | tools/basou.ps1、basou_ue.py の `Mat.finish` |
+| 絵を取り込むときも `InterchangeGenericAssetsPipeline` を渡せる（形の取り込みと同じ渡し方） | 絵が取り込めないと報告に出る | basou_mats.py の `texture_pipeline` |
 | `MakeMaterialAttributes` の入力名（BaseColor, ClearCoat など） | 車の塗装だけ灰色になる | basou_ue.py の `PACK` |
 | 絵の番地（UV）の縦は glTF と同じ向きで読まれる | 川の流れの模様がでたらめになる。村づくりの最初に見本の箱で確かめ、逆なら自動で直す | basou_glb.py の `FLIP_V` |
 | 数値を詰めた絵（`T_raw_*`）は `TC_VECTOR_DISPLACEMENTMAP` で圧縮も色の変換もされない | 波の高さがぎざぎざになる。体の浮く高さと見た目がずれる | basou_mats.py の `make_textures` |
 | Nanite の `position_precision` 3（1/8cm）を全部の板でそろえれば、地面の継ぎ目にすき間が出ない | 128m ごとに細い線が見える | basou_build.py の `exact` |
-| 波の高さは World Position Offset で動かす。水の面は片面 | 水にもぐって見上げると水面が見えない。速い波で残像が出ることがある | basou_mats.py の `make_site_materials` |
+| 波の高さは World Position Offset で動かす。水の面は片面 | 水にもぐって見上げると水面が見えない。速い波で残像が出ることがある | basou_mats.py の `site_jobs` |

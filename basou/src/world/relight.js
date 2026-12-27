@@ -15,7 +15,7 @@ void main() {
     for ( int i = 0; i < ${N}; i ++ ) { if ( i >= uN ) break; vec4 q = uLP[ i ], c = uLC[ i ], dr = uLD[ i ]; vec3 L = q.xyz - P; float d2 = dot( L, L ), R2 = q.w * q.w;
       if ( d2 < R2 && z0 < 160. ) { float d = sqrt( d2 ), w = 1. - d2 * d2 / ( R2 * R2 ), k = w * w / ( d2 + 1.8 ) * clamp( dot( n, L ) / d * .82 + .18, 0., 1. ); if ( dr.w > -1. ) k *= smoothstep( dr.w, mix( dr.w, 1., .55 ), - dot( L, dr.xyz ) / d ); E += c.rgb * k; }
       if ( c.w > 0. ) { vec3 o = q.xyz - uCam; float tc = dot( o, V ), h = sqrt( max( dot( o, o ) - tc * tc, .02 ) ), s = ( atan( ( min( D, tc + 9. ) - tc ) / h ) - atan( - min( tc, 9. ) / h ) ) / h; if ( h < 9. && s > 0. ) { if ( dr.w > -1. ) { vec3 m = uCam + V * clamp( tc + 1.5, .3, D ) - q.xyz; s *= smoothstep( dr.w, mix( dr.w, 1., .6 ), dot( normalize( m ), dr.xyz ) ); } float fw = 1. - h / 9.; A += c.rgb * c.w * s * fw * fw; } } }
-    A *= uAir; E /= 1. + max( E.r, max( E.g, E.b ) ) * .10; A /= 1. + max( A.r, max( A.g, A.b ) ) * 5.;
+    A *= uAir; E /= 1. + max( E.r, max( E.g, E.b ) ) * .24; A /= 1. + max( A.r, max( A.g, A.b ) ) * 5.;
   }
   if ( uSh > .001 ) { // 太陽へ向かって遮る物を数える（空が見えている所だけが光を足す）
     vec2 st = ( uSunUv - vUv ) / 22.; float m = min( 1., .5 / max( length( st ) * 22., 1e-3 ) ); st *= m; vec2 u = vUv + st * ign; float s = 0., w = 0., k = 1.; for ( int i = 0; i < 22; i ++ ) { vec2 e = abs( u - .5 ); if ( max( e.x, e.y ) < .5 ) s += k * smoothstep( 600., 1600., vz( u ) ); w += k; k *= .955; u += st; }

@@ -1,6 +1,6 @@
 // 田・用水路の水面、畦、畝。川・海・滝は aqua.js（流れの場 hydro.js）。水の問い合わせAPIもここ
 import * as THREE from 'three';
-import { GeoB, split } from './build.js';
+import { GeoB, splitB } from './build.js';
 import { patch, GND, SPLAT } from './terrain.js';
 import { inPoly, smooth, makeNoise } from './geom.js';
 import { Hydro } from './hydro.js';
@@ -40,7 +40,7 @@ export async function createWater(game, D, R) {
   }
   for (let i = 0; i < bg.i.length; i += 3) { const [a, b, c] = [bg.i[i] * 3, bg.i[i + 1] * 3, bg.i[i + 2] * 3], p = bg.p; if ((p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]) < 0) { const t = bg.i[i + 1]; bg.i[i + 1] = bg.i[i + 2]; bg.i[i + 2] = t; } }
   const bm = patch(new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide }), (s) => { Object.assign(s.uniforms, D.uni); s.vertexShader = 'attribute vec4 aB; varying vec4 vB; varying vec3 vW, vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vB = aB; vW = position; vNw = normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n varying vec4 vB; varying vec3 vW, vNw;' + GND + SPLAT).replace('#include <map_fragment>', 'vec3 gN = normalize( vNw ); Gnd gg = bsGround( vW, gN, vec4( 0. ), vec4( 0., 0., vB.x, 0. ), length( vFogRel ), uAtmo[4].x ); diffuseColor.rgb = gg.c * mix( 1.12, .95, vB.x ); if ( vB.y > .01 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .085, .155, .045 ) * ( .7 + .6 * texture2D( tNz, vW.xz / 2.3 ).r ), vB.y * smoothstep( .75, .97, vNw.y ) * smoothstep( 24., 40., length( vFogRel ) ) );').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gg.r;').replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( normalize( gN + vec3( gg.n.x, 0., gg.n.y ) * .7 ), 0. ) ).xyz );'); }, 'bs_bund');
-  const bmesh = new THREE.Mesh(bg.geo(), bm); bmesh.castShadow = false; bmesh.receiveShadow = true; bmesh.name = 'bunds'; const bgrp = split(bmesh, 90), bfar = game.settings.quality === 'low' ? 130 : 170; scene.add(bgrp); let bx = 1e9, bzz = 1e9; out.preRender = (cam) => { const c = cam.position; if (Math.abs(c.x - bx) + Math.abs(c.z - bzz) < 4) return; bx = c.x; bzz = c.z; for (const m of bgrp.children) { const b = m.geometry.boundingBox; m.visible = Math.hypot(Math.max(b.min.x - c.x, 0, c.x - b.max.x), Math.max(b.min.z - c.z, 0, c.z - b.max.z)) < bfar; } };
+  const bmesh = new THREE.Mesh(bg.geo(), bm); bmesh.castShadow = false; bmesh.receiveShadow = true; bmesh.name = 'bunds'; const bgrp = splitB(bmesh, 45), bfar = game.settings.quality === 'low' ? 100 : 170; scene.add(bgrp); let bx = 1e9, bzz = 1e9; out.preRender = (cam) => { const c = cam.position; if (Math.abs(c.x - bx) + Math.abs(c.z - bzz) < 4) return; bx = c.x; bzz = c.z; for (const q of bgrp.userData.cells) { const b = q.box; bgrp.setVisibleAt(q.id, Math.hypot(Math.max(b.min.x - c.x, 0, c.x - b.max.x), Math.max(b.min.z - c.z, 0, c.z - b.max.z)) < bfar); } };
   if (ci.length) { const c = game.physics.world.createCollider(game.physics.R.ColliderDesc.trimesh(new Float32Array(cv), new Uint32Array(ci)).setCollisionGroups(game.physics.G.WORLD).setFriction(0.9)); game.physics.setData(c, { tag: 'terrain' }); }
   // 問い合わせ
   const padAt = (x, z) => { if (D.surfId(x, z) === 6) { const f = out.fieldAt(x, z); if (f && f.type === 'paddy') return f.level; } return null; };
@@ -59,7 +59,7 @@ export async function createWater(game, D, R) {
   const rl = { x: 1e9, z: 1e9, y: null };
   out.reflectLevel = (p) => { if ((rl.x - p.x) ** 2 + (rl.z - p.z) ** 2 < 0.25) return rl.y != null && rl.y < p.y + 0.05 ? rl.y : null; rl.x = p.x; rl.z = p.z; let b = null, bd = 1e9;
     if (hy) { for (const r of hy.rivers) { const c = r.nn >> 1; for (let i = 0; i < r.ns; i += 4) { const k = i * r.nn + c, dy = p.y - r.y[k]; if (dy < -0.05) continue; const d = Math.max(0, Math.hypot(r.x[k] - p.x, r.z[k] - p.z) - 6) + dy * 0.5; if (d < bd) { bd = d; b = r.y[k]; } } } if (hy.sm && p.z > 290 && p.y > hy.sm.level) { hy._tap(p.x, p.z); const d = Math.max(0, -hy.f[2]) * 0.9; if (d < bd) { bd = d; b = hy.sm.level; } } }
-    for (const f of pads) { const d = Math.max(0, Math.hypot(f.cx - p.x, f.cz - p.z) - 14); if (d < bd && f.level < p.y) { bd = d; b = f.level; } } return rl.y = bd < 130 ? b : null; };
+    for (const f of pads) { const d = Math.max(0, Math.hypot(f.cx - p.x, f.cz - p.z) - 14); if (d < bd && f.level < p.y) { bd = d; b = f.level; } } out.reflDist = bd; return rl.y = bd < 130 ? b : null; };
   out.onTier = () => aqua?.build(TIER(game));
   return out;
 }

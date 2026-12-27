@@ -1,6 +1,6 @@
 // 電線・街灯・線路（列車と踏切）・競馬場の柵・洞窟・村境
 import * as THREE from 'three';
-import { GeoB, lin } from './build.js';
+import { GeoB, lin, splitB } from './build.js';
 import { patch, GND, SPLAT } from './terrain.js';
 import { trackPoint, nearestOnLine, makeNoise } from './geom.js';
 export function createLine(game, D, I, W) {
@@ -12,7 +12,7 @@ export function createLine(game, D, I, W) {
     for (const d of WD.drops || []) span([d[0], d[1] + PH - 10, d[2]], [d[3], d[4], d[5]], 0.45, 7);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(a, 4)); g.setIndex(ix); const U = { uPx: { value: 0.001 } };
     const m = new THREE.MeshBasicMaterial({ color: 0x15171a, transparent: true, depthWrite: false, side: THREE.DoubleSide }); patch(m, (s) => { Object.assign(s.uniforms, U); s.vertexShader = 'attribute vec4 aT; uniform float uPx; varying float vA;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vec3 dv = cameraPosition - position; float dl = length( dv ), w = max( .011, dl * uPx * .62 ); vA = clamp( .011 / w, .0, 1. ); vA = pow( vA, .55 ) * smoothstep( 520., 200., dl ); transformed += normalize( cross( aT.xyz, dv ) ) * w * aT.w;'); s.fragmentShader = 'varying float vA;\n' + s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.a *= vA;'); }, 'bs_wire');
-    const w = new THREE.Mesh(g, m); w.name = 'wires'; w.renderOrder = 8; w.frustumCulled = false; scene.add(w); out.wire = U; }
+    const w = new THREE.Mesh(g, m); w.name = 'wires'; w.renderOrder = 8; w.frustumCulled = false; scene.add(splitB(w, 96)); out.wire = U; }
   // ---- 競馬場の柵・洞窟
   const wb = new GeoB(), white = lin('#e9e8e2'); const T = WD.racetrack, per = 2 * Math.PI * T.r + 4 * T.straight;
   { const half = T.width / 2 + 0.35; for (const side of [-1, 1]) { const n = Math.round(per / 2.6); let pv = null; for (let i = 0; i <= n; i++) { const q = trackPoint(T, i / n, side * half), y = T.y; if (side > 0 && Math.hypot(q.x - 347, q.z - 190) < 1) { pv = null; continue; } wb.box(q.x, y + 0.5, q.z, 0.035, 0.55, 0.035, q.heading, white); const c = [q.x, y + 1.05, q.z], out2 = side * half > 0; let gap = false; for (const r of WD.roads) if (r.id === 'race_in') { if (nearestOnLine(r.pts, q.x, q.z).d < 3.4) gap = true; } if (pv && !gap) { wb.beam(pv, c, 0.05, white, 6); wb.beam([pv[0], pv[1] - 0.45, pv[2]], [c[0], c[1] - 0.45, c[2]], 0.03, white, 4); const L = Math.hypot(c[0] - pv[0], c[2] - pv[2]); P.addStaticBox({ x: (c[0] + pv[0]) / 2, y: y + 0.55, z: (c[2] + pv[2]) / 2, hx: 0.06, hy: 0.6, hz: L / 2 + 0.05, ry: Math.atan2(c[0] - pv[0], c[2] - pv[2]) }, 'race_rail'); } void out2; pv = gap ? null : c; } }

@@ -109,7 +109,8 @@ def upperlid(H):
     """まぶた縁の頂点: 眼球表面に近い皮膚頂点"""
     from scipy.spatial import cKDTree
     e = np.unique(np.concatenate([H.group('helper-l-eye'), H.group('helper-r-eye')])); Pb = H.Pb; out = np.zeros(len(Pb))
-    f, _ = H.island('head'); u = np.unique(f); T = cKDTree(Pb[e]); d, i = T.query(Pb[u]); up = PT.ss(7.27, 7.32, Pb[u, 1]) * .9 + .22; out[u] = PT.ss(.045, .012, d) * up * (Pb[u, 2] > 1.0); return out
+    f, _ = H.island('head'); u = np.unique(f); T = cKDTree(Pb[e]); d, i = T.query(Pb[u]); up = PT.ss(7.27, 7.32, Pb[u, 1]) * .9 + .22; c = Clo('sys/eyelashes/eyelashes01', H); q = c.Pb[c.f]; m = cKDTree(np.concatenate([q.reshape(-1, 3), ((q + np.roll(q, 1, 1)) / 2).reshape(-1, 3), q.mean(1)])).query(Pb[u])[0]; mg = PT.ss(.040, .010, m)   # まつげの根元=まぶたの縁。折り込まれた面は .1 倍に落とす
+    out[u] = PT.ss(.045, .012, d) * up * (.10 + .90 * mg) * (Pb[u, 2] > 1.0); return out
 
 def hands(H, S, lod, wrist=0.0):
     f, u = H.island('handL', 'handR'); n = len(H.Pb); a = samp('fingernails', vuv(f, u, n)); a[np.setdiff1d(np.arange(n), f)] = 0

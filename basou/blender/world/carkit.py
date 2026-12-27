@@ -109,7 +109,7 @@ class Tri:
         if name not in s.names: s.names.append(name)
         s.lab[cond(s.V[s.F].mean(1), s.fn(), s.lab)] = s.names.index(name)
     def sub(s, names):
-        i = np.isin(s.lab, [s.names.index(n) for n in np.atleast_1d(names) if n in s.names]); F = s.F[i]; u, inv = np.unique(F, return_inverse=True); s.sublock = s.lock[u] | ((np.abs(s.V[u][:, 0]) < 1e-4) & s.mirror); return s.V[u].copy(), inv.reshape(-1, 3)
+        i = np.isin(s.lab, [s.names.index(n) for n in np.atleast_1d(names) if n in s.names]); F = weld(s.V, s.F[i]); u, inv = np.unique(F, return_inverse=True); s.sublock = s.lock[u] | ((np.abs(s.V[u][:, 0]) < 1e-4) & s.mirror); return s.V[u].copy(), inv.reshape(-1, 3)
     def thin(s, err=.0005, w=.010):
         """板ごとに間引く(切断線の余分な点と、平らな所の三角形を減らす)。頂点は動かさず減らすだけ"""
         N = s.grad(s.V); J = []; L = [l for l in np.unique(s.lab)]
@@ -154,6 +154,13 @@ def hull(f, lo, hi, h=.016, tris=3000, half=True, relax=2):
         if half: P[edge, 0] = 0
         g = np.stack([f(P + d) - f(P - d) for d in np.eye(3) * 6e-4], -1) / 1.2e-3; g[edge, 0] = 0; P -= g * (np.clip(f(P), -.02, .02) / np.maximum((g ** 2).sum(-1), .05))[:, None]
     T = Tri(P, F, f, half); T.lock = np.zeros(len(P), bool); return T
+def weld(V, F, tol=2e-4):
+    """ほぼ同じ場所に重なった頂点を1つに(切断の誤差でできた見えない裂け目に、縁の部品が走るのを防ぐ)"""
+    from scipy.spatial import cKDTree
+    if not len(F): return F
+    u = np.unique(F); q = cKDTree(V[u]).query_pairs(tol, output_type='ndarray'); m = np.arange(len(V))
+    for a, b in q[np.argsort(q[:, 0], kind='stable')] if len(q) else (): m[u[b]] = m[u[a]]
+    G = m[F]; return G[(G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 2] != G[:, 0])]
 def loops(F):
     """境界のループ(頂点番号列)。面の向きに沿う"""
     E = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); K = int(E.max()) + 1; k = E[:, 0] * K + E[:, 1]; r = E[:, 1] * K + E[:, 0]; B = E[~np.isin(k, r)]; nx = {}
@@ -345,6 +352,7 @@ def glass(m, T, name, off=-.005, mat='M_carglass', c=WHITE, seal=.013, sealc=(.0
     P, F = T.sub(name)
     if not len(F): print('  no glass', m.id, name); return
     N = T.grad(P)
+    nl = [len(q[0]) for q in loops(F)]; print('  窓', m.id, name, '縁の数', len(nl), nl) if len(nl) > (2 if T.mirror and (np.abs(P[:, 0]) < 1e-4).any() else 1) else None
     def go(sg):
         if sg not in sides: return
         m.add(P + N * off, F, mat, c, N=N)
@@ -467,7 +475,7 @@ def bake_ao(m):
         for g in p.g:
             if g[4] in ('M_carglass', 'M_glass'): continue
             if g[4] == 'M_lamp': continue
-            pt = g[4] in ('M_paint', 'M_enamel', 'M_detail'); f = np.array([ao(P, N, .022 if pt else .006) for P, N in zip(g[0].tolist(), g[2].tolist())])
+            pt = g[4] in ('M_paint', 'M_enamel', 'M_detail'); f = np.array([ao(P, N, .022 if pt else getattr(m, 'aolift', .006)) for P, N in zip(g[0].tolist(), g[2].tolist())])
             if pt and len(g[1]):     # 面に沿ってならす(三角形の大きさに引きずられた影のとげを消す)
                 E = np.vstack([g[1][:, [0, 1]], g[1][:, [1, 2]], g[1][:, [2, 0]]]); E = np.vstack([E, E[:, ::-1]]); w = np.bincount(E[:, 0], minlength=len(f)) + 1e-9
                 for _ in range(3): f = f * .4 + .6 * np.where(w > .5, np.bincount(E[:, 0], f[E[:, 1]], minlength=len(f)) / w, f)

@@ -368,7 +368,7 @@ def bake(name, res=1.75, spp=40):
     sc.render.filepath = OUT + f'/cell_{name}.png'; bpy.ops.render.render(write_still=True)
     for nt, mx, em, ad in mats: nt.links.new(em.outputs[0], mx.inputs[2])
     cy.samples = 10; sc.view_settings.view_transform = 'Raw'; sc.render.filepath = OUT + f'/cell_{name}_n.png'; bpy.ops.render.render(write_still=True); print(name, sum(len(p[0]) for l in S.B.values() for p in l), flush=True)
-GAIN = dict(sugi=1.18, hinoki=1.12, matsu=1.15, broad_a=1.05, broad_b=1.1, kaki=1.15)
+GAIN = dict(sugi=1.18, hinoki=1.12, matsu=1.15, broad_a=1.05, broad_b=1.22, kaki=1.5)
 def pack():
     A = np.zeros((SH, SZ, 4), 'f4'); N = np.zeros((SH, SZ, 3), 'f4'); N[...] = (128, 128, 255)
     for n, (x, y, w, h) in CELL.items():

@@ -151,6 +151,17 @@ def _kn(F, H, sl=1.0):
 def _kh(fx): return float(np.interp(fx, (*KF2, 1.0), (*KH2, KH2[0])))
 def roofc(m, c, p, k=1.0):
     n = vn(p[0] * .45 + 3, p[1] * .6, p[2] * .45); n2 = vn(p[0] * 1.6, p[1] * 1.3 + 5, p[2] * 1.6); q = V(c) * (.86 + .26 * n); g = max(0, n2 * .6 + n * .5 - .62) * 1.3 * k; g = min(.4, g); return tuple(q * (1 - g) + q * V(.92, .96, .72) * g)
+def _tinblocks(m, P, x0, x1, pt_, s0, a0, a1, c, tc, hv, zf, b, r, K=15):
+    """波板の端に掛からない所は15山ずつの写しで張る"""
+    k, ke, cov = math.ceil((s0 + x0) / pt_ - 1e-6), math.floor((s0 + x1) / pt_ + 1e-6), set(); Ln = a1 - a0; lum = lambda v: .3 * v[0] + .59 * v[1] + .11 * v[2]; ex = P(0, 0); U_, A_, N_ = P(1, 0) - ex, P(0, 1) - ex, P(0, 0, 1) - ex
+    while k + K <= ke:
+        cc = roofc(m, tc, m.X(P((k + K / 2) * pt_ - s0, (a0 + a1) / 2)), .5); lv = min(3, max(-3, round((lum(cc) / lum(tc) - 1) / .08))); sh = int(_h(k, r, 3) * 7) * 15
+        def draw(q):
+            g = q.gid(); vv = lambda t: 1 - (b['y'] + b['h'] * (1 - t * .995)) / b['W']
+            for i in range(K):
+                for j in range(4): xa, xb = (i + j / 4) * pt_, (i + (j + 1) / 4) * pt_; h0, h1 = hv[j], hv[(j + 1) % 4]; ua, ub = (i + sh + j / 4) / 105, (i + sh + (j + 1) / 4) / 105; q.face([(xa, 0, h0 + .012), (xb, 0, h1 + .012), (xb, Ln, h1), (xa, Ln, h0)], [(ua, vv(0)), (ub, vv(0)), (ub, vv(1)), (ua, vv(1))], 'M_arch!', g, cc)
+        M_ = np.eye(4); M_[:3, 0], M_[:3, 1], M_[:3, 2], M_[:3, 3] = U_, A_, N_, P(k * pt_ - s0, a0); m.stamp(('tin', round(Ln, 2), *(round(float(v), 2) for v in c), lv, sh // 30, r % 2), draw, mat=M_, ao=False); cov.update(range(k, k + K)); k += K
+    return cov
 def _ktile(m, c, K, R, rh, sh):
     """瓦 K列xR段の組(ローカル: x=横, y=流れ, z=法線)"""
     b = TL['kawara_g']; W_ = b['W']; Vv = lambda t: 1 - (b['y'] + b['h'] * (1 - t)) / W_; nm = [unit(V(-v, 0, 1)) for v in _kn(KF, KH)]; nf = [unit(n * .35 - V(0, 1, 0)) for n in nm]; out = []; n_ = len(KF)
@@ -225,9 +236,10 @@ def slope(m, O, u, up, L, xl, xr, band='kawara', c=None, over=.7, eave=True, raf
                 else: hi = md
             return lo
         for r in range(nr):
-            a0, a1 = L * r / nr - (.03 if r == 0 else .08), L * (r + 1) / nr; lv = (a0, a1); zf = lambda a: .012 * (1 - (a - a0) / (a1 - a0)) + r * 0; tc = tuple(v * (.93 + .14 * _h(r, 7)) for v in c)
+            a0, a1 = L * r / nr - (.03 if r == 0 else .08), L * (r + 1) / nr; lv = (a0, a1); zf = lambda a: .012 * (1 - (a - a0) / (a1 - a0)) + r * 0; tc = tuple(v * (.93 + .14 * _h(r, 7)) for v in c); cv_ = _tinblocks(m, P, xl(L), xr(L), pt_, s0, a0, a1, c, tc, hv, zf, b, r) if not narrow else ()
             for la, lb in zip(lv[:-1], lv[1:]):
                 for k in range(k0, k1):
+                    if k in cv_: continue
                     for q in range(4):
                         x0, x1 = (k + q / 4) * pt_ - s0, (k + (q + 1) / 4) * pt_ - s0; e = lambda x, a: min(max(x, xl(min(max(a, 0), L))), xr(min(max(a, 0), L))); xa, xb = e(x0, la), e(x1, la); xc, xd, lc, ld = e(x1, lb), e(x0, lb), lb, lb
                         if narrow and (xc < xb - 1e-6 or xd > xa + 1e-6 or xb < x1 - 1e-6 or xa > x0 + 1e-6): xc, xd = xb, xa; lc, ld = min(lb, max(la, amx(xb))), min(lb, max(la, amx(xa)))      # 隅は流れ方向に切る(波が寄らない)
@@ -323,6 +335,8 @@ def _strip(m, q, band, u, tr, c, g=0, sh=0):
             if len(f) < 3: break
         if len(f) >= 3: m.face([x[0] for x in f], [(x[1] / PER - i, 1 - (b['y'] + b['h'] * (1 - x[2] / b['m'])) / b['W']) for x in f], b['mat'], g, c)
 def onigawara(m, p, d, h, w, c):
+    d = unit(d); s = unit(np.cross([0, 1, 0], d)); M_ = np.eye(4); M_[:3, 0], M_[:3, 1], M_[:3, 2], M_[:3, 3] = s, np.cross(d, s), d, V(p); m.stamp(('oni', round(h, 2), round(w, 2), *(round(float(v), 2) for v in c)), lambda q: _oni(q, V(0, 0, 0), V(0, 0, 1), h, w, c), mat=M_, ao=False)
+def _oni(m, p, d, h, w, c):
     """鬼瓦: 雲形の鰭+厚み+縁取り+丸い瓦当"""
     d = unit(d); s = unit(np.cross([0, 1, 0], d)); up = np.cross(d, s); up = up if up[1] > 0 else -up; k = h + .16; R = [(0, 1.42), (.20, 1.38), (.34, 1.04), (.54, 1.02), (.56, .76), (.80, .58), (.80, .36), (1.02, .06), (.92, -.22), (.55, -.20), (.42, -.42)]; pf = [(x * w * .72, y * k * .8) for x, y in R]; pf = pf + [(-x, y) for x, y in pf[:0:-1]]
     f = lambda sc, o: [p + s * (x * sc) + up * ((y - k * .4) * sc + k * .4) + d * o for x, y in pf]; A, B, C_, D = f(1, -.02), f(1, .06), f(.84, .075), f(.80, .05); n = len(pf); cd = lambda q: tuple(v * q for v in c); g = m.gid()
@@ -455,7 +469,7 @@ def downspout(m, x, z, y1, wallz=None, c=None):
 def ac_unit(m, x, z, ry=0, y=0, col=True):
     with m.at(x, y, z, ry):
         C0 = (.92, .90, .85); m.box(0, .37, 0, .80, .56, .28, 'metal', c=C0, skip='-y', bev=.018); m.box(0, .655, 0, .82, .02, .30, 'metal', c=(.98, .96, .9), bev=.008); m.cellq((-.38, .11, .1415), (.38, .11, .1415), (.38, .63, .1415), (-.38, .63, .1415), 'ac_front')
-        for r in (.215, .17, .125, .08): m.tube([(-.095 + r * math.cos(t), .37 + r * math.sin(t), .155) for t in np.arange(12) * PI / 6], .0035, 3, 'rubber', c=(1.5, 1.5, 1.5), closed=True)
+        for r in (.215, .12): m.tube([(-.095 + r * math.cos(t), .37 + r * math.sin(t), .155) for t in np.arange(12) * PI / 6], .0035, 3, 'rubber', c=(1.5, 1.5, 1.5), closed=True)
         [m.box(-.095, .37, .152, .44, .006, .006, 'rubber', c=(1.5, 1.5, 1.5), rz=a) for a in (0, PI / 3, -PI / 3, PI / 2)]; [m.box(q, .045, 0, .12, .09, .36, 'cblock', bev=.012) for q in (-.28, .28)]
         m.tube([(.40, .25, -.02), (.47, .25, -.03), (.52, .30, -.10), (.52, .9, -.165), (.52, 2.05, -.165), (.52, 2.12, -.22)], .032, 7, 'paint', c=(.84, .80, .70)); m.tube([(.40, .16, .05), (.5, .10, .06), (.55, .03, .16)], .011, 5, 'paint', c=(.7, .7, .68)); [m.box(.52, q, -.17, .09, .025, .05, 'galva') for q in (.95, 1.55)]
         if col: m.COLc(0, .33, 0, .8, .66, .3)
@@ -522,6 +536,8 @@ def pot(m, x, z, r=.15, h=.22, c=(.62, .34, .24), plant=True, y=0):
     if plant: shrub(m, x, y + h * .85, z, r * 1.5, h * 1.7)
 def shrub(m, x, y, z, w, h, c=(.16, .27, .10), n=26, seed=None):
     """鉢の草: 折れた葉を放射状に"""
+    m.stamp(('shrub', n // 4, *(round(v, 1) for v in c), int(m.rng.integers(0, 2))), lambda q: _shrub(q, 0, 0, 0, .7, 1, c, n), x, y, z, m.rng.uniform(0, 6.28), sc=(w / .7, h, w / .7))
+def _shrub(m, x, y, z, w, h, c, n):
     r = m.rng
     for i in range(n):
         a = r.uniform(0, 6.283); l = h * r.uniform(.55, 1.1); d = V(math.cos(a), 0, math.sin(a)); s = V(-d[2], 0, d[0]); o = V(x, y, z) + d * w * r.uniform(0, .3); t = r.uniform(.7, 1.35); k = tuple(v * t for v in c); bw = l * r.uniform(.08, .14); p1 = o + V(0, l * .6, 0) + d * w * .45; p2 = o + V(0, l * r.uniform(.55, .95), 0) + d * w * r.uniform(.8, 1.2); q = [o - s * bw * .3, o + s * bw * .3, p1 + s * bw, p1 - s * bw]; m.plain(q, 'M_plastic', k); m.plain(q[::-1], 'M_plastic', k); q = [p1 - s * bw, p1 + s * bw, p2]; m.plain(q, 'M_plastic', tuple(v * 1.2 for v in k)); m.plain(q[::-1], 'M_plastic', k)

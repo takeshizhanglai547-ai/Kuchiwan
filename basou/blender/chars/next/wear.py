@@ -61,7 +61,7 @@ def camellia(uv, bg, cols, p=.075, leaf='#5b7350', leaf2='#7f9468', small=True, 
 def leopard(uv, bg='#c9954f', p=.036, dark='#1d120d', mid='#8a5426'):
     """豹柄: いびつな輪を3〜4片に割り、すき間に小さな斑"""
     n = len(uv); w = uv + .0035 * np.stack([noise(uv, 60, 1), noise(uv, 60, 2)], 1); c = np.tile(C(bg), (n, 1)) * (1 + .10 * fbm(uv, 25, 3, 3))[:, None]
-    def rose(e, r3, r4): a = np.arctan2(e[:, 1], e[:, 0]); e2 = e * [1, 1.25]; r = np.hypot(*e2.T); R = .30 + .10 * r3 + .035 * np.sin(a * 3 + r4 * 6); wd = .085 + .045 * np.sin(a * 2 + r4 * 9); gap = np.cos(a * (3 + (r4 > .5)) + r3 * 6) > -.62; ring = ss(wd, wd - .035, np.abs(r - R)) * gap; inn = ss(R, R - .06, r); return np.maximum(ring, inn * .5), np.where((ring > .4)[:, None], C(dark), C(mid))
+    def rose(e, r3, r4): a = np.arctan2(e[:, 1], e[:, 0]); e2 = e * [1, 1.25]; r = np.hypot(*e2.T); R = .30 + .10 * r3 + .035 * np.sin(a * 3 + r4 * 6); wd = .085 + .045 * np.sin(a * 2 + r4 * 9); gap = np.cos(a * (3 + (r4 > .5)) + r3 * 6) > -.62; ring = ss(wd, wd - .035, np.abs(r - R)) * gap; inn = ss(R, R - .06, r); return np.maximum(ring, inn * .38), np.where((ring > .4)[:, None], C(dark), C(mid))
     a, k = cellpat(w, p, 5, .55, rose, .97); q = np.where(a > .5, 1, a * 1.5); c = c * (1 - q[:, None]) + k * q[:, None]
     def dot(e, r3, r4): r = np.hypot(e[:, 0], e[:, 1] * 1.5); return ss(.20, .13, r) * (1 - np.minimum(a * 3, 1) if False else 1), np.tile(C(dark), (len(e), 1))
     a2, k2 = cellpat(w + .5 * p, p * .62, 6, .7, dot, .35); a2 = a2 * (a < .05); return c * (1 - a2[:, None]) + k2 * a2[:, None]
@@ -111,7 +111,7 @@ def runs(C_, cond):
         for a, b in zip(e[::2], e[1::2]):
             if b - a > 5: out.append((l[a:b], False))
     return sorted(out, key=lambda q: -len(q[0]))
-def topart(C_, name, paint, lod, density=1., key=None, **k): p = GM.to_part(C_, name, paint, lod, density, key=key or (GM.key_top(C_.S, C_) if C_.kind == 'top' else GM.key_pants(C_.S, C_)), **k); p.edge = True; p.cull = True; return p
+def topart(C_, name, paint, lod, density=1., key=None, **k): p = GM.to_part(C_, name, paint, lod, density, key=key or (GM.key_top(C_.S, C_) if C_.kind == 'top' else GM.key_pants(C_.S, C_)), **k); p.edge = True; p.cull = True if C_.kind == 'top' else (lambda q, y=C_.S.crotch - .02: q.V[:, 1] > y); return p
 
 def bow(C_, at, out, s, paint, name='bow', lod=(420, 40), tail=1.6, w=.020):
     """蝶結び（立ち姿の座標）。帯の輪2つ・垂れ2本・結び目"""
@@ -135,7 +135,7 @@ def fin(s, P):
 
 def ume(H, S):
     s = Suit(H); h = H.height; J = H.J
-    bt = SH.boots(H, SH.P_boot('#1f2937', sole='#a39a80', mud=.45, gloss=.26), lod=(2000, 260), up=.275)
+    bt = SH.boots(H, SH.P_boot('#1f2937', sole='#a39a80', mud=.45, gloss=.26), lod=(1800, 240), up=.275)
     pn = GM.pants(s, end=.225, ease=lambda t, G: .010 + .020 * ss(0, .35, t), balloon=lambda t: .022 * np.exp(-((t - .80) / .16) ** 2), grow=lambda t: 1.03 + .05 * t, cuff=.004)
     s.add_layer(bt.hiw, bt.W[np.argsort(bt.src)][:0], bt.f) if False else None
     inn = GM.top(s, hem=s.waist - .07, neck='shirt', sleeve=0., ease=.007, thick=.005, hold=.05, steps=(24, 24), vy=5.05, vw=1.0)
@@ -143,7 +143,7 @@ def ume(H, S):
     pk = lambda x, V: cloth(x, kasuri(x.uv, '#1c2844', '#b4c0cf', .040), 'hemp', .92, dirt=.12)
     trim = plain('trim', '#a03c2b', 'cotton', .84, seam=False); body0 = lambda x, V: cloth(x, camellia(x.uv, '#d9cfba', ['#8f3a30', '#a4603f', '#7d4354', '#46546d'], .058), 'linen', .90, dirt=.10)
     y0 = s_b(s, -.01); body = binding(body0, trim, lambda x: (x.a['b'][:, 1] > y0) & (x.a['sa'] < .3)); bt.cull = True; bt.sink = .0
-    P = [bt, GM.under(s, topart(pn, 'pants', pk, (2000, 420, 170), .85), kp, margin=.085, far=.16), GM.under(s, topart(inn, 'inner', pk, (1000, 90, 0), .6), kp, margin=.035), topart(kp, 'top', body, (6400, 1400, 400), 1.)]
+    P = [bt, arms(H, S, 1.74, (300, 30)), GM.under(s, topart(pn, 'pants', pk, (2000, 420, 170), .85), kp, margin=.085, far=.16), GM.under(s, topart(inn, 'inner', pk, (1000, 90, 0), .6), kp, margin=.035), topart(kp, 'top', body, (5700, 1400, 400), 1.)]
     for sd in 'lr': P.append(GM.cuffring(kp, sd, w=.030, th=.0035, paint=trim, name='cuff_' + sd, lod=(260, 24), flare=.004, ruffle=.0018))
     for g in (1, -1): P.append(GM.upatch(kp, (g * .92, s_b(s, -.115)), .120, .130, paint=body0, lod=(260, 24), nx=10, ny=10, puff=.004, gape=.007))
     kp.only(True)
@@ -157,11 +157,11 @@ def s_b(s, dy):
 def kiyo(H, S):
     s = Suit(H); h = H.height; J = H.J
     sh = SH.sandals(H, SH.P_band('#6d1f33'), solid('sole', '#2b2422', .7), up_h=.0)
-    pn = GM.pants(s, end=J['foot_l'][1] - .012, ease=lambda t, G: .010 + .015 * ss(0, .5, t), grow=1.035)
+    pn = GM.pants(s, end=J['foot_l'][1] - .008, ease=lambda t, G: .010 + .015 * ss(0, .5, t), grow=1.035)
     tp = GM.top(s, hem=s.crotch + .015, neck='boat', sleeve=1.96, ease=.022, sl_ease=.020, belly=.012, flare=.012, grow=1.04, sl_grow=1.08, bend=.06)
-    lep = lambda x, V: (lambda o: ribh(x, o))(cloth(x, leopard(x.uv, '#bf8c4c', .040), 'jersey', .80, dirt=.0))
+    lep = lambda x, V: (lambda o: ribh(x, o))(cloth(x, leopard(x.uv, '#bf8c4c', .031), 'jersey', .80, dirt=.0))
     blk = plain('pants', '#1a191d', 'velvet', .74, dirt=.04)
-    P = sh + [GM.under(s, topart(pn, 'pants', blk, (2200, 420, 170), .7), tp, margin=.06, far=.12), topart(tp, 'top', lep, (5800, 1400, 400), 1.)]
+    P = sh + [GM.under(s, topart(pn, 'pants', blk, (2200, 420, 170), .7), tp, margin=.06, far=.12), topart(tp, 'top', lep, (5100, 1400, 400), 1.)]
     P.append(GM.tube_collar(tp, h=.012, r=.0035, paint=lambda x, V: rib(x, cloth(x, '#241712', 'jersey', .8, seam=False)), name='rib', lod=(520, 60), out=-.004))
     for sd in 'lr': P.append(GM.cuffring(tp, sd, w=.040, th=.003, paint=lambda x, V: rib(x, cloth(x, '#241712', 'jersey', .8, seam=False)), name='cuff_' + sd, lod=(300, 30)))
     P.append(pearls(tp, y=4.95, r=.0050)); return fin(s, P)
@@ -218,6 +218,8 @@ def leatherette(key, col, rough=.5):
 def towel(C_, col='#dcd9cf', key='towel', h=.034, r=.010, out=.012, **k): return GM.tube_collar(C_, h=h, r=r, out=out, lean=-.10, paint=lambda x, V: cloth(x, V.get(key, col), 'towel', .96, seam=False, crease=2.2), name='towel', lod=(520, 50), rows=5, **k)
 def reflect(o, m, x): t = np.sin(x.uv[:, 0] * 2600) * np.sin(x.uv[:, 1] * 2600); o['col'] = mix(o['col'], C('#c9ccd0') * (.55 + .45 * np.clip(x.ao, 0, 1))[:, None] * (1 + .10 * t)[:, None], m * .96); o['rough'] = o['rough'] * (1 - m) + .30 * m; o['h'] = o['h'] + 5e-4 * m + 1e-4 * t * m; return o
 def gum(H, col, sole, mud, up=.27, gloss=.3, lod=(1700, 220), **k): b = SH.boots(H, SH.P_boot(col, sole=sole, mud=mud, gloss=gloss), lod=lod, up=up, **k); b.cull = True; b.sink = 0.; b.density = .8; return b
+def foot(s, p):
+    return p   # 靴は衝突の相手にしない（開いた形なので布が荒れる）。裾は足首で止める
 def arms(H, S, s0, lod=(420, 70)): import specs; p = specs.skinarm(H, S, s0, lod); p.density = .8; return p
 
 def jiji(H, S):
@@ -231,10 +233,10 @@ def jiji(H, S):
     P.append(towel(tp)); return fin(s, P)
 
 def baba(H, S):
-    s = Suit(H); J = H.J; sh = [SH.sock(H, SH.P_sock('#cfc6b4'), .10, lod=(300, 50)), SH.shoe(H, 2, SH.P_shoe(2, '#6a5a72', '#d8d2c4', mud=.35), lod=(1300, 150))]
+    s = Suit(H); J = H.J; sh = [foot(s, SH.shoe(H, 2, SH.P_shoe(2, '#6a5a72', '#d8d2c4', mud=.35), lod=(1300, 150)))]
     pn = GM.pants(s, end=J['foot_l'][1] + .03, ease=lambda t, G: .012 + .020 * ss(0, .4, t), balloon=lambda t: .016 * np.exp(-((t - .82) / .15) ** 2), grow=lambda t: 1.03 + .05 * t, cuff=.006)
     tp = GM.top(s, hem=s.crotch + .035, neck='shirt', sleeve=1.93, ease=.016, sl_ease=.022, vy=5.0, vw=1.2, grow=1.035, sl_grow=1.06, cuff=.007, bend=.06)
-    vt = GM.top(s, hem=s.crotch + .045, neck='wide', sleeve=.0, ease=.022, vy=2.6, vw=3.4, slit=lambda y: .05 + 0 * y, grow=1.02, bend=.35, thick=.006)
+    vt = GM.top(s, hem=s.crotch + .045, neck='wide', sleeve=.0, ease=.022, vy=2.6, vw=3.4, slit=lambda y: .05 + 0 * y, grow=1.02, bend=.14, hold=.05, thick=.006)
     fl = plain('top', lambda x: PT.floral(x.uv, '#5b4a66', ['#c98ca0', '#d9c3cf', '#a56a86'], .04), 'cotton', .90, dirt=.06); ks = plain('pants', lambda x: PT.kasuri(x.uv, '#3a3346', '#a89cb0', .036), 'hemp', .92, dirt=.2)
     def quilt(x, V):
         c = V.get('vest', '#5a3340'); q = x.uv / .050; a, b = q[:, 0] + q[:, 1], q[:, 0] - q[:, 1]; d = np.minimum(np.abs(a - np.round(a)), np.abs(b - np.round(b))); o = cloth(x, PT.floral(x.uv, c, ['#a88a70', '#c0a98a'], .03, 3, size=.6), 'cotton', .92, crease=.6); o['h'] = o['h'] + 3.0e-3 * np.sqrt(np.clip(d / .5, 0, 1)); g = np.exp(-(d / .05) ** 2); o['col'] = o['col'] * (1 - .28 * g)[:, None]; return o
@@ -244,31 +246,31 @@ def baba(H, S):
     P += pockets(vt, [(g * .85, 1.35) for g in (1, -1)], .105, .110, quilt); return fin(s, P)
 
 def oyaji(H, S):
-    s = Suit(H); J = H.J; sh = SH.shoe(H, 3, SH.P_shoe(3, '#2a2624', '#3a332c', mud=.35, gloss=.5), lod=(1300, 150))
-    pn = GM.pants(s, end=J['foot_l'][1] - .045, ease=lambda t, G: .012 + .012 * ss(0, .4, t), grow=1.045)
+    s = Suit(H); J = H.J; sh = foot(s, SH.shoe(H, 3, SH.P_shoe(3, '#2a2624', '#3a332c', mud=.35, gloss=.5), lod=(1300, 150)))
+    pn = GM.pants(s, end=J['foot_l'][1] + .020, ease=lambda t, G: .012 + .013 * ss(0, .4, t), grow=1.035)
     tp = GM.top(s, hem=s.crotch + .055, neck='shirt', sleeve=1.96, ease=.026, sl_ease=.026, belly=.008, vy=4.95, vw=1.3, grow=1.05, sl_grow=1.08, cuff=.008, bend=.08)
     wk = plain('top', '#7f8a86', 'twill', .86, dirt=.22); hemr = ribbed(zipper(wk, 5.0, -2.), hem_, w=.045, p_=.007)
-    P = [sh, topart(pn, 'pants', plain('pants', '#5c5f58', 'twill', .88, dirt=.25), (2200, 360, 170), .8), topart(tp, 'top', hemr, (4600, 960, 360), 1.), GM.collar(tp, open_=.03, stand=.022, fall=.050, point=.022, paint=wk, lod=(440, 50))]
+    P = [sh, topart(pn, 'pants', plain('pants', '#5c5f58', 'twill', .88, dirt=.25), (2200, 360, 170), .8), topart(tp, 'top', hemr, (4600, 960, 360), 1.), GM.collar(tp, open_=.03, stand=.024, fall=.044, point=.012, spread=.5, paint=wk, lod=(440, 50))]
     P += pockets(tp, [(g * .78, 3.55) for g in (1, -1)], .115, .125, wk, flap=.045); P += pockets(tp, [(g * .95, 1.55) for g in (1, -1)], .120, .115, wk)
     for d in 'lr': P.append(GM.cuffring(tp, d, w=.045, th=.0035, paint=wk, name='cuff_' + d, lod=(170, 16)))
     return fin(s, P)
 
 def okami(H, S):
-    s = Suit(H); J = H.J; sh = SH.shoe(H, 2, SH.P_shoe(2, '#d2ccc0', '#efebe2', mud=.1), lod=(1300, 150))
-    pn = GM.pants(s, end=J['foot_l'][1] - .02, ease=.007, grow=1.03)
+    s = Suit(H); J = H.J; sh = foot(s, SH.shoe(H, 2, SH.P_shoe(2, '#d2ccc0', '#efebe2', mud=.1), lod=(1300, 150)))
+    pn = GM.pants(s, end=J['foot_l'][1] - .008, ease=.007, grow=1.03)
     tp = GM.top(s, hem=s.crotch + .04, neck='crew', sleeve=1.50, ease=.014, sl_ease=.013, grow=1.035, sl_grow=1.05, bend=.06)
-    hemy = J['calf_l'][1] + .06; bib = lambda b: .1 * np.where(b[:, 2] > .0, np.maximum(b[:, 1] - 4.55, np.where(b[:, 1] > 2.2, np.abs(b[:, 0]) - (.82 + .55 * np.clip((3.1 - b[:, 1]) / .9, 0, 1) ** 2), -.3)), np.where(b[:, 1] > 2.05, .5, .55 - np.abs(b[:, 0])))
+    hemy = J['calf_l'][1] + .06; bib = lambda b: .1 * np.where(b[:, 2] > .0, np.maximum(b[:, 1] - 4.85, np.where(b[:, 1] > 2.2, np.abs(b[:, 0]) - (.95 + .55 * np.clip((3.1 - b[:, 1]) / .9, 0, 1) ** 2), -.3)), np.where(b[:, 1] > 2.05, .5, .55 - np.abs(b[:, 0])))
     ap = GM.top(s, hem=hemy, neck='crew', sleeve=.0, only=bib, ease=.020, flare=lambda t, d: t * (.030 + .010 * np.sin(np.arctan2(d[:, 0], d[:, 2]) * 7)), grow=1.01, waistin=(.022, .02, .0), bend=.12)
     tee = plain('top', lambda x: PT.stripes(x.uv, ['#e6e2d8', '#39496b'], [.016, .009], 1), 'jersey', .90); tee = ribbed(tee, lambda x: neck_(x), w=.016); apn = plain('apron', '#34507a', 'denim', .88, dirt=.12, stitch='#d8cda8'); tr = plain('apron2', '#e2d9c2', 'cotton', .85, seam=False)
     P = [arms(H, S, 1.30), sh, GM.under(s, topart(pn, 'pants', denim(), (2100, 340, 160), .8), ap, margin=.10, far=.16), GM.under(s, topart(tp, 'top', tee, (3300, 720, 260), .95), ap, margin=.05), topart(ap, 'apron', binding(apn, tr, lambda x: 1. * (x.a['b'][:, 1] > -20), w=.010), (2300, 480, 180), 1.)]
     P += pockets(ap, [(g * .55, .95) for g in (1, -1)], .125, .135, apn, lod=(200, 16)); tp.only(True); y = lbs(np.array([[0, s.waist, 0]]), np.eye(len(BI))[[BI['spine_01']]], s.M)[0, 1]; sa = GM.girdle(ap, y, .024, paint=tr, name='sash', a0=-88, a1=88, th=.0025, lod=(200, 26)); P.append(sa)
     sb = GM.girdle(tp, y, .024, paint=tr, name='sash2', a0=82, a1=278, th=.0025, lod=(220, 26)); P += [sb, bow(tp, sb.ring(np.pi, 0, .004), (0, .05, -1), .085, tr, lod=(300, 30))]
-    for g in (1, -1): a = ap.at([(g * .74, 4.50)], 'f')[0]; P.append(GM.ribbon(tp, np.array([a, tp.at([(g * .86, 5.0, .55)])[0], tp.at([(g * .84, 5.6, .15)])[0], tp.at([(g * .55, 5.5, -.45)])[0], tp.at([(g * .15, 5.1, -.75)])[0]]), .024, th=.0022, paint=tr, name='trims' + str(g), lod=(130, 16), smooth=3, off=.002, closed=False))
+    for g in (1, -1): a = ap.at([(g * .86, 4.80)], 'f')[0]; P.append(GM.ribbon(tp, np.array([a, tp.at([(g * .86, 5.0, .55)])[0], tp.at([(g * .84, 5.6, .15)])[0], tp.at([(g * .55, 5.5, -.45)])[0], tp.at([(g * .15, 5.1, -.75)])[0]]), .024, th=.0022, paint=tr, name='trims' + str(g), lod=(130, 16), smooth=3, off=.002, closed=False))
     return fin(s, P)
 
 def wakamono(H, S):
-    s = Suit(H); J = H.J; sh = SH.shoe(H, 2, SH.P_shoe(2, '#e2ded4', '#eeebe2', mud=.12, gloss=.5), lod=(1400, 160))
-    pn = GM.pants(s, end=J['foot_l'][1] - .055, ease=lambda t, G: .012 + .012 * ss(0, .5, t), grow=lambda t: 1.03 + .05 * t)
+    s = Suit(H); J = H.J; sh = foot(s, SH.shoe(H, 2, SH.P_shoe(2, '#e2ded4', '#eeebe2', mud=.12, gloss=.5), lod=(1400, 160)))
+    pn = GM.pants(s, end=J['foot_l'][1] + .020, ease=lambda t, G: .012 + .012 * ss(0, .5, t), grow=lambda t: 1.03 + .05 * t)
     tp = GM.top(s, hem=s.crotch + .03, neck='wide', sleeve=1.97, ease=.032, sl_ease=.032, grow=1.055, sl_grow=1.09, cuff=.007, bend=.10, thick=.005)
     fl = plain('top', '#4d5560', 'fleece', .94, hk=.8); body = ribbed(fl, hem_, w=.055, p_=.0060)
     P = [sh, topart(pn, 'pants', denim(), (2200, 360, 170), .85), topart(tp, 'top', body, (4500, 950, 360), 1.)]
@@ -279,8 +281,8 @@ def wakamono(H, S):
     return fin(s, P)
 
 def musume(H, S):
-    s = Suit(H); J = H.J; sh = SH.shoe(H, 2, SH.P_shoe(2, '#e2ded4', '#eeebe2', mud=.08), lod=(1300, 150))
-    pn = GM.pants(s, end=J['foot_l'][1] - .02, ease=.006, grow=1.03)
+    s = Suit(H); J = H.J; sh = foot(s, SH.shoe(H, 2, SH.P_shoe(2, '#e2ded4', '#eeebe2', mud=.08), lod=(1300, 150)))
+    pn = GM.pants(s, end=J['foot_l'][1] - .008, ease=.006, grow=1.03)
     inn = GM.top(s, hem=s.crotch + .02, neck='crew', sleeve=0., ease=.008, grow=1.02, steps=(24, 24))
     tp = GM.top(s, hem=s.crotch - .01 + .02, neck='shirt', sleeve=1.98, ease=.022, sl_ease=.024, vy=3.3, vw=2.6, slit=lambda y: .012 + .30 * ss(1.4, -.6, y), grow=1.045, sl_grow=1.07, cuff=.006, bend=.05)
     kn = plain('top', '#c9a24b', 'fleece', .94, hk=.7, crease=.6); band = lambda x, V: rib(x, cloth(x, V.get('top', '#c9a24b') if isinstance(V.get('top', '#c9a24b'), str) else '#cfc3b2', 'jersey', .92, seam=False), .0045)
@@ -290,17 +292,17 @@ def musume(H, S):
     return fin(s, P)
 
 def police(H, S):
-    s = Suit(H); J = H.J; sh = SH.shoe(H, 3, SH.P_shoe(3, '#17171a', '#101012', mud=.08, gloss=.28), lod=(1300, 150))
+    s = Suit(H); J = H.J; sh = foot(s, SH.shoe(H, 3, SH.P_shoe(3, '#17171a', '#101012', mud=.08, gloss=.28), lod=(1300, 150)))
     tp = GM.top(s, hem=s.waist - .05, neck='shirt', sleeve=1.95, ease=.014, sl_ease=.018, vy=5.15, vw=1.0, grow=1.03, sl_grow=1.06, cuff=.007, waistin=(.010, .03, .0))
-    pn = GM.pants(s, end=J['foot_l'][1] - .045, ease=lambda t, G: .011 + .010 * ss(0, .4, t), grow=1.035, wease=.014)
-    vt = GM.top(s, hem=s.hip + .055, neck='wide', sleeve=.0, ease=.032, vy=4.5, vw=1.3, grow=1.0, bend=.6, thick=.006)
+    pn = GM.pants(s, end=J['foot_l'][1] + .020, ease=lambda t, G: .011 + .010 * ss(0, .4, t), grow=1.035, wease=.014)
+    vt = GM.top(s, hem=s.hip + .055, neck='wide', sleeve=.0, ease=.032, vy=4.5, vw=1.3, grow=1.0, bend=.14, hold=.05, thick=.006)
     st = plain('top', '#9db7cf', 'cotton', .84); body = button_front(st, 5.2, -2.); nv = plain('vest', '#1d2532', 'twill', .82, lum=.16); tr = plain(None, '#10151e', 'cotton', .8, seam=False); v0 = binding(zipper(nv, 4.6, -3., '#3b3f45'), tr, opening, w=.012)
     def vest(x, V): o = v0(x, V); b = x.a['b']; m = ss(.93, .91, np.abs(b[:, 0])) * ss(.17, .155, np.abs(b[:, 1] - 4.25)) * (b[:, 2] < .1); return reflect(o, m, x)
     blk = solid(None, '#15161a', .42); lea = leatherette(None, '#17181b', .42)
     P = [sh, topart(pn, 'pants', plain('pants', '#1e2636', 'twill', .84), (2100, 340, 160), .8), GM.under(s, topart(tp, 'top', body, (3000, 640, 200), .9), vt, margin=.035), topart(vt, 'vest', vest, (1900, 420, 170), .95), GM.collar(tp, open_=.012, paint=st, lod=(380, 44))]
     P += pockets(vt, [(g * .78, 3.55) for g in (1, -1)], .105, .115, nv, flap=.045, lod=(160, 14)); P += pockets(vt, [(g * .88, 1.75) for g in (1, -1)], .125, .130, nv, flap=.050, lod=(160, 14))
     y = lbs(np.array([[0, s.hip + .045, 0]]), np.eye(len(BI))[[BI['pelvis']]], s.M)[0, 1]; bl = GM.girdle(pn, y - .02, .045, paint=lea, name='belt', th=.004, lod=(300, 40), off=.002); P.append(bl); P += gear(pn, bl, [(72, (.050, .085, .034), -.012, lea), (102, (.055, .150, .044), -.055, lea), (-78, (.042, .090, .034), -.015, lea), (-112, (.055, .070, .036), -.01, lea), (150, (.050, .060, .030), 0, blk)])
-    P.append(GM.patch(vt, (-.80, 4.72), .034, .062, th=.016, paint=blk, name='mic', lod=(70, 0), open_=False, puff=.004)); P.append(GM.patch(vt, (.78, 4.42), .052, .020, th=.003, paint=solid(None, '#c9a648', .3, .9), name='badge', lod=(50, 0), open_=False))
+    P.append(GM.patch(vt, (-.80, 4.72), .034, .062, th=.016, paint=blk, name='mic', lod=(70, 0), open_=False, puff=.004)); P.append(GM.patch(vt, (.58, 4.34), .052, .020, th=.003, paint=solid(None, '#c9a648', .3, .9), name='badge', lod=(50, 0), open_=False))
     for g in (1, -1): a = tp.at([(g * 1.05, 5.55, .15)])[0]; b_ = tp.at([(g * 1.75, 5.35, .15)])[0]; P.append(GM.ribbon(tp, np.array([a, (a + b_) / 2, b_]), .040, th=.003, paint=plain(None, '#1c2536', 'twill', .8, seam=False), name='epau' + str(g), lod=(70, 10), off=.001))
     for d in 'lr': P.append(GM.cuffring(tp, d, w=.050, th=.003, paint=st, name='cuff_' + d, lod=(170, 16)))
     return fin(s, P)
@@ -309,7 +311,7 @@ def riot(H, S):
     s = Suit(H); J = H.J; bt = gum(H, '#15161a', '#0e0e10', .25, up=.275, gloss=.42, lod=(1300, 170))
     pn = GM.pants(s, end=.235, ease=lambda t, G: .014 + .014 * ss(0, .4, t), balloon=lambda t: .016 * np.exp(-((t - .80) / .14) ** 2), grow=lambda t: 1.04 + .05 * t, cuff=.004)
     tp = GM.top(s, hem=s.crotch + .05, neck='high', sleeve=1.95, ease=.020, sl_ease=.022, grow=1.04, sl_grow=1.07, cuff=.008)
-    vt = GM.top(s, hem=s.hip + .035, neck='crew', sleeve=.0, ease=.046, grow=1.0, bend=.9, thick=.008, steps=(30, 30))
+    vt = GM.top(s, hem=s.hip + .035, neck='crew', sleeve=.0, ease=.046, grow=1.0, bend=.14, hold=.05, thick=.008, steps=(30, 30))
     ny = plain('pants', '#1b2130', 'twill', .88, dirt=.10); nt = plain('top', '#1b2130', 'twill', .88); v0 = binding(plain('vest', '#151a24', 'cord', .75, hk=.5, lum=.18), plain(None, '#0c0e13', 'cotton', .75, seam=False), opening, w=.014, h=2.5e-3)
     def vest(x, V):
         o = v0(x, V); b = x.a['b']; y = b[:, 1]
@@ -322,8 +324,8 @@ def riot(H, S):
     import specs; pd = specs.pad(H, s, hard); P.append(pd); return fin(s, P)
 
 def saionji(H, S):
-    s = Suit(H); J = H.J; sh = SH.shoe(H, 1, SH.P_shoe(1, '#3a1d17', '#17100d', mud=0, gloss=.20), lod=(1300, 150))
-    pn = GM.pants(s, end=J['foot_l'][1] - .05, ease=lambda t, G: .010 + .010 * ss(0, .4, t), grow=1.035)
+    s = Suit(H); J = H.J; sh = foot(s, SH.shoe(H, 1, SH.P_shoe(1, '#3a1d17', '#17100d', mud=0, gloss=.20), lod=(1300, 150)))
+    pn = GM.pants(s, end=J['foot_l'][1] + .020, ease=lambda t, G: .010 + .010 * ss(0, .4, t), grow=1.035)
     inn = GM.top(s, hem=s.waist - .04, neck='high', sleeve=0., ease=.010, steps=(20, 20), hold=.05)
     gw = GM.top(s, hem=J['calf_l'][1] - .14, neck='shirt', sleeve=1.95, ease=.026, sl_ease=.034, vy=2.5, vw=3.6, slit=lambda y: .012 + .16 * ss(1.6, -6., y), flare=lambda t, d: t * (.050 + .014 * np.sin(np.arctan2(d[:, 0], d[:, 2]) * 7 + .4)), grow=1.04, sl_grow=1.08, waistin=(.026, .03, .0), bend=.06)
     asc = plain('ascot', lambda x: mix(np.tile(C('#8f7a3c'), (x.n, 1)), C('#e6dcc0'), ss(.22, .16, PT.cells(x.uv, 55, 3, 0)[0])), 'satin', .45, crease=3.)
@@ -356,7 +358,7 @@ def worker(H, S):
     s = Suit(H); J = H.J; bt = jikatabi(H, .21)
     pn = GM.pants(s, end=J['foot_l'][1] + .12, ease=lambda t, G: .014 + .040 * ss(.1, .5, t), balloon=lambda t: .034 * np.exp(-((t - .72) / .22) ** 2), grow=lambda t: 1.05 + .06 * t, cuff=.008, bend=.06)
     tp = GM.top(s, hem=s.crotch + .05, neck='crew', sleeve=1.96, ease=.011, sl_ease=.012, grow=1.03, sl_grow=1.05, cuff=.005)
-    vt = GM.top(s, hem=s.hip + .045, neck='wide', sleeve=.0, ease=.022, vy=3.6, vw=2.2, slit=lambda y: .035 + 0 * y, grow=1.01, bend=.25)
+    vt = GM.top(s, hem=s.hip + .045, neck='wide', sleeve=.0, ease=.030, vy=3.6, vw=2.2, slit=lambda y: .035 + 0 * y, grow=1.01, bend=.14, hold=.05)
     te = ribbed(plain('top', '#23262c', 'jersey', .90, dirt=.25), neck_, w=.018); hv = binding(plain('vest', '#c8d42a', 'cotton', .80, dirt=.12, hk=1.6), plain(None, '#2a2d2e', 'cotton', .8, seam=False), opening, w=.012)
     def vest(x, V): o = hv(x, V); b = x.a['b']; m = np.maximum(ss(.24, .225, np.abs(b[:, 1] - 1.9)), ss(.19, .175, np.abs(np.abs(b[:, 0]) - .86)) * (b[:, 1] > 1.9)); return reflect(o, m, x)
     lea = leatherette(None, '#5a4028', .70); st = solid(None, '#8b8d90', .35, .9)
@@ -367,8 +369,8 @@ def worker(H, S):
     return fin(s, P)
 
 def jockey(H, S):
-    s = Suit(H); J = H.J; bt = gum(H, '#121114', '#1c1614', .12, up=.385, gloss=.20, slim=-.003, wide=.98, lod=(1800, 220))
-    pn = GM.pants(s, end=.33, ease=.0045, grow=1.015, cuff=.003)
+    s = Suit(H); J = H.J; bt = gum(H, '#121114', '#1c1614', .12, up=.385, gloss=.20, slim=.004, wide=1.02, lod=(1800, 220))
+    pn = GM.pants(s, end=.345, ease=lambda t, G: .0045 - .0035 * ss(.55, .8, t), grow=1.01, cuff=.001)
     tp = GM.top(s, hem=s.hip + .02, neck='high', sleeve=1.96, ease=.024, sl_ease=.028, grow=1.05, sl_grow=1.09, cuff=.005, waistin=(.012, .03, -.03), bend=.04)
     def silk(x, V):
         b = x.a['b']; a, c = C(V.get('silk', '#b52a2a')), C(V.get('silk2', '#f1efe8')); th = np.arctan2(b[:, 0], b[:, 2] - .3); arm = x.a['sa'] > .0; q = th / (2 * np.pi) * 8; w = (b[:, 1] - 1.2) / 1.05; dia = ss(.37, .355, np.abs(q - np.round(q)) + np.abs(w - np.round(w))); hoop = ss(-.03, .03, np.sin(x.a['sa'] * 3.2 * np.pi)); k = np.where(arm, hoop, dia); return cloth(x, mix(np.tile(a, (x.n, 1)), c, k), 'satin', .40, crease=2.2)

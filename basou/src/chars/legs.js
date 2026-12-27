@@ -4,7 +4,7 @@ import { Vector3, Quaternion, Matrix4 } from 'three';
 export const GP = ['duty', 'stride', 'z0', 'width', 'yaw', 'heel', 'toe', 'ho', 'lift', 'kick', 'drive', 'kp', 'knee'];
 const LEN = new Set(['stride', 'z0', 'width', 'lift', 'kick', 'drive']), G0 = { duty: 0.62, stride: 0.8, z0: -0.05, width: 0.07, yaw: 6, heel: 20, toe: 38, ho: 0.5, lift: 0.05, kick: 0, drive: 0, kp: 0, knee: 0.12 };
 export const gaitVec = (g, k = 1) => Float32Array.from(GP, (n) => (g?.[n] ?? G0[n]) * (LEN.has(n) ? k : 1));
-const es = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)), PI = Math.PI, RAD = PI / 180, hump = (k) => 1 - Math.abs(2 * k - 1) ** 3;
+const es = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)), PI = Math.PI, RAD = PI / 180, hump = (k) => (k <= 0 || k >= 1 ? 0 : (4 * k * (1 - k)) ** 1.2);
 
 /** 位相 u(0=接地) と接地中に進む距離 S → o.z 前後, o.y 高さ, o.p 足の角度[度], o.k 進み具合, o.on 接地中。anims.py の foot() と同じ式 */
 export function foot(u, g, S, o) {

@@ -84,7 +84,7 @@ def skin(x, S):
     tone = C(S['tone']); has = 'mhu' in x.a and S.get('photo')
     big = fbm(P, 22, 3, sd + 2); med = fbm(P, 70, 3, sd + 4); fine = fbm(P, 260, 3, sd)
     if has:
-        D, lo, h1, h2 = photo(x, S); q = np.clip(ss(.10, .30, lid) + (0 if not isface else 0), 0, 1)
+        D, lo, h1, h2 = photo(x, S); q = np.clip(ss(.008, .035, lid) + (0 if not isface else 0), 0, 1)
         if isface:   # 写真側の頭髪・目・歯の写り込みを消す
             from hair import field; ph = ss(-.34, -.10, field('male')(b)) * head; q = np.maximum(q, ph); D = np.where(lip[:, None] > .02, mix(D, np.clip(D, .82, 1.0) , lip), D); h1 = h1 * (1 - .8 * lip); eyeb = G(XX, (.33, 7.27), (.20, .055)); q = np.maximum(q, ss(.45, .8, eyeb) * (lid > .01)); lo = mix(lo, np.ones(3), np.maximum(.35, np.maximum(q, .75 * ss(.3, .9, G(XX, (.33, 7.27), (.25, .10))))))
         else: lo = mix(lo, np.ones(3), .3)
@@ -156,10 +156,10 @@ def skin(x, S):
             s = S['scalp'](b); th = np.arctan2(b[:, 0], b[:, 2] - .45); st = noise(np.stack([th * 120 + b[:, 1] * 6 + 4 * noise(b, 3, 5), b[:, 1] * 6], 1), 1, sd + 21); st2 = noise(np.stack([th * 260 + 6 * noise(b, 5, 6), b[:, 1] * 9], 1), 1, sd + 22); hm_ = S.get('hem', (-.10, .22)); hw = (hm_[1] - hm_[0]) / .32; k = np.clip(ss(*hm_, s + hw * (.10 * st + .05 * st2 + .05 * noise(b, 5, sd + 23))) * (.62 + .30 * st + .15 * st2 + .35 * ss(.02, .2, s)), 0, 1); c = mix(c, C(S.get('scalpcol', S['hair'])) * S.get('scalpc', .75) * (.85 + .2 * st)[:, None], k * S.get('scalpk', .9) * head); ro = np.where(k > .4, .7, ro)
     if 'nail' in x.a: k = ss(.3, .6, x.a['nail']); c = mix(c, C('#cf9f8c') * (1 - .1 * A) * (1 + .05 * noise(P * [1, .2, 1], 600, 2))[:, None], k * .85); ro = ro - .18 * k; h = h * (1 - .8 * k)
     ao = np.clip(x.ao, 0, 1)
-    if isface: ao = np.maximum(ao, .80 * ss(.0, .10, lid))   # 開いた目では隠れるまぶたの面。閉じたとき黒くならないように
+    if isface: ao = np.maximum(ao, .80 * ss(.0, .05, lid))   # 開いた目では隠れるまぶたの面。閉じたとき黒くならないように
     o = ao ** .7; hk = (k_scalp(S, b) if isface else 0) * np.ones(n); c = c * mix((o[:, None] ** np.array([.66, 1.0, 1.09])) ** .85, np.tile((.45 + .55 * o)[:, None], (1, 3)), hk)
     sk = np.ones(n); oc = (1 - ao) if isface and getattr(x.part, 'grp', '') == 'head' else 0.
-    if isface: sk = 1 - .85 * np.clip(bk, 0, 1); sk = sk * (1 - .9 * k_scalp(S, b)); sk = np.where(lid > .6, .4, sk); sk = sk * (.80 + .20 * np.clip(ss(.78, .85, np.abs(b[:, 0])) * ss(6.45, 6.75, b[:, 1]) * ss(7.75, 7.6, b[:, 1]) + .9 * G(XX, (.17, 6.90), (.05, .06)), 0, 1))   # .8=ふつうの肌, 1=光が透ける薄い所(耳・小鼻)
+    if isface: sk = 1 - .85 * np.clip(bk, 0, 1); sk = sk * (1 - .9 * k_scalp(S, b)); sk = np.where(lid > .6, .4, sk); sk = sk * (.80 + .20 * np.clip(ss(.78, .85, np.abs(b[:, 0])) * ss(6.45, 6.75, b[:, 1]) * ss(7.75, 7.6, b[:, 1]), 0, 1))   # .8=ふつうの肌, 1=光が透ける薄い所(耳)
     return dict(col=np.clip(c, 0, 1), rough=np.clip(ro, .2, .9), skin=sk, h=h, metal=oc)
 def k_scalp(S, b): return ss(0, .15, S['scalp'](b)) if S.get('scalp') is not None else 0
 

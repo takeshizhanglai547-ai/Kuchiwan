@@ -1,5 +1,6 @@
 // 描画パイプライン。game.renderSys: 影(3段) → 反射 → 本描画(HDR+MSAA) → AO → ブルーム → トーン
 import * as THREE from 'three';
+import { NIGHT } from '../chars/material.js';
 import { TONE } from './atmos.js';
 import { WATER_LAYER } from './aqua.js';
 import { createRelight, createWetGround } from './relight.js';
@@ -41,17 +42,21 @@ void main(){
   vec3 g = pow( c, vec3( 1. / 2.2 ) ); g = mix( g, g * g * ( 3. - 2. * g ), .12 ); float l = dot( g, vec3( .3, .59, .11 ) ); g = mix( vec3( l ), g, uSat ); g += mix( vec3( -.004, .002, .010 ), vec3( .010, .004, -.006 ), l ) ;
   vec2 q = vUv - .5; g *= 1. - dot( q, q ) * .28; float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ); g += ( n - .5 ) / 255.; gl_FragColor = vec4( clamp( g, 0., 1. ), 1. );
 }`;
+const CH_HI = ['LOD0', 'HEAD', 'HAIR', 'LENS'], NONE = [];
 export default (game) => {
   const R = game.renderer, lights = [], _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4(), size = new THREE.Vector2(), last = [new THREE.Vector3(1e9, 0, 0), new THREE.Vector3(1e9, 0, 0), new THREE.Vector3(1e9, 0, 0)];
-  let T = TIERS.high, tier = '', scale = 1, hdr = null, ao = null, ao2 = null, mips = [], quad, qs, qc, M = {}, fn = 0, slow = 0, good = 0, indoor = 0, refl = null, rcam = null, plane = new THREE.Plane(), cp = new THREE.Vector4(), qv = new THREE.Vector4(), shadowDir = new THREE.Vector3(0, 1, 0), dirT = 9, w0 = 1280, h0 = 720, exposure = 0;
+  let T = TIERS.high, tier = '', scale = 1, hdr = null, ao = null, ao2 = null, mips = [], quad, qs, qc, M = {}, fn = 0, slow = 0, good = 0, indoor = 0, refl = null, rcam = null, plane = new THREE.Plane(), cp = new THREE.Vector4(), qv = new THREE.Vector4(), shadowDir = new THREE.Vector3(0, 1, 0), dirT = 9, w0 = 1280, h0 = 720, exposure = 0, pend = 0;
   const reflMat = new THREE.Matrix4(), camLast = new THREE.Vector3(1e9, 0, 0);
   const pass = (m, rt) => { quad.material = m; R.setRenderTarget(rt); R.render(qs, qc); };
   const mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: QVS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
+  const reflDist = () => (game.world?.water?.reflDist ?? 0);
+  const put = (o, v) => { if (o && o.visible !== v) { o.userData.lowV = o.visible; S._sw.push(o); o.visible = v; } };
+  const person = (c) => { const m = c?.meshes; if (!m?.LOD1 || !m.LOD0?.visible) return; for (const k of CH_HI) put(m[k], false); m.LOD1.userData.lowCh = true; put(m.LOD1, true); };
   const S = {
-    name: 'render', order: 900, draws: true, tier: 'high', reflMat, get reflTex() { return refl?.texture || null; }, reflLevel: 0, stats: {},
+    name: 'render', order: 900, draws: true, tier: 'high', reflMat, get reflTex() { return refl?.texture || null; }, reflLevel: 0, stats: {}, midShadow: false, _sw: [], _ground: null,
     init() {
       game.renderSys = S; R.shadowMap.type = THREE.PCFShadowMap; R.shadowMap.autoUpdate = true; R.toneMapping = THREE.CustomToneMapping; game.camera.far = 4200; game.camera.updateProjectionMatrix();
-      for (let i = 0; i < 3; i++) { const l = new THREE.DirectionalLight(0xffffff, i ? 0 : 1); l.castShadow = true; l.shadow.autoUpdate = false; l.shadow.bias = [-0.00012, -0.0003, -0.0008][i]; l.shadow.normalBias = [0.018, 0.06, 0.35][i]; l.shadow.radius = [2.2, 1.6, 1.3][i]; l.shadow.camera.near = 1; l.shadow.camera.far = 900; game.scene.add(l, l.target); lights.push(l); } S.lights = lights;
+      for (let i = 0; i < 3; i++) { const l = new THREE.DirectionalLight(0xffffff, i ? 0 : 1); l.castShadow = true; l.shadow.autoUpdate = false; l.shadow.bias = [-0.00012, -0.0003, -0.0008][i]; l.shadow.normalBias = [0.018, 0.06, 0.35][i]; l.shadow.radius = [2.2, 1.6, 1.3][i]; l.shadow.camera.near = 1; l.shadow.camera.far = 900; game.scene.add(l, l.target); lights.push(l); const sh = l.shadow, um = sh.updateMatrices; sh.updateMatrices = function (a, b) { um.call(sh, a, b); S._casters(i); }; } { const sm = R.shadowMap, rn = sm.render; sm.render = function (a, b, c) { rn.call(sm, a, b, c); if (S._sw.length) S._castersEnd(); }; } S.lights = lights;
       qs = new THREE.Scene(); qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; qs.add(quad);
       M.ao = mk(AO_FS, { tDepth: { value: null }, uRes: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 1000 } }); M.bl = mk(BL_FS, { tA: { value: null }, uD: { value: new THREE.Vector2() } });
       M.dn = mk(DN_FS, { tA: { value: null }, uP: { value: new THREE.Vector2() }, uThr: { value: 0 }, uEx: { value: 1 } }); M.up = mk(UP_FS, { tA: { value: null }, tB: { value: null }, uP: { value: new THREE.Vector2() } });
@@ -72,18 +77,29 @@ export default (game) => {
     _shadows(real) {
       const sky = game.sky, cam = game.camera; if (!sky?.sunColor) return; dirT += real; const jumped = sky.jumped; sky.jumped = false;
       if (jumped || dirT > 0.6 || shadowDir.dot(sky.lightDir) < 0.999) { shadowDir.copy(sky.lightDir); dirT = 0; }
-      lights[0].color.copy(sky.sunColor); lights[0].intensity = sky.lightIntensity; cam.getWorldDirection(_a); _a.y = 0; _a.normalize(); const on = sky.lightIntensity > 0.004; let full = false; const hold = tier === 'low' && !jumped && last[0].x < 1e8 && (fn % T.every[1] === 1 || fn % T.every[2] === 2); // 低画質は1フレームに影1枚まで
+      lights[0].color.copy(sky.sunColor); lights[0].intensity = sky.lightIntensity; cam.getWorldDirection(_a); _a.y = 0; _a.normalize(); const on = sky.lightIntensity > 0.004; let full = false; S.midShadow = false; const low = tier === 'low', hold = low && !jumped && !pend && last[0].x < 1e8 && (fn % T.every[1] === 1 || fn % T.every[2] === 2); // 低画質は1フレームに影1枚まで
+      const pn = jumped ? 0 : pend;
       for (let i = 0; i < 3; i++) {
         const l = lights[i], e = T.ext[i], tx = e * 2 / T.sh[i]; _b.copy(cam.position).addScaledVector(_a, e * [0.72, 0.6, 0.5][i]); const p = game.player?.pos; if (i === 0 && p && _c.copy(p).sub(cam.position).lengthSq() < 144) _b.copy(p).addScaledVector(_a, 3.5); if (game.world?.heightAt) _b.y = i === 0 && p ? _b.y : game.world.heightAt(_b.x, _b.z);
-        const every = T.every[i], moved = last[i].distanceTo(_b); const due = jumped || last[i].x > 1e8 || (i === 0 ? !hold : i === 1 ? fn % every === 1 : (fn % every === 2 && (moved > 6 || dirT < 0.1)) || moved > e * 0.22); if (!due || !on) continue;
+        const every = T.every[i], moved = last[i].distanceTo(_b); if (low && jumped && i && last[i].x < 1e8) { pend |= 1 << i; continue; } if (low && pn && last[i].x < 1e8) { if (i !== (pn & 2 ? 1 : 2)) continue; last[i].x = 2e8; pend &= ~(1 << i); } /* 時刻が飛んだ直後も1フレームに1枚ずつ描き直す */ const due = jumped || last[i].x > 1e8 || (i === 0 ? !hold : i === 1 ? fn % every === 1 : (fn % every === 2 && (moved > 6 || dirT < 0.1)) || moved > e * 0.22); if (!due || !on) continue;
         // 光源空間のテクセルに吸着
-        _m.lookAt(shadowDir, _c.set(0, 0, 0), l.up); const q = _b.applyMatrix4(_m.clone().invert()); q.x = Math.round(q.x / tx) * tx; q.y = Math.round(q.y / tx) * tx; q.applyMatrix4(_m); last[i].copy(_b); l.target.position.copy(q); l.position.copy(q).addScaledVector(shadowDir, 420); l.target.updateMatrixWorld(); l.updateMatrixWorld(); l.shadow.needsUpdate = true; if (i === 2) full = true;
+        _m.lookAt(shadowDir, _c.set(0, 0, 0), l.up); const q = _b.applyMatrix4(_m.clone().invert()); q.x = Math.round(q.x / tx) * tx; q.y = Math.round(q.y / tx) * tx; q.applyMatrix4(_m); last[i].copy(_b); if (i === 1) S.midShadow = true; l.target.position.copy(q); l.position.copy(q).addScaledVector(shadowDir, 420); l.target.updateMatrixWorld(); l.updateMatrixWorld(); l.shadow.needsUpdate = true; if (i === 2) full = true;
       }
       S.fullShadow = full;
     },
+    /** 影の描画の直前(本描画の一覧は作成済み)に、人・車・動物を粗い形へ差し替える。i=影の段。建物と小物は inst.js の束が自分で替える。影の描画が終わると _castersEnd で戻す */
+    _casters(i) {
+      const sw = S._sw, low = tier === 'low'; if (!S._ground) { S._ground = game.scene.children.filter((o) => /^terrain\d+$/.test(o.name)); } for (const m of S._ground) m.castShadow = i > 0; // 最も近い段(12〜15m)では地面の影を省く
+      if (i < 1 && !low) return;
+      for (const k in game.animals?.renderer?.sets || NONE) { const b = game.animals.renderer.sets[k], bird = b.cfg.bird; if (i === 2 || (bird && i > 0)) put(b.mesh, false); }
+      person(game.player?.character); for (const n of game.npcs?.list || NONE) person(n.character);
+      for (const v of game.vehicles?.list || NONE) if (v.lodN && !v.lodN.visible) { for (const n of v.fullN) put(n, false); put(v.lodN, true); }
+      if (i === 2 && low) for (const m of sw) if (m.userData.lowCh) m.visible = false;
+    },
+    _castersEnd() { for (const o of S._sw) o.visible = o.userData.lowV; S._sw.length = 0; },
     _under(c) { const p = c.position, w = game.world, y = w?.waterHeightAt?.(p.x, p.z); if (y == null || p.y > y - 0.03) return null; const k = w.waterKindAt?.(p.x, p.z); return k === 'river' || k === 'sea' || k === 'pool' ? (k === 'sea' ? 'sea' : 'river') : null; },
     _reflect() {
-      S.reflOK = false; const lv = game.world?.reflectLevel?.(game.camera.position) ?? S.wg?.level(game.camera); if (lv == null || !refl) return; S.reflOK = true; if (fn % (T.reflEvery || 1) && S.reflLevel === lv) return; S.reflLevel = lv; const c = game.camera, y = c.position.y; if (y < lv + 0.05) { S.reflOK = false; return; }
+      S.reflOK = false; const lv = game.world?.reflectLevel?.(game.camera.position) ?? S.wg?.level(game.camera); if (lv == null || !refl) return; S.reflOK = true; if ((fn % (T.reflEvery || 1) || (fn % 2 && S.reflLevel === lv && reflDist() > 25)) && S.reflLevel === lv) return; /* 水が遠い時は、中段の影を描かないフレームにだけ描く */ S.reflLevel = lv; const c = game.camera, y = c.position.y; if (y < lv + 0.05) { S.reflOK = false; return; }
       rcam.fov = c.fov; rcam.aspect = c.aspect; rcam.near = c.near; rcam.far = c.far; rcam.updateProjectionMatrix(); c.updateMatrixWorld();
       // 水平面での鏡映: カメラ行列をYだけ反転
       const e = c.matrixWorld.elements, k = rcam.matrixWorld.elements; for (let i = 0; i < 16; i++) k[i] = e[i]; k[1] = -e[1]; k[5] = -e[5]; k[9] = -e[9]; k[13] = 2 * lv - e[13]; for (const i of [4, 5, 6]) k[i] = -k[i]; // 右手系に戻す(上下反転)
@@ -99,7 +115,7 @@ export default (game) => {
       const cam = game.camera, sky = game.sky; cam.updateMatrixWorld(); S._shadows(real); game.world?.preRender?.(cam, S.fullShadow, fn);
       const ind = game.world?.isIndoors?.(cam.position) ? 1 : 0; indoor += (ind - indoor) * Math.min(1, real * 3); if (fn < 3 || camLast.distanceToSquared(cam.position) > 400) indoor = ind; camLast.copy(cam.position); const day = sky?.daylight ?? 1; exposure = (sky?.exposure ?? 0.4) * (1 + indoor * 1.05 * day);
       if (fn === 1 || fn % 240 === 0) game.scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); }); // 反射と水面の描画でも同じ灯りを使う
-      R.toneMappingExposure = exposure; R.shadowMap.autoUpdate = true; S._reflect(); const aq = game.world?.water?.aqua; S.under = S._under(cam); if (aq) { aq.U.tScr.value = T.post ? hdr.texture : null; aq.U.tDep.value = T.post ? hdr.depthTexture : null; if (hdr) aq.U.uRes.value.set(hdr.width, hdr.height); }
+      R.toneMappingExposure = exposure; NIGHT.value = sky?.night || 0; R.shadowMap.autoUpdate = true; S._reflect(); const aq = game.world?.water?.aqua; S.under = S._under(cam); if (aq) { aq.U.tScr.value = T.post ? hdr.texture : null; aq.U.tDep.value = T.post ? hdr.depthTexture : null; if (hdr) aq.U.uRes.value.set(hdr.width, hdr.height); }
       game.world?.postReflect?.();
       if (!T.post) { cam.layers.enable(WATER_LAYER); R.setRenderTarget(null); R.render(game.scene, cam); return; }
       R.setRenderTarget(hdr); R.clear(); cam.layers.disable(WATER_LAYER); R.render(game.scene, cam); let calls = R.info.render.calls, tris = R.info.render.triangles;

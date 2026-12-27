@@ -101,7 +101,7 @@ def P_shoe(kind, col=None, sole=None, sock='#d9d6cc', mud=.15, gloss=.45, key='s
     """元の写真の明暗(縫い目・ひも・継ぎ目)だけ使い、色は自前"""
     fp = f'{CC0}/mh/sys/clothes/shoes0{kind}/shoes0{kind}_diffuse.png'
     def f(x, V):
-        uv = np.stack([x.a['pu'], x.a['pv']], 1); t = tex(fp, uv); l = t @ [.35, .5, .15]; a = img(fp)[..., :3] @ np.array([.35, .5, .15]); sk = ss(.3, .7, x.a['sock']); hy = x.a['hy']; md = max(np.median(l[sk < .5]), .04); g = PT.C(V.get(key, col or '#2a2a2c')); r = np.clip(l / md, .25, 2.2); c = g * (r ** .75)[:, None]; c = np.clip(c + np.clip(l - md * 1.8, 0, 1)[:, None] * .5, 0, 1)
+        uv = np.stack([x.a['pu'], x.a['pv']], 1); t = tex(fp, uv); l = t @ [.35, .5, .15]; a = img(fp)[..., :3] @ np.array([.35, .5, .15]); sk = ss(.3, .7, x.a['sock']); hy = x.a['hy']; md = max(np.median(l[sk < .5]), .04); g = PT.C(V.get(key, col or '#2a2a2c')); r = np.clip(l / md, .25, 2.2); c = g * (r ** (.75 - .45 * ss(.35, .75, g.mean())))[:, None]; c = np.clip(c + np.clip(l - md * 1.8, 0, 1)[:, None] * .5 * (g.mean() < .5), 0, 1)
         if sole: s = ss(.024, .019, hy); c = PT.mix(c, PT.C(V.get('sole', sole)) * (.8 + .25 * r)[:, None], s)
         c = PT.mix(c, PT.C(V.get('sock', sock)) * (.55 + .5 * np.clip(l / max(np.median(l[sk > .5]) if (sk > .5).any() else 1, .1), .3, 1.4))[:, None], sk); m = ss(.05, .0, hy + .02 * PT.fbm(x.P, 40, 3, 5)) * mud; c = PT.mix(c, PT.C('#85745a'), m); return dict(col=c * (np.clip(x.ao, .15, 1) ** .7)[:, None], rough=np.clip(gloss + .4 * sk + .4 * m + .08 * PT.fbm(x.P, 60, 2), .1, .95), skin=0, h=np.clip(l - md, -.3, .3) * 2.2e-3 * (1 - sk) + sk * 6e-4 * np.sin(x.uv[:, 0] * 2200))
     return f

@@ -14,10 +14,10 @@ def thin(q, k):
     n = len(q['v']); _, l = geo.components(n, np.c_[q['t'], q['t'][:, 2:]]); c = l.max() + 1; keep = np.random.default_rng(5).random(c)[l[q['t'][:, 0]]] < k; t = q['t'][keep]; u, i = np.unique(t, return_inverse=True); return {a: (i.reshape(-1, 3) if a == 't' else b[u] if isinstance(b, np.ndarray) and len(b) == n else b) for a, b in q.items()}
 def fit(near, ps, hd, cap):
     """契約 §11.1 の三角形数に収める: 近景=服+頭+髪 cap、LOD1 6k、LOD2 1.2k"""
-    L = {id(p): list(core.lods(p)) + [0, 0] for p in ps}; body = sum(L[id(p)][0] for p in near); he = sum(p.lod[0] for p in hd['head']); ha = sum(len(q['t']) for q in hd['hair']); room = cap * .985 - body
+    L = {id(p): list(core.lods(p)) + [0, 0] for p in ps}; body = sum(L[id(p)][0] for p in near); he = sum(min(p.lod[0], len(p.t)) for p in hd['head']); ha = sum(len(q['t']) for q in hd['hair']); room = cap * .985 - body
     if he + ha > room:
         k = max(.55, min(1, (room - he * .88) / max(ha, 1))); print('FIT body %d head %d hair %d room %d hair x%.2f' % (body, he, ha, room, k), flush=True); hd['hair'] = [thin(q, k) for q in hd['hair']]; ha = sum(len(q['t']) for q in hd['hair']); z = min(1, (room - ha) / he)
-        for p in hd['head']: p.lod = (int(p.lod[0] * z),) + tuple(p.lod[1:])
+        for p in hd['head']: p.lod = (int(min(p.lod[0], len(p.t)) * z),) + tuple(p.lod[1:])
     z = [min(1, m / max(1, sum(L[id(p)][i + 1] for p in ps))) for i, m in enumerate((5700, 1120))]
     for p in ps:
         if not p.lod0only: l = L[id(p)]; p.lod = (l[0], int(l[1] * z[0]), int(l[2] * z[1]))

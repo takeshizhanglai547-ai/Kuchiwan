@@ -107,7 +107,7 @@ def shimenawa(m, a, b, r=.09, n=14):
     a, b = V(a), V(b); pt = [a + (b - a) * t + V(0, -.18 * math.sin(PI * t), 0) for t in np.linspace(0, 1, n)]; m.tube(pt, [r * (.55 + .6 * math.sin(PI * t)) for t in np.linspace(0, 1, n)], 7, 'straw')
     for t in (.25, .5, .75):
         p = a + (b - a) * t + V(0, -.18 * math.sin(PI * t) - r, .02); w = .08
-        for i in range(3): o = (i % 2) * .06 - .03; q = [(p[0] + o - w / 2, p[1] - .13 * (i + 1), p[2]), (p[0] + o + w / 2, p[1] - .13 * (i + 1), p[2]), (p[0] + o + w / 2, p[1] - .13 * i, p[2]), (p[0] + o - w / 2, p[1] - .13 * i, p[2])]; m.poly(q, 'paint', c=(1, 1, 1)); m.poly(q[::-1], 'paint', c=(1, 1, 1))
+        for i in range(3): o = (i % 2) * .06 - .03; q = [(p[0] + o - w / 2, p[1] - .13 * (i + 1), p[2]), (p[0] + o + w / 2, p[1] - .13 * (i + 1), p[2]), (p[0] + o + w / 2, p[1] - .13 * i, p[2]), (p[0] + o - w / 2, p[1] - .13 * i, p[2])]; m.plain(q, 'M_paint!', (.93, .92, .88)); m.plain(q[::-1], 'M_paint!', (.84, .83, .79))
 @B('shrine_hall', 'shrine')
 def shrine_hall(m):
     m.kstep = 0.3; W, D, h = 7.2, 5.6, 4.2; F = 1.0; x0, x1, z0, z1 = -W / 2, W / 2, -D / 2 - .6, D / 2 - .6; k = dict(ext='wplank', tint=(.85, .74, .66)); m.bx(x0 - 1.5, x1 + 1.5, 0, .25, z0 - 1.4, z1 + 1.6, 'granite', skip='-y'); m.COL(x0 - 1.5, x1 + 1.5, 0, .25, z0 - 1.4, z1 + 1.6)

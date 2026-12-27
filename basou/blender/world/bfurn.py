@@ -277,6 +277,8 @@ def dome(m, x, y, z, r, sc=(1, 1, 1), n=7, c=None):
     for i in range(n): j = (i + 1) % n; m.plain([P[0][i], P[0][j], P[1][j], P[1][i]], 'M_plastic', c, g); m.plain([P[1][i], P[1][j], t], 'M_plastic', c, g)
 def crate_veg(m, cell, x, y, z, w=.55, d=.38, h=.2, tilt=.0, c=(1, 1, 1), stand=0):
     """木箱: 板と隙間。中身は種類ごとに立体で盛る"""
+    m.stamp(('veg', cell, w, d, h, *(round(v, 1) for v in c)), lambda q: _veg(q, cell, 0, 0, 0, w, d, h, 0, c), x, y, z, 0, tilt)
+def _veg(m, cell, x, y, z, w, d, h, tilt, c):
     r = m.rng
     with m.at(x, y, z, 0, tilt):
         for k in range(3): yy = .012 + k * (h - .01) / 3; hh = h / 3 - .016; [m.box(0, yy + hh / 2, s * (d / 2 - .005), w, hh, .010, 'whitewood', c=_j(m, c)) for s in (1, -1)]; [m.box(s * (w / 2 - .006), yy + hh / 2, 0, .012, hh, d - .02, 'whitewood', c=_j(m, c)) for s in (1, -1)]
@@ -352,6 +354,8 @@ def laundry_bar(m, x0, x1, y, z, seed=0):
 # ---------------------------------------------------------------- 漁の道具
 def torobako(m, x, y, z, c=(.10, .28, .55), ry=0, open_=True, w=.62, d=.38, h=.17):
     """樹脂のトロ箱: 縁・リブ・持ち手穴"""
+    c = tuple(round(v * 16) / 16 for v in c); m.stamp(('toro', c, open_, w, d, h), lambda q: _toro(q, 0, 0, 0, c, 0, open_, w, d, h), x, y, z, ry)
+def _toro(m, x, y, z, c, ry, open_, w, d, h):
     with m.at(x, y, z, ry):
         t = .016; A = lambda e, yy: [(-w / 2 + e, yy, d / 2 - e), (w / 2 - e, yy, d / 2 - e), (w / 2 - e, yy, -d / 2 + e), (-w / 2 + e, yy, -d / 2 + e)]; q = lambda a, b, cc: [m.plain([a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]], 'M_plastic', cc) for i in range(4)]; dk = tuple(v * .75 for v in c); q(A(.02, 0), A(.006, h - .03), c); q(A(-.006, h - .03), A(-.006, h), c); q(A(.006, h - .03), A(-.006, h - .03), dk); q(A(-.006, h), A(t, h), c)
         if open_: q(A(t, h), A(t + .012, .012), tuple(v * .8 for v in c)); m.plain(A(t + .012, .012), 'M_plastic', dk)

@@ -33,7 +33,8 @@ def horse(m):
     def col(p, n):
         """毛色の濃淡(色そのものは tint): 下肢・鼻先は暗く、腹は淡く"""
         g = 1 - .78 * sm(.72, .42, p[:, 1]); g = g * (1 + .10 * nz(p, 8) + .05 * nz(p, 23)); g = g * (1 + .16 * sm(-.2, -.9, n[:, 1]) * sm(.8, .95, p[:, 1])); hd = sm(1.46, 1.54, p[:, 1]) * sm(1.0, 1.06, p[:, 2]); g = g * (1 - .62 * hd * sm(1.33, 1.44, p[:, 2])); C = np.stack([g, g * (1 - .05 * hd), g * (1 - .06 * hd)], 1)
-        w = sm(.215, .195, p[:, 1]) * (p[:, 2] < 0) * (p[:, 0] > 0); C = C * (1 - w[:, None]) + np.array([1.9, 2.3, 2.8]) * w[:, None]; bz = hd * sm(.020, .010, np.abs(p[:, 0]) + .004 * nz(p, 60)) * sm(1.62, 1.66, p[:, 1]) * (n[:, 1] > .0) * sm(1.93, 1.88, p[:, 1]); return C * (1 - bz[:, None]) + np.array([1.9, 2.3, 2.8]) * bz[:, None]
+        w = 0 * p[:, 1];     # 足の白は tint を掛けると橙になるので付けない
+        C = C * (1 - w[:, None]) + np.array([1.9, 2.3, 2.8]) * w[:, None]; bz = hd * sm(.020, .010, np.abs(p[:, 0]) + .004 * nz(p, 60)) * sm(1.62, 1.66, p[:, 1]) * (n[:, 1] > .0) * sm(1.93, 1.88, p[:, 1]); return C * (1 - bz[:, None]) + np.array([1.9, 2.3, 2.8]) * bz[:, None]
     def flesh(own, lo, hi, h, tris, half, mg=.07, r=.03, clip=None, mir=False):
         """全身の場を、自分の骨から mg 以内だけ切り出す"""
         def f(P): o = union(own, P, mir) - mg; o = o if clip is None else np.maximum(o, clip(P)); return rmax(F_(P), o, r)
@@ -97,7 +98,11 @@ def horse(m):
             q = []
             for a in np.linspace(-a1, a1, na): d = V(math.sin(a), math.cos(a), 0); h, n = S.hit(V(0, 1.22, z) + d * .6, -d, .6, .01); h = h if h is not None else V(0, 1.22, z) + d * .3; o = off + (bulge(a, z) if bulge else 0); q.append(h + n * o); N.append(n)
             G.append(q)
-        G = np.array(G); f = bool((vnorm(G.reshape(-1, 3), __import__('carkit')._gridf(nz_, na, False)) * np.array(N)).sum() < 0); m.grid(G, c=c, sw=sw, flip=f); E = np.vstack([G[0], G[1:, -1], G[-1, ::-1][1:], G[1:-1, 0][::-1]]); m.tube(E, .006, 5, closed=True, c=tuple(v * .8 for v in c), sw=sw); return G
+        G = np.array(G); f = bool((vnorm(G.reshape(-1, 3), __import__('carkit')._gridf(nz_, na, False)) * np.array(N)).sum() < 0); m.grid(G, c=c, sw=sw, flip=f); E = np.vstack([G[0], G[1:, -1], G[-1, ::-1][1:], G[1:-1, 0][::-1]]); m.tube(E, .006, 5, closed=True, c=tuple(v * .8 for v in c), sw=sw)
+        if bulge:     # 鞍壺の縁の裏をふさぐ(後ろから覗いても抜けない)
+            NN = np.array(N).reshape(G.shape); EN = np.vstack([NN[0], NN[1:, -1], NN[-1, ::-1][1:], NN[1:-1, 0][::-1]]); E2 = np.vstack([E, E[:1]]); N2 = np.vstack([EN, EN[:1]]); K = np.array([E2, E2 - N2 * .10])
+            for fl in (False, True): m.grid(K, c=tuple(v * .7 for v in c), sw=sw, flip=fl)
+        return G
     drape(-.36, .25, 1.42, .012, (.78, .79, .80), 'weave'); drape(-.33, .21, .95, .030, (.12, .13, .16), 'moq')
     seatb = lambda a, z: .022 * math.exp(-(a / .5) ** 2) + .060 * sm(-.16, -.27, z) * math.exp(-(a / .55) ** 2) + .050 * sm(.10, .20, z) * math.exp(-(a / .35) ** 2)
     drape(-.29, .20, .62, .040, LE, 'vinyl', 14, 15, bulge=seatb)

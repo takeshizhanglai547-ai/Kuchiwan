@@ -20,6 +20,10 @@ void RE_Direct_Human( const in IncidentLight directLight, const in vec3 geometry
 #undef RE_Direct
 #define RE_Direct RE_Direct_Human
 `;
+/** 夜だけ人物に足す弱い光(render.js が毎フレーム入れる)。月明かりと町の灯りの回り込み=顔の表情が読める程度。景色の暗さは変えない */
+export const NIGHT = { value: 0 };
+const FILL_P = '\nuniform float uNightF;\n', FILL = (skin) => `
+        { float nv = saturate( dot( normal, geometryViewDir ) ), upv = 0.5 + 0.5 * dot( normal, normalize( vec3( 0.25, 0.75, 0.6 ) ) ), rim = pow( 1.0 - nv, 3.5 ); reflectedLight.indirectDiffuse += uNightF * diffuseColor.rgb * ( vec3( 0.050, 0.058, 0.078 ) * ( 0.25 + 0.75 * upv ) * ( 0.35 + 0.65 * nv ) * mix( 0.35, 1.0, ${skin} ) + vec3( 0.050, 0.066, 0.105 ) * rim * upv ); }`;
 const NFB = THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0');
 const share = (m) => { m.userData.shared = true; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (m[k]) { m[k].userData.shared = true; m[k].anisotropy = 4; } };
 const LOW = { BS_LOW: 1 }, low = (g) => (g?.settings?.quality ?? g) === 'low';
@@ -27,9 +31,9 @@ const LOW = { BS_LOW: 1 }, low = (g) => (g?.settings?.quality ?? g) === 'low';
 /** 服・手・遠景の頭 */
 export function humanMaterial(m, game) {
   if (m.userData.human) return m; m.userData.human = true; share(m); m.normalScale.y = -Math.abs(m.normalScale.y); m.alphaToCoverage = false; m.envMapIntensity = 0.9; const lo = low(game); if (lo) m.defines = { ...m.defines, ...LOW };
-  m.onBeforeCompile = (s) => {
+  m.onBeforeCompile = (s) => { s.uniforms.uNightF = NIGHT;
     // 両面材の裏返しを止める（裾の裏が黒く沈むのを防ぐ）
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', NFB).replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + SKIN).replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef USE_ROUGHNESSMAP\n if ( ! gl_FrontFacing && texture2D( roughnessMap, vRoughnessMapUv ).r > 0.5 ) diffuseColor.rgb = vec3( 0.03, 0.007, 0.006 );\n#endif').replace('#include <lights_physical_fragment>', '#ifdef USE_ROUGHNESSMAP\n gSkin = texture2D( roughnessMap, vRoughnessMapUv ).r;\n#endif\n gGeoN = nonPerturbedNormal;\n#include <lights_physical_fragment>');
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', NFB).replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + FILL_P + SKIN).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + FILL('gSkin')).replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef USE_ROUGHNESSMAP\n if ( ! gl_FrontFacing && texture2D( roughnessMap, vRoughnessMapUv ).r > 0.5 ) diffuseColor.rgb = vec3( 0.03, 0.007, 0.006 );\n#endif').replace('#include <lights_physical_fragment>', '#ifdef USE_ROUGHNESSMAP\n gSkin = texture2D( roughnessMap, vRoughnessMapUv ).r;\n#endif\n gGeoN = nonPerturbedNormal;\n#include <lights_physical_fragment>');
   };
   m.customProgramCacheKey = () => 'basou-human' + lo; return m;
 }
@@ -47,8 +51,8 @@ function skinDetail() {
 function headMaterial(src, tone, lo) {
   const m = src.clone(); share(m); m.normalScale.y = -Math.abs(m.normalScale.y); m.side = THREE.FrontSide; m.metalness = 0; m.metalnessMap = null; m.envMapIntensity = 0.9; m.color.setRGB(tone[0], tone[1], tone[2], THREE.LinearSRGBColorSpace); if (lo) m.defines = { ...m.defines, ...LOW };
   m.onBeforeCompile = (s) => {
-    if (!lo) s.uniforms.uDet = { value: skinDetail() };
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#ifndef BS_LOW\nuniform sampler2D uDet;\n#endif').replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + SKIN)
+    s.uniforms.uNightF = NIGHT; if (!lo) s.uniforms.uDet = { value: skinDetail() };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#ifndef BS_LOW\nuniform sampler2D uDet;\n#endif').replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + FILL_P + SKIN)
       .replace('#include <map_fragment>', `vec4 orm0 = texture2D( roughnessMap, vRoughnessMapUv ); diffuseColor.rgb = mix( vec3( 1.0 ), diffuseColor.rgb, smoothstep( 0.2, 0.7, orm0.r ) );
 #ifndef BS_LOW
         vec3 det = texture2D( uDet, vMapUv * 34.0 ).xyz; diffuseColor.rgb *= mix( 1.0, 0.72 + 0.44 * det.z, orm0.r );
@@ -61,7 +65,7 @@ function headMaterial(src, tone, lo) {
 `))
       .replace('#include <lights_physical_fragment>', 'gSkin = smoothstep( 0.05, 0.76, orm0.r ); gThin = smoothstep( 0.86, 0.97, orm0.r ); gGeoN = nonPerturbedNormal; gEye = ( 1.0 - smoothstep( 0.02, 0.1, orm0.r ) ) * ( 1.0 - smoothstep( 0.10, 0.14, orm0.g ) );\n#include <lights_physical_fragment>\n')
       // 目: 空の窓のような映り込み（どの光でも生きた目に見せる）
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${FILL('1.0')}
         { float so = 1.0 - 0.92 * orm0.b; reflectedLight.indirectSpecular *= so * so; reflectedLight.directSpecular *= so; }
         { vec3 rv = reflect( - geometryViewDir, normal ); float w = smoothstep( 0.90, 0.955, dot( rv, normalize( vec3( -0.42, 0.62, 0.66 ) ) ) ) + 0.25 * smoothstep( 0.90, 0.97, dot( rv, normalize( vec3( 0.55, 0.12, 0.8 ) ) ) );
           reflectedLight.indirectSpecular += gEye * w * ( ambientLightColor * 0.45 + 0.50 * irradiance ); }`);
@@ -80,7 +84,7 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
   reflectedLight.directSpecular += c * vis * ( s1 * 0.036 * ( 0.5 + gHR ) + s2 * 0.15 * material.diffuseContribution );
 #endif
   // 逆光: 毛の中を抜けてくる光。薄い毛先・後れ毛ほど強い
-  float bk = saturate( dot( - L, geometryViewDir ) * 1.15 ); float ed = 1.0 - abs( dot( geometryNormal, geometryViewDir ) ); reflectedLight.directDiffuse += c * ( material.diffuseContribution * 0.24 + 0.010 ) * bk * bk * gAO * gAO * ( 0.12 + 1.1 * ed * ed + 0.45 * gTh );
+  float bk = saturate( dot( - L, geometryViewDir ) * 1.15 ); float ed = 1.0 - abs( dot( geometryNormal, geometryViewDir ) ); reflectedLight.directDiffuse += c * ( material.diffuseContribution * 0.26 + 0.002 ) * bk * bk * gAO * gAO * ( 0.12 + 1.1 * ed * ed + 0.45 * gTh );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Hair

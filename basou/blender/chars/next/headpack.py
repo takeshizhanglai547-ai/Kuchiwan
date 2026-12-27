@@ -52,11 +52,17 @@ def _res(im, n): return np.asarray(Image.fromarray(im).resize((n, n), Image.LANC
 def haircolor(tex, L):
     """髪の絵(明るさ,乱数)→ その人の髪色の絵（UE用）"""
     a = np.array(L['hair']); b = np.array(L['hair2']); t = tex.astype(float) / 255; k = PT.ss(.25, .95, t[..., 1])[..., None]; c = (a * (1 - k) + b * k) * t[..., :1] * 1.25 * .85; c = np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-6, 1) ** (1 / 2.4) - .055); return np.dstack([np.clip(c, 0, 1) * 255, tex[..., 3]]).astype(np.uint8)
+def lidnormals(m):
+    """折り込まれたまぶたの面は、閉じた時の向きの法線にしておく（開いている間は見えない。モーフに法線を持たせずに済む）"""
+    D = m['mo'].get('blink')
+    if D is None: return
+    d = np.linalg.norm(D, axis=1); P = m['v'] + D; _, w = np.unique(np.round(m['v'], 5), axis=0, return_inverse=True); w = w.ravel(); t = m['t']; f = np.cross(P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]]); N = np.zeros((w.max() + 1, 3)); [np.add.at(N, w[t[:, k]], f) for k in range(3)]; N = N[w]; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    k = (PT.ss(.0012, .0030, d) * PT.ss(.1, -.4, m['n'][:, 1]))[:, None]; n = m['n'] * (1 - k) + N * k; m['n'] = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12)
 def write(name, d, H, hd, body, lods, ex, out, Q=1024, headres=None, headss=None):
     """body=core.bake の結果, lods=[LOD0,LOD1,(LOD2)] の core.mesh 結果（far 部品は LOD0 に入れない）, ex=scene.extras。
     out/web/<id>.glb（ゲーム用・頭と髪が別）と out/raw/<id>.glb（UE用・1枚の絵にまとめた従来形式）を書く"""
     import hair as HR, os
-    hero = d.get('hero', False); names = MORPH['hero' if hero else 'crowd']; os.makedirs(out + '/web', exist_ok=True); os.makedirs(out + '/raw', exist_ok=True); hp = bake(d, hd, headres or (2048 if hero else 1024), headss or 1); ps = hd['head']; names = [n for n in names if any(n in p.mo for p in ps)]; mh_ = core.mesh(ps, 0, names); hm = hairmesh(hd); lk = looks(d); ex = {**ex, 'look': lk, 'tris': [len(lods[0]['t']) + len(mh_['t']) + (len(hm['t']) if hm else 0)] + [len(m['t']) for m in lods[1:]]}; lens = d.get('lens'); samp = [dict(magFilter=9729, minFilter=9987)]
+    hero = d.get('hero', False); names = MORPH['hero' if hero else 'crowd']; os.makedirs(out + '/web', exist_ok=True); os.makedirs(out + '/raw', exist_ok=True); hp = bake(d, hd, headres or (2048 if hero else 1024), headss or 1); ps = hd['head']; names = [n for n in names if any(n in p.mo for p in ps)]; mh_ = core.mesh(ps, 0, names); lidnormals(mh_); hm = hairmesh(hd); lk = looks(d); ex = {**ex, 'look': lk, 'tris': [len(lods[0]['t']) + len(mh_['t']) + (len(hm['t']) if hm else 0)] + [len(m['t']) for m in lods[1:]]}; lens = d.get('lens'); samp = [dict(magFilter=9729, minFilter=9987)]
     def lensmesh(g, sk):
         if not lens: return
         lv, lt = lens; n = len(lv); W = np.zeros((n, 4)); W[:, 0] = 1; J = np.zeros((n, 4), int); J[:, 0] = BONES.index('head'); m = g.add('materials', dict(name='lens', alphaMode='BLEND', doubleSided=True, pbrMetallicRoughness=dict(baseColorFactor=[.75, .82, .85, .10], metallicFactor=0, roughnessFactor=.04))); g.mesh('LENS', dict(v=lv, n=normals(lv, lt), uv=np.zeros((n, 2)), j=J, w=W, t=lt, mo={}), m, sk)

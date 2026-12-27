@@ -106,7 +106,7 @@ def drape(S, V0, f, W, *a, **k):
     if os.path.exists(fn): z = np.load(fn); return z['R'], M, hf, z['X'], z['Wl']
     r = _drape(S, V0, f, W, *a, **k); np.savez(fn, R=r[0], X=r[3], Wl=r[4]); return r
 
-def _drape(S, V0, f, W, pin=None, ptgt=None, grow=1., thick=.004, g=1.6, hold=.006, bend=.10, shear=.3, steps=(60, 70), iters=(18, 22), damp=.96, layers=True, noise=1.0, stretch=1., seed=1, fine=True):
+def _drape(S, V0, f, W, pin=None, ptgt=None, grow=1., thick=.004, g=1.6, hold=.006, bend=.10, shear=.3, steps=(60, 70), iters=(18, 22), damp=.96, layers=True, noise=1.0, stretch=1., seed=1, fine=True, armless=False):
     """V0: 基準姿勢の型紙(粗い網)。戻り: (粗+細分割の基準姿勢位置, 細分割行列, 細分割面, 立ち姿の位置)"""
     n = len(V0); lv = [(sp.identity(n, format='csr'), f)]; M, hf = geo.subdiv(n, f)
     if fine: lv.append((M, hf))
@@ -115,13 +115,14 @@ def _drape(S, V0, f, W, pin=None, ptgt=None, grow=1., thick=.004, g=1.6, hold=.0
         v0, w, pn, tg, G, T_, Bn = P @ V0, P @ W, P @ pin, P @ pt, P @ gr, P @ th, P @ bd; w = w / w.sum(1, keepdims=True); N = len(v0); e1 = geo.edges(ff); dg = np.concatenate([ff[:, [0, 2]], ff[:, [1, 3]]]); dg = dg[dg[:, 0] != dg[:, 1]]; key = np.sort(dg, 1); ek = e1[:, 0].astype(np.int64) * N + e1[:, 1]; dg = dg[~np.isin(key[:, 0].astype(np.int64) * N + key[:, 1], ek)]
         A = sp.coo_matrix((np.ones(len(e1) * 2), (np.r_[e1[:, 0], e1[:, 1]], np.r_[e1[:, 1], e1[:, 0]])), (N, N)).tocsr(); B = (A @ A).tocoo(); m = (B.row < B.col) & (B.data == 1); bd_ = np.stack([B.row[m], B.col[m]], 1); bk = bd_[:, 0].astype(np.int64) * N + bd_[:, 1]; bd_ = bd_[~np.isin(bk, ek)]
         ln = lambda e: np.linalg.norm(v0[e[:, 0]] - v0[e[:, 1]], axis=1); ge = lambda e: (G[e[:, 0]] + G[e[:, 1]]) / 2; E = np.concatenate([e1, dg, bd_]); R = np.concatenate([ln(e1) * ge(e1), ln(dg) * ge(dg), ln(bd_) * ge(bd_)]); K = np.concatenate([np.full(len(e1), stretch), np.full(len(dg), shear), (Bn[bd_[:, 0]] + Bn[bd_[:, 1]]) / 2 * (1 if li == 0 else .55)])
+        md = np.median(R[:len(e1)]); nb = len(e1) + len(dg); K[nb:] *= np.clip(R[nb:] / (md * 1.6), 0, 1) ** 2; K[:nb] *= np.clip(R[:nb] / (md * .5), .15, 1)   # 切断線の細かい辺は弱く（裏返って固まるのを防ぐ）
         rg = np.random.default_rng(seed + li); o = rg.permutation(len(E)); k = np.ascontiguousarray; E, R, K = k(E[o], np.int32), k(R[o], np.float32), k(K[o], np.float32); iw = np.where(pn > .98, 0, 1).astype(np.float32); th_ = k(T_, np.float32); kt = k(np.where(pn > .98, 0, np.maximum(pn, P @ np.broadcast_to(np.asarray(hold, float), (n,)))), np.float32)
         import ctypes as C; fl = C.c_float; nst = steps[li]; every = 3; taus = np.clip(np.linspace(0, 1.35, nst // every + 1), 0, 1) if li == 0 else np.ones(nst // every + 1); M0 = S.pose.mats(taus[0])
         if li == 0: x = lbs(v0, w, M0) + rg.normal(0, 4e-4 * noise, v0.shape)
         else: x = P @ X; x = x + rg.normal(0, 2e-4 * noise, x.shape)
         x = k(x, np.float32); p = x.copy(); prev = lbs(v0, w, M0); bv = None
         for i, tau in enumerate(taus):
-            if bv is None or tau != tl: Mt = S.pose.mats(tau); bv, bt = S.body(Mt); bn = normals(bv, bt); ba = S.barm; ca = w[:, ARM].sum(1); cls = [(ca < .25, np.where(ba < .55)[0]), (ca > .75, np.where(ba > .30)[0]), ((ca >= .25) & (ca <= .75), np.arange(len(ba)))]; cls = [(np.where(m)[0], q, cKDTree(bv[q])) for m, q in cls if m.any()]; cur = lbs(v0, w, Mt); d = (cur - prev).astype(np.float32); x += d; p += d; prev = cur; tl = tau; tgt = k(lbs(tg, w, Mt), np.float32); x[iw == 0] = tgt[iw == 0]; p[iw == 0] = tgt[iw == 0]
+            if bv is None or tau != tl: Mt = S.pose.mats(tau); bv, bt = S.body(Mt); bn = normals(bv, bt); ba = S.barm; ca = w[:, ARM].sum(1); cls = [(ca < .25, np.where(ba < .55)[0]), (ca > .75, np.where(ba > .30)[0]), ((ca >= .25) & (ca <= .75), np.arange(len(ba)))]; cls = [(np.ones(len(ca), bool), np.where(ba < .30)[0])] if armless else cls; cls = [(np.where(m)[0], q, cKDTree(bv[q])) for m, q in cls if m.any()]; cur = lbs(v0, w, Mt); d = (cur - prev).astype(np.float32); x += d; p += d; prev = cur; tl = tau; tgt = k(lbs(tg, w, Mt), np.float32); x[iw == 0] = tgt[iw == 0]; p[iw == 0] = tgt[iw == 0]
             d = np.zeros((N, 4)); j = np.zeros((N, 4), int)
             for m_, q_, T__ in cls: d[m_], jj = T__.query(x[m_], k=4); j[m_] = q_[jj]
             wi = 1 / (d + 2e-4) ** 2; wi /= wi.sum(1, keepdims=True); cn = nz((bn[j] * wi[..., None]).sum(1)); cp = (bv[j] * wi[..., None]).sum(1); far = d[:, 0] > .08; cp[far] -= cn[far]; cp, cn = k(cp, np.float32), k(cn, np.float32)
@@ -131,7 +132,14 @@ def _drape(S, V0, f, W, pin=None, ptgt=None, grow=1., thick=.004, g=1.6, hold=.0
         for m_, i_, T__ in cls:
             d, j = T__.query(X[m_], k=6); j = i_[j]; wi = 1 / (d + 2e-4) ** 2; wi /= wi.sum(1, keepdims=True); cn = nz((bn[j] * wi[..., None]).sum(1)); dd = ((X[m_][:, None] - bv[j]) * bn[j]).sum(2); dd = np.where(d < .03, dd, 9).min(1); X[m_] += cn * np.clip(T_[m_] * .8 - dd, 0, .02)[:, None]
         if q_ < 3: X = X + (geo.smooth(X, hf, 1, .5) - X) * .35
-    X = geo.smooth(X, hf, 2, .35); return unlbs(X, Wl, S.M), M, hf, X, Wl
+    X = geo.smooth(X, hf, 2, .35); pf = M @ pin
+    for l in geo.loops(hf):   # 縁のほつれをならす（留めた所は動かさない）
+        l = np.array(l)
+        if len(l) < 24: continue
+        Y = X[l].copy(); k = (.5 * (pf[l] < .3))[:, None]
+        for _ in range(14 if armless else 6): Y += ((np.roll(Y, 1, 0) + np.roll(Y, -1, 0)) / 2 - Y) * k
+        d = Y - X[l]; X[l] = Y; t_, j_ = cKDTree(X[l]).query(X, k=1); w_ = ss(.022, .0, t_); inn = np.ones(len(X), bool); inn[l] = False; X[inn] += (d[j_] * w_[:, None])[inn]
+    return unlbs(X, Wl, S.M), M, hf, X, Wl
 
 class Cloth:
     """垂れた布1枚。rest/posed の高密度頂点と、表面に物を付けるための検索"""
@@ -276,7 +284,8 @@ def neckfield(b, kind, drop=0., vy=None, vw=1.75, sq=None):
 def top(S, hem, neck='crew', sleeve=1.95, ease=.012, sl_ease=.012, name='top', drop=0., vy=None, vw=1.75, sq=None, slit=None, bslit=None, belly=0., flare=0., grow=1.02, sl_grow=1.03, cuff=None, waistin=None, only=None, keepf=None, **kw):
     """hem: 裾の高さ[m]（股下より低ければ筒に広げて足す）。sleeve: 袖の長さ(0..2)。cuff: 袖口の締め代[m]。slit/bslit: 前/後ろあきの半幅[dm] 関数(y)"""
     h = S.h; b = S.b1; V = S.V1; low = hem < S.crotch + .02 * h; cut = max(hem, S.crotch + .02 * h); F = neckfield(b, neck, drop, vy, vw, sq) * .1; arm = S.ah1 > 0; F = np.maximum(F, np.where(arm, -1, cut - V[:, 1])); F = np.where(arm, np.maximum((S.sa1 - sleeve) * .26, F), F)
-    if sleeve <= 0: F = np.maximum(F, S.ah1 - sleeve * -0.1)
+    if sleeve <= 0:   # 袖なし: 袖ぐりの線をならし、わきより下では裾の場をじゃましない
+        ay = S.H.J['upperarm_l'][1]; A = geo.smooth(S.ah1[:, None], S.f1, 8, .5, keep_boundary=False)[:, 0] + sleeve * .1; F = np.maximum(F, A - .1 * ss(ay - .15, ay - .26, V[:, 1]))
     if slit is not None: F = np.maximum(F, np.where((b[:, 2] > .2) & ~arm, (slit(b[:, 1]) - np.abs(b[:, 0])) * .1, -1))
     if bslit is not None: F = np.maximum(F, np.where((b[:, 2] < .1) & ~arm, (bslit(b[:, 1]) - np.abs(b[:, 0])) * .1, -1))
     if only is not None: F = np.maximum(F, only(b))
@@ -285,6 +294,7 @@ def top(S, hem, neck='crew', sleeve=1.95, ease=.012, sl_ease=.012, name='top', d
     G = S.cut(F, ex); f = G['f']; V = G['V']; isarm = ss(-.03, .06, G['ah']) if sleeve > .1 else np.zeros(len(V)); n = len(V)
     N = normals(V, tri(f)); N = nz(geo.smooth(N, f, 8, .5, keep_boundary=False)); y = V[:, 1]; fr = ss(-.02, .06, V[:, 2]); E = (ease(G) if callable(ease) else np.full(n, float(ease))) + belly * ss(S.waist + .16 * h, S.waist, y) * fr; SE = sl_ease(G) if callable(sl_ease) else np.full(n, float(sl_ease)); shld = ss(5.2, 5.75, G['b'][:, 1]) * (1 - isarm); E = E * (1 - .65 * shld); V0 = V + N * (E * (1 - isarm) + SE * isarm)[:, None]
     V0 = geo.smooth(V0, f, 14, .5, mask=(1 - isarm) * (1 - .8 * shld)); V0 = geo.smooth(V0, f, 6, .5, mask=isarm); V0 = geo.push_out(V0, S.V1, tri(S.f1), .003)
+    if sleeve <= 0: Vs = geo.smooth(V0, f, 40, .5); Vs = V0 * .1 + Vs * .9; V0 = geo.push_out(Vs, S.V1, tri(S.f1), .006)   # 素体の背骨や肋の凹凸を拾わない
     if flare: k = ss(S.waist + .05, cut, y) * (1 - isarm); c = np.array([0, 0, S.H.J['pelvis'][2] + .01]); d = nz((V0 - c) * [1, 0, 1]); V0 = V0 + d * (k * (0 if low else flare))[:, None]
     W = geo.smooth(G['W'], f, 5, .5, keep_boundary=False)
     if low: V0, f, W, G, isarm = skirt(S, V0, f, W, G, isarm, cut, hem, flare)
@@ -295,6 +305,7 @@ def top(S, hem, neck='crew', sleeve=1.95, ease=.012, sl_ease=.012, name='top', d
         if sleeve > 1.3 and G['sa'][l].mean() > 1 and cuff is not None:
             sd = 'l' if V0[l, 0].mean() > 0 else 'r'; a, e, w = S.limit(sd); ax = nz(w - e); m = (G['sa'] > 1.2) & (np.sign(V0[:, 0]) == (1 if sd == 'l' else -1)); T = cuffs(S, V0, m, sd, sleeve, cuff); d = (V0[m] - V0[l].mean(0)) @ -ax; k = ss(.040, .018, d); tg[m] = V0[m] * (1 - k[:, None]) + T * k[:, None]; V0[m] = tg[m]; pin[m] = np.maximum(pin[m], np.where(k > .55, 1, k * .2))
     if waistin is not None: m = (np.abs(V0[:, 1] - S.waist - waistin[2]) < waistin[1]) & (isarm < .1); k = np.exp(-((V0[:, 1] - S.waist - waistin[2]) / waistin[1]) ** 2) * (isarm < .1); d, i = cKDTree(S.V1).query(V0); T = S.V1[i] + S.N1[i] * waistin[0]; T[:, 1] = V0[:, 1]; T = geo.smooth(T, f, 4, .5); V0 = V0 * (1 - k[:, None]) + T * k[:, None]; pin = np.maximum(pin, np.where(k > .85, .5, 0)); tg = np.where(k[:, None] > .85, V0, tg)
+    if sleeve <= 0: kw['armless'] = True
     hd = kw.pop('hold', .006); hd = hd + .06 * ss(5.0, 5.6, G['b'][:, 1]) * (G['ah'] < .03) if sleeve > -.5 else hd; res = drape(S, V0, f, W, pin, tg, grow=gr, hold=hd, **kw); C = Cloth(S, name, G, V0, f, W, res); C.kind = 'top'; C.isarm = isarm; C.sleeve = sleeve; C.hem = hem; S.add_layer(res[0], res[4], res[2]); return C
 def _under(S, V, W):
     """袖下の縫い線の場: 腕の下側だけで符号が変わる"""

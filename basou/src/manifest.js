@@ -29,6 +29,7 @@ export const MANIFEST = {
   outer: { url: 'data/outer.bin', type: 'binary' },
   tex_ground_col: { url: 'assets/tex/ground_col.webp', type: 'texture', lo: 'assets/lo/ground_col.webp', loMax: 2048 },
   tex_ground_nrm: { url: 'assets/tex/ground_nrm.webp', type: 'texture', lo: 'assets/lo/ground_nrm.webp', loMax: 2048 },
+  tex_signs: { url: 'assets/tex/signs.webp', type: 'texture', lo: 'assets/lo/signs.webp', loMax: 1024 }, // 店の看板（W）
   // --- U フォント等
   font_black: { url: 'assets/fonts/black.woff2', type: 'binary' }, font_bold: { url: 'assets/fonts/bold.woff2', type: 'binary' }, font_brush: { url: 'assets/fonts/brush.woff2', type: 'binary' }, ui_logo: { url: 'assets/fonts/logo.webp', type: 'binary' },
 };

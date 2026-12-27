@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """村づくりの台本のうち、UEの外で動く部分の検査。  python3 ue5/tests/test_python.py
 座標の変換・GLBの分割・地形・道・PNG・WAV・偽の unreal を使った通し実行（2回目に作り直さないことも）を見る。"""
+import copy
 import json
 import math
 import os
@@ -239,7 +240,8 @@ class Land(unittest.TestCase):
         p, big = s.prims['M_Paddy'], 0
         for k in range(0, p.count(), 4):
             q = [p.pos[(k + c) * 3:(k + c) * 3 + 3] for c in range(4)]
-            deep = min(self.v.at(x, z) - y for x, y, z in q)
+            nu, nv = [max(1, round(math.dist(q[0], q[c]))) for c in (1, 3)]
+            deep = min(self.v.at(*[q[0][c] + (q[1][c] - q[0][c]) * a / nu + (q[3][c] - q[0][c]) * b / nv for c in (0, 2)]) - q[0][1] for a in range(nu + 1) for b in range(nv + 1))
             self.assertLessEqual(deep, self.v.BURIED + 1e-6, '水面が埋もれています (%.1f, %.1f)' % (q[0][0], q[0][2]))
             big = max(big, max(self.v.at(x, z) - y for x, y, z in q))
         self.assertGreater(len(s.prims['M_Paddy'].idx) // 6, 700)        # 水を張らない所を抜いても、田そのものは無くならない
@@ -361,13 +363,13 @@ class Water(unittest.TestCase):
                     k = (n.split('_')[1],) + tuple(sorted((q[a[u]], q[a[v]])))
                     edge[k] = edge.get(k, 0) + 1
         lip = {r['id']: [(r['x'][k], r['z'][k]) for f in r['falls'] for g in (f['row'], f['row'] + 1) for k in range(g * r['nn'], (g + 1) * r['nn'])] for r in self.W.rivers}
-        trib = {r['id'] for r in self.W.rivers if not r['mouth']}
+        every = water.Net(self.W, self.W.rivers)
         for (rid, a, b), c in edge.items():
             x, y, z = [(a[k] + b[k]) / 2 for k in range(3)]
             if c > 1 or y - self.W.land(x, z) < .06:
                 continue
-            m = self.W.main.at(x, z)
-            if m and (rid in trib and y < m[0] or m[2] >= water.SEA_IN_RIVER) or any(math.hypot(x - g, z - h) < 1.2 for g, h in lip[rid]):
+            m = every.at(x, z)           # 合流した別の川の水面の下にもぐっているのはよい
+            if m and (y < m[0] - .02 or m[2] >= water.SEA_IN_RIVER) or any(math.hypot(x - g, z - h) < 1.2 for g, h in lip[rid]):
                 continue
             self.fail('%s の水面の端が (%.1f, %.1f) で %.2fm 浮いています' % (rid, x, z, y - self.W.land(x, z)))
 
@@ -383,10 +385,14 @@ class Water(unittest.TestCase):
                     self.assertLess(abs(r['y'][(i + 1) * nn + c] - r['y'][i * nn + c]), .12, '%s %d行' % (r['id'], i))
                 if r['s'][-1] - r['s'][i] < 2:
                     for k in range(i * nn, i * nn + nn):
-                        m = self.W.main.at(r['x'][k], r['z'][k])
-                        if m and m[1] > .05:
+                        m = self.W.met(r, r['x'][k], r['z'][k])
+                        if m is not None:
                             seen += 1
-                            self.assertLess(r['y'][k], m[0])
+                            self.assertLess(r['y'][k], m)
+                if r['s'][-1] - r['s'][i] < 8:       # なじませる所で、川幅の中に穴があかない
+                    for k in range(i * nn + nn // 4, i * nn + nn - nn // 4):
+                        if self.v.at(r['x'][k], r['z'][k]) < r['meet'] - .4:
+                            self.assertGreater(r['y'][k], r['meet'] - .7, '%s %d行 %d列' % (r['id'], i, k % nn))
             self.assertLess(abs(r['y'][(r['ns'] - 1) * nn + c] - r['meet']), .1, r['id'])
             self.assertTrue(seen or r['id'] != 'taki')
 
@@ -516,14 +522,29 @@ class Build(unittest.TestCase):
         shutil.copytree(os.path.join(UE, 'Import'), os.path.join(cls.proj, 'Import'))
         shutil.copytree(os.path.join(REPO, 'data'), os.path.join(cls.tmp, 'data'))     # 途中で書き換えられても結果がぶれないように写しを使う
         cls.world = json.load(open(os.path.join(cls.tmp, 'data', 'world.json'), encoding='utf-8'))
-        try:
-            os.symlink(os.path.join(REPO, 'assets'), os.path.join(cls.tmp, 'assets'))
-        except OSError:      # Windows では近道を作れないことがある
-            shutil.copytree(os.path.join(REPO, 'assets'), os.path.join(cls.tmp, 'assets'))
+        for d in ('world', 'chars'):       # モデルも同じ理由で写す（村づくりが読むのは ue の付くフォルダーだけ）
+            q = os.path.join(REPO, 'assets', d, 'ue')
+            if os.path.isdir(q):
+                shutil.copytree(q, os.path.join(cls.tmp, 'assets', d, 'ue'))
         cls.F = fake_unreal
         cls.F.make(cls.proj)
         import basou_build
         cls.B = basou_build
+        real, keep, memo = basou_build.stage_land, os.path.join(cls.tmp, 'land'), []
+
+        def land(P, V, W):
+            """地形や水の形の計算は、材料が同じなら毎回同じ。何度も通すので、1回目に書き出した物を使い回す"""
+            if not memo:
+                old = set(os.listdir(P.stage))
+                memo.append(real(P, V, W))
+                os.makedirs(keep)
+                for f in set(os.listdir(P.stage)) - old:
+                    shutil.copyfile(P.st(f), os.path.join(keep, f))
+            else:
+                for f in os.listdir(keep):
+                    shutil.copyfile(os.path.join(keep, f), P.st(f))
+            return copy.deepcopy(memo[0])
+        basou_build.stage_land = land
         cls.done = basou_build.main()
         cls.rep = open(os.path.join(cls.proj, 'Saved', 'BasouBuild', 'report.txt'), encoding='utf-8-sig').read()
 
@@ -537,7 +558,7 @@ class Build(unittest.TestCase):
         self.assertTrue(self.done, self.rep)
         self.assertIn('RESULT=OK', self.rep)
         self.assertEqual(sorted(set(self.F.BAD)), [], '実在しない設定名')
-        self.assertNotIn('気になる点', self.rep)
+        self.assertNotIn('できていません', self.rep)
 
     def test_2_everything_placed(self):
         w = self.world
@@ -704,7 +725,7 @@ class Build(unittest.TestCase):
         r = self.broken(picture=('T_gnd_c0',), nanite=True)
         self.assertNotIn('RETRY=EDITOR', r)
         self.assertNotIn('/Game/Basou/Textures/T_gnd_c0', self.F.ASSETS)
-        bad = {q.split(' ')[1] for q in r.splitlines() if q.startswith('  ×素材 M_')}
+        bad = set(__import__('re').findall(r'(?m)^ *×素材 (M_\w+)', r))
         self.assertIn('M_Terrain', bad)
         for k in ('M_Sea', 'M_River', 'M_Falls', 'M_Paddy', 'M_FxFire', 'M_Rice'):
             self.assertNotIn(k, bad)

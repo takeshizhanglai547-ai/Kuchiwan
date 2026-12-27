@@ -198,12 +198,12 @@ def P_shawl(x, V): return dict(col=np.tile(C(V.get('shawl', '#241015')), (x.n, 1
 def worker():
     H = Human(dict(gender=1, age=.63, muscle=.75, weight=.55, height=.55), FC.targets('worker'), 1.71, lift=.018)
     S = FC.skin('worker')
-    s, wr = WR.worker(H, S); hv = [PR.lathe(H, [(1.22, 7.72), (1.24, 7.86), (1.22, 8.15), (1.10, 8.48), (.80, 8.74), (.40, 8.88), (.05, 8.92)], paint=P_hard, name='hardhat', lod=(300, 54)), PR.brim(H, y=7.74, out=.30, drop=.08, width=80, r0=1.2, paint=flat('hat', '#e8e6df', .35), lod=(70, 18))]
-    vs = [dict(), dict(pants='#5f6a55', top='#6b6f74', hat='#d8b22a', vest='#d9531e'), dict(pants='#2f3947', top='#8a3a30', hat='#3b6ea8', tone='#b5805a')]
+    s, wr = WR.worker(H, S); hv = [PR.lathe(H, [(1.22, 7.72), (1.24, 7.86), (1.22, 8.15), (1.10, 8.48), (.80, 8.74), (.40, 8.88), (.05, 8.92)], paint=P_hard, name='hardhat', lod=(300, 54)), PR.brim(H, y=7.74, out=.30, drop=.08, width=80, r0=1.2, paint=flat('hatc', '#e8e6df', .35), lod=(70, 18))]
+    vs = [dict(), dict(pants='#5f6a55', top='#6b6f74', hatc='#d8b22a', vest='#d9531e'), dict(pants='#2f3947', top='#8a3a30', hatc='#3b6ea8', tone='#b5805a')]
     return dict(H=H, S=S, parts=flesh(H, S) + wr + hv, variants=vs, stoop=.02, blink=.8, alt=FC.alt('worker'))
 def P_hivis(x, V):
     b = x.a['b']; o = cl(x, V.get('vest', '#c8d42a'), .8, 1.0); y = b[:, 1]; m = (np.abs(y - 1.7) < .22) | (np.abs(np.abs(b[:, 0]) - .75) < .17); r = C('#c9ccd0') * (1 + .08 * np.sin(x.uv[:, 0] * 900) * np.sin(x.uv[:, 1] * 900))[:, None]; o['col'] = mix(o['col'], r, m * .95); o['rough'] = np.where(m, .35, o['rough']); return openline(x, o)
-def P_hard(x, V): j, th = x.a['j'], x.a['th']; c = np.tile(C(V.get('hat', '#e8e6df')), (x.n, 1)); d = ss(.35, .6, fbm(x.P, 40, 4)); c = mix(c, c * .75, d * .6); rb = np.exp(-(np.sin(th) * .09 / .008) ** 2) * (j > 1.4); st = (np.abs(j - .8) < .12); m = (np.hypot(np.sin(th) * .1 / .013, (j - 1.55) / .33) < 1) & (np.cos(th) > .6); m2 = (np.minimum(np.abs(np.sin(th) * .1) / .013, np.abs(j - 1.55) / .33) < .33) & m; c = mix(c, C('#2f7a48'), m2 * 1.); return dict(col=c, rough=.33 + .3 * d, skin=0, h=rb * 1.5e-3)
+def P_hard(x, V): j, th = x.a['j'], x.a['th']; c = np.tile(C(V.get('hatc', '#e8e6df')), (x.n, 1)); d = ss(.35, .6, fbm(x.P, 40, 4)); c = mix(c, c * .75, d * .6); rb = np.exp(-(np.sin(th) * .09 / .008) ** 2) * (j > 1.4); st = (np.abs(j - .8) < .12); m = (np.hypot(np.sin(th) * .1 / .013, (j - 1.55) / .33) < 1) & (np.cos(th) > .6); m2 = (np.minimum(np.abs(np.sin(th) * .1) / .013, np.abs(j - 1.55) / .33) < .33) & m; c = mix(c, C('#2f7a48'), m2 * 1.); return dict(col=c, rough=.33 + .3 * d, skin=0, h=rb * 1.5e-3)
 def P_jikatabi(x, V): y = x.P[:, 1]; o = PT.rubber(x, dict(shoe='#1b1d22', sole='#8a6a48', mud=.7)); b = x.a['b']; k = np.exp(-((np.abs(np.abs(b[:, 0]) - 2.0)) / .02) ** 2) * (x.a['z'] > x.a['z'].max() - .07); o['col'] = o['col'] * (1 - .6 * k)[:, None]; o['h'] = o['h'] - 3e-3 * k; o['rough'] = np.full(x.n, .85); return o
 
 def jockey():

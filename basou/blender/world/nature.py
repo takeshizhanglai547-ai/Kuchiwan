@@ -121,7 +121,7 @@ def tips(N, par, R, rl, r, spc, nmax, ymin=-9, gap=None):
 def occl(P, sz, k=.10, light=(0, 1, 0), wide=.15):
     """上と外側にあるカードによる遮蔽 0(暗)..1"""
     D = P[None] - P[:, None]; L = np.linalg.norm(D, axis=2) + 1e-6; c = np.clip((D / L[..., None]) @ np.array(light, float) + wide, 0, 1.0); w = np.exp(-(L / (sz * 2.6)) ** 2) * (L > .05); return np.exp(-k * (w * c).sum(1))
-def foliage(t, P, D, cell, sz, cen, sq, droop=.25, outk=.6, seg=2, crs=2, hue=.06, warm=.05, nl=70, lk=1.32, fold=.16, curl=.3, up=.45, amb=.45, kocc=.055, jit=.45, nside=1, lod_cell=None, top=1.0):
+def foliage(t, P, D, cell, sz, cen, sq, droop=.25, outk=.6, seg=2, crs=2, hue=.06, warm=.05, nl=70, lk=1.32, fold=.16, curl=.3, up=.45, amb=.52, kocc=.055, jit=.45, nside=1, lod_cell=None, top=1.0):
     r = t.rng; cen = V(cen); sq = V(sq); print(t.id, 'cards', len(P)); O = occl(P, sz, kocc); dep = np.linalg.norm((P - cen) / sq, axis=1); sh = amb + (1 - amb) * O; sh = sh / np.percentile(sh, 88)
     def nf(P_, n): q = (P_ - cen) / sq; q = q / (np.linalg.norm(q, axis=-1, keepdims=True) + 1e-6) + [0, up, 0]; q /= np.linalg.norm(q, axis=-1, keepdims=True); s = 1 if np.dot(n, unit((P_.reshape(-1, 3).mean(0) - cen) / sq + V(0, .3, 0))) >= 0 else -1; return q + n * s * .20
     def one(g, i, z, sg, cr):
@@ -165,7 +165,7 @@ def sakura(t):
     tree(t, 6.3, [(0, -.25, 0), (.10, .7, -.05), (.30, 1.4, -.12), (.32, 2.1, -.2), (.35, 3.2, -.1)], [(.4, 5.1, .1, 1.7, .95, 1.6), (-2.0, 4.6, .4, 1.6, .85, 1.5), (2.4, 4.5, -.5, 1.6, .85, 1.4), (.4, 4.2, 2.1, 1.6, .75, 1.4), (-.4, 4.3, -2.2, 1.5, .8, 1.35), (3.3, 3.5, .9, 1.15, .6, 1.05), (-3.2, 3.4, -.9, 1.15, .6, 1.0), (-1.6, 3.4, 2.3, 1.1, .55, 1.0)], 'sakura', 'sakura', .26, 1.0, 820, natt=1600, spc=.205, col=(.55, 2.0), nl=300, kocc=.035, amb=.7, warm=.01, hue=.03, droop=.2)
 @B('persimmon', 'tree')
 def persimmon(t):
-    N, par, R, P, cen = tree(t, 5.0, [(0, -.2, 0), (.03, .7, 0), (.15, 1.4, .1), (.2, 2.4, .1), (.2, 3.3, .1)], [(.3, 4.1, .1, 1.1, .85, 1.05), (-1.1, 3.4, .4, 1.05, .7, .95), (1.3, 3.3, -.4, 1.0, .7, .9), (.2, 2.9, 1.25, .9, .6, .85), (-.2, 3.0, -1.3, .95, .6, .85)], 'kaki', 'kaki', .13, .86, 440, natt=900, step=.26, spc=.175, col=(.3, 1.6), nl=190, droop=.4, leafr=.03)
+    N, par, R, P, cen = tree(t, 5.0, [(0, -.2, 0), (.03, .7, 0), (.15, 1.4, .1), (.2, 2.4, .1), (.2, 3.3, .1)], [(.3, 4.5, .1, .85, .55, .8), (-1.35, 3.7, .5, .85, .42, .75), (1.55, 3.55, -.5, .85, .42, .75), (.3, 3.0, 1.6, .8, .38, .75), (-.3, 3.1, -1.65, .8, .38, .75), (-1.5, 2.5, -.7, .6, .3, .6), (1.7, 2.4, .8, .6, .3, .6)], 'kaki', 'kaki', .15, .74, 300, natt=800, step=.26, spc=.20, amb=.62, kocc=.035, warm=.10, col=(.3, 1.6), nl=190, droop=.4, leafr=.03)
     r = t.rng
     for i in range(26):
         p = P[int(r.integers(len(P)))] + r.normal(0, .12, 3) + V(0, -.22, 0); s = r.uniform(.040, .050)
@@ -289,7 +289,7 @@ def negi(t):
         for i in range(n):
             x = (-.12 + i * .24 / max(1, n - 1)); z = r.uniform(-.03, .03); tube_p(g, [(x, -.02, z), (x, .10, z), (x, .17, z)], [.012, .012, .0125], sides, [(.93, .94, .88), (.90, .93, .82), (.62, .76, .50)])
             for j in range(k): a = r.uniform(0, 6.28); s = r.uniform(.03, .11); h = r.uniform(.50, .68); tube_p(g, [(x, .15, z), (x + s * .3 * math.cos(a), .30, z + s * .3 * math.sin(a)), (x + s * math.cos(a), h * .85, z + s * math.sin(a)), (x + s * 1.5 * math.cos(a), h, z + s * 1.5 * math.sin(a))], [.007, .0105, .0085, .0015], sides, [(.50, .66, .40), (.30, .47, .30), (.27, .44, .28), (.38, .50, .26)])
-    bld(t.g, 6, 3, 6); bld(t.l, 3, 1, 3)
+    bld(t.g, 6, 3, 4); bld(t.l, 3, 1, 3)
 def tube_p(g, P, R, n, C): a = Geo(); tube(a, P, R, 'take', n); p, nn, u, c, f = a.d['M_bark'][0]; g.add('M_plastic', p, nn, u * 0, np.repeat(np.array(C, float), n + 1, 0), f)
 # ---- 岩・倒木(スキャン)
 RK = OUT + '/rocks.npz'; RI = dict(rock_a=(1.15, .75, .9), rock_b=(2.3, 1.7, 1.8), boulder_a=.8, boulder_b=.8, boulder_c=.8, cliff_a=.86, cliff_b=.86, sea_stack=.8, rock_flat=.86, moss_rock=.8, pebbles=None, deadwood=.7, stump=.7)

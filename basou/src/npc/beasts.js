@@ -36,7 +36,7 @@ vec3 furN(){ vec3 w=pow(abs(vRestN)+.001,vec3(4.)); w/=w.x+w.y+w.z; vec3 p=vRest
 ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
  vec3 fn=furN(); float fm=vColor.a; ${shell ? 'if(fm<.6) discard; if(fn.r<.22+vShell*.62) discard; diffuseColor.rgb*=mix(.55,1.3,vShell)*(.8+.45*fn.g);' : 'diffuseColor.rgb*=mix(1.,.62+.5*fn.g+.3*fn.b,fm);'} diffuseColor.a=1.;`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
- roughnessFactor=mix(.22,.92,smoothstep(0.,.5,vColor.a));`)
+ roughnessFactor=mix(.2,.9,.72*smoothstep(0.,.04,vColor.a)+.28*smoothstep(.04,.5,vColor.a));`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
  ${shell ? '' : '{ float fh=(fn.g*.65+fn.b*.35)*uRelief*smoothstep(.1,.6,vColor.a); vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec3 r1=cross(q1,normal),r2=cross(normal,q0); float dt=dot(q0,r1); vec3 gd=sign(dt)*(dFdx(fh)*r1+dFdy(fh)*r2); normal=normalize(max(abs(dt),1e-9)*normal-gd); }'}`);
     }
@@ -47,9 +47,9 @@ vec3 furN(){ vec3 w=pow(abs(vRestN)+.001,vec3(4.)); w/=w.x+w.y+w.z; vec3 p=vRest
 /** 1頭分の姿勢。rot[b*3], scale[b], root(y,pitch,roll) */
 export class Beast {
   constructor(set, idx) { this.set = set; this.sp = set.name; this.i = idx; this.used = false; this.pos = new THREE.Vector3(); this.heading = 0; this.size = 1; this.rot = new Float32Array(MAXB * 3); this.goal = new Float32Array(MAXB * 3); this.scl = new Float32Array(MAXB).fill(1); this.rootY = 0; this.pitch = 0; this.roll = 0; this.gY = 0; this.gP = 0; this.phase = 0; this.t = idx * 1.37; this.speed = 0; this.pose = 'stand'; this.look = 0; this.lookX = 0; this.flap = 0; this.visible = true; this.near = false; this.amp = 0; }
-  set color(c) { this.set.mesh.setColorAt(this.i, _col.set(c)); this.set.mesh.instanceColor.needsUpdate = true; }
+  set color(c) { (this.col ||= new THREE.Color()).set(c); this.set.mesh.setColorAt(this.i, _col.set(c)); this.set.mesh.instanceColor.needsUpdate = true; }
 }
-const _col = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(), _G = new Float32Array(MAXB * 12), _L = new Float32Array(12);
+const _fr = new THREE.Frustum(), _sp = new THREE.Sphere(), _col = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(), _G = new Float32Array(MAXB * 12), _L = new Float32Array(12);
 
 class SpeciesSet {
   constructor(game, name, src, fur) {
@@ -99,17 +99,30 @@ export class BeastRenderer {
   }
   alloc(sp) { return this.sets[sp]?.alloc() || null; }
   update(dt, cam) {
+    if (this.game.settings.quality === 'low') return this._updateLow(dt, cam);
     for (const k in this.sets) {
       const S = this.sets[k], L = S.list; let n = 0, f = 0, hi = -1;
       for (let i = 0; i < L.length; i++) {
         const b = L[i]; if (!b.used || !b.visible) { _m.makeScale(0, 0, 0); S.mesh.setMatrixAt(i, _m); continue; }
         hi = i; n++; const d2 = b.pos.distanceToSquared(cam); b.near = d2 < 15 * 15;
-        if (d2 < 170 * 170) { this.pose(b, S, dt); this.write(b, S, S.tex.image.data, i); }
+        b.slot = i; if (d2 < 170 * 170) { this.pose(b, S, dt); this.write(b, S, S.tex.image.data, i); }
         _m.compose(_s.copy(b.pos), _q.setFromEuler(_e.set(0, b.heading, 0)), _v3.setScalar(b.size)); S.mesh.setMatrixAt(i, _m);
         if (S.fur && b.near && f < 3) { const W = S.B * 12, src = S.tex.image.data; S.ftex.image.data.set(src.subarray(i * W, (i + 1) * W), f * W); S.fur.setMatrixAt(f, _m); S.colors && S.fur.instanceColor.setXYZ(f, S.colors.getX(i), S.colors.getY(i), S.colors.getZ(i)); f++; }
       }
       S.mesh.count = hi + 1; S.mesh.visible = n > 0; if (n) { S.mesh.instanceMatrix.needsUpdate = true; S.tex.needsUpdate = true; }
       if (S.fur) { S.fur.count = f; S.fur.visible = f > 0; if (f) { S.fur.instanceMatrix.needsUpdate = true; S.fur.instanceColor.needsUpdate = true; S.ftex.needsUpdate = true; } }
+    }
+  }
+  /** 低画質: 画面に入る近い個体だけを前から詰めて描く(骨の行=詰めた番号) */
+  _updateLow(dt, cam) {
+    const c = this.game.camera; _fr.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+    for (const k in this.sets) {
+      const S = this.sets[k], L = S.list, col = S.mesh.instanceColor; let n = 0; if (S.fur) S.fur.visible = false;
+      for (let i = 0; i < L.length; i++) {
+        const b = L[i]; if (!b.used || !b.visible) continue; const d2 = b.pos.distanceToSquared(cam); b.near = false; if (d2 > 90 * 90) continue; _sp.center.copy(b.pos); _sp.radius = 3; if (d2 > 12 * 12 && !_fr.intersectsSphere(_sp)) continue;
+        this.pose(b, S, dt); this.write(b, S, S.tex.image.data, n); b.slot = n; _m.compose(_s.copy(b.pos), _q.setFromEuler(_e.set(0, b.heading, 0)), _v3.setScalar(b.size)); S.mesh.setMatrixAt(n, _m); if (b.col) col.setXYZ(n, b.col.r, b.col.g, b.col.b); n++;
+      }
+      S.mesh.count = n; S.mesh.visible = n > 0; if (n) { S.mesh.instanceMatrix.needsUpdate = col.needsUpdate = S.tex.needsUpdate = true; }
     }
   }
   pose(b, S, dt) {
@@ -167,7 +180,7 @@ export class BeastRenderer {
     if (!S.cfg.bird) { if (b.speed < 0.1 && b.pose !== 'down' && b.pose !== 'air') { let m = 9; for (const t of S.touch) { const g = t[0] * 12 + 4, y = _G[g] * t[1] + _G[g + 1] * t[2] + _G[g + 2] * t[3] + _G[g + 3]; if (y < m) m = y; } b.adj = (b.adj || 0) - m * 0.35; } else b.adj = (b.adj || 0) * 0.8; }
   }
   /** 骨の世界位置（咥え物など） */
-  bonePos(b, bone, out, dx = 0, dy = 0, dz = 0) { const S = b.set, i = S.id[bone], h = S.head[i], o = (b.i * S.B + i) * 12, d = S.tex.image.data, x = h.x + dx, y = h.y + dy, z = h.z + dz; const X = (d[o] * x + d[o + 1] * y + d[o + 2] * z + d[o + 3]) * b.size, Y = (d[o + 4] * x + d[o + 5] * y + d[o + 6] * z + d[o + 7]) * b.size, Z = (d[o + 8] * x + d[o + 9] * y + d[o + 10] * z + d[o + 11]) * b.size, c = Math.cos(b.heading), s = Math.sin(b.heading); return out.set(b.pos.x + X * c + Z * s, b.pos.y + Y, b.pos.z - X * s + Z * c); }
+  bonePos(b, bone, out, dx = 0, dy = 0, dz = 0) { const S = b.set, i = S.id[bone], h = S.head[i], o = ((b.slot ?? b.i) * S.B + i) * 12, d = S.tex.image.data, x = h.x + dx, y = h.y + dy, z = h.z + dz; const X = (d[o] * x + d[o + 1] * y + d[o + 2] * z + d[o + 3]) * b.size, Y = (d[o + 4] * x + d[o + 5] * y + d[o + 6] * z + d[o + 7]) * b.size, Z = (d[o + 8] * x + d[o + 9] * y + d[o + 10] * z + d[o + 11]) * b.size, c = Math.cos(b.heading), s = Math.sin(b.heading); return out.set(b.pos.x + X * c + Z * s, b.pos.y + Y, b.pos.z - X * s + Z * c); }
   dispose() { for (const k in this.sets) { const S = this.sets[k]; for (const m of [S.mesh, S.fur]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } S.tex.dispose(); S.ftex?.dispose(); } }
 }
 const _v3 = new THREE.Vector3();

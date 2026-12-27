@@ -45,7 +45,7 @@ Content/Data/  …… 数値の写し＋ue_models.json＋ue_chars.json（同上�
 
 - Python が無ければ、エンジン付属の `<UE>\Engine\Binaries\ThirdParty\Python3\Win64\python.exe` を使う
 - エンジンの場所は `tools\basou.ps1` が探す。見つからないときは環境変数 `BASOU_UE` に `UE_5.9` のフォルダを入れる
-- 記録は `Saved\BasouBuild`（`build_log.txt` `village_log.txt` `package_log.txt` `村づくり報告.txt`）。`report.txt` の最後の `RESULT=OK|PARTIAL|ABORT` で成否が分かる
+- 記録は `Saved\BasouBuild`（`build_log.txt` `village_log.txt` `package_log.txt` `村づくり報告.txt`）。`report.txt` の最後の `RESULT=OK|PARTIAL|ABORT` で成否が分かる（PARTIAL は「できていない物がある」。直すまで完成と言わない）。`RETRY=EDITOR` の行は「画面なしでは素材を組み立てられなかった」の合図
 - エディターが開いたままだと組み立ても村づくりも失敗する
 
 `tests/stubs` は、公式ページの宣言から作った**偽のヘッダー**です。UE の実物があるなら、そちらが正しい。
@@ -129,9 +129,12 @@ C++ はアセットを名前で読む。無いときは日本語の警告を1回
 - 式のおおもとは `basou/src/world/hydro.js`。C++ は `Source/Basou/BasouWaves.h`、素材は `basou_hlsl.py`。**3か所は同じ式なので、1つだけ直さない**。`tests/test_waves.py` と `tests/test_python.py` の `Hlsl` が食い違いを見つける
 - 波の時刻は C++ が毎コマ `MPC_Water`（Ph0, Ph1, Rain, Night）に入れる。C++ が動いていないエディター画面では波は止まって見える
 - 水のメッシュに当たり判定は無い。水の中かどうかは C++ の `UBasouData`（`WaterHeight` `WaterFlow` `WaterKind`）が答える。`BasouWater` は船・しぶき・音を動かす係
+- 川口では、川の面が海の波へ混ざりきる所まで海の面を張らず、重なる頂点は川の面の高さへ合わせる（`river_owns` `wave_size`）。支流の終わりは本流の水面へなじませ、端は本流か地面の下へもぐらせる（`join` `tail`）。`water.bin` の数値そのものは変えないので、合流の手前 8m ほどは、見える水面と体の浮く高さが最大 0.3m ほど違う
+- 海の色は `src/world/aqua.js` と同じ数値。片方を変えると `test_sea_colour_matches_web` が落ちる
 - 川の uv は「数値の絵の中の番地」で、模様の位置ではない。海の uv は「升の大きさ」と「地面の高さ」
 
-- 中身の指紋を `Saved/BasouBuild/state.json` に持ち、変わらない物は取り込み直さない。全部やり直すときはこのファイルを消す
+- 中身の指紋を `Saved/BasouBuild/state.json` に持ち、変わらない物は作り直さない（絵・素材・形・音・人物）。**全部うまくいった物だけを記録する**。素材か当たり判定か設定が1つでも欠けたら記録せず、次の回に作り直す。飛ばす形も、素材と当たり判定が付いているかは毎回見る。全部やり直すときはこのファイルを消す
+- 素材は1つずつ作る（`make_material`）。絵が1枚欠けても、その絵を使う素材だけが失敗になる。`basou_ue.py` `basou_mats.py` `basou_hlsl.py` のどれかを書き換えると、素材は全部作り直す
 - 地面は Landscape ではなく、64枚の静的メッシュ（見える形のまま当たり判定）
 - 動かない大きな物は Nanite。ガラスは Nanite に入れられないので `__GLASS` として分けてある
 - 素材は GLB の設定を読んで、自前のマスター素材として作る
@@ -140,9 +143,9 @@ C++ はアセットを名前で読む。無いときは日本語の警告を1回
 
 1. **C++ の組み立て**: 偽ヘッダーでしか検査していない。とくに `BasouAnimInstance.cpp`（骨の配列の型）、`BasouHUD.cpp`（Canvas と文字）、`BasouBuildLibrary.cpp`（当たり判定）、`BasouJson.cpp`
 2. **人物の取り込み**: 53個の動きの名前が `A_<動き>` に直っているか、2人目以降が同じ Skeleton になっているか
-3. **素材づくり**: 端子の名前の違いで線がつながらず、灰色や黒になる。地面・道・石垣・水は HLSL を書いた `Custom` ノードなので、書き間違いは素材エディターの赤い文字で分かる
+3. **素材づくり**: 端子の名前の違いで線がつながらないと、報告の「失敗」に「素材 …ができていません」と出る。地面・道・石垣・水は HLSL を書いた `Custom` ノードなので、書き間違いは素材エディターの赤い文字で分かる
 4. **頂点の色**: 建物が暗すぎ・白すぎるときは、素材の数値 `VtxGamma` を 0 にして比べる
-5. **コマンド画面だけの村づくり**: `-run=pythonscript` で終わらないときは、自動でエディターを開いてやり直す
+5. **コマンド画面だけの村づくり**: `-run=pythonscript -AllowCommandletRendering` で終わらないときや、素材を組み立てられなかったときは、自動でエディターを開いてやり直す
 6. **水の見た目**: 濃さの単位を確かめられていない。濃すぎ・透けすぎなら素材の数値 `WaterUnit` を動かす
 7. **重さ**: 木や草が多い。`stat unit` と `stat gpu` で測ってから直す
 

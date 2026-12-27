@@ -150,9 +150,14 @@ class Water:
             if w <= 0:
                 continue
             for k in range(i * nn, i * nn + nn):
-                m = self.main.at(r['x'][k], r['z'][k])
-                to = (m[0] if m and m[1] > .02 else lv) - self.UNDER
+                m = self.met(r, r['x'][k], r['z'][k])
+                to = (lv if m is None else m) - self.UNDER
                 r['y'][k] += (to - r['y'][k]) * w
+
+    def met(self, r, x, z):
+        """そこに見えている本流の水面の高さ。本流の面は岸の外で地面の下へ深くもぐるので、もぐりかけた所は数えない"""
+        m = self.main.at(x, z)
+        return m[0] if m and m[1] > .02 and m[0] > r['meet'] - .12 else None
 
     def ahead(self, r, j, d, down):
         """川の端の j 列目から、流れの向き(down)か上流の向きへ d m 進んだ所"""
@@ -173,9 +178,9 @@ class Water:
             for j in range(nn):
                 x, z = self.ahead(r, j, d, down)
                 y, g = r['y'][base + j], self.land(x, z)
-                m = self.main.at(x, z) if down else None
-                if m and m[1] > .02:
-                    y = min(y, m[0] - self.UNDER - .3 * t)
+                m = self.met(r, x, z) if down and 'meet' in r else None
+                if m is not None:
+                    y = min(y, m - self.UNDER - .3 * t)
                 else:
                     y += (min(y, g) - .2 - y) * t
                     if j in (0, nn - 1):
