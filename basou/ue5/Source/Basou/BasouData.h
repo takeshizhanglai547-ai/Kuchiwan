@@ -12,6 +12,7 @@ class UAnimSequence;
 class USoundBase;
 class UTexture2D;
 class UMaterialInterface;
+class UMaterialParameterCollection;
 
 struct FBasouPoi
 {
@@ -252,6 +253,8 @@ public:
 	USoundBase* LoadSfx(FName Id);
 	UTexture2D* LoadUiTexture(FName Id);
 	UMaterialInterface* LoadMaterial(FName Id);
+	/** 材質どうしで共有する数値の入れ物（/Game/Basou/<Id>） */
+	UMaterialParameterCollection* LoadParameters(FName Id);
 	TArray<FBasouModelPart> ModelParts(FName ModelId, const FString& Prefix) const;
 
 	static FLinearColor ParseColor(const FString& Hex, const FLinearColor& Default);

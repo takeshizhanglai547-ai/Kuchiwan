@@ -14,6 +14,7 @@
 #include "BasouPopulation.h"
 #include "BasouSky.h"
 #include "BasouVehicle.h"
+#include "BasouWater.h"
 #include "BasouWorldActors.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
@@ -74,6 +75,7 @@ void ABasouGameMode::BeginPlay()
 	Fx = W->SpawnActor<ABasouFx>(Sp);
 	Sky = W->SpawnActor<ABasouSky>(Sp);
 	if (const UBasouGameInstance* GI = UBasouGameInstance::Get(this)) { Sky->SetTime(GI->State->Hour, GI->State->Day); }
+	Water = W->SpawnActor<ABasouWater>(Sp);
 	Police = W->SpawnActor<ABasouPolice>(Sp);
 	Population = W->SpawnActor<ABasouPopulation>(Sp);
 	Interactions = W->SpawnActor<ABasouInteractions>(Sp);
@@ -91,7 +93,7 @@ ABasouVehicle* ABasouGameMode::NearestVehicle(const FVector& P, double MaxDist, 
 	double BestD = MaxDist;
 	for (ABasouVehicle* V : Vehicles)
 	{
-		if (!IsValid(V) || V->IsWrecked()) { continue; }
+		if (!IsValid(V) || V->IsWrecked() || V->IsFlooded()) { continue; }
 		if (!bIncludeOccupied && V->GetDriver()) { continue; }
 		// 長い車でも乗りやすいよう、車体までの距離で比べる
 		const double D = FMath::Max(0.0, FVector::Dist(P, V->GetActorLocation()) - V->GetDef().Dims.Z * 30.0);

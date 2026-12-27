@@ -32,6 +32,8 @@ public:
 	void SetWeather(EBasouWeather W) { Weather = W; WeatherTime = 300.f; }
 	void SetWeatherByName(const FString& Name);
 	bool IsRaining() const { return RainAmount > 0.4f; }
+	/** 雨の強さ 0..1（なめらかに変わる） */
+	float GetRain() const { return RainAmount; }
 	/** 実時間1秒で進むゲーム内の分 */
 	float MinutesPerSecond = 1.f;
 

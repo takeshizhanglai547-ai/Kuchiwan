@@ -286,7 +286,7 @@ struct FMath
 	template <class T> static constexpr T Clamp(T X, T A, T B); static constexpr double Clamp(double, double, double);
 	template <class T> static constexpr T Abs(T); template <class T> static constexpr T Sign(T); template <class T> static constexpr T Square(T);
 #define BF1(N) static float N(float); static double N(double)
-	BF1(Sin); BF1(Cos); BF1(Tan); BF1(Asin); BF1(Acos); BF1(Atan); BF1(Sqrt); BF1(Exp); BF1(Loge); BF1(Frac); BF1(Fractional); BF1(FloorToFloat); BF1(CeilToFloat); BF1(RoundToFloat); BF1(InvSqrt);
+	BF1(Sin); BF1(Cos); BF1(Tan); BF1(Asin); BF1(Acos); BF1(Atan); BF1(Sqrt); BF1(Exp); BF1(Loge); BF1(Frac); BF1(Fractional); BF1(FloorToFloat); static double FloorToDouble(double); BF1(CeilToFloat); BF1(RoundToFloat); BF1(InvSqrt);
 	template <class T> static T Floor(T);
 	static float Atan2(float, float); static double Atan2(double, double); static float Fmod(float, float); static double Fmod(double, double); static float Pow(float, float); static double Pow(double, double);
 	static int32 RoundToInt(float); static int64 RoundToInt(double); static int32 FloorToInt(float); static int64 FloorToInt(double); static int32 CeilToInt(float); static int64 CeilToInt(double); static int64 RoundToInt64(double); static int64 FloorToInt64(double); static int32 RoundToInt32(float); static int32 RoundToInt32(double); static int32 FloorToInt32(float); static int32 FloorToInt32(double); static int32 CeilToInt32(float); static int32 CeilToInt32(double); static int32 TruncToInt(float); static int64 TruncToInt(double);

@@ -251,7 +251,7 @@ bool ABasouNpc::MoveTo(const FVector& P, float Speed, double StopDist, float Del
 		}
 	}
 	if (AvoidYaw != 0.f) { Dir = FRotator(0.f, AvoidYaw, 0.f).RotateVector(Dir); }
-	GetCharacterMovement()->MaxWalkSpeed = Speed;
+	GetCharacterMovement()->MaxWalkSpeed = Speed * WadeSlow();
 	AddMovementInput(Dir, 1.f);
 
 	if (GetVelocity().Size2D() < Speed * 0.15) { StuckTime += DeltaSeconds; } else { StuckTime = 0.f; }
@@ -440,6 +440,19 @@ void ABasouNpc::Tick(float DeltaSeconds)
 		return;
 	}
 	if (IsBusy()) { return; }
+	if (bSwim)
+	{
+		// 泳いでいる間は殴らない。追う相手か行き先があればそこへ、無ければ近くの道へ上がる
+		StandClip = NAME_None;
+		const UBasouData* D = Data();
+		const ABasouCharacter* L = Cast<ABasouCharacter>(Target);
+		const bool bChase = L && (NpcMode == EBasouNpcMode::Attack || NpcMode == EBasouNpcMode::Pursue || NpcMode == EBasouNpcMode::Follow);
+		const bool bGo = NpcMode == EBasouNpcMode::GoTo && !bArrived;
+		const FBasouRoadPoint R = D ? D->Roads.Nearest(GetActorLocation()) : FBasouRoadPoint();
+		if (!bChase && !bGo && R.Edge < 0) { return; }
+		if (MoveTo(bChase ? L->BodyLocation() : bGo ? Goal : R.Pos, RunSpeed, 140.0, DeltaSeconds) && bGo) { bArrived = true; }
+		return;
+	}
 
 	switch (NpcMode)
 	{

@@ -14,6 +14,11 @@ ABasouFx::ABasouFx()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
+int32 ABasouFx::PoolSizeOf(EBasouFx Kind)
+{
+	return Kind == EBasouFx::Spray ? 420 : Kind == EBasouFx::Surf ? 320 : Kind == EBasouFx::Water ? 240 : 160;
+}
+
 void ABasouFx::BeginPlay()
 {
 	Super::BeginPlay();
@@ -23,7 +28,8 @@ void ABasouFx::BeginPlay()
 	UStaticMesh* Chip = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static const TCHAR* Mats[] = {
 		TEXT("M_FxDust"), TEXT("M_FxSmoke"), TEXT("M_FxFire"), TEXT("M_FxSpark"), TEXT("M_FxWater"), TEXT("M_FxLeaf"), TEXT("M_FxWood"),
-		TEXT("M_FxGlass"), TEXT("M_FxStar"), TEXT("M_FxWater"), TEXT("M_FxConfetti"), TEXT("M_FxMud"), TEXT("M_FxSoup")
+		TEXT("M_FxGlass"), TEXT("M_FxStar"), TEXT("M_FxWater"), TEXT("M_FxConfetti"), TEXT("M_FxMud"), TEXT("M_FxSoup"),
+		TEXT("M_FxFoam"), TEXT("M_FxMist"), TEXT("M_FxFoam")
 	};
 	const FTransform Hidden(FRotator::ZeroRotator, FVector(0.0, 0.0, -100000.0), FVector(0.001));
 	for (int32 K = 0; K < static_cast<int32>(EBasouFx::COUNT); ++K)
@@ -39,17 +45,17 @@ void ABasouFx::BeginPlay()
 		if (UMaterialInterface* M = D ? D->LoadMaterial(Mats[K]) : nullptr) { C->SetMaterial(0, M); }
 		C->RegisterComponent();
 		TArray<FTransform> Init;
-		Init.Init(Hidden, PoolSize);
+		Init.Init(Hidden, PoolSizeOf(Kind));
 		C->AddInstances(Init, false, true, false);
 		Pools.Add(C);
 		TArray<FParticle> P;
-		P.SetNum(PoolSize);
+		P.SetNum(PoolSizeOf(Kind));
 		Parts.Add(P);
 		Next.Add(0);
 	}
 }
 
-void ABasouFx::Burst(EBasouFx Kind, const FVector& At, float Scale)
+void ABasouFx::Burst(EBasouFx Kind, const FVector& At, float Scale, const FVector& Push)
 {
 	const int32 K = static_cast<int32>(Kind);
 	if (!Parts.IsValidIndex(K)) { return; }
@@ -70,13 +76,16 @@ void ABasouFx::Burst(EBasouFx Kind, const FVector& At, float Scale)
 	case EBasouFx::Confetti: Count = 40; Speed = 480.f; Life = 2.6f; Size0 = 0.06f; Size1 = 0.05f; Gravity = 180.f; Drag = 2.2f; UpBias = 1.2f; break;
 	case EBasouFx::Mud: Count = 10; Speed = 300.f; Life = 0.8f; Size0 = 0.09f; Size1 = 0.04f; Gravity = 900.f; Drag = 0.4f; break;
 	case EBasouFx::Soup: Count = 18; Speed = 280.f; Life = 0.8f; Size0 = 0.08f; Size1 = 0.03f; Gravity = 850.f; Drag = 0.4f; break;
+	case EBasouFx::Spray: Count = 7; Speed = 230.f; Life = 0.6f; Size0 = 0.05f; Size1 = 0.10f; Gravity = 900.f; Drag = 0.5f; UpBias = 0.9f; break;
+	case EBasouFx::Mist: Count = 1; Speed = 90.f; Life = 3.2f; Size0 = 0.8f; Size1 = 3.f; Gravity = -3.f; Drag = 0.8f; break;
+	case EBasouFx::Surf: Count = 20; Speed = 560.f; Life = 1.f; Size0 = 0.09f; Size1 = 0.2f; Gravity = 920.f; Drag = 0.3f; UpBias = 1.6f; break;
 	default: break;
 	}
 	Count = FMath::Clamp(FMath::RoundToInt(static_cast<float>(Count) * FMath::Clamp(Scale, 0.4f, 3.f)), 1, 60);
 	for (int32 I = 0; I < Count; ++I)
 	{
 		const int32 Slot = Next[K];
-		Next[K] = (Slot + 1) % PoolSize;
+		Next[K] = (Slot + 1) % Parts[K].Num();
 		FParticle& P = Parts[K][Slot];
 		P.bAlive = true;
 		P.Age = 0.f;
@@ -84,7 +93,7 @@ void ABasouFx::Burst(EBasouFx Kind, const FVector& At, float Scale)
 		P.Pos = At + FVector(Rng.FRandRange(-12.f, 12.f), Rng.FRandRange(-12.f, 12.f), Rng.FRandRange(-6.f, 12.f)) * Scale;
 		FVector Dir = Rng.GetUnitVector();
 		Dir.Z = FMath::Abs(Dir.Z) * 0.6 + UpBias * 0.5;
-		P.Vel = Dir.GetSafeNormal() * Speed * Rng.FRandRange(0.4f, 1.1f) * FMath::Sqrt(Scale);
+		P.Vel = Dir.GetSafeNormal() * Speed * Rng.FRandRange(0.4f, 1.1f) * FMath::Sqrt(Scale) + Push;
 		P.Rot = FRotator(Rng.FRandRange(0.f, 360.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(0.f, 360.f));
 		P.Spin = FRotator(Rng.FRandRange(-500.f, 500.f), Rng.FRandRange(-500.f, 500.f), 0.f);
 		P.Size0 = Size0 * Rng.FRandRange(0.7f, 1.3f) * Scale;
@@ -105,7 +114,7 @@ void ABasouFx::Tick(float DeltaSeconds)
 	for (int32 K = 0; K < Pools.Num(); ++K)
 	{
 		bool bDirty = false;
-		for (int32 I = 0; I < PoolSize; ++I)
+		for (int32 I = 0; I < Parts[K].Num(); ++I)
 		{
 			FParticle& P = Parts[K][I];
 			if (!P.bAlive) { continue; }

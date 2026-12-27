@@ -10,6 +10,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialParameterCollection.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Sound/SoundBase.h"
@@ -806,6 +807,12 @@ UMaterialInterface* UBasouData::LoadMaterial(FName Id)
 {
 	const FString N = Id.ToString();
 	return LoadCached<UMaterialInterface>(FString::Printf(TEXT("/Game/Basou/Materials/%s.%s"), *N, *N), TEXT("マテリアル"));
+}
+
+UMaterialParameterCollection* UBasouData::LoadParameters(FName Id)
+{
+	const FString N = Id.ToString();
+	return LoadCached<UMaterialParameterCollection>(FString::Printf(TEXT("/Game/Basou/%s.%s"), *N, *N), TEXT("材質の数値の入れ物"));
 }
 
 TArray<FBasouModelPart> UBasouData::ModelParts(FName ModelId, const FString& Prefix) const

@@ -164,7 +164,7 @@ void ABasouPlayer::StartAttack()
 {
 	bQueued = false;
 	const FBasouWeaponDef* W = CurrentWeaponDef();
-	if (!W || bDown || StunTime > 0.f || !bControl || ReloadTime > 0.f) { return; }
+	if (!W || bDown || StunTime > 0.f || !bControl || ReloadTime > 0.f || bSwim || ClimbTime >= 0.f) { return; }
 	if (Vehicle && W->Kind == TEXT("melee")) { return; }
 	SinceAttack = 0.f;
 	if (W->Kind == TEXT("melee"))
@@ -421,7 +421,8 @@ void ABasouPlayer::PressJump()
 		if (SeatIndex == 0 && Vehicle->GetDef().Style == TEXT("horse")) { Vehicle->Jump(); }
 		return;
 	}
-	if (bDown || StunTime > 0.f) { return; }
+	if (bDown || StunTime > 0.f || ClimbTime >= 0.f) { return; }
+	if (bSwim) { ClimbOut(); return; }
 	if (IsCrouched()) { UnCrouch(false); return; }
 	if (GetCharacterMovement()->IsMovingOnGround() && Stamina > 6.f)
 	{
@@ -433,7 +434,7 @@ void ABasouPlayer::PressJump()
 
 void ABasouPlayer::PressCrouch()
 {
-	if (!bControl || Vehicle || bDown) { return; }
+	if (!bControl || Vehicle || bDown || bSwim) { return; }
 	if (IsCrouched()) { UnCrouch(false); } else { Crouch(false); }
 }
 
@@ -453,7 +454,7 @@ void ABasouPlayer::Dodge()
 
 void ABasouPlayer::Taunt()
 {
-	if (!bControl || Vehicle || IsBusy()) { return; }
+	if (!bControl || Vehicle || IsBusy() || bSwim) { return; }
 	static const TCHAR* Clips[] = { TEXT("cheer"), TEXT("dance"), TEXT("bow") };
 	static const TCHAR* Lines[] = { TEXT("まだまだ[[若い]]もんには負けないよ。"), TEXT("腰？　[[これが定位置]]だよ。"), TEXT("年金の[[底力]]、見せてやろうか。"), TEXT("八十二年、[[負けた覚え]]がない。忘れただけかもしれない。") };
 	PlayClip(Clips[Rng.RandRange(0, 2)], 0.15f);
@@ -466,7 +467,7 @@ void ABasouPlayer::SetHornHeld(bool bOn) { if (Vehicle && SeatIndex == 0) { Vehi
 void ABasouPlayer::EnterExit()
 {
 	ABasouGameMode* G = Mode();
-	if (!G || !bControl || bDown || StunTime > 0.f) { return; }
+	if (!G || !bControl || bDown || StunTime > 0.f || ClimbTime >= 0.f) { return; }
 	if (Vehicle)
 	{
 		Vehicle->SetHorn(false);
@@ -509,7 +510,7 @@ void ABasouPlayer::TickMove(float DeltaSeconds)
 	Mv->MaxWalkSpeedCrouched = 150.f;
 	Mv->bOrientRotationToMovement = !bAim;
 	Mv->bUseControllerDesiredRotation = bAim;
-	if (bCanSprint && Mv->IsMovingOnGround()) { Stamina = FMath::Max(0.f, Stamina - 11.f * DeltaSeconds); if (Stamina <= 0.f) { bWinded = true; } }
+	if (bCanSprint && (bSwim || Mv->IsMovingOnGround())) { Stamina = FMath::Max(0.f, Stamina - (bSwim ? 8.5f : 11.f) * DeltaSeconds); if (Stamina <= 0.f) { bWinded = true; } }
 	else if (SinceAttack > 0.8f) { Stamina = FMath::Min(100.f, Stamina + (bMoving ? 10.f : 17.f) * DeltaSeconds); }
 	if (bWinded && Stamina > 28.f) { bWinded = false; }
 	if (bMoving && !IsBusy())
@@ -517,13 +518,60 @@ void ABasouPlayer::TickMove(float DeltaSeconds)
 		const FRotator Y(0.0, GetControlRotation().Yaw, 0.0);
 		AddMovementInput(Y.RotateVector(FVector(MoveInput.Y, MoveInput.X, 0.0)), 1.f);
 	}
-	// 川に入ったら流される
+	// 水は重い。泳ぎと流されるのは ABasouCharacter::TickWater
+	SwimSpeed = bCanSprint ? 285.f : 190.f;
+	Mv->MaxWalkSpeed *= WadeSlow();
+	Mv->MaxWalkSpeedCrouched *= WadeSlow();
+	// 沖へ出過ぎると、波に押し戻される
+	FarSeaWait -= DeltaSeconds;
 	const UBasouData* D = Data();
-	if (D && !bDown && D->IsInRiver(FeetLocation()))
+	const FVector Here = GetActorLocation();
+	if (D && bSwim && FarSeaWait <= 0.f && FMath::Max(Here.Y, FMath::Abs(Here.X)) > D->WorldHalf() - 2800.0)
 	{
-		Mv->MaxWalkSpeed *= 0.45f;
-		Mv->MaxWalkSpeedCrouched *= 0.6f;
+		FarSeaWait = 14.f;
+		if (ABasouGameMode* G = Mode()) { G->Say(TEXT("ウメ"), Rng.FRand() < 0.5f ? TEXT("沖はだめだ。[[波に戻される]]。") : TEXT("この先は[[海の縄張り]]だ。帰るぞ。")); }
 	}
+}
+
+bool ABasouPlayer::ClimbOut()
+{
+	const FVector Feet = FeetLocation();
+	const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
+	FCollisionQueryParams Params(FName(TEXT("BasouClimb")), false);
+	Params.AddIgnoredActor(this);
+	for (const double Reach : { 60.0, 95.0 })
+	{
+		// 上から下へ線を落とし、足を乗せられる平らな所を探す
+		const FVector Top = Feet + Fwd * Reach + FVector(0.0, 0.0, 215.0);
+		FHitResult Hit;
+		if (!GetWorld()->LineTraceSingleByChannel(Hit, Top, Top - FVector(0.0, 0.0, 180.0), ECC_Pawn, Params) || Hit.ImpactNormal.Z < 0.64) { continue; }
+		const FVector To = Hit.ImpactPoint + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.0);
+		if (GetWorld()->OverlapBlockingTestByChannel(To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(28.f, 76.f), Params)) { continue; }
+		ClimbFrom = GetActorLocation();
+		ClimbTo = To;
+		ClimbTime = 0.f;
+		bScripted = true;
+		GetCharacterMovement()->StopMovementImmediately();
+		GetCharacterMovement()->DisableMovement();
+		ActionTime = 0.8f;
+		PlayClip(TEXT("mantle"), 0.1f);
+		if (ABasouGameMode* G = Mode()) { G->PlaySfx(TEXT("jump"), GetActorLocation(), 0.5f); }
+		return true;
+	}
+	return false;
+}
+
+void ABasouPlayer::TickClimb(float DeltaSeconds)
+{
+	ClimbTime += DeltaSeconds;
+	const double T = FMath::Clamp(static_cast<double>(ClimbTime) / 0.72, 0.0, 1.0);
+	// 先に体を引き上げ、あとから前へ乗り出す
+	const double Up = FMath::Clamp(T / 0.7, 0.0, 1.0);
+	const double On = FMath::Clamp((T - 0.45) / 0.55, 0.0, 1.0);
+	FVector P = FMath::Lerp(ClimbFrom, ClimbTo, On * On * (3.0 - 2.0 * On));
+	P.Z = FMath::Lerp(ClimbFrom.Z, ClimbTo.Z, Up * Up * (3.0 - 2.0 * Up));
+	SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics);
+	if (T >= 1.0) { ClimbTime = -1.f; bScripted = false; GetCharacterMovement()->SetMovementMode(MOVE_Falling); }
 }
 
 void ABasouPlayer::TickDrive(float DeltaSeconds)
@@ -581,6 +629,13 @@ void ABasouPlayer::TickCamera(float DeltaSeconds)
 	else if (bAim && !bDown) { Len = 170.f; Socket = FVector(0.0, 62.0, 34.0); Fov = 58.f; }
 	else if (bDown) { Len = 420.f; Target = FVector(0.0, 0.0, 60.0); }
 	else if (bSprint && GetVelocity().Size2D() > 500.0) { Fov = 79.f; }
+	// カメラが水にもぐらないように、水面の上へ持ち上げる
+	const UBasouData* D = Data();
+	const FVector Cam = Camera->GetComponentLocation();
+	double Water = 0.0;
+	const double Need = D && D->WaterHeight(Cam, Water) ? CamLift + Water + 25.0 - Cam.Z : 0.0;
+	CamLift = FMath::FInterpTo(CamLift, static_cast<float>(FMath::Clamp(Need, 0.0, 220.0)), DeltaSeconds, 6.f);
+	Target.Z += CamLift;
 	Arm->TargetArmLength = FMath::FInterpTo(Arm->TargetArmLength, Len, DeltaSeconds, 7.f);
 	Arm->SocketOffset = FMath::VInterpTo(Arm->SocketOffset, Socket, DeltaSeconds, 8.f);
 	Arm->TargetOffset = FMath::VInterpTo(Arm->TargetOffset, Target, DeltaSeconds, 8.f);
@@ -597,7 +652,9 @@ void ABasouPlayer::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	DodgeCool -= DeltaSeconds;
 	if (Vehicle) { TickDrive(DeltaSeconds); }
+	else if (ClimbTime >= 0.f && !bDown) { TickClimb(DeltaSeconds); }
 	else if (!bDown) { TickMove(DeltaSeconds); }
+	if (bDown || Vehicle) { ClimbTime = -1.f; bScripted = false; }
 	TickAttack(DeltaSeconds);
 	TickCamera(DeltaSeconds);
 	if (UBasouAnimInstance* A = Anim())
@@ -648,6 +705,7 @@ void ABasouPlayer::BeArrested()
 void ABasouPlayer::Relocate(const FVector& Feet, double Yaw)
 {
 	if (Vehicle) { Vehicle->Exit(this, true); }
+	if (ClimbTime >= 0.f) { ClimbTime = -1.f; bScripted = false; GetCharacterMovement()->SetMovementMode(MOVE_Falling); }
 	GetCharacterMovement()->StopMovementImmediately();
 	SetActorLocationAndRotation(Feet + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 6.0), FRotator(0.0, Yaw, 0.0), false, nullptr, ETeleportType::TeleportPhysics);
 	if (AController* C = GetController()) { C->SetControlRotation(FRotator(-10.0, Yaw, 0.0)); }

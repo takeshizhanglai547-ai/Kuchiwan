@@ -16,7 +16,9 @@ public:
 	virtual FVector GetLocation() const;
 	virtual FNavAgentProperties & GetNavAgentPropertiesRef() const;
 	virtual bool IsFalling() const;
+	virtual bool IsFlying() const;
 	virtual bool IsMovingOnGround() const;
+	virtual bool IsSwimming() const;
 	UNavMovementComponent();
 	static UClass* StaticClass();
 };

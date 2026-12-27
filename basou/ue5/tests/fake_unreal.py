@@ -1,9 +1,13 @@
 # -*- coding: utf-8 -*-
 """UEの外で basou_build.py を通しで動かすための、偽物の unreal モジュール。
 
-py_api.json は公開されている Python API の頁（5.8版）から写した「実在するクラス・設定名・関数・引数の数」の一覧。
+py_api.json は公開されている Python API の頁（5.9版）から写した「実在するクラス・設定名・関数・引数の数」の一覧。
 ここに無い名前を使うと、その場で失敗する。UEの中の動作そのものは確かめられない。
+FAULT に印を入れると、実物で起こりうる失敗をまねる:
+  no_renderer=描画の係がいない起動（素材の組み立てが例外になる） picture=この名前の絵を断る
+  collision='false'（当たり判定の関数が False） 'raise'（例外） nanite=Nanite の設定が例外
 """
+import copy
 import json
 import os
 import struct
@@ -13,6 +17,7 @@ import types
 API = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'py_api.json'), encoding='utf-8'))
 ASSETS, ACTORS, LOGS, BAD = {}, [], [], []
 PROJECT = None
+FAULT = {}
 
 
 def chain(c):
@@ -55,7 +60,7 @@ class Method:
 SUBS = {'mesh_pipeline': 'InterchangeGenericMeshPipeline', 'common_meshes_properties': 'InterchangeGenericCommonMeshesProperties', 'material_pipeline': 'InterchangeGenericMaterialPipeline',
         'texture_pipeline': 'InterchangeGenericTexturePipeline', 'animation_pipeline': 'InterchangeGenericAnimationPipeline',
         'common_skeletal_meshes_and_animations_properties': 'InterchangeGenericCommonSkeletalMeshesAndAnimationsProperties',
-        'static_mesh_component': 'StaticMeshComponent', 'point_light_component': 'PointLightComponent', 'settings': 'PostProcessSettings', 'attenuation': 'SoundAttenuationSettings'}
+        'static_mesh_component': 'StaticMeshComponent', 'point_light_component': 'PointLightComponent', 'second_fog_data': 'ExponentialHeightFogData', 'settings': 'PostProcessSettings', 'attenuation': 'SoundAttenuationSettings'}
 
 
 class Obj(metaclass=Meta):
@@ -140,11 +145,22 @@ def imp(tools, tasks):
                 hi = [max(a_, b) for a_, b in zip(hi, q['max'])]
             a.bounds = [(hi[0] - lo[0]) * 100, (hi[2] - lo[2]) * 100, (hi[1] - lo[1]) * 100]
             a.origin = [(hi[0] + lo[0]) * 50, (hi[2] + lo[2]) * 50, (hi[1] + lo[1]) * 50]
-            a.mats, a.col = {}, None
+            a.mats, a.col, a.tri = {}, None, sum(j['accessors'][pr['indices']]['count'] // 3 for pr in j['meshes'][0]['primitives'])
+            a.nan = cls('MeshNaniteSettings')()
+            if name == 'SM_Probe':
+                q = j['accessors'][j['meshes'][0]['primitives'][0]['attributes']['TEXCOORD_0']]
+                at = 28 + struct.unpack_from('<I', d, 12)[0] + j['bufferViews'][q['bufferView']].get('byteOffset', 0) + q.get('byteOffset', 0)
+                a.uvs = [struct.unpack_from('<ff', d, at + k * 8) for k in range(q['count'])]
         elif ext == '.wav':
             new_asset(folder + '/' + name, 'SoundWave')
         else:
-            new_asset(folder + '/' + name, 'Texture2D')
+            # UE の初期設定は、2のべき乗でない絵を断り、凹凸や全天の絵らしい物を自動で直す
+            q = o.pipes[0].p['material_pipeline'].p['texture_pipeline'].p if o is not None and o.pipes else {}
+            size = struct.unpack('>II', open(f, 'rb').read(24)[16:]) if ext == '.png' else (1, 1)
+            if name in FAULT.get('picture', ()) or not q.get('import_textures') or not q.get('allow_non_power_of_two') and any(v & (v - 1) for v in size):
+                continue
+            a = new_asset(folder + '/' + name, 'Texture2D')
+            a.guessed = q.get('detect_normal_map_texture', True) or q.get('detect_long_lat_cubemap', True)
         t.p['imported_object_paths'] = [folder + '/' + name + '.' + name]
 
 
@@ -167,26 +183,81 @@ def comp(self, c=None):
 
 
 Obj.comps = None
-PINS = {'Multiply': 'A B', 'Add': 'A B', 'LinearInterpolate': 'A B Alpha', 'TextureSample': 'UVs MipValue', 'Panner': 'Coordinate Time Speed', 'Sine': '', 'OneMinus': '', 'ComponentMask': '', 'Clamp': 'Input Min Max', 'Fresnel': 'ExponentIn'}
+Obj.pipes = ()
+PINS = {'Multiply': 'A B', 'Add': 'A B', 'LinearInterpolate': 'A B Alpha', 'TextureSample': 'UVs MipValue', 'Panner': 'Coordinate Time Speed', 'Sine': 'Input', 'OneMinus': 'Input', 'ComponentMask': 'Input', 'Clamp': 'Input Min Max', 'Fresnel': 'ExponentIn', 'AppendVector': 'A B', 'TruncateLWC': 'Input',
+        'MakeMaterialAttributes': 'BaseColor Metallic Specular Roughness Anisotropy EmissiveColor Opacity OpacityMask Normal Tangent WorldPositionOffset SubsurfaceColor ClearCoat ClearCoatRoughness AmbientOcclusion'}
 
 
 def pins(_, e):
+    k = type(e).__name__.replace('MaterialExpression', '')
+    if k == 'Custom':
+        return [str(i.p['input_name']) for i in e.p['inputs']]
+    if k == 'SingleLayerWaterMaterialOutput':
+        return ['Scattering Coefficients', 'Absorption Coefficients', 'PhaseG', 'Color Scale Behind Water']
     q = PINS[type(e).__name__.replace('MaterialExpression', '')]
-    return q.split() if q else ['None']
+    return q.split()
 
 
 OUTS = {'TextureSample': ('', 'RGB', 'R', 'G', 'B', 'A', 'RGBA'), 'VertexColor': ('', 'R', 'G', 'B', 'A')}
 
 
+def outs(a):
+    k = type(a).__name__.replace('MaterialExpression', '')
+    return ('',) + tuple(str(o.p['output_name']) for o in a.p['additional_outputs']) if k == 'Custom' else OUTS.get(k, ('',))
+
+
 def connect(_, a, out, b, pin):
-    assert out in OUTS.get(type(a).__name__.replace('MaterialExpression', ''), ('',)), out
+    assert out in outs(a), out
     ok = pin == '' or pin in pins(_, b)
     if ok:
         b.p.setdefault('_in', {})[pin] = a
     return ok
 
 
+def s_desc(m):
+    d = cls('StaticMeshDescription')()
+    d.uvs = m.uvs
+    return d
+
+
+def compile_material(_, m):
+    if FAULT.get('no_renderer'):
+        raise Exception('MaterialEditingLibrary: materials are never compiled without a renderer')
+    return []
+
+
+def hit(m, v):
+    """当たり判定を付ける。失敗をまねるときは付けない"""
+    k = FAULT.get('collision')
+    if k == 'raise':
+        raise Exception('collision')
+    if k:
+        return False
+    m.col = v
+    return True
+
+
+def complexity(_, m):
+    T = cls('CollisionTraceFlag')
+    return T.CTF_USE_DEFAULT if m.col is None else T.CTF_USE_COMPLEX_AS_SIMPLE if m.col == 'mesh' else T.CTF_USE_SIMPLE_AS_COMPLEX
+
+
+def nanite(_, m, s, apply_changes=True):
+    if FAULT.get('nanite'):
+        raise Exception('nanite')
+    m.nan = s
+
+
 IMPL = {
+    'StaticMeshEditorSubsystem.get_nanite_settings': lambda _, m: copy.deepcopy(m.nan),
+    'StaticMeshEditorSubsystem.set_nanite_settings': nanite,
+    'StaticMesh.get_static_mesh_description': lambda s, i=0: s_desc(s),
+    'StaticMeshDescription.get_vertex_instance_count': lambda s: len(s.uvs),
+    'MeshDescriptionBase.get_vertex_instance_count': lambda s: len(s.uvs),
+    'StaticMeshDescription.get_vertex_instance_uv': lambda s, v, uv_index=0: Vec(s.uvs[v.id] + (0,)),
+    'MaterialParameterCollection.get_vector_parameter_names': lambda s: [q.p['parameter_name'] for q in s.p.get('vector_parameters', [])],
+    'MaterialParameterCollection.get_scalar_parameter_names': lambda s: [q.p['parameter_name'] for q in s.p.get('scalar_parameters', [])],
+    'VertexInstanceID.import_text': lambda s, content: s.__dict__.__setitem__('id', int(content[9:-1])),
     'EditorAssetLibrary.does_asset_exist': lambda _, p: p.split('.')[0] in ASSETS or p.startswith('/Engine/'),
     'EditorAssetLibrary.load_asset': lambda _, p: ASSETS.get(p.split('.')[0]) or (new_asset(p, 'StaticMesh') if p.startswith('/Engine/') else None),
     'EditorAssetLibrary.rename_asset': rename,
@@ -202,7 +273,11 @@ IMPL = {
     'MaterialEditingLibrary.create_material_expression': lambda _, m, c, x=0, y=0: c(),
     'MaterialEditingLibrary.connect_material_expressions': connect,
     'MaterialEditingLibrary.connect_material_property': lambda _, a, out, p: (m_out(a, out, p), True)[1],
-    'MaterialEditingLibrary.recompile_material': lambda _, m: [],
+    'MaterialEditingLibrary.recompile_material': compile_material,
+    'InterchangePipelineStackOverride.add_pipeline': lambda s, p: s.__dict__.__setitem__('pipes', [*s.pipes, p]),
+    'StaticMeshEditorSubsystem.get_collision_complexity': complexity,
+    'StaticMeshEditorSubsystem.get_simple_collision_count': lambda _, m: len(m.col[1]) if isinstance(m.col, tuple) else 0,
+    'StaticMesh.get_material': lambda s, i: s.mats.get(i),
     'MaterialEditingLibrary.get_material_expression_input_names': pins,
     'LevelEditorSubsystem.new_level': lambda _, p, w=False: bool(new_asset(p, 'World')) if 'World' in API else bool(ASSETS.setdefault(p, Obj())),
     'LevelEditorSubsystem.load_level': lambda _, p: p in ASSETS,
@@ -218,7 +293,7 @@ IMPL = {
 
 
 def m_out(a, out, p):
-    assert out in OUTS.get(type(a).__name__.replace('MaterialExpression', ''), ('',)), out
+    assert out in outs(a), out
 
 
 class BasouBuildLibrary:
@@ -229,18 +304,15 @@ class BasouBuildLibrary:
     @staticmethod
     def set_box_collision(m, c, h, y):
         assert len(c) == len(h) == len(y) > 0
-        m.col = ('box', c, h, y)
-        return True
+        return hit(m, ('box', c, h, y))
 
     @staticmethod
     def set_mesh_collision(m):
-        m.col = 'mesh'
-        return True
+        return hit(m, 'mesh')
 
     @staticmethod
     def clear_collision(m):
-        m.col = None
-        return True
+        return hit(m, ('none', ()))
 
 
 class Vec:

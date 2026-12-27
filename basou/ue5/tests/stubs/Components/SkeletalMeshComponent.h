@@ -22,6 +22,7 @@ public:
 	bool IsPlaying() const;
 	void Play(bool bLooping);
 	void Stop();
+	virtual void AddForceToAllBodiesBelow(FVector Force, FName BoneName, bool bAccelChange, bool bIncludeSelf);
 	virtual void SetAnimInstanceClass(UClass* NewClass);
 	virtual void SetSkeletalMesh(USkeletalMesh* NewMesh, bool bReinitPose = bool{});
 	virtual UBodySetup * GetBodySetup() const;

@@ -118,7 +118,7 @@ def _outline(H, sd, n=48):
     pts = []
     for i in range(n): t0, t1 = th[i], th[(i + 1) % n]; A = np.array([[np.cos(t0), np.sin(t0)], [np.cos(t1), np.sin(t1)]]); pts.append(np.linalg.solve(A, [r[i], r[(i + 1) % n]]))
     return F, c, np.array(pts)
-def sandals(H, pband, psole, up_h=0., hgt=.024, sockp=None, lod=(560, 60)):
+def sandals(H, pband, psole, up_h=0., hgt=.024, sockp=None, lod=(820, 60)):
     """つっかけ: 小判形の底 + 甲の幅広バンド。中に靴下の足"""
     parts = [sock(H, sockp or P_sock('#b9a893'), .10)]; Vs, Fs, Ws, As, o = [], [], [], [], 0; Vb, Fb, Wb, Ub, ob = [], [], [], [], 0; Lb = []
     for sd in 'lr':

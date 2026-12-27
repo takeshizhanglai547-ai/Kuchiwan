@@ -13,6 +13,7 @@ public:
 	EJson Type;
 	const TArray< TSharedPtr< FJsonValue > > & AsArray();
 	bool AsBool();
+	bool IsNull() const;
 	virtual const TSharedPtr< FJsonObject > & AsObject();
 	virtual bool TryGetBool(bool& OutBool) const;
 	virtual bool TryGetNumber(int64& OutNumber) const;

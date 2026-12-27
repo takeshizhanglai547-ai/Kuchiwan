@@ -15,13 +15,13 @@ def can(m, x, y, z, r=.036, h=.10, i=0, n=9, a=0):
     m.poly([(p[0], y + h, p[1]) for p in P], 'galva', c=(1.1, 1.1, 1.1))
 GL = [(.10, .06, .04), (.16, .30, .16), (.10, .16, .12), (.34, .20, .08), (.55, .60, .58), (.20, .08, .06)]
 def bottle(m, x, y, z, r=.04, h=.30, i=0, c=None, n=8, a=0):
-    c = c or GL[i % 6]; m.lathe([(r * .94, 0), (r, .01), (r, h * .60), (r * .82, h * .70), (r * .36, h * .82), (r * .34, h * .93)], x, y, z, n, mat='M_paint', c=c, a0=a); m.lathe([(r * .42, h * .92), (r * .42, h), (0, h)], x, y, z, 6, mat='M_paint', c=[(.8, .1, .08), (.9, .85, .7), (.85, .7, .2)][i % 3]); R = r * 1.02; g = m.gid(); s = 4
+    c = c or GL[i % 6]; m.lathe([(r, 0), (r, h * .60), (r * .80, h * .71), (r * .36, h * .82), (r * .34, h * .95)], x, y, z, n, mat='M_paint', c=c, a0=a); m.lathe([(r * .42, h * .92), (r * .42, h), (0, h)], x, y, z, 4, mat='M_paint', c=[(.8, .1, .08), (.9, .85, .7), (.85, .7, .2)][i % 3]); R = r * 1.02; g = m.gid(); s = 4
     for j in range(s): p, q = a - 1.1 + 2.2 * j / s, a - 1.1 + 2.2 * (j + 1) / s; f = lambda t, hh: (x + R * math.sin(t), y + hh, z + R * math.cos(t)); m.cellq(f(p, h * .16), f(q, h * .16), f(q, h * .54), f(p, h * .54), f'lab_bot{i % 6}', sub=(j / s * .5, 0, (j + 1) / s * .5, 1), smooth=g)
 def bag(m, x, y, z, w=.17, h=.23, d=.07, i=0, ry=0, rx=-.12):
     """袋菓子: 中央がふくらみ上下が潰れる"""
     with m.at(x, y, z, ry, rx):
         g = m.gid(); cel = f'lab_bag{i % 6}'; f = lambda u, v: d * .5 * (1 - (2 * u - 1) ** 2) ** .5 * (math.sin(PI * min(1, max(0, v))) ** .6 if 0 < v < 1 else 0)
-        U = (0, .18, .5, .82, 1); T = (0, .2, .55, .85, 1)
+        U = (0, .5, 1); T = (0, .22, .80, 1)
         for u0, u1 in zip(U[:-1], U[1:]):
             for v0, v1 in zip(T[:-1], T[1:]): P = lambda u, v: ((u - .5) * w, v * h, f(u, v)); m.cellq(P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1), cel, sub=(u0, v0, u1, v1), smooth=g)
         P = lambda u, v: ((u - .5) * w, v * h, -f(u, v) * .7); m.cellq(P(1, 0), P(0, 0), P(0, 1), P(1, 1), cel, c=(.6, .6, .6))
@@ -177,8 +177,8 @@ def goods(m, x0, x1, y, z0, z1, hh, kind=None, dens=.92):
                 z = z1 - r.uniform(.01, .035); a = r.uniform(-.12, .12)
                 if k == 'bag': bag(m, x + w / 2, y, z - .06, .16, min(.23, hh * .85), .07, i, a)
                 elif k == 'can':
-                    for t in range(int(min(3, max(1, (hh - .02) / .105)) if r.random() < .8 else 1)): can(m, x + w / 2 + r.uniform(-.003, .003), y + t * .101, z - .04, .036, .10, i, 9, r.uniform(-.5, .5))
-                elif k == 'bot': bottle(m, x + w / 2, y, z - .045, .038, min(.30, hh * .88), i, a=a)
+                    for t in range(int(min(3, max(1, (hh - .02) / .105)) if r.random() < .8 else 1)): can(m, x + w / 2 + r.uniform(-.003, .003), y + t * .101, z - .04, .036, .10, i, 7, r.uniform(-.5, .5))
+                elif k == 'bot': bottle(m, x + w / 2, y, z - .045, .038, min(.30, hh * .88), i, n=6, a=a)
                 else: carton(m, x + w / 2, y, z - .04, .115, min(.17, hh * .8), .06, i, a)
             x += w + .006
         x += .015
@@ -206,7 +206,7 @@ def fridge_case(m, w=1.3, h=1.95, d=.65):
         while x < w / 2 - .06:
             k = int(m.rng.integers(0, 6)); 
             for _ in range(3):
-                if x < w / 2 - .06 and m.rng.random() < .93: bottle(m, x, y, .14, .033, .235, k, GL[k] if k % 2 else (.65, .30, .10) if k == 2 else (.80, .84, .82), 7, m.rng.uniform(-.2, .2)) if i > 1 else can(m, x, y, .14, .033, .12, k, 9)
+                if x < w / 2 - .06 and m.rng.random() < .93: bottle(m, x, y, .14, .033, .235, k, GL[k] if k % 2 else (.65, .30, .10) if k == 2 else (.80, .84, .82), 6, m.rng.uniform(-.2, .2)) if i > 1 else can(m, x, y, .14, .033, .12, k, 9)
                 x += .078
     for s in (0, 1): a, b = (-w / 2 + .03, .01) if s == 0 else (-.01, w / 2 - .03); z = d / 2 - .01 + s * .018; [m.bx(p, q, y0, y1, z - .008, z + .008, 'galva', c=(1.1, 1.1, 1.1)) for p, q, y0, y1 in ((a, a + .03, .2, h - .22), (b - .03, b, .2, h - .22), (a, b, .2, .24), (a, b, h - .26, h - .22))]; m.plain([(a + .02, .22, z), (b - .02, .22, z), (b - .02, h - .24, z), (a + .02, h - .24, z)], 'M_glass')
 def fridge(m):
@@ -273,9 +273,8 @@ def chair(m, c=(.35, .4, .45)):
     m.box(0, .45, 0, .44, .06, .42, mat='M_plastic', c=c, bev=.02); m.box(0, .75, -.21, .42, .30, .045, mat='M_plastic', c=c, bev=.018, rx=-.1); [m.tube([(x, 0, .19), (x, .42, .17)], .011, 6, 'galva') for x in (-.18, .18)]; [m.tube([(x, 0, -.21), (x, .42, -.17), (x, .62, -.21), (x, .85, -.23)], .011, 6, 'galva') for x in (-.18, .18)]
 def dome(m, x, y, z, r, sc=(1, 1, 1), n=7, c=None):
     """上から見える半分だけの実(軽い)"""
-    g = m.gid(); P = [[(x + r * sc[0] * math.sin(q) * math.sin(2 * PI * i / n), y + r * sc[1] * math.cos(q), z + r * sc[2] * math.sin(q) * math.cos(2 * PI * i / n)) for i in range(n)] for q in (1.65, .95, .40)]
-    for A, B in zip(P[:-1], P[1:]): [m.plain([A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]], 'M_plastic', c, g) for i in range(n)]
-    m.plain(P[-1], 'M_plastic', c, g)
+    n = min(n, 6); g = m.gid(); P = [[(x + r * sc[0] * math.sin(q) * math.sin(2 * PI * i / n), y + r * sc[1] * math.cos(q), z + r * sc[2] * math.sin(q) * math.cos(2 * PI * i / n)) for i in range(n)] for q in (1.60, .85)]; t = (x, y + r * sc[1], z)
+    for i in range(n): j = (i + 1) % n; m.plain([P[0][i], P[0][j], P[1][j], P[1][i]], 'M_plastic', c, g); m.plain([P[1][i], P[1][j], t], 'M_plastic', c, g)
 def crate_veg(m, cell, x, y, z, w=.55, d=.38, h=.2, tilt=.0, c=(1, 1, 1), stand=0):
     """木箱: 板と隙間。中身は種類ごとに立体で盛る"""
     r = m.rng
@@ -283,13 +282,13 @@ def crate_veg(m, cell, x, y, z, w=.55, d=.38, h=.2, tilt=.0, c=(1, 1, 1), stand=
         for k in range(3): yy = .012 + k * (h - .01) / 3; hh = h / 3 - .016; [m.box(0, yy + hh / 2, s * (d / 2 - .005), w, hh, .010, 'whitewood', c=_j(m, c)) for s in (1, -1)]; [m.box(s * (w / 2 - .006), yy + hh / 2, 0, .012, hh, d - .02, 'whitewood', c=_j(m, c)) for s in (1, -1)]
         [m.box(a * (w / 2 - .02), h / 2, b * (d / 2 - .02), .025, h, .025, 'whitewood', c=c, skip='-y') for a in (1, -1) for b in (1, -1)]; m.cellq((-w / 2 + .01, h * .62, d / 2 - .01), (w / 2 - .01, h * .62, d / 2 - .01), (w / 2 - .01, h * .62, -d / 2 + .01), (-w / 2 + .01, h * .62, -d / 2 + .01), cell, c=(.6, .6, .6)); K_ = cell.split('_')[-1]
         if K_ in ('tomato', 'imo', 'potato'):
-            col_ = (.80, .12, .06) if K_ == 'tomato' else (.62, .46, .28); a = .034 if K_ == 'tomato' else .04
+            col_ = (.80, .12, .06) if K_ == 'tomato' else (.62, .46, .28); a = (.034 if K_ == 'tomato' else .04) * (1.35 if w > .8 else 1)
             for i in range(int(w / a / 2.15)):
                 for j in range(int(d / a / 2.15)): dome(m, -w / 2 + .05 + i * a * 2.1 + r.uniform(-.008, .008), h * .66 + r.uniform(0, .03), -d / 2 + .05 + j * a * 2.1, a * r.uniform(.88, 1.08), (1, .85, 1) if K_ == 'tomato' else (1.2, .75, .9), 7, _j(m, col_, .15))
         else:
-            C = dict(kyuri=(.12, .28, .08), nasu=(.10, .05, .16), negi=(.80, .86, .70), daikon=(.93, .93, .86)).get(K_, (.2, .4, .12)); n = int(w / (.045 if K_ != 'daikon' else .075))
+            C = dict(kyuri=(.12, .28, .08), nasu=(.10, .05, .16), negi=(.80, .86, .70), daikon=(.93, .93, .86)).get(K_, (.2, .4, .12)); n = int(w / (.045 if K_ != 'daikon' else .075) / (1.3 if w > .8 else 1))
             for i in range(n):
-                for t in (0, 1): xx = -w / 2 + .04 + (w - .08) * i / (n - 1) + r.uniform(-.006, .006); rr = dict(kyuri=.016, nasu=.024, negi=.011, daikon=.034).get(K_, .016); L_ = d * (.42 if K_ in ('kyuri', 'nasu') else .47); b = r.uniform(-.012, .012); m.tube([(xx, h * .70 + t * .03, -L_), (xx + b, h * .72 + t * .03, 0), (xx, h * .70 + t * .03, L_)], [rr * .6, rr, rr * .8], 6, mat='M_plastic', c=_j(m, C, .2))
+                for t in (0, 1): xx = -w / 2 + .04 + (w - .08) * i / (n - 1) + r.uniform(-.006, .006); rr = dict(kyuri=.016, nasu=.024, negi=.011, daikon=.034).get(K_, .016); L_ = d * (.42 if K_ in ('kyuri', 'nasu') else .47); b = r.uniform(-.012, .012); m.tube([(xx, h * .70 + t * .03, -L_), (xx + b, h * .72 + t * .03, 0), (xx, h * .70 + t * .03, L_)] if t else [(xx, h * .70, -L_), (xx, h * .70, L_)], [rr * .6, rr, rr * .8] if t else [rr * .8, rr * .9], 5 if t else 4, mat='M_plastic', c=_j(m, C, .2))
 def register(m):
     """古いレジ"""
     m.box(0, .06, 0, .40, .12, .40, mat='M_plastic', c=(.70, .68, .60), bev=.01); m.box(0, .20, -.05, .38, .18, .28, mat='M_plastic', c=(.78, .76, .68), bev=.02); m.box(0, .36, -.12, .26, .12, .06, mat='M_plastic', c=(.78, .76, .68), bev=.01); m.box(0, .37, -.088, .20, .06, .003, mat='M_plastic', c=(.05, .20, .12), skip='-z')

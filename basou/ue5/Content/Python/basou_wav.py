@@ -81,6 +81,86 @@ class S:
         w.close()
 
 
+def _band(s, f, q, vol, swell=None, high=False):
+    """高さ f(Hz) のまわりだけを通した雑音。q が大きいほど狭い。q=0 なら f より下（high=True なら上）だけを通す"""
+    w = TAU * f / RATE
+    a = math.sin(w) / (2 * (q or .7))
+    c, k = math.cos(w), 1 + math.sin(w) / (2 * (q or .7))
+    b = (a, 0, -a) if q else ((1 + c) / 2, -1 - c, (1 + c) / 2) if high else ((1 - c) / 2, 1 - c, (1 - c) / 2)
+    x1 = x2 = y1 = y2 = 0.0
+    for i in range(-2000, s.n):
+        x = s.r.random() * 2 - 1
+        y = (b[0] * x + b[1] * x1 + b[2] * x2 + 2 * c * y1 - (1 - a) * y2) / k
+        x2, x1, y2, y1 = x1, x, y1, y
+        if i >= 0:
+            s.b[i] += y * vol * (swell(i / float(RATE)) if swell else 1.0)
+    return s
+
+
+def _drops(s, n, lo, hi, sec, vol):
+    """水の「ぽこ」という短い音をたくさん。輪になるように、終わりをはみ出した分は頭へ回す"""
+    m = int(sec * RATE)
+    for _ in range(n):
+        f, a, v = lo * (hi / lo) ** s.r.random(), s.r.randrange(s.n), vol * (.3 + .7 * s.r.random())
+        ph = 0.0
+        for i in range(m):
+            t = i / float(m)
+            ph += f * (1 + .35 * t) / RATE
+            s.b[(a + i) % s.n] += v * math.sin(TAU * ph) * math.sin(math.pi * t) * (1 - t)
+    return s
+
+
+def _water(sec, seed, build):
+    s = S(sec + .25, seed)
+    build(s)
+    return s.loop(.25)
+
+
+def _river():
+    return _drops(_water(5.3, 31, lambda s: _band(s, 620, .8, .5)), 260, 280, 1300, .07, .14)
+
+
+def _rapids():
+    def f(s):
+        _band(s, 950, .7, .55)
+        _band(s, 2600, .8, .22)
+    return _drops(_water(5.7, 32, f), 150, 350, 1500, .09, .12)
+
+
+def _falls():
+    def f(s):
+        sw = lambda t: 1 + .1 * math.sin(TAU * t / 6.1)
+        _band(s, 420, 0, 1.1, sw)
+        _band(s, 780, .7, .5, sw)
+        _band(s, 2400, 0, .12, sw, True)
+    return _water(6.1, 33, f)
+
+
+def _waves():
+    """7.8秒ごとに寄せて砕けて引く波を2回。海のうねりの周期と同じ"""
+    def f(s):
+        def u(t):
+            return (t / 7.8) % 1.0
+        _band(s, 5200, 0, .34, lambda t: min(1.0, u(t) / .10) ** 2 * math.exp(-4.2 * max(0.0, u(t) - .10)) + .05)
+        _band(s, 260, 0, .9, lambda t: min(1.0, u(t) / .06) * math.exp(-5.0 * u(t)) + .10)
+        _band(s, 2300, 0, .2, lambda t: math.exp(-((u(t) - .52) / .17) ** 2) + .03, True)
+    return _water(15.6, 34, f)
+
+
+def _bubble():
+    s = S(.5, 35)
+    for t, f in ((0, 280), (.09, 360), (.17, 300), (.27, 460), (.36, 380)):
+        s.tone(f, f * 1.95, t0=t, dur=.10, vol=.5, decay=12, attack=.012)
+    return s
+
+
+def _gravel():
+    s = S(.2, 38)
+    for _ in range(26):
+        s.noise(t0=s.r.random() ** 1.4 * .15, dur=.014, vol=.2 + .4 * s.r.random(), hi=.35 + .5 * s.r.random(), lo=.12, decay=150)
+    return s
+
+
 def melody(notes, step, vol=.35, wav='tri', decay=5.0, tail=.4):
     s = S(len(notes) * step + tail)
     for i, n in enumerate(notes):
@@ -177,8 +257,12 @@ SFX = {
     'start': lambda: S(.7).tone(1175, vol=.5, decay=4, wave='sq'),
     'spark': lambda: S(.35, 23).noise(vol=.7, hi=.98, lo=.5, decay=14).tone(2400, 900, dur=.1, vol=.2, decay=30, wave='saw'),
     'place': lambda: S(.25, 24).tone(260, 130, vol=.7, decay=26).noise(dur=.04, vol=.4, hi=.4, decay=60),
+    'river': _river, 'rapids': _rapids, 'falls': _falls, 'waves': _waves, 'bubble': _bubble, 'step_gravel': _gravel,
+    'step_soft': lambda: S(.16, 36).noise(vol=.6, hi=.16, lo=.03, decay=24, attack=.018),
+    'step_hard': lambda: S(.12, 37).noise(dur=.03, vol=.6, hi=.45, lo=.08, decay=110).tone(190, 110, dur=.06, vol=.5, decay=55),
+    'step_water': lambda: S(.32, 39).noise(vol=.5, hi=.4, hi2=.1, lo=.04, decay=13, attack=.02).tone(330, 620, t0=.09, dur=.09, vol=.22, decay=18, attack=.01).tone(420, 760, t0=.17, dur=.07, vol=.15, decay=20, attack=.01),
 }
-LOOPS = ('engine', 'siren', 'train')
+LOOPS = ('engine', 'siren', 'train', 'river', 'rapids', 'falls', 'waves')
 
 
 def write_all(folder):

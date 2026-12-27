@@ -139,6 +139,12 @@ def _():
     for j in range(4):
         for i in range(24): c.l([(6 + i * 2.2 + (54 if j > 1 else 0) * 0 + (0 if j < 3 else 52), 26 + (j % 3) * 23), (6 + i * 2.2 + (0 if j < 3 else 52), 26 + (j % 3) * 23 + r.uniform(12, 20))], (96, 94, 90), .9)
     return c
+@cell('kokuban', 352, 192)
+def _():     # 荷さばき所の黒板: 本日の相場(魚名と値は架空の書き付け)
+    c = K(176, 96, (38, 62, 52)); r = np.random.default_rng(12); W_ = (226, 228, 218); [c.e(r.uniform(10, 166), r.uniform(10, 86), r.uniform(12, 34), r.uniform(5, 12), (48, 72, 62)) for _ in range(12)]
+    c.t('本日の相場', 8, 4, 92, 20, W_, 'yj'); c.t('朝四時半 開始', 104, 8, 170, 19, (236, 206, 120), 'yj'); c.l([(8, 22), (168, 22)], W_, .8)
+    for i, (n, v) in enumerate((('あじ', '八百'), ('さば', '六百'), ('真鯛', '三千'), ('いか', '千二百'), ('たこ', '二千'), ('かれい', '休み'))): x, y = 8 + (i % 2) * 84, 27 + (i // 2) * 16; c.t(n, x, y, x + 32, y + 13, W_, 'yj'); c.t(v, x + 40, y, x + 76, y + 13, (244, 170, 150) if v == '休み' else W_, 'yj')
+    c.l([(8, 77), (168, 77)], W_, .6); c.t('沖は波高し 無理をせず帰れ', 8, 80, 150, 92, (236, 206, 120), 'yj'); return c
 SKIP = set('plate0 plate1 plate2 plate3 lamp_round lamp_rect lamp_led lamp_tail lamp_tail_h lamp_amber grille mesh tread tyre_side hub alloy sg_police sg_police_w sg_garbage sg_bus sg_bus_led sg_van sg_busstop jihanki post_face kairanban melon melon_net soup rocket_lab henohe crossing_x hazard hazard_red sg_welcome sg_site sg_race_gate sg_gomi odds fab_towel fab_stripe fab_white banner_red'.split())
 def pack():
     names = {c[0] for c in CELLS} | SKIP; it = CELLS + [(n, w * 2, h * 2, 'D', (n, w, h, f)) for n, w, h, f in D.CELLS if n not in names]; it = sorted(it, key=lambda c: (-c[2], -c[1], c[0])); L = {}; g = 8; y = 0; free = []; x = rowh = 0

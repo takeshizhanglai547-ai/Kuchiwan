@@ -4,6 +4,7 @@
 #include "BasouFx.h"
 #include "BasouGameMode.h"
 #include "BasouPlayer.h"
+#include "BasouSky.h"
 #include "BasouWorldActors.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
@@ -215,7 +216,7 @@ bool ABasouVehicle::Enter(ABasouCharacter* Who, int32 Seat)
 	Occupants[Seat] = Who;
 	const FName Clip = Seat == 0 ? Def.Anim : FName(TEXT("sit"));
 	Who->SeatIn(this, Seat, ModelToLocal(Def.Seats[Seat]), Clip);
-	if (Seat == 0 && EngineAudio->GetSound() && !EngineAudio->IsPlaying()) { EngineAudio->Play(); }
+	if (Seat == 0 && !bFlooded && EngineAudio->GetSound() && !EngineAudio->IsPlaying()) { EngineAudio->Play(); }
 	return true;
 }
 
@@ -236,7 +237,13 @@ bool ABasouVehicle::FindExitSpot(int32 Seat, FVector& Out) const
 	for (const FVector& T : Tries)
 	{
 		FVector P = GetActorLocation() + Yaw.RotateVector(T);
-		if (D) { P = D->SnapToGround(P); }
+		if (D)
+		{
+			P = D->SnapToGround(P);
+			// 深い水の中なら、底ではなく水面に出る
+			double Water = 0.0;
+			if (D->WaterHeight(P, Water)) { P.Z = FMath::Max(P.Z, Water - 112.0); }
+		}
 		P.Z += 92.0;
 		if (!GetWorld()->OverlapBlockingTestByChannel(P, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(28.f, 78.f), Params)) { Out = P; return true; }
 	}
@@ -331,8 +338,25 @@ void ABasouVehicle::AdvanceTraffic()
 	AutoEdge = Next;
 }
 
+double ABasouVehicle::DryReach(const FVector& Dir, double Len) const
+{
+	const UBasouData* D = UBasouData::Get(this);
+	if (!D) { return Len; }
+	const FVector From = GroundLocation();
+	const double Limit = Def.Dims.Y * 35.0;                   // 車高の45%でエンジンが止まるので、その手前
+	for (double S = Def.Dims.Z * 50.0; S < Len; S += 150.0)
+	{
+		const FVector P = From + Dir * S;
+		double Water = 0.0;
+		// 橋の上なら、下が川でも床に当たるので止まらない
+		if (D->WaterHeight(P, Water) && Water - D->GroundZ(P.X, P.Y) > Limit && Water - D->SnapToGround(P).Z > Limit) { return S; }
+	}
+	return Len;
+}
+
 void ABasouVehicle::TickAuto(float DeltaSeconds)
 {
+	if (Drive != EBasouDrive::Chase) { bHeldByWater = false; }
 	if (Drive == EBasouDrive::None) { return; }
 	if (Drive == EBasouDrive::Stop || bPaused) { SetControls(0.f, 1.f, 0.f, true, false); return; }
 	const UBasouData* D = UBasouData::Get(this);
@@ -363,7 +387,12 @@ void ABasouVehicle::TickAuto(float DeltaSeconds)
 			const FVector Goal = Ch ? Ch->BodyLocation() : ChaseTarget->GetActorLocation();
 			const double Dist = FVector::Dist2D(Here, Goal);
 			RepathTime -= DeltaSeconds;
-			if (Dist < 3000.0) { Route.Reset(); Target = Goal; if (!bRam && Dist < 900.0) { Want = Ch && Ch->GetVehicle() ? AutoSpeed : 0.0; } }
+			DetourTime -= DeltaSeconds;
+			double Water = 0.0;
+			const bool bGoalWet = D->WaterHeight(Goal, Water) && Goal.Z < Water + 60.0 && D->WaterDepth(Goal) > 60.0;
+			// 相手が乾いた所にいるのに水で止まったら、しばらく道を回る
+			if (bHeldByWater && !bGoalWet && Dist < 3000.0 && DetourTime <= 0.f) { DetourTime = 8.f; RepathTime = 0.f; }
+			if (Dist < 3000.0 && (bGoalWet || DetourTime <= 0.f)) { Route.Reset(); Target = Goal; if (!bRam && Dist < 900.0) { Want = Ch && Ch->GetVehicle() ? AutoSpeed : 0.0; } }
 			else if (RepathTime <= 0.f) { RepathTime = 1.6f; Route = D->Roads.Path(Here, Goal); RouteIndex = 0; }
 		}
 		if (Route.Num() > 0)
@@ -386,6 +415,27 @@ void ABasouVehicle::TickAuto(float DeltaSeconds)
 	const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
 	const double Angle = FMath::RadiansToDegrees(FMath::Atan2(Fwd.X * To.Y - Fwd.Y * To.X, FVector::DotProduct(Fwd, To)));
 	Want *= FMath::GetMappedRangeValueClamped(FVector2D(8.0, 55.0), FVector2D(1.0, 0.32), FMath::Abs(Angle));
+
+	// 追いかけるときは、深い水の手前で止まる
+	if (Drive == EBasouDrive::Chase)
+	{
+		const double V = FMath::Abs(FwdSpeed);
+		const double Need = 1000.0 + V * V / 1000.0;
+		WaterLookTime -= DeltaSeconds;
+		if (WaterLookTime <= 0.f)
+		{
+			WaterLookTime = 0.12f;
+			ReachFwd = DryReach(Fwd, Need);
+			ReachTo = DryReach(To, Need);
+		}
+		if (ReachFwd < Need)
+		{
+			Want = FMath::Min(Want, FMath::Sqrt(1000.0 * FMath::Max(0.0, ReachFwd - Def.Dims.Z * 50.0 - 250.0)));
+			// 行き先の方は乾いているのに鼻先だけ水を向いているなら、下がって向きを変える
+			if (ReachTo >= Need && V < 80.0 && Want < 200.0 && ReverseTime <= 0.f) { ReverseTime = 1.4f; }
+		}
+		bHeldByWater = ReachTo < Need && ReachFwd < Need && V < 250.0;
+	}
 
 	// 前の車や人を見て止まる
 	if (Drive != EBasouDrive::Chase)
@@ -455,7 +505,7 @@ void ABasouVehicle::TickPhysics(float DeltaSeconds)
 	const double SteerScale = FMath::GetMappedRangeValueClamped(FVector2D(300.0, 2200.0), FVector2D(1.0, 0.2), static_cast<double>(FMath::Abs(FwdSpeed)));
 	const double SteerRad = FMath::DegreesToRadians(Def.SteerMaxDeg * SteerScale) * SteerSmooth;
 
-	const bool bDriven = GetDriver() != nullptr && !bWrecked;
+	const bool bDriven = GetDriver() != nullptr && !bWrecked && !bFlooded;
 	const double Top = Def.TopSpeedKmh / 0.036 * TopMod * (bBoost ? Def.BoostTop : 1.0);
 	const double Accel = Def.Accel * 100.0 * PowerMod * (bBoost ? Def.BoostAccel : 1.0);
 
@@ -465,6 +515,9 @@ void ABasouVehicle::TickPhysics(float DeltaSeconds)
 	FCollisionQueryParams Params(FName(TEXT("BasouWheel")), false);
 	Params.AddIgnoredActor(this);
 
+	const UBasouData* D = UBasouData::Get(this);
+	const ABasouGameMode* G = Mode();
+	const double Wet = G && G->GetSky() ? G->GetSky()->GetRain() : 0.0;
 	Grounded = 0;
 	for (int32 I = 0; I < 4; ++I)
 	{
@@ -480,7 +533,12 @@ void ABasouVehicle::TickPhysics(float DeltaSeconds)
 			continue;
 		}
 		++Grounded;
-		const double Compress = (R + RayUp + Sag) - Hit.Distance;
+		// 路面: 砂浜や田は重く、濡れた岩や礫は滑ってがたつく。悪路に強い乗り物ほど影響が小さい
+		static const FBasouSurface Plain;
+		const FBasouSurface& Road = D ? D->SurfaceAt(Hit.ImpactPoint) : Plain;
+		const double Stick = (Road.Grip + (1.0 - Road.Grip) * Def.Offroad) * (1.0 - 0.22 * Wet);
+		const double Shake = Road.Bump * 2.0 * FMath::Sin(Hit.ImpactPoint.X * 0.031 + Hit.ImpactPoint.Y * 0.023 + I * 2.1) * FMath::Clamp((FMath::Abs(FwdSpeed) - 100.0) / 500.0, 0.0, 1.0);
+		const double Compress = (R + RayUp + Sag) - Hit.Distance + Shake;
 		WheelDrop[I] = static_cast<float>(FMath::Clamp(R + RayUp - Hit.Distance, -Droop, 14.0));
 		const FVector N = Hit.ImpactNormal;
 		const FVector PointVel = Body->GetPhysicsLinearVelocityAtPoint(Hit.ImpactPoint);
@@ -493,7 +551,7 @@ void ABasouVehicle::TickPhysics(float DeltaSeconds)
 		WheelFwd = FVector::VectorPlaneProject(WheelFwd, N).GetSafeNormal();
 		const FVector WheelRight = FVector::CrossProduct(N, WheelFwd);
 		const double Lat = FVector::DotProduct(PointVel, WheelRight);
-		double Grip = Def.Grip;
+		double Grip = Def.Grip * Stick;
 		if (bHandbrake && !bFront) { Grip *= Def.DriftGrip; }
 		const double MaxLat = Quarter * Gravity * 1.7 * Grip;
 		Force -= WheelRight * FMath::Clamp(Lat * Quarter * 11.0, -MaxLat, MaxLat);
@@ -514,9 +572,10 @@ void ABasouVehicle::TickPhysics(float DeltaSeconds)
 				else { Drv = Accel * 0.6 * Throttle * FMath::Max(0.0, 1.0 + Long / FMath::Max(100.0, Top * 0.35)); }
 			}
 		}
-		const double Stop = (BrakeInput * 950.0) + (bHandbrake && !bFront ? 700.0 : 0.0) + (bDriven ? 25.0 : 260.0);
+		const double Stop = ((BrakeInput * 950.0) + (bHandbrake && !bFront ? 700.0 : 0.0)) * Stick + (bDriven ? 25.0 : 260.0);
 		Drv -= FMath::Clamp(Long / Dt * 0.5, -Stop, Stop);
-		Force += WheelFwd * (Drv * Quarter);
+		const double Pull = Gravity * 1.7 * Grip;
+		Force += WheelFwd * ((FMath::Clamp(Drv, -Pull, Pull) - Long * Road.Drag * (1.0 - 0.5 * Def.Offroad)) * Quarter);
 
 		// 力をかける点を重心寄りに上げて、横転しにくくする
 		const FVector At = Hit.ImpactPoint + Up * (CenterZ * 0.45);
@@ -552,6 +611,108 @@ void ABasouVehicle::TickPhysics(float DeltaSeconds)
 		FlipTime = 0.f;
 		SetActorLocationAndRotation(GetActorLocation() + FVector(0.0, 0.0, CenterZ + 40.0), FRotator(0.0, GetActorRotation().Yaw, 0.0), false, nullptr, ETeleportType::TeleportPhysics);
 		Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+	}
+}
+
+void ABasouVehicle::TickWater(float DeltaSeconds)
+{
+	const UBasouData* D = UBasouData::Get(this);
+	if (!D) { return; }
+	const float Dt = FMath::Clamp(DeltaSeconds, 0.001f, 0.05f);
+	const FVector P = GroundLocation();
+	const FBasouWaterPoint W = D->WaterAt(P);
+	const bool bHorse = Def.Style == TEXT("horse");
+	const double H = FMath::Max(40.0, Def.Dims.Y * 100.0);
+	const double Dep = W.IsWet() && W.Kind != EBasouWater::Ditch ? W.Z - P.Z : 0.0;
+	if (Dep < 6.0)
+	{
+		SunkTime = 0.f;
+		if (Dep > 0.0) { return; }
+		Fill = FMath::Max(0.0, Fill - Dt * 0.12);
+		DryTime += Dt;
+		if (bFlooded && DryTime > 3.f)
+		{
+			bFlooded = false;
+			if (GetDriver() && !bWrecked && EngineAudio->GetSound() && !EngineAudio->IsPlaying()) { EngineAudio->Play(); }
+		}
+		return;
+	}
+	DryTime = 0.f;
+	const FVector V = Body->GetPhysicsLinearVelocity();
+	const double Speed = V.Size2D();
+	const double K = FMath::Clamp(Dep / H, 0.0, 1.0);
+
+	// 水の抵抗。深く速いほど重い。深ければ流れに運ばれる
+	const double Hold = 1.0 - FMath::Exp(-(0.5 + 3.4 * K) * FMath::Min(1.0, K * 2.2) * Dt * (1.0 + Speed * 0.0012));
+	const double Carry = FMath::Clamp(Dep / (H * 0.35), 0.0, 1.0);
+	FVector Next = V + (W.Flow * Carry - V) * Hold;
+	Next.Z = V.Z * FMath::Exp(-2.6 * K * Dt);
+	Body->SetPhysicsLinearVelocity(Next);
+	if (Dep > H * 0.3) { Body->SetPhysicsAngularVelocityInRadians(Body->GetPhysicsAngularVelocityInRadians(NAME_None) * FMath::Exp(-1.5 * K * Dt), false, NAME_None); }
+
+	// 四すみの浮力。車内に水が入るにつれて沈む。前（エンジン側）から先に沈む
+	if (Dep > H * 0.45) { Fill = FMath::Min(1.0, Fill + Dt / (Def.Style == TEXT("car") ? 11.0 : 2.5)); }
+	const double Lift = bHorse ? 1.25 : 1.75 - 1.25 * Fill;
+	const double Corner = Def.Mass * 980.0 * Lift / 4.0;
+	if (Dep > H * 0.12)
+	{
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const bool bFront = I < 2;
+			const FVector At = GetActorTransform().TransformPosition(FVector((bFront ? 40.0 : -40.0) * Def.Dims.Z, (I % 2 == 0 ? -42.0 : 42.0) * Def.Dims.X, -CenterZ));
+			double Z = W.Z;
+			D->WaterHeight(At, Z);
+			const double S = FMath::Clamp((Z - At.Z - H * 0.08) / (H * 0.8), 0.0, 1.0);
+			if (S > 0.0) { Body->AddForceAtLocation(FVector(0.0, 0.0, Corner * S * (bFront && !bHorse ? 0.93 : 1.05)), At); }
+		}
+	}
+
+	ABasouGameMode* G = Mode();
+	ABasouFx* Fx = G ? G->GetFx() : nullptr;
+	const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
+	const FVector Right(-Fwd.Y, Fwd.X, 0.0);
+	SprayWait -= Dt;
+	SplashWait -= Dt;
+	BubbleWait -= Dt;
+	if (Speed > 120.0 && Dep < H && SprayWait <= 0.f && Fx)
+	{
+		SprayWait = 0.045f;
+		SpraySide = -SpraySide;
+		const FVector At = FVector(P.X, P.Y, W.Z + 4.0) + Fwd * (Def.Dims.Z * 36.0 * (FwdSpeed < 0.f ? -1.0 : 1.0)) + Right * (Def.Dims.X * 50.0 * SpraySide);
+		Fx->Burst(EBasouFx::Spray, At, static_cast<float>(FMath::Clamp(Speed / 800.0, 0.25, 1.7) * (0.45 + Def.Dims.X * 0.4)), V * 0.35 + Right * (SpraySide * 130.0));
+		if (Speed > 400.0 && SplashWait <= 0.f && G)
+		{
+			SplashWait = 0.5f;
+			G->PlaySfx(TEXT("splash"), At, static_cast<float>(FMath::Clamp(Speed / 1600.0, 0.15, 0.6)));
+		}
+	}
+	if (bFlooded && Dep > H * 0.5 && Dep < H * 1.6 && BubbleWait <= 0.f)
+	{
+		BubbleWait = 0.22f;
+		const FVector At = FVector(P.X, P.Y, W.Z + 3.0) + Fwd * (Rng.FRandRange(-40.f, 40.f) * Def.Dims.Z) + Right * (Rng.FRandRange(-40.f, 40.f) * Def.Dims.X);
+		if (Fx) { Fx->Burst(EBasouFx::Spray, At, 0.3f); }
+		if (G && Rng.FRand() < 0.3f) { G->PlaySfx(TEXT("bubble"), At, 0.4f, Rng.FRandRange(0.8f, 1.2f)); }
+	}
+
+	if (bHorse) { return; }
+	if (Dep > H * 0.45 && !bFlooded)
+	{
+		bFlooded = true;
+		EngineAudio->Stop();
+		if (G && GetDriver() && GetDriver() == G->GetUme()) { G->Say(TEXT("ウメ"), TEXT("エンジンが[[溺れた]]。")); }
+	}
+	if (Dep > H * 0.8)
+	{
+		// 沈む前に、乗っている人は窓から出て泳ぐ
+		const TArray<TObjectPtr<ABasouCharacter>> All = Occupants;
+		for (ABasouCharacter* C : All) { if (C) { Exit(C, true); } }
+	}
+	if (bFlooded && !GetDriver())
+	{
+		// 沈んで乗り捨てられた車は、ウメが離れてしばらくしたら片づける（任務の車は残す）
+		if (bIsPolice) { SetSiren(false); }
+		SunkTime += Dt;
+		if (SunkTime > 60.f && (!bPersistent || bIsPolice) && G && G->GetUme() && FVector::Dist(G->GetUme()->GetActorLocation(), P) > 6000.0) { Destroy(); }
 	}
 }
 
@@ -746,6 +907,8 @@ void ABasouVehicle::Tick(float DeltaSeconds)
 	HitCooldown = FMath::Max(0.f, HitCooldown - DeltaSeconds);
 	if (!bWrecked && GetDriver() && Drive != EBasouDrive::None) { TickAuto(DeltaSeconds); }
 	TickPhysics(DeltaSeconds);
+	TickWater(DeltaSeconds);
+	if (IsActorBeingDestroyed()) { return; }
 	if (!bWrecked) { TickHitPeople(DeltaSeconds); }
 	TickVisuals(DeltaSeconds);
 
@@ -757,15 +920,6 @@ void ABasouVehicle::Tick(float DeltaSeconds)
 			if (ABasouFx* Fx = G->GetFx()) { if (Rng.FRand() < DeltaSeconds * 14.f) { Fx->Burst(EBasouFx::Fire, GetActorLocation() + GetActorForwardVector() * Def.Dims.Z * 30.0, 0.7f); } }
 		}
 		if (BurnTime > 4.f) { Explode(); }
-	}
-	// 川に落ちたら浮力と抵抗を少しだけ（完全には沈まない）
-	if (const UBasouData* D = UBasouData::Get(this))
-	{
-		const FVector P = GroundLocation();
-		if (P.Z < D->RiverLevel - 30.0 && D->IsInRiver(P))
-		{
-			Body->AddForce(FVector(0.0, 0.0, Def.Mass * 700.0) - GetVelocity() * (Def.Mass * 0.9));
-		}
 	}
 	if (bWrecked) { WreckTime += DeltaSeconds; if (WreckTime > 40.f && !bPersistent) { Destroy(); } }
 }

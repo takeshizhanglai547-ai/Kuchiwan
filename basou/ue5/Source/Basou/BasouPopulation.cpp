@@ -259,7 +259,7 @@ void ABasouPopulation::UpdateAnimals()
 		const double R = C[2].AsNum() * 100.0;
 		const FVector P = BasouMath::ToUE(C[0].AsNum(), 0.0, C[1].AsNum()) + FVector(Rng.FRandRange(-0.7f, 0.7f) * R, Rng.FRandRange(-0.7f, 0.7f) * R, 0.0);
 		const double Dist = FVector::Dist2D(P, Me);
-		if (Dist < 2500.0 || Dist > 11000.0 || D->IsInRiver(P)) { continue; }
+		if (Dist < 2500.0 || Dist > 11000.0 || D->WaterDepth(P) > 5.0) { continue; }
 		if (ABasouNpc* N = G->SpawnNpc(FName(*Key), D->SnapToGround(P), Rng.FRandRange(0.f, 360.f), FString()))
 		{
 			N->SetMode(EBasouNpcMode::Wander);

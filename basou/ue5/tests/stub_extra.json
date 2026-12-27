@@ -83,6 +83,10 @@
   "BoneContainer.h": [
    "BoneIndices.h",
    "ReferenceSkeleton.h"
+  ],
+  "Engine/Texture2D.h": [
+   "PixelFormat.h",
+   "Containers/ArrayView.h"
   ]
  },
  "raw": {

@@ -18,6 +18,7 @@ class ABasouPopulation;
 class ABasouSky;
 class ABasouTarget;
 class ABasouVehicle;
+class ABasouWater;
 
 /** 犯罪の記録（目撃者が通報して初めて手配になる） */
 struct FBasouCrime
@@ -49,6 +50,7 @@ public:
 	ABasouPlayer* GetUme() const;
 	ABasouFx* GetFx() const { return Fx; }
 	ABasouSky* GetSky() const { return Sky; }
+	ABasouWater* GetWater() const { return Water; }
 	ABasouPopulation* GetPopulation() const { return Population; }
 	ABasouPolice* GetPolice() const { return Police; }
 	ABasouMissionRunner* GetMissions() const { return Missions; }
@@ -94,6 +96,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<ABasouInstanceGroup>> Breakables;
 	UPROPERTY() TObjectPtr<ABasouFx> Fx;
 	UPROPERTY() TObjectPtr<ABasouSky> Sky;
+	UPROPERTY() TObjectPtr<ABasouWater> Water;
 	UPROPERTY() TObjectPtr<ABasouPopulation> Population;
 	UPROPERTY() TObjectPtr<ABasouPolice> Police;
 	UPROPERTY() TObjectPtr<ABasouMissionRunner> Missions;

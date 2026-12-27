@@ -2,7 +2,10 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "EngineEnums.h"
+#include "Containers/ArrayView.h"
 #include "Engine/Texture.h"
+#include "PixelFormat.h"
+// 未知の列挙 EPixelFormat
 
 class UTexture2D : public UTexture
 {
@@ -12,6 +15,7 @@ public:
 	UTexture2D(const FObjectInitializer&);
 	int32 GetSizeX() const;
 	int32 GetSizeY() const;
+	static UTexture2D * CreateTransient(int32 InSizeX, int32 InSizeY, EPixelFormat InFormat, const FName InName, TConstArrayView64< uint8 > InImageData);
 	UTexture2D();
 	static UClass* StaticClass();
 };

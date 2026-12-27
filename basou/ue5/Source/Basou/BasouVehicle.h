@@ -63,6 +63,10 @@ public:
 	float SpeedKmh() const { return FMath::Abs(FwdSpeed) * 0.036f; }
 	float HpRatio() const { return Def.Hp > 0.0 ? Hp / static_cast<float>(Def.Hp) : 0.f; }
 	bool IsWrecked() const { return bWrecked; }
+	/** 水につかってエンジンが止まっている */
+	bool IsFlooded() const { return bFlooded; }
+	/** 追いかけている相手との間に深い水があり、岸で止まっている */
+	bool IsHeldByWater() const { return bHeldByWater; }
 	bool IsAirborne() const { return Grounded == 0; }
 	FVector GroundLocation() const;
 	void Repair(float Ratio);
@@ -113,6 +117,10 @@ private:
 	void TickAuto(float DeltaSeconds);
 	void TickPhysics(float DeltaSeconds);
 	void TickHitPeople(float DeltaSeconds);
+	/** 水の中: 四すみの浮力、流れ、浸水、しぶき */
+	void TickWater(float DeltaSeconds);
+	/** その向きに、エンジンが止まる深さの水が始まるまでの距離(cm)。無ければ Len */
+	double DryReach(const FVector& Dir, double Len) const;
 	void TickVisuals(float DeltaSeconds);
 	void AdvanceTraffic();
 	FVector LanePoint(int32 Edge, bool bForward, double T) const;
@@ -130,6 +138,23 @@ private:
 	bool bBoost = false;
 	bool bSiren = false;
 	bool bWrecked = false;
+	bool bFlooded = false;
+	bool bHeldByWater = false;
+	float WaterLookTime = 0.f;
+	/** 前方と相手の方向の、水までの距離 */
+	double ReachFwd = 1.0e9;
+	double ReachTo = 1.0e9;
+	/** 川向こうの相手へ、まっすぐ行かずに道を回る残り秒数 */
+	float DetourTime = 0.f;
+	/** 車内に入った水 0..1。増えるほど浮かなくなる */
+	double Fill = 0.0;
+	float DryTime = 0.f;
+	float SprayWait = 0.f;
+	float SplashWait = 0.f;
+	float BubbleWait = 0.f;
+	double SpraySide = 1.0;
+	/** 川や海に沈んだまま誰も乗っていない秒数 */
+	float SunkTime = 0.f;
 	float FwdSpeed = 0.f;
 	int32 Grounded = 0;
 	float FlipTime = 0.f;

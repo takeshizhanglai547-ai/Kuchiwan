@@ -56,11 +56,13 @@ def cull(parts, keep=2, th=.03, only=None):
         n = len(p.V); a = p.hao; vis = a > th; q = p.ht[vis[p.ht].any(1)]; hv = np.zeros(len(a), bool); hv[q.ravel()] = True; E = np.zeros(n); E[:] = hv[:n]
         if hv.any(): E = np.maximum(E, (np.asarray(abs(p.M2[np.where(hv)[0]]).sum(0)).ravel() > 0)[:n])
         if callable(c): E = np.maximum(E, ~c(p))
+        if hasattr(p, 'hide'): E = np.where(p.hide, 0, 1.)   # いつも外の布に隠れる所は光の当たり方に関係なく消す
         w = np.unique(p.src, return_inverse=True)[1]; m = np.zeros(w.max() + 1, bool); m[w[E > 0]] = True; ring = np.where(m, 0, 99); wt = w[p.t]
-        for k in range(1, keep + 1):   # 見える所からの列数
+        keep_ = 1 if hasattr(p, 'hide') else keep
+        for k in range(1, keep_ + 1):   # 見える所からの列数
             z = (ring[wt] < 99).any(1); v = np.unique(wt[z]); v = v[ring[v] == 99]; ring[v] = k
-        r = ring[w]; g = r <= keep; t = p.t[g[p.t].all(1)]; u = np.zeros(n); u[t.ravel()] = 1; hu = p.M2 @ u > .999; p.t = t; p.ht = p.ht[hu[p.ht].all(1)]; p.used = u > 0
-        s_ = getattr(p, 'sink', .004) * np.clip((r - .5) / max(1, keep - .5), 0, 1) ** 1.2; p.V = p.V - p.N * s_[:, None]; p.hV = p.hV - p.hN * (p.M2 @ s_)[:, None]
+        r = ring[w]; g = r <= keep_; t = p.t[g[p.t].all(1)]; u = np.zeros(n); u[t.ravel()] = 1; hu = p.M2 @ u > .999; p.t = t; p.ht = p.ht[hu[p.ht].all(1)]; p.used = u > 0
+        s_ = getattr(p, 'sink', .004) * np.clip((r - .5) / max(1, keep_ - .5), 0, 1) ** 1.2; p.V = p.V - p.N * s_[:, None]; p.hV = p.hV - p.hN * (p.M2 @ s_)[:, None]
 def lods(p):
     """段ごとの三角形数。(n0,n1) だけなら遠景 LOD2 は n1 の約1/5（小物は消す）"""
     l = tuple(p.lod); n = l[2] if len(l) > 2 else (int(l[1] * .2) if l[1] >= 60 else 0); return (l[0],) if p.lod0only else (l[0], l[1], n)

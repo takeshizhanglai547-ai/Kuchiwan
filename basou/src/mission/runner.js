@@ -170,13 +170,13 @@ export class Runner {
       const q = e.actor.pos;
       if (e.kind === 'npc' || e.kind === 'animal') {
         const lost = !e.phantom && g.actors?.get && !g.actors.get(e.actor.id) && !e.riding && e.kind === 'npc'; if (q.y < -60 || lost) { e.goneT = (e.goneT || 0) + dt; if (e.goneT > 1.5) this._respawn(e); } else e.goneT = 0;
-      } else if (e.kind === 'vehicle' && !e.phantom) { const bad = e.obj.hp <= 0 || e.wrecked || q.y < -40 || (g.vehicles?.list && !g.vehicles.list.includes(e.obj)); if (e.spec.driver && !bad) { const dr = e.obj.driver, me = g.player?.actor; if ((dr && (dr === me || dr === g.player)) || (e.drv && (e.drv.down || e.drv.actor?.down))) { e.beaten = true; e.auto = null; } } if (bad && e.spec.driver) e.beaten = true; if (bad && !e.spec.driver) { e.goneT = (e.goneT || 0) + dt; if (e.goneT > 4 && e.spec.respawn !== false) this._respawn(e); } }
+      } else if (e.kind === 'vehicle' && !e.phantom) { const bad = e.obj.hp <= 0 || e.wrecked || q.y < -40 || (g.vehicles?.list && !g.vehicles.list.includes(e.obj)); if (e.spec.driver && !bad) { const dr = e.obj.driver, me = g.player?.actor; if ((dr && (dr === me || dr === g.player)) || (e.drv && (e.drv.down || e.drv.actor?.down))) { e.beaten = true; e.auto = null; } } if (bad && e.spec.driver) e.beaten = true; const dead = bad || e.obj.flooded || e.obj.broken; if (!dead) e.goneT = 0; if (dead && !e.spec.driver) { e.goneT = (e.goneT || 0) + dt; if (e.goneT > 4 && e.spec.respawn !== false) this._respawn(e); } }
     }
   }
   /** 壊れた・消えた物を代わりの物で補い、詰みを防ぐ */
   _respawn(e) {
     const g = this.game; e.goneT = 0; const l = this.ents.get(e.tag), i = l.indexOf(e); const p = this.ppos(); let q = e.hist;
-    if (e.kind === 'vehicle' && p) { const s = g.world?.spawnPointNear?.(p.x, p.z, 8, 26); q = s ? { x: s.x, z: s.z, y: groundY(g, s.x, s.z), heading: s.heading || 0 } : { x: p.x + 5, z: p.z + 3, y: p.y, heading: 0 }; g.vehicles?.despawn?.(e.obj); g.ui?.toast?.(`代わりの${e.name}が届いた`, 'car'); } else if (e.kind === 'npc') { try { g.npcs?.despawn?.(e.obj); } catch { /* - */ } }
+    if (e.kind === 'vehicle' && p) { const s = g.world?.spawnPointNear?.(p.x, p.z, 8, 26); q = s ? { x: s.x, z: s.z, y: groundY(g, s.x, s.z), heading: s.heading || 0 } : { x: p.x + 5, z: p.z + 3, y: p.y, heading: 0 }; if (e.obj.driver && e.obj.driver === g.player?.actor) e.obj.exit?.(g.player); g.vehicles?.despawn?.(e.obj); g.ui?.toast?.(`代わりの${e.name}が届いた`, 'car'); } else if (e.kind === 'npc') { try { g.npcs?.despawn?.(e.obj); } catch { /* - */ } }
     const n = this._spawnOne(e.spec, q, 0), nl = this.ents.get(e.spec.tag || '_'); nl.splice(nl.indexOf(n), 1); l[i] = n; n.tag = e.tag;
     if (e.kind === 'npc' && this.s?.type === 'defeat') this.behave(n, 'attack'); if (e.kind === 'npc' && this.s?.type === 'escort') this.behave(n, 'follow');
   }

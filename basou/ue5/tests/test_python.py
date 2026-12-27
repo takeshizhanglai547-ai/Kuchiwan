@@ -6,11 +6,13 @@ import math
 import os
 import random
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 import wave
 import zlib
+from array import array
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UE = os.path.dirname(HERE)
@@ -19,6 +21,9 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [HERE, os.path.join(UE, 'Content', 'Python')]
 import basou_geo as geo  # noqa: E402
 import basou_glb as glb  # noqa: E402
+import basou_hlsl as hlsl  # noqa: E402
+import basou_struct as works  # noqa: E402
+import basou_water as water  # noqa: E402
 import basou_wav as wav  # noqa: E402
 
 
@@ -32,13 +37,26 @@ def ue_rot(yaw, v):
     return (v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2])
 
 
+def read(name):
+    with open(os.path.join(REPO, 'data', name), 'rb') as f:
+        return f.read()
+
+
 def world():
-    return json.load(open(os.path.join(REPO, 'data', 'world.json'), encoding='utf-8'))
+    return json.loads(read('world.json').decode('utf-8'))
+
+
+VILLAGE = []
 
 
 def village():
-    d = os.path.join(REPO, 'data')
-    return geo.Village(world(), open(os.path.join(d, 'heightmap.bin'), 'rb').read(), open(os.path.join(d, 'surface.bin'), 'rb').read())
+    if not VILLAGE:
+        VILLAGE.append(geo.Village(world(), read('heightmap.bin'), read('surface.bin'), read('outer.bin')))
+    return VILLAGE[0]
+
+
+def tri_normal(p, i):
+    return geo._cross(p, *p.idx[i:i + 3])
 
 
 class Axis(unittest.TestCase):
@@ -129,8 +147,13 @@ class Land(unittest.TestCase):
 
     def test_height(self):
         v = self.v
-        k = 100 * v.n + 200
-        self.assertAlmostEqual(v.at(-512 + 400, -512 + 200), v.h[k], 4)
+        for i, j in ((200, 100), (0, 0), (v.n - 2, 3), (517, 811)):
+            x, z = -512 + i * v.cell, -512 + j * v.cell
+            a, b, c, d = (v.h[(j + q) * v.n + i + p] for p, q in ((0, 0), (1, 0), (0, 1), (1, 1)))
+            self.assertAlmostEqual(v.at(x, z), a, 4)
+            # 升目の中は、見えている2枚の三角（u+v=1 で割る）の上にぴったり乗る
+            self.assertAlmostEqual(v.at(x + .25 * v.cell, z + .25 * v.cell), a + (b - a) * .25 + (c - a) * .25, 4)
+            self.assertAlmostEqual(v.at(x + .75 * v.cell, z + .75 * v.cell), d + (c - d) * .25 + (b - d) * .25, 4)
         lo, hi = v.w['heightmap']['min'], v.w['heightmap']['max']
         self.assertTrue(lo - .01 <= min(v.h) and max(v.h) <= hi + .01)
 
@@ -138,12 +161,18 @@ class Land(unittest.TestCase):
         """となり合う地面の板のふちが、ぴったり同じ高さ"""
         a, ax, az = self.v.terrain_tile(2, 3)
         b, bx, bz = self.v.terrain_tile(3, 3)
+        c = self.v.CELLS
         self.assertEqual((bx - ax, bz - az), (128, 0))
+        self.assertEqual((self.v.n - 1) % c, 0)
         A, B = a.prims['M_Terrain'], b.prims['M_Terrain']
-        for j in range(65):
-            self.assertEqual(A.pos[(j * 65 + 64) * 3 + 1], B.pos[(j * 65) * 3 + 1])
-        for i in range(0, len(A.idx), 999):
-            self.assertGreater(geo._cross(A, *A.idx[i - i % 3:i - i % 3 + 3])[1], 0)
+        for j in range(c + 1):
+            p, q = j * (c + 1) + c, j * (c + 1)
+            self.assertEqual(A.pos[p * 3 + 1], B.pos[q * 3 + 1])
+            self.assertEqual(list(A.nrm[p * 3:p * 3 + 3]), list(B.nrm[q * 3:q * 3 + 3]))      # 陰影にも継ぎ目が出ない
+        self.assertEqual(sum(len(p.idx) for p in a.prims.values()), c * c * 6)                # 抜き穴用の升に分けても、升は1つも減らない
+        for p in a.prims.values():
+            for i in range(0, len(p.idx), 3):
+                self.assertGreater(tri_normal(p, i)[1], 0)
 
     def test_roads(self):
         rs = self.v.roads()
@@ -154,6 +183,31 @@ class Land(unittest.TestCase):
                     self.assertGreaterEqual(geo._cross(p, *p.idx[i:i + 3])[1], 0)
                 for i in range(0, len(p.pos), 3):    # 地面に埋まっていない（橋は別）
                     self.assertGreater(p.pos[i + 1], self.v.at(p.pos[i], p.pos[i + 2]) - .06)
+                if 'Line' in [k for k, v in s.prims.items() if v is p][0]:
+                    continue
+                w = next(r['width'] for r in self.v.w['roads'] if r['id'] == rid)
+                for i in range(0, len(p.uv), 2):    # 素材が、詰めた数字から道の幅と横の位置を取り出せる
+                    kw = math.floor((p.uv[i] + 8) / 16)
+                    self.assertLess(abs(kw * .25 - w / 2), .126)
+                    self.assertLess(abs(p.uv[i] - kw * 16), w / 2 + .4)
+
+    def test_maps(self):
+        n, maps = self.v.splat()
+        self.assertEqual(len(maps), 3)
+        for k in range(0, n * n, 97):
+            t = sum(m[k * 4 + c] for m in maps for c in range(4) if not (c == 3 and m[k * 4 + 3] == 1))
+            self.assertLessEqual(t, 262)
+        self.assertTrue(set(self.v.surf) - {geo.SURF['grass']} <= set(self.v.CH), '重みの図に無い地面の種類がある')
+        n, a = self.v.land_map()
+        self.assertGreater(min(a[2::3]), 80)
+        self.assertGreater(max(a[1::3]), 200)
+        self.assertLess(min(a[0::3]), 30)
+
+    def test_outer_joins(self):
+        """外の山は、村のふちで村の地面とぴったりつながる"""
+        for t in range(-512, 513, 7):
+            for x, z in ((t, 512.01), (t, -512.01), (512.01, t), (-512.01, t)):
+                self.assertLess(abs(self.v.outer_at(x, z) - self.v.at(x, z)), .05)
 
     def test_objects_on_ground(self):
         """world.json の置き物の高さと、地形の高さが大きくずれていない（軸の取り違えの検出）"""
@@ -172,9 +226,34 @@ class Land(unittest.TestCase):
             for a in arr[::97]:
                 self.assertLess(abs(self.v.at(a[0], a[2]) - a[1]), 1.2, k)
 
+    def test_paddy(self):
+        """畦のすそが宙に浮かない。水面が土の中に埋もれていない。水の無い所に稲が無い"""
+        s = self.v.fields()
+        p, n = s.prims['M_Ms_sod'], len(self.v.BANK)
+        for i in range(0, len(p.idx), 3):
+            q = [k for k in p.idx[i:i + 3] if k % n == n - 1]
+            if len(q) == 2:           # すその辺。両端と途中
+                for f in (0, .25, .5, .75, 1):
+                    x, y, z = [p.pos[q[0] * 3 + c] * (1 - f) + p.pos[q[1] * 3 + c] * f for c in range(3)]
+                    self.assertLess(y, self.v.at(x, z) - .02, '畦のすそが浮いています (%.1f, %.1f)' % (x, z))
+        p, big = s.prims['M_Paddy'], 0
+        for k in range(0, p.count(), 4):
+            q = [p.pos[(k + c) * 3:(k + c) * 3 + 3] for c in range(4)]
+            deep = min(self.v.at(x, z) - y for x, y, z in q)
+            self.assertLessEqual(deep, self.v.BURIED + 1e-6, '水面が埋もれています (%.1f, %.1f)' % (q[0][0], q[0][2]))
+            big = max(big, max(self.v.at(x, z) - y for x, y, z in q))
+        self.assertGreater(len(s.prims['M_Paddy'].idx) // 6, 700)        # 水を張らない所を抜いても、田そのものは無くならない
+        for a in self.v.crop_instances()['rice_patch']:
+            self.assertLess(self.v.at(a[0], a[2]) - a[1], .15)
+
     def test_shapes_finite(self):
-        for n in ('river', 'fields', 'structures', 'decor', 'outer'):
-            s = getattr(self.v, n)()
+        W = water.Water(self.v, read('water.bin'))
+        shapes = [('fields', self.v.fields()), ('outer', self.v.outer())] + [q[:2] for q in works.Works(self.v).all()] + W.river_shapes() + W.fall_shapes() + W.sea_shapes()
+        names = [n for n, _ in shapes]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertGreaterEqual(sum(n.startswith('Bridge') for n in names), len(self.v.w['bridges']))
+        self.assertGreaterEqual(sum(n.startswith('Wall_') for n in names), len(self.v.w['retain']))
+        for n, s in shapes:
             self.assertGreater(s.tris(), 0, n)
             for p in s.prims.values():
                 self.assertTrue(all(map(math.isfinite, p.pos)), n)
@@ -191,6 +270,226 @@ class Land(unittest.TestCase):
         self.assertEqual(zlib.decompress(d[i + 4:i + 4 + int.from_bytes(d[i - 4:i], 'big')]), b'\0' + bytes(range(6)) + b'\0' + bytes(range(6, 12)))
 
 
+class Water(unittest.TestCase):
+    """川・滝・海の形。水が岸の外へあふれて見えないか、下るか、継ぎ目が合うか"""
+    @classmethod
+    def setUpClass(cls):
+        cls.v = village()
+        cls.W = water.Water(cls.v, read('water.bin'))
+
+    def test_river_inside_banks(self):
+        """川の面のふち（岸）が、地面より上に浮いていない。支流が本流の上に乗る所と海の中は別"""
+        main = [(x, z) for r in self.W.rivers if r['mouth'] for x, z in zip(r['x'][::7], r['z'][::7])]
+        for r in self.W.rivers:
+            nn = r['nn']
+            for i in range(r['ns']):
+                for k in (i * nn, i * nn + nn - 1):
+                    x, z = r['x'][k], r['z'][k]
+                    if r['bK'][k] > 25 or r['y'][k] - self.v.at(x, z) <= .1:
+                        continue
+                    self.assertTrue(not r['mouth'] and any(math.hypot(x - a, z - b) < 6 for a, b in main), '%s %d行 (%.0f, %.0f) で水が %.2fm 浮いています' % (r['id'], i, x, z, r['y'][k] - self.v.at(x, z)))
+
+    def test_river_goes_down(self):
+        for r in self.W.rivers:
+            y = [r['y'][i * r['nn'] + r['nn'] // 2] for i in range(r['ns'])]
+            self.assertLess(y[-1], y[0] - 1, r['id'])
+            low = y[0]
+            for i, v in enumerate(y):      # 淵や瀬の小さな盛り上がりを除いて、さかのぼらない
+                self.assertLess(v, low + .75, '%s %d行' % (r['id'], i))
+                low = min(low, v)
+
+    def test_faces_and_uv(self):
+        aw, ah = self.W.atlas
+        for n, s in self.W.river_shapes():
+            p = s.prims['M_River']
+            for i in range(0, len(p.idx), 3):
+                self.assertGreater(tri_normal(p, i)[1], 0, n)
+            self.assertTrue(0 <= min(p.uv[0::2]) and max(p.uv[0::2]) <= aw - 1 and 0 <= min(p.uv[1::2]) and max(p.uv[1::2]) <= ah - 1)
+        for n, s in self.W.sea_shapes():
+            p = s.prims['M_Sea']
+            for i in range(0, len(p.idx), 3):
+                self.assertGreater(tri_normal(p, i)[1], 0, n)
+            self.assertTrue(min(p.uv[0::2]) >= 1 and -30 <= min(p.uv[1::2]) and max(p.uv[1::2]) <= 30)
+        fd = {'Falls_%s_%d' % (r['id'], i): f for r in self.W.rivers for i, f in enumerate(r['falls'])}
+        for n, s in self.W.fall_shapes():
+            p, f = s.prims['M_Falls'], fd[n]
+            for i in range(0, len(p.uv), 2):       # 詰めた数字が、素材の式どおりに戻せる
+                lw = math.floor(p.uv[i] / 64)
+                self.assertIn(lw % 2, (0, 1))
+                self.assertLess(abs(lw // 2 / 4 - f['width']), .13)
+                self.assertLess(abs(p.uv[i] - lw * 64 - 32), f['width'] / 2 + .01)
+                self.assertLess(abs(math.floor(p.uv[i + 1] / 8) / 8 - (f['top'] - f['bottom'])), .07)
+
+    def test_sea_has_no_gaps(self):
+        """細かい升と粗い升の継ぎ目に、片側だけの頂点（波ですき間になる所）が無い"""
+        edge, dots = {}, set()
+        for _, s in self.W.sea_shapes():
+            p = s.prims['M_Sea']
+            for i in range(0, len(p.idx), 3):
+                t = [(p.pos[a * 3], p.pos[a * 3 + 2]) for a in p.idx[i:i + 3]]
+                dots.update(t)
+                for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                    self.assertNotIn((a, b), edge)
+                    edge[a, b] = 1
+        for a, b in edge:
+            if (b, a) not in edge and (a[0] == b[0] or a[1] == b[1]):
+                L = int(max(abs(a[0] - b[0]), abs(a[1] - b[1])))
+                for k in range(1, L):
+                    self.assertNotIn((a[0] + (b[0] - a[0]) * k / L, a[1] + (b[1] - a[1]) * k / L), dots)
+
+    def test_mouth_joins_sea(self):
+        """川口: 海へ混ざりきった所で、川の面と海の面の高さの差が 3cm 以内。面を張る範囲は、そこまで届いている"""
+        lv = self.W.sea['level']
+        for r in self.W.rivers:
+            if not r['mouth']:
+                continue
+            end = [k for k in range(len(r['bK'])) if r['bK'][k] >= 245]
+            self.assertTrue(end, r['id'])
+            for k in end:
+                self.assertLess(abs((r['y'][k] - lv) * (1 - r['bK'][k] / 255)), .03)
+                self.assertGreater(r['z'][k], self.W.sea['z0'])
+
+    def test_ends_hidden(self):
+        """川の面のふちや端が、宙に浮いて切り口を見せていない。落ち込み・滝へつながる所と、海へ混ざりきった所は別"""
+        edge = {}
+        for n, s in self.W.river_shapes():
+            p = s.prims['M_River']
+            q = [tuple(round(c, 3) for c in p.pos[i * 3:i * 3 + 3]) for i in range(p.count())]
+            for i in range(0, len(p.idx), 3):
+                a = p.idx[i:i + 3]
+                for u, v in ((0, 1), (1, 2), (2, 0)):
+                    k = (n.split('_')[1],) + tuple(sorted((q[a[u]], q[a[v]])))
+                    edge[k] = edge.get(k, 0) + 1
+        lip = {r['id']: [(r['x'][k], r['z'][k]) for f in r['falls'] for g in (f['row'], f['row'] + 1) for k in range(g * r['nn'], (g + 1) * r['nn'])] for r in self.W.rivers}
+        trib = {r['id'] for r in self.W.rivers if not r['mouth']}
+        for (rid, a, b), c in edge.items():
+            x, y, z = [(a[k] + b[k]) / 2 for k in range(3)]
+            if c > 1 or y - self.W.land(x, z) < .06:
+                continue
+            m = self.W.main.at(x, z)
+            if m and (rid in trib and y < m[0] or m[2] >= water.SEA_IN_RIVER) or any(math.hypot(x - g, z - h) < 1.2 for g, h in lip[rid]):
+                continue
+            self.fail('%s の水面の端が (%.1f, %.1f) で %.2fm 浮いています' % (rid, x, z, y - self.W.land(x, z)))
+
+    def test_confluence(self):
+        """合流: 支流の水面が急に跳ねず、本流の水面の上へ出ない"""
+        for r in self.W.rivers:
+            if r['mouth']:
+                continue
+            self.assertIn('meet', r, r['id'] + ' の先に本流の水面が見つからない')
+            nn, c, seen = r['nn'], r['nn'] // 2, 0
+            for i in range(r['ns'] - 1):
+                if r['s'][-1] - r['s'][i] < 10:
+                    self.assertLess(abs(r['y'][(i + 1) * nn + c] - r['y'][i * nn + c]), .12, '%s %d行' % (r['id'], i))
+                if r['s'][-1] - r['s'][i] < 2:
+                    for k in range(i * nn, i * nn + nn):
+                        m = self.W.main.at(r['x'][k], r['z'][k])
+                        if m and m[1] > .05:
+                            seen += 1
+                            self.assertLess(r['y'][k], m[0])
+            self.assertLess(abs(r['y'][(r['ns'] - 1) * nn + c] - r['meet']), .1, r['id'])
+            self.assertTrue(seen or r['id'] != 'taki')
+
+    def test_sea_under_river(self):
+        """川口: 波の山でも谷でも、海の面が川の水面の上へ出ない"""
+        lv, n = self.W.sea['level'], 0
+        for _, s in self.W.sea_shapes():
+            p = s.prims['M_Sea']
+            for i in range(p.count()):
+                x, y, z = p.pos[i * 3:i * 3 + 3]
+                m = self.W.main.at(x, z) if max(abs(x), abs(z)) < HALF_SEA else None
+                if not m or m[1] < 0:
+                    continue
+                n += 1
+                k = geo.smooth(14, 5, p.uv[i * 2])
+                for w in (-.3, 0, .3):       # 素材が動かしたあとの高さ
+                    self.assertLess(y + w * k, m[0] + (lv + w - m[0]) * m[2] / 255 + 1e-3, '(%.0f, %.0f)' % (x, z))
+        self.assertGreater(n, 50)
+
+    def test_tables(self):
+        """絵の色に詰めた数値を、素材と同じ式で戻すと元に戻る"""
+        T = self.W.tables()
+        w, h, a = T['T_raw_sea1']
+        for i in range(0, w * h, 131):
+            self.assertLess(abs((a[i * 3] * 256 + a[i * 3 + 1]) / 65535 * 60 - 30 - self.W.dep[i]), .001)
+        _, _, a = T['T_raw_sea2']
+        for i in range(0, w * h, 131):
+            self.assertLess(abs((a[i * 3] * 16 + a[i * 3 + 1] // 16) / 4095 - self.W.T[i] / 65535), .0002)
+            self.assertLess(abs((a[i * 3 + 1] % 16 * 256 + a[i * 3 + 2]) / 4095 - self.W.TS[i] / 65535), .0002)
+        w, h, a = T['T_raw_riv0']
+        w3, _, t = T['T_raw_riv3']
+        for ri, r in enumerate(self.W.rivers):
+            for i in range(0, r['ns'], 17):
+                k = i * r['nn'] + r['nn'] // 2
+                o, q = (i * w + r['x0'] + r['nn'] // 2) * 3, (i * w3 + ri * 3) * 3
+                self.assertLess(abs((t[q] * 256 + t[q + 1]) / 65535 * 2048 - r['s'][i]), .04)
+                self.assertEqual((t[q + 2], t[q + 5]), (r['nn'], r['x0']))
+                tx, tz = t[q + 6] / 127.5 - 1, t[q + 7] / 127.5 - 1
+                cr, dn = (a[o] - 128) / 127 * 6, (a[o + 1] - 128) / 127 * 6
+                u, v = (r['bU'][k] - 128) / 127 * 6, (r['bV'][k] - 128) / 127 * 6
+                self.assertLess(math.hypot(tx * dn - tz * cr - u, tz * dn + tx * cr - v), .12)
+
+
+class Hlsl(unittest.TestCase):
+    def test_wave_matches_cpp(self):
+        """海の材質の波の式を、文字のまま C++ として組み立てて、体や船が浮く高さ(BasouWaves.h)と比べる"""
+        cxx = shutil.which('clang++') or shutil.which('g++')
+        self.assertTrue(cxx, 'C++ の組み立て道具（clang++ か g++）が要ります')
+        W = water.Water(village(), read('water.bin'))
+        hm, d = W.v.w['heightmap'], tempfile.mkdtemp()
+        with open(os.path.join(d, 'sea_struct.inl'), 'w', encoding='utf-8') as f:
+            f.write(hlsl.sea_struct(W.sea).replace('{\nfloat4', '{\npublic:\nfloat4'))
+        with open(os.path.join(HERE, 'sea_check.cpp'), encoding='utf-8') as f, open(os.path.join(d, 'a.cpp'), 'w', encoding='utf-8') as g:
+            g.write(f.read().replace('@LEVEL@', repr(float(W.sea['level']))))
+        T = W.tables()
+        with open(os.path.join(d, 'sea.raw'), 'wb') as f:
+            for i in range(3):
+                f.write(T['T_raw_sea%d' % i][2])
+        exe = os.path.join(d, 'a.out')
+        r = subprocess.run([cxx, '-std=c++20', '-O2', '-I', os.path.join(UE, 'Source', 'Basou'), '-I', d, os.path.join(d, 'a.cpp'), '-o', exe], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-3000:])
+        D = os.path.join(REPO, 'data')
+        r = subprocess.run([exe, os.path.join(D, 'heightmap.bin'), str(hm['size']), str(hm['cell']), repr(hm['min']), repr(hm['max']), os.path.join(D, 'water.bin'), os.path.join(d, 'sea.raw'), str(W.sea['nx']), str(W.sea['nz'])], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        q = json.loads(r.stdout)
+        if os.environ.get('BASOU_SHOW'):
+            print('波の式: ', q)
+        self.assertGreater(q['n'], 50000)
+        self.assertLess(q['max'], .04, q)
+        self.assertLess(q['mean'], .004, q)
+        shutil.rmtree(d)
+
+    def test_sea_colour_matches_web(self):
+        """海の水の色（吸収と散乱）が、Web版の海と同じ数値"""
+        import re
+        with open(os.path.join(REPO, 'src', 'world', 'aqua.js'), encoding='utf-8') as f:
+            js = f.read()
+        q = re.search(r'vec3 sig = (mix\( vec3\([^;]*?\btur \)), sca = (mix\( mix\([^;]*?);', js)
+        self.assertTrue(q, 'aqua.js の海の色の書き方が変わりました。basou_hlsl.py の SEA_PIX と見比べて、この検査を直してください')
+        num = lambda s: [float(v) for v in re.findall(r'(?<![\w.])\d*\.\d+', s)]
+        a = re.search(r'float3 sig = (lerp\([^;]*?\btur\)), sca = (lerp\(lerp\([^;]*?);', hlsl.SEA_PIX)
+        self.assertEqual([num(v) for v in a.groups()], [num(v) for v in q.groups()])
+        self.assertIn('lerp(sig, float3(%s), r2.r' % re.search(r'float3\(([^)]*)\)', a.group(1)).group(1), hlsl.RIVER_PIX)
+
+    def test_text(self):
+        """UE が特別に書き換える名前や、置き換え忘れが無い。かっこの数が合う"""
+        sea = water.Water(village(), read('water.bin')).sea
+        S = {'地面': hlsl.GROUND, '外': hlsl.OUTER, '滝': hlsl.FALL_PIX, '海': hlsl.sea_struct(sea) + hlsl.SEA_PIX, '川': hlsl.fill(hlsl.RIVER_PIX, RW=9, RH=9)}
+        S.update({k: hlsl.wall(k, -3) for k in hlsl.WALL_KIND})
+        S.update({'道' + k: hlsl.road(k)[0] for k in hlsl.ROADS})
+        for n, t in S.items():
+            self.assertNotIn('@', t, n)
+            self.assertNotRegex(t, r'\b(View|Material|Parameters|Primitive|ResolvedView|Scene)\s*\.', n)
+            self.assertNotRegex(t, r'\bdd[xy]\b', n)
+            for a, b in ('()', '{}', '[]'):
+                self.assertEqual(t.count(a), t.count(b), n)
+            for m in set(__import__('re').findall(r'#define (\w+)', t)):
+                self.assertTrue(m.startswith('Bs') and '#undef %s\n' % m in t, n + ' ' + m)
+
+
+HALF_SEA = 600
+
+
 class Sound(unittest.TestCase):
     def test_all(self):
         d = tempfile.mkdtemp()
@@ -198,6 +497,10 @@ class Sound(unittest.TestCase):
             w = wave.open(p)
             self.assertEqual((w.getnchannels(), w.getsampwidth()), (1, 2))
             self.assertGreater(w.getnframes(), 1000, k)
+            if k in wav.LOOPS:                 # 輪につないだときに「ぷつっ」と鳴らない
+                q = array('h', w.readframes(w.getnframes()))
+                step = sorted(abs(a - b) for a, b in zip(q, q[1:]))
+                self.assertLessEqual(abs(q[0] - q[-1]), step[-1], k)
             w.close()
         shutil.rmtree(d)
 
@@ -242,8 +545,38 @@ class Build(unittest.TestCase):
         for a in self.F.ACTORS:
             if hasattr(a, 'xf') and 'collide' in a.__dict__:
                 got[str(a.mid)] = max(got.get(str(a.mid), 0), len(a.xf))
+        tree, want = 0, 0
         for k, v in w['instances'].items():
-            self.assertGreaterEqual(got.get(k, 0), len(v), k)
+            if k in geo.TREES:       # 木は近い仲間を混ぜて置くので、種類ごとではなく合計で数える
+                want += len(v)
+            else:
+                self.assertGreaterEqual(got.get(k, 0), len(v), k)
+        for a in self.F.ACTORS:
+            if str(getattr(a, 'mid', '')) in geo.TREES and getattr(a, 'collide', False):
+                tree += len(a.xf)
+        self.assertEqual(tree, want)
+
+    def test_2b_site(self):
+        """地形・道・橋・石垣・水がすべて置かれ、水だけは当たり判定が無い。地面の代替の形は1枚も減らさない"""
+        A = {k.split('/')[-1]: a for k, a in self.F.ASSETS.items() if '/Models/SM_' in k}
+        ter = [a for k, a in A.items() if k.startswith('SM_Terrain_')]
+        self.assertEqual(sum(a.tri for a in ter), 2 * 1024 * 1024)
+        for a in ter:
+            self.assertEqual(a.col, 'mesh')
+            self.assertEqual((a.nan.p['fallback_percent_triangles'], a.nan.p['position_precision']), (1.0, 3))
+        wet = [k for k in A if k.startswith(('SM_Sea_', 'SM_River_', 'SM_Falls_'))]
+        self.assertGreater(len(wet), 20)
+        for k in wet:
+            self.assertEqual(A[k].col, ('none', ()), k)
+        for k in ('SM_W_Bridge', 'SM_W_Wall_', 'SM_W_Portals', 'SM_W_Harbor', 'SM_W_PlasterWalls'):
+            self.assertTrue([a for n, a in A.items() if n.startswith(k) and a.col == 'mesh'], k)
+
+    def test_2c_glb_materials(self):
+        """建物や小物のどの部品にも、仮ではない素材が付いている（名前を知らない素材も GLB の絵から作る）"""
+        for k, a in self.F.ASSETS.items():
+            if '/Models/SM_' in k and hasattr(a, 'mats') and not k.endswith('SM_Probe'):
+                self.assertEqual(len(a.mats), len(a.p['static_materials']), k)
+                self.assertNotIn(None, list(a.mats.values()), k)
 
     def test_3_house_place(self):
         """梅の家が、web版と同じ所・同じ向きに置かれる。扉も家の中の正しい所にある"""
@@ -313,6 +646,108 @@ class Build(unittest.TestCase):
         self.assertIn(mine, self.F.ACTORS)
         rep = open(os.path.join(self.proj, 'Saved', 'BasouBuild', 'report.txt'), encoding='utf-8-sig').read()
         self.assertIn('今回新しく取り込んだのは 0 個', rep)
+
+    def report(self):
+        with open(os.path.join(self.proj, 'Saved', 'BasouBuild', 'report.txt'), encoding='utf-8-sig') as f:
+            return f.read()
+
+    def complete(self):
+        """どの形にも素材と当たり判定が付き、どの素材も絵もある"""
+        n = 0
+        for k, a in self.F.ASSETS.items():
+            if '/Models/SM_' in k and hasattr(a, 'mats') and not k.endswith('SM_Probe'):
+                n += 1
+                self.assertEqual(len(a.mats), len(a.p['static_materials']), k)
+                for m in a.mats.values():
+                    self.assertIs(self.F.ASSETS.get(m.path), m, k)
+                self.assertIsNotNone(a.col, k)
+                if '/SM_Terrain_' in k:
+                    self.assertEqual((a.col, a.nan.p.get('fallback_percent_triangles')), ('mesh', 1.0), k)
+            if k.startswith('/Game/Basou/Textures/'):
+                self.assertFalse(a.guessed, k + ' を UE が勝手に凹凸や全天の絵として直す')
+        self.assertGreater(n, 500)
+
+    def broken(self, fresh=True, **fault):
+        """失敗を起こして村づくりを通し、報告を返す"""
+        if fresh:
+            self.F.ASSETS.clear()
+            os.remove(os.path.join(self.proj, 'Saved', 'BasouBuild', 'state.json'))
+        self.F.FAULT.update(fault)
+        try:
+            self.assertFalse(self.B.main())
+        finally:
+            self.F.FAULT.clear()
+        r = self.report()
+        self.assertIn('RESULT=PARTIAL', r)
+        self.assertNotIn('遊べます', r)
+        self.assertNotIn('差し支えない', r)
+        return r
+
+    def repaired(self):
+        self.assertTrue(self.B.main(), self.report()[:3000])
+        self.assertIn('RESULT=OK', self.report())
+        self.complete()
+        return self.report()
+
+    def test_7a_no_renderer(self):
+        """描画の係がいない起動: 素材を「できた」と数えず、エディターでのやり直しを頼む。やり直しで全部そろう"""
+        r = self.broken(no_renderer=True)
+        self.assertIn('RETRY=EDITOR', r)
+        self.assertIn('できている素材 0 種類', r)
+        r = self.repaired()
+        self.assertNotIn('RETRY=EDITOR', r)
+        self.assertIn('前回のままは 0）', r)
+        self.assertIn('今回新しく取り込んだのは 0 個', r)        # 形は1回目の物をそのまま使う
+
+    def test_7b_picture_and_nanite(self):
+        """絵が1枚断られても、その絵を使う素材だけが失敗し、残りはできる。Nanite の設定の失敗も覚えておく"""
+        r = self.broken(picture=('T_gnd_c0',), nanite=True)
+        self.assertNotIn('RETRY=EDITOR', r)
+        self.assertNotIn('/Game/Basou/Textures/T_gnd_c0', self.F.ASSETS)
+        bad = {q.split(' ')[1] for q in r.splitlines() if q.startswith('  ×素材 M_')}
+        self.assertIn('M_Terrain', bad)
+        for k in ('M_Sea', 'M_River', 'M_Falls', 'M_Paddy', 'M_FxFire', 'M_Rice'):
+            self.assertNotIn(k, bad)
+            self.assertIn('/Game/Basou/Materials/' + k, self.F.ASSETS)
+        self.assertIn('形 SM_Terrain_0_0 が仕上がっていません', r)
+        r = self.repaired()
+        self.assertNotIn('前回のままは 0）', r)
+
+    def test_7c_collision(self):
+        """当たり判定が付かなかった形は、直ったあとの2回目で必ず付く（例外でも、False が返るだけでも）"""
+        for how in ('false', 'raise'):
+            r = self.broken(collision=how)
+            self.assertIn('形 SM_Terrain_0_0 が仕上がっていません', r)
+            self.repaired()
+
+    def test_7d_damaged_later(self):
+        """できた物があとから欠けても（素材が消えた・当たりが外れた）、次の回に見つけて直す"""
+        self.repaired()
+        A = self.F.ASSETS
+        del A['/Game/Basou/Materials/M_Terrain']
+        del A['/Game/Basou/Textures/T_wave']
+        t = A['/Game/Basou/Models/SM_Terrain_1_1']
+        t.col = None
+        A['/Game/Basou/Models/SM_Terrain_2_2'].mats.clear()
+        r = self.repaired()
+        self.assertEqual(t.col, 'mesh')
+        self.assertIn('今回新しく取り込んだのは 0 個', r)
+        r = self.repaired()                # そろっていれば、次は何も作り直さない
+        self.assertIn('今回作ったのは 0、', r)
+        self.assertIn('付け直したのは 0 個', r)
+
+    def test_8_exact_pin_names(self):
+        """入力の名前は、空白と大文字小文字の違いだけを許す。似た名前へ間違ってつながない"""
+        import basou_ue as U
+        m = U.Mat('M_PinTest')
+        e, c = m.n('SingleLayerWaterMaterialOutput'), m.c1(1)
+        m.link(c, e, 'ScatteringCoefficients')
+        self.assertEqual((list(e.p['_in']), m.errors), (['Scattering Coefficients'], []))
+        m.link(c, e, 'Scale')
+        self.assertEqual(len(m.errors), 1)
+        self.assertEqual(list(e.p['_in']), ['Scattering Coefficients'])
+        with open(os.path.join(UE, 'Content', 'Python', 'basou_mats.py'), encoding='utf-8') as f:
+            self.assertNotIn("('VC', m.n('VertexColor'))", f.read())       # 頂点の色は、光の計算用に戻してから渡す
 
     def test_6_clip_names(self):
         c = self.B.clip_name

@@ -12,6 +12,8 @@ for i, n in enumerate(['cabbage', 'daikon']): CELL[n] = (1536 + i * 256, 1024, 2
 for i, n in enumerate(['fern', 'reed', 'susuki', 'rice', 'cosmos', 'higan']): CELL[n] = (i * 256, 1536, 256, 512)
 for i, n in enumerate(['wild_a', 'wild_b', 'grass_a', 'grass_b']): CELL[n] = (1536 + (i % 2) * 256, 1536 + (i // 2) * 256, 256, 256)
 for i, n in enumerate(['hiru', 'mugi', 'clover', 'ooba', 'enoko', 'suge', 'litter', 'needles']): CELL[n] = (i * 256, 2048, 256, 256)     # 野の草・浜の草・林床。veg.js の CELLS と同じ並び
+# 小物用の小さなアトラス pleaf(1024²): 鉢花・松の枝棚・わかめ・藁の房・漁網・干物
+PCELL = {n: ((i % 4) * 256, (i // 4) * 256, 256, 256) for i, n in enumerate(['p_mari', 'p_geran', 'p_pansy', 'p_pine', 'p_wakame', 'p_straw', 'p_net', 'p_fish', 'p_squid', 'p_asagao', 'p_shiso', 'p_float'])}
 RECT = {k: (x / SZ, y / SH, w / SZ, h / SH) for k, (x, y, w, h) in CELL.items()}
 BARKS = ['sugi', 'matsu', 'keyaki', 'sakura', 'kaki', 'take', 'dead', 'hinoki']   # 縦列。vは繰り返せる
 BARK = {n: (i / 8, 1 / 8) for i, n in enumerate(BARKS)}
@@ -277,6 +279,70 @@ def c_cabbage(s): s.leaf('_cab', (0, -1, 0), (0, 1, 0), (0, 0, 1), 1.98, k=.485,
 def c_daikon(s):
     r = s.r
     for i in range(1): s.leaf('pin1', (0, -1, 0), (0, 1, 0), (0, 0, 1), 1.96, k=.46, fold=0, curl=0, c=(1.0, 1.45, .75), seg=2)
+def c_p_mari(s):     # マリーゴールド
+    r = s.r; T = ['ser1', 'ser2', 'ser3', 'lan2']
+    for i in range(16): a = r.uniform(-1.1, 1.1); S = curve((r.uniform(-.5, .5), -1, r.uniform(-.2, .2)), (math.sin(a) * .7, 1, 0), r.uniform(.55, 1.15), 7, (0, .2, 0), .05, r); s.stick(S, .012, .008, (.32, .44, .18)); [s.leaf(T[(i + k) % 4], S[k], ((1 if q else -1) * .8, .55, r.uniform(-.2, .5)), rnd_n(r, .5), r.uniform(.20, .30), c=tuple(v * r.uniform(.75, 1.15) for v in (.50, .66, .30))) for k in range(2, 7) for q in (0, 1)]
+    for i in range(9):
+        x = -.72 + i * .18 + r.normal(0, .04); o = np.array([x, r.uniform(-.05, .62), .55 + .02 * i]); s.stick([o + [0, -.35, -.3], o], .012, .010, (.32, .44, .18), 3); c = [(.98, .46, .03), (1.0, .66, .05), (.88, .30, .02)][i % 3]
+        for R_, h, n in ((.150, 0, 14), (.115, .03, 11), (.075, .06, 8), (.040, .08, 5)): flower(s, o + [0, 0, h], (r.normal(0, .3), .45, 1), R_, n, '_petal2', c, .75, None, .1, .3, .25, 3, .12)
+def c_p_geran(s):    # ゼラニウム
+    r = s.r
+    for i in range(46): o = np.array([r.uniform(-.80, .80), r.uniform(-.92, .10), r.uniform(-.2, .35)]); s.stick([o + [-o[0] * .3, -.35, -.2], o], .009, .008, (.36, .48, .22), 3); v = r.uniform(.7, 1.1); disc(s, o, (r.normal(0, .35), .6, 1), (r.normal(0, .5), 1, .1), r.uniform(.11, .15), (.72 * v, .98 * v, .52 * v), .35, .18)
+    for i in range(7):
+        o = np.array([-.66 + i * .22 + r.normal(0, .04), r.uniform(.25, .72), .5]); s.stick([o + [0, -.6, -.3], o], .012, .010, (.40, .50, .24), 3); c = (.86, .05, .06) if i % 3 else (.95, .42, .50)
+        for k in range(15): q = unit(r.normal(0, 1, 3) + [0, .3, .7]); flower(s, o + q * .10, q + [0, 0, .5], .052, 5, '_petal', tuple(z * r.uniform(.85, 1.1) for z in c), .8, None, .1, .1, .1, 2)
+def c_p_pansy(s):    # パンジー
+    r = s.r
+    for i in range(60): a = r.uniform(-1.4, 1.4); s.leaf(['ov1', 'ov3', 'ov4', 'ov6'][i % 4], (r.uniform(-.7, .7), r.uniform(-1, -.45), r.uniform(-.2, .3)), (math.sin(a), .8, .3), rnd_n(r, .5), r.uniform(.24, .36), c=tuple(v * r.uniform(.75, 1.1) for v in (.55, .75, .36)))
+    for i in range(12):
+        o = np.array([-.75 + (i % 6) * .30 + r.normal(0, .04), -.30 + (i // 6) * .34 + r.normal(0, .06), .5 + .02 * i]); s.stick([o + [0, -.4, -.3], o], .010, .009, (.40, .52, .24), 3); c, d = [((.30, .10, .55), (.20, .05, .36)), ((.98, .80, .10), (.40, .10, .10)), ((.92, .90, .95), (.35, .16, .55)), ((.70, .12, .18), (.25, .03, .08))][int(r.integers(4))]
+        for k, (q, R_) in enumerate(((.5, .125), (-.5, .125), (1.55, .125), (-1.55, .125), (3.14, .14))): dd = np.array([math.sin(q), math.cos(q), 0]); disc(s, o + [0, 0, .012 * k], (r.normal(0, .1), .1, 1), dd, R_ * .72, c, 0, -.05, '_petal2'); disc(s, o + [0, 0, .012 * k + .008], (0, .1, 1), dd, R_ * .34, d, 0, 0, '_petal2')
+        s.needle(o + [0, 0, .09], (0, 0, 1), .02, .03, (.98, .75, .1))
+def c_p_pine(s):     # 盆栽の松の棚
+    r = s.r
+    for i in range(11): x = -.8 + i * .16; s.stick(curve((0, -.62, 0), (x, .30 + .1 * abs(x), 0), abs(x) + .1, 6, (0, .1, 0), .03, r), .022, .010, (.30, .22, .16))
+    for i in range(150):
+        x = r.uniform(-.84, .84); o = np.array([x, -.52 + (.62 * math.sqrt(max(0, 1 - (x / .95) ** 2))) * r.random(), r.uniform(-.3, .4)]); L = r.uniform(.16, .27); v = r.uniform(.6, 1.15)
+        for k in range(11): s.needle(o, unit(np.array([r.normal(0, .55) + x * .3, 1.0, r.normal(0, .55)])), L, .013, (.09 * v, .17 * v, .065 * v), (.20 * v, .34 * v, .11 * v))
+def c_p_wakame(s):   # 吊るしたわかめ・昆布
+    r = s.r
+    for i in range(24):
+        x = -.88 + i * .077 + r.normal(0, .02); L = r.uniform(1.2, 1.9); n = 26; w = r.uniform(.045, .095); ph = r.uniform(0, 6, 3); V = []; C = []; v = r.uniform(.6, 1.2); c = [(.085, .080, .030), (.13, .11, .045), (.055, .062, .028)][i % 3]
+        for j in range(n): t = j / (n - 1); y = .97 - L * t; k = w * (.35 + 1.0 * math.sin(3.0 * min(1, t * 1.1 + .05)) ** .7) * (1 + .22 * math.sin(t * 34 + ph[0])); cx = x + .04 * math.sin(t * 5 + ph[1]); z = .10 * math.sin(t * 21 + ph[2]); V += [(cx - k, y, z), (cx, y, -z * .6), (cx + k, y, z * 1.2)]; q = v * (1 + .35 * math.sin(t * 40 + ph[1])); C += [[m * q for m in c], [m * q * .55 for m in c], [m * q * 1.1 for m in c]]
+        s.add('_plain', np.array(V), np.zeros((len(V), 2)), [(j * 3 + a, j * 3 + a + 1, j * 3 + a + 4, j * 3 + a + 3) for j in range(n - 1) for a in (0, 1)], np.array(C))
+def c_p_straw(s):    # 藁の房(上でくくる)
+    r = s.r
+    for i in range(330): x = r.uniform(-.9, .9); L = r.uniform(1.0, 1.9); v = r.uniform(.6, 1.1); s.stick(curve((x, 1.0, r.uniform(-.2, .2)), (r.normal(0, .10), -1, r.normal(0, .1)), L, 5, (r.normal(0, .15), 0, 0), .02, r), .011, .006, (.56 * v, .46 * v, .25 * v), 3)
+def c_p_shiso(s):    # 青じそ・菜っ葉の鉢
+    r = s.r
+    for i in range(9): a = r.normal(0, .25); S = curve((-.7 + i * .175, -1, 0), (math.sin(a), 1, 0), r.uniform(1.0, 1.65), 7, (0, 0, 0), .03, r); s.stick(S, .015, .010, (.36, .46, .22)); [s.leaf(['ser1', 'ser2', 'ser3'][k % 3], S[k], ((1 if q else -1), .35, r.uniform(-.1, .5)), rnd_n(r, .45), r.uniform(.26, .40) * (1.1 - .05 * k), k=.72, c=tuple(v * r.uniform(.8, 1.1) for v in (.62, .86, .40))) for k in range(1, 7) for q in (0, 1)]
+def c_p_asagao(s):   # 朝顔の棚
+    r = s.r
+    for i in range(7): S = curve((-.8 + i * .27, -1, 0), (0, 1, 0), 1.95, 14, (0, 0, 0), .05, r); s.stick(S, .010, .008, (.34, .44, .20))
+    for i in range(190): o = np.array([r.uniform(-.9, .9), r.uniform(-.95, .9), r.uniform(-.2, .3)]); v = r.uniform(.65, 1.1); disc(s, o, (r.normal(0, .4), .3, 1), (r.normal(0, .5), -1, .1), r.uniform(.075, .11), (.72 * v, 1.0 * v, .52 * v), .45, .1)
+    for i in range(13):
+        o = np.array([r.uniform(-.8, .8), r.uniform(-.8, .8), .45]); f = unit((r.normal(0, .3), .1, 1)); a = unit(np.cross(f, [.3, .9, .2])); b = np.cross(f, a); m = 20; c = [(.12, .16, .62), (.52, .10, .52), (.75, .20, .42)][i % 3]
+        for r0, h0, r1, h1, c0 in ((0, -.05, .45, -.02, (.95, .93, .95)), (.45, -.02, 1, .01, c)): V = [o + (a * math.cos(q) + b * math.sin(q)) * .105 * rr + f * hh for rr, hh in ((r0, h0), (r1, h1)) for q in np.arange(m) * 2 * PI_ / m]; s.add('_plain', V, np.zeros((2 * m, 2)), [(k, (k + 1) % m, m + (k + 1) % m, m + k) for k in range(m)], c0)
+def draw_p():
+    """描いて作るセル: 漁網・開き干し・するめ・浮き玉の網"""
+    r = np.random.default_rng(3); S = 1024; y, x = np.mgrid[0:S, 0:S] / S; n1 = noise(S, S, 8, 8, 5); n2 = noise(S, S, 60, 60, 6)
+    def put(n, c, a): c = np.clip(c, 0, 255); Image.fromarray(np.dstack([c, a * 255]).clip(0, 255).astype('u1')).save(OUT + f'/cell_{n}.png'); h = n1 * 6 + n2 * 3; dx = np.roll(h, -1, 1) - np.roll(h, 1, 1); dy = np.roll(h, -1, 0) - np.roll(h, 1, 0); v = np.dstack([-dx * 2, dy * 2, np.ones((S, S))]); v /= np.linalg.norm(v, axis=-1, keepdims=True); Image.fromarray((v * 127.5 + 127.5).astype('u1')).save(OUT + f'/cell_{n}_n.png')
+    k = 12; d = np.minimum(np.abs(((x + y) * k) % 1 - .5), np.abs(((x - y) * k) % 1 - .5)); kn = np.maximum(np.abs(((x + y) * k) % 1 - .5), np.abs(((x - y) * k) % 1 - .5)); a = np.maximum(smooth(.075, .05, d), smooth(.17, .13, kn)); put('p_net', mix(np.ones((S, S, 3)) * [46, 104, 96], np.array([96, 140, 124.]), n1), a)
+    c = np.zeros((S, S, 3)) + [150, 120, 92]; a = np.zeros((S, S))
+    for i in range(3):        # 開きの魚: 2枚身・尾
+        cx = (i + .5) / 3; u = (x - cx) * 3; v = 1 - (y - .03) / .94; w = .40 * np.clip(np.sin(np.clip((v - .16) / .84, 0, 1) ** .8 * 3.1), 0, 1) ** .62 * (1 - .12 * np.exp(-((v - .98) / .06) ** 2)); body = (np.abs(u) < w) & (v > .16) & (v < 1); tail = (np.abs(u) < .05 + .20 * np.clip((.2 - v) / .2, 0, 1)) & (v > 0) & (v < .22) & (np.abs(u) > .10 * np.clip((.10 - v) / .10, 0, 1)); m = body | tail; e = np.clip(np.abs(u) / (w + 1e-3), 0, 1)
+        q = mix(np.ones((S, S, 3)) * [206, 164, 122], np.array([176, 118, 82.]), n1); q = mix(q, np.array([232, 206, 170.]), (np.exp(-((e - .5) / .22) ** 2) * .7)); q = mix(q, np.array([112, 116, 122.]), smooth(.78, .92, e)); q = mix(q, np.array([92, 60, 46.]), np.exp(-(u / .02) ** 2) * .8 * (v < .86)); q *= (1 - .10 * (np.abs(((v + np.abs(u) * .4) * 26) % 1 - .5) < .08))[..., None]; hd = v > .86; q = mix(q, np.array([104, 94, 90.]) * (.7 + .6 * n2[..., None]), hd * .8); q = mix(q, np.array([24, 22, 22.]), smooth(.05, .035, np.hypot(np.abs(u) - .17, (v - .91) * 2.8)) * 1.0); q = mix(q, np.array([120, 104, 84.]), tail * (v < .17) * .9); c = np.where(m[..., None], q, c); a = np.maximum(a, m)
+    put('p_fish', c, a); c = np.zeros((S, S, 3)) + [190, 140, 96]; a = np.zeros((S, S))
+    for i in range(3):        # するめ: ひれ・胴・足
+        cx = (i + .5) / 3; u = (x - cx) * 3; v = 1 - (y - .02) / .96; b = (np.abs(u) < .26 * np.clip((1.0 - v) / .22, 0, 1) ** .6) & (v > .42); f = (np.abs(u) < .44 * np.clip(np.sin(np.clip((v - .72) / .28, 0, 1) * 3.14), 0, 1) ** .8) & (v > .72); hd = (np.abs(u) < .13) & (v > .34) & (v < .44); lg = (v < .38) & (v > .02) & (np.abs(((u + .03 * np.sin(v * 22)) / (.10 + .10 * (1 - v)) + 50.5) % 1 - .5) < .30) & (np.abs(u) < .30 + .1 * (.38 - v)) & (v > .02 + .14 * np.abs(np.sin(u * 23))); m = b | f | hd | lg; q = mix(np.ones((S, S, 3)) * [214, 160, 112], np.array([170, 98, 66.]), smooth(.35, .75, n1)); q = mix(q, np.array([120, 70, 52.]), smooth(.62, .72, n2) * .6); q *= (.82 + .25 * np.exp(-(u / .16) ** 2))[..., None]; c = np.where(m[..., None], q, c); a = np.maximum(a, m)
+    put('p_squid', c, a); k = 5; d = np.minimum(np.abs(((x + y) * k) % 1 - .5), np.abs(((x - y) * k) % 1 - .5)); put('p_float', mix(np.ones((S, S, 3)) * [120, 104, 74], np.array([164, 148, 110.]), n1), smooth(.085, .06, d))
+def ppack():
+    A = np.zeros((1024, 1024, 4), 'f4')
+    for n, (x, y, w, h) in PCELL.items():
+        f = OUT + f'/cell_{n}.png'
+        if not os.path.exists(f): print('無し', n); continue
+        a = np.asarray(Image.open(f).convert('RGBA')).astype('f4'); al = a[..., 3] / 255; c = bleed(np.dstack([a[..., :3], a[..., 3]]), 60)[..., :3]; p = 0 if n in ('p_net', 'p_float') else 2; rs = lambda z: np.asarray(Image.fromarray(z.astype('f4')).resize((w - 2 * p, h - 2 * p), Image.LANCZOS)); o = np.dstack([rs(c[..., i]) for i in range(3)] + [np.clip(rs(al), 0, 1) * 255]); A[y:y + h, x:x + w] = np.pad(o, ((p, p), (p, p), (0, 0)))
+    Image.fromarray(np.clip(A, 0, 255).astype('u1')).save(OUT + '/pleaf_base.png')
 def tex_(n):
     if n == '_maple': return maple()
     if n == '_cab': return cabbage_()
@@ -286,7 +352,7 @@ def tex_(n):
     return cut(n)
 def bake(name, res=1.75, spp=40):
     import bpy
-    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; S = Scene(sum(map(ord, name)) * 31); globals()['c_' + name](S); x, y, w, h = CELL[name]; asp = w / h; mats = []
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; S = Scene(sum(map(ord, name)) * 31); globals()['c_' + name](S); x, y, w, h = {**CELL, **PCELL}[name]; asp = w / h; mats = []
     for tex, L in S.B.items():
         k = 0; P = []; U = []; F = []; C = []
         for p, u, f, c in L: P.append(p); U.append(u); C.append(c); F += [tuple(dict.fromkeys(int(i) + k for i in q)) for q in f]; k += len(p)
@@ -324,12 +390,14 @@ def bark():
             x, y = np.meshgrid(np.arange(cw) / cw, np.arange(1024) / 1024); ny = (y * 3) % 1; nd_ = np.exp(-((ny - .5) / .010) ** 2); wh = np.exp(-(np.clip(ny - .512, 0, 1) / .03) ** 2) * (ny > .512); g = noise(1024, cw, 80, 3, 5); fi = noise(1024, cw, 160, 2, 9); c = mix(mix(col(92, 118, 52), col(128, 146, 72), noise(1024, cw, 3, 3, 6)), col(150, 150, 96), smooth(.6, .8, g) * .35); c = c * (.92 + .16 * fi[..., None]); c = mix(c, col(206, 210, 190), wh * .6); c = mix(c, col(74, 72, 44), nd_ * .75); c = mix(c, col(110, 104, 70), smooth(.68, .8, noise(1024, cw, 12, 16, 8)) * .3); A[:, x0:x0 + cw] = c * 255; hh = nd_ * 3; dy = np.gradient(hh, axis=0); N[:, x0:x0 + cw] = np.dstack([np.full_like(dy, 128), 128 + np.clip(dy * 60, -90, 90), np.full_like(dy, 240)]); continue
         f = src[n]; w = cw - 2 * BPAD; pad = lambda z: np.concatenate([z[:, -BPAD:], z, z[:, :BPAD]], 1); a = np.asarray(Image.open(f'{PHD}/{f}/{f}_diff_2k.jpg').convert('RGB').resize((w, 1024), Image.LANCZOS)).astype('f4'); nm = np.asarray(Image.open(f'{PHD}/{f}/{f}_nor_gl_2k.jpg').convert('RGB').resize((w, 1024), Image.LANCZOS)).astype('f4')
         if n == 'hinoki': a, nm = np.roll(a[::-1], 700, 0), np.roll(nm[::-1] * [1, -1, 1] + [0, 255, 0], 700, 0)
-        t, g, k = adj[n]; m = a.mean(); a = (a / m) * np.clip(m, 78, 120) * np.array(t) * g; a = a * k + a.mean(-1, keepdims=True) * (1 - k); A[:, x0:x0 + cw] = pad(a); N[:, x0:x0 + cw] = pad(nm)
+        t, g, k = adj[n]; m = a.mean(); a = (a / m) * np.clip(m, 78, 120) * np.array(t) * g; a = a * k + a.mean(-1, keepdims=True) * (1 - k); from scipy import ndimage as nd; l = a.mean(-1); lo = nd.gaussian_filter(l, 40, mode='wrap'); a = a * np.clip(1 + dict(matsu=1.5, sugi=.9, hinoki=.7, keyaki=.8).get(n, .5) * (l - lo) / lo, .35, 1.3)[..., None]; A[:, x0:x0 + cw] = pad(a); N[:, x0:x0 + cw] = pad(nm)
     Image.fromarray(np.clip(A, 0, 255).astype('u1')).save(OUT + '/bark_base.png'); Image.fromarray(np.clip(N, 0, 255).astype('u1')).resize((2048, 512), Image.LANCZOS).save(OUT + '/bark_n.png')
 if __name__ == '__main__':
     a = sys.argv[1:] or ['cell', 'pack', 'bark']
     if a[0] == 'cell':
         for n in (a[1].split(',') if len(a) > 1 else CELL): bake(n)
         a = a[2:] if len(a) > 2 else (['pack', 'bark'] if len(a) == 1 and len(sys.argv) == 1 else [])
+    if a[0] == 'props': draw_p(); [bake(n) for n in PCELL if 'c_' + n in globals()]; ppack(); a = []
+    if a and a[0] == 'pcell': [bake(n) for n in a[1].split(',')] if len(a) > 1 else draw_p(); ppack(); a = []
     if 'pack' in a: pack()
     if 'bark' in a: bark()

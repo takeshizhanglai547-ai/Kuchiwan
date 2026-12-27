@@ -2,17 +2,20 @@ import * as THREE from 'three';
 // 人物の材質。体(服・手)=humanMaterial / 頭(肌・目・歯)=HEAD / 髪カード=HAIR / 眼鏡レンズ=LENS。
 // ORM の R=肌マスク。肌: 光の色ごとに法線をなまらせ、陰の境目を赤く柔らかく回す（皮下散乱の近似）
 const SKIN = `
-float gSkin = 0.0; float gEye = 0.0; vec3 gGeoN = vec3( 0.0, 0.0, 1.0 );
+float gSkin = 0.0; float gEye = 0.0; float gThin = 0.0; vec3 gGeoN = vec3( 0.0, 0.0, 1.0 );
 void RE_Direct_Human( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
-  float nl = dot( geometryNormal, directLight.direction ); vec3 wr = vec3( 0.30, 0.11, 0.07 );
+  float nl = dot( geometryNormal, directLight.direction ); vec3 wr = vec3( 0.19, 0.11, 0.08 );
 #ifdef BS_LOW
   vec3 n3 = vec3( nl );
 #else
-  vec3 n3 = mix( vec3( nl ), vec3( dot( gGeoN, directLight.direction ) ), vec3( 0.60, 0.28, 0.12 ) );
+  vec3 n3 = mix( vec3( nl ), vec3( dot( gGeoN, directLight.direction ) ), vec3( 0.46, 0.27, 0.15 ) );
 #endif
   vec3 add = saturate( ( n3 + wr ) / ( ( 1.0 + wr ) * ( 1.0 + wr ) ) ) - vec3( saturate( nl ) );
   reflectedLight.directDiffuse += gSkin * directLight.color * max( add, vec3( -0.35 ) ) * BRDF_Lambert( material.diffuseContribution );
+  // 逆光: 産毛と薄い表皮が輪郭で光る。耳や小鼻は光が赤く透ける
+  float bk = saturate( dot( - directLight.direction, geometryViewDir ) ); float gz = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ); gz *= gz;
+  reflectedLight.directDiffuse += gSkin * directLight.color * RECIPROCAL_PI * ( gz * gz * ( 0.10 + 0.75 * bk ) * saturate( nl * 1.5 + 0.35 ) * vec3( 0.62, 0.50, 0.40 ) + gThin * ( 0.25 + bk ) * saturate( 0.25 - nl ) * vec3( 0.75, 0.16, 0.07 ) );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Human
@@ -56,17 +59,17 @@ function headMaterial(src, tone, lo) {
         mapN.xy += ( det.xy * 2.0 - 1.0 ) * 0.62 * orm0.r;
 #endif
 `))
-      .replace('#include <lights_physical_fragment>', 'gSkin = orm0.r; gGeoN = nonPerturbedNormal; gEye = ( 1.0 - smoothstep( 0.02, 0.1, orm0.r ) ) * ( 1.0 - smoothstep( 0.10, 0.14, orm0.g ) );\n#include <lights_physical_fragment>\n')
+      .replace('#include <lights_physical_fragment>', 'gSkin = smoothstep( 0.05, 0.76, orm0.r ); gThin = smoothstep( 0.86, 0.97, orm0.r ); gGeoN = nonPerturbedNormal; gEye = ( 1.0 - smoothstep( 0.02, 0.1, orm0.r ) ) * ( 1.0 - smoothstep( 0.10, 0.14, orm0.g ) );\n#include <lights_physical_fragment>\n')
       // 目: 空の窓のような映り込み（どの光でも生きた目に見せる）
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { float so = 1.0 - 0.92 * orm0.b; reflectedLight.indirectSpecular *= so * so; reflectedLight.directSpecular *= so; }
         { vec3 rv = reflect( - geometryViewDir, normal ); float w = smoothstep( 0.90, 0.955, dot( rv, normalize( vec3( -0.42, 0.62, 0.66 ) ) ) ) + 0.25 * smoothstep( 0.90, 0.97, dot( rv, normalize( vec3( 0.55, 0.12, 0.8 ) ) ) );
-          reflectedLight.indirectSpecular += gEye * w * ( ambientLightColor * 0.32 + 0.25 * irradiance ); }`);
+          reflectedLight.indirectSpecular += gEye * w * ( ambientLightColor * 0.45 + 0.50 * irradiance ); }`);
   };
   m.customProgramCacheKey = () => 'basou-head' + lo; return m;
 }
 const HAIR = `
-varying vec3 vHT; uniform vec3 uHA; uniform vec3 uHB; uniform float uGray; uniform float uGl; float gHR = 0.5; float gAO = 1.0;
+varying vec3 vHT; uniform vec3 uHA; uniform vec3 uHB; uniform float uGray; uniform float uGl; float gHR = 0.5; float gAO = 1.0; float gTh = 0.0;
 void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   vec3 L = directLight.direction; float nl = dot( geometryNormal, L ); vec3 T = normalize( vHT ); vec3 c = directLight.color;
   float tl = dot( T, L ); float df = saturate( ( nl + 0.35 ) / 1.35 ) * ( 0.55 + 0.45 * sqrt( max( 0.0, 1.0 - tl * tl ) ) );
@@ -75,8 +78,9 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
   vec3 H = normalize( L + geometryViewDir ); float sh = gHR - 0.5; vec3 T1 = normalize( T + geometryNormal * ( 0.10 + 0.22 * sh ) ); vec3 T2 = normalize( T + geometryNormal * ( -0.14 + 0.30 * sh ) );
   float a = dot( T1, H ), b = dot( T2, H ); float s1 = pow( max( 0.0, 1.0 - a * a ), 70.0 ), s2 = pow( max( 0.0, 1.0 - b * b ), 14.0 ); float vis = saturate( nl * 1.6 + 0.25 ) * gAO * gAO * uGl;
   reflectedLight.directSpecular += c * vis * ( s1 * 0.036 * ( 0.5 + gHR ) + s2 * 0.15 * material.diffuseContribution );
-  reflectedLight.directDiffuse += c * material.diffuseContribution * 0.16 * gAO * pow( saturate( dot( - L, geometryViewDir ) ), 3.0 );
 #endif
+  // 逆光: 毛の中を抜けてくる光。薄い毛先・後れ毛ほど強い
+  float bk = saturate( dot( - L, geometryViewDir ) * 1.15 ); float ed = 1.0 - abs( dot( geometryNormal, geometryViewDir ) ); reflectedLight.directDiffuse += c * ( material.diffuseContribution * 0.24 + 0.010 ) * bk * bk * gAO * gAO * ( 0.12 + 1.1 * ed * ed + 0.45 * gTh );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Hair
@@ -94,7 +98,7 @@ function hairMaterial(src, k, lo) {
 #endif`).replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + HAIR).replace('#include <color_fragment>', '')
       .replace('#include <map_fragment>', `vec4 ht = texture2D( map, vMapUv ); vec2 tsz = vec2( textureSize( map, 0 ) ), dx = dFdx( vMapUv * tsz ), dy = dFdy( vMapUv * tsz ); float mip = clamp( 0.5 * log2( max( min( dot( dx, dx ), dot( dy, dy ) ), max( dot( dx, dx ), dot( dy, dy ) ) / 16.0 ) ), 0.0, 5.0 );
         float ac = ht.a * ( 1.0 + mip * 0.16 ), aw = clamp( fwidth( ac ), 0.08, 0.5 ); diffuseColor.a = smoothstep( 0.5 - aw, 0.5 + aw, ac ) * min( 1.0, ht.b + mip * 0.10 ); vec3 hc = mix( uHA, uHB, smoothstep( 0.25, 0.95, ht.g ) ); hc = mix( hc, vec3( 0.46, 0.44, 0.41 ), step( 1.0 - uGray, ht.g ) );
-        gHR = ht.g; gAO = vColor.r; diffuseColor.rgb = mix( hc * vColor.r, vColor.rgb * vColor.rgb, vColor.a ) * ht.r * 1.18;`)
+        gHR = ht.g; gAO = vColor.r; gTh = 1.0 - smoothstep( 0.55, 1.0, ht.b ); diffuseColor.rgb = mix( hc * vColor.r, vColor.rgb * vColor.rgb, vColor.a ) * ht.r * 1.18;`)
       // 縁は MSAA の被覆率でぼかす（網目ノイズを少し混ぜて段を消す）。MSAA が無い low では切り抜き
       .replace('#include <alphatest_fragment>', `
 #ifdef BS_LOW

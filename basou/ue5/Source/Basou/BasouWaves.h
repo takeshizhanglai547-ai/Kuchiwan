@@ -348,6 +348,9 @@ namespace BasouWaves
 		double Shore = 0.0;
 		/** 静かなときの水の深さ(m)。陸はマイナス */
 		double Depth = 0.0;
+		/** 浜らしさ 0..1 */
+		double Beach = 0.0;
+		bool bWater = false;
 	};
 
 	/** 岩に波が当たってしぶきが上がる点 */
@@ -636,6 +639,8 @@ namespace BasouWaves
 			Out.Shelter = F.Shelter;
 			Out.Shore = F.ShoreD;
 			Out.Depth = F.Depth;
+			Out.Beach = F.Beach;
+			Out.bWater = F.Water >= 0.5;
 			return true;
 		}
 
@@ -645,6 +650,53 @@ namespace BasouWaves
 			const double N1 = 0.55 * std::sin(X * 0.031 + 1.3 * std::sin(Z * 0.021)) + 0.35 * std::sin(X * 0.083 + 2.1 + Z * 0.05);
 			const double U = (Ph[0] - Table.S[0] * T + N1) / Tau;
 			return U - std::floor(U);
+		}
+
+		/** 地図に重ねる水の絵。N×N 画素で村の地面全体、1画素4バイト（青・緑・赤・不透明度）。水の無い所は透明 */
+		void PaintMap(int N, uint8_t* Bgra) const
+		{
+			auto Mix = [](const double* A, const double* B, double K, double* Out) { for (int C = 0; C < 3; ++C) { Out[C] = A[C] + (B[C] - A[C]) * K; } };
+			static constexpr double Shallow[3] = { 86.0, 170.0, 178.0 };
+			static constexpr double Middle[3] = { 47.0, 118.0, 144.0 };
+			static constexpr double Deep[3] = { 24.0, 66.0, 95.0 };
+			static constexpr double Stream[3] = { 63.0, 127.0, 149.0 };
+			static constexpr double White[3] = { 238.0, 246.0, 246.0 };
+			static constexpr double Sand[3] = { 214.0, 196.0, 150.0 };
+			const double Half = Height ? Height->Half() : 512.0;
+			for (int J = 0; J < N; ++J)
+			{
+				for (int I = 0; I < N; ++I)
+				{
+					const double X = ((I + 0.5) / N * 2.0 - 1.0) * Half;
+					const double Z = ((J + 0.5) / N * 2.0 - 1.0) * Half;
+					double Rgb[3] = { 0.0, 0.0, 0.0 };
+					double Alpha = 0.0;
+					FSeaState S;
+					FRiverPoint R;
+					// 河口は川の色から海の色へなじませる。波打ち際の白は川の中には描かない
+					const bool bRiver = bLoaded && RiverAt(X, Z, R) && Height && R.Y > Height->At(X, Z) - 0.05;
+					if (bLoaded && SeaStateAt(X, Z, S))
+					{
+						if (S.bWater && S.Depth > 0.0)
+						{
+							Mix(Shallow, Middle, Smooth(0.5, 4.0, S.Depth), Rgb);
+							Mix(Rgb, Deep, Smooth(4.0, 13.0, S.Depth), Rgb);
+							Mix(Rgb, White, bRiver ? 0.0 : 0.75 * Smooth(3.5, 0.6, S.Shore), Rgb);
+							if (bRiver) { Mix(Stream, Rgb, Smooth(0.0, 1.0, R.Sea), Rgb); }
+							Alpha = 1.0;
+						}
+						else if (S.Shore > -5.0 && S.Shore <= 0.5 && S.Beach > 0.4) { Mix(Sand, Sand, 0.0, Rgb); Alpha = 0.8 * Smooth(-5.0, -2.0, S.Shore); }
+					}
+					if (bRiver && Alpha < 1.0)
+					{
+						Mix(Stream, White, 0.55 * Smooth(0.45, 0.9, R.Foam) * (1.0 - Smooth(0.0, 0.05, R.Sea)), Rgb);
+						Alpha = 1.0;
+					}
+					uint8_t* Out = Bgra + (static_cast<size_t>(J) * static_cast<size_t>(N) + static_cast<size_t>(I)) * 4;
+					for (int C = 0; C < 3; ++C) { Out[2 - C] = static_cast<uint8_t>(Clamp(Rgb[C], 0.0, 255.0)); }
+					Out[3] = static_cast<uint8_t>(Clamp(Alpha, 0.0, 1.0) * 255.0);
+				}
+			}
 		}
 
 	private:

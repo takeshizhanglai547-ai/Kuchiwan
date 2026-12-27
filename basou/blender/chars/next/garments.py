@@ -244,10 +244,24 @@ def fin(p, S):
     # 凹凸（布のこすれと溝の汚れ用）: ならした面との差
     a = geo.smooth(hv, hf, 6, .5); p.hat['cv'] = ((hv - a) * p.hnw).sum(1)[p.mp]
 
-def follow(S, p, C, r0=.030, r1=.055):
+def _onto(S, p, C, X):
+    """部品 p の頂点(立ち姿 X) → 外の布 C の最も近い点。胴は胴、腕は腕どうしで探す。戻り: 距離, 重み, 縁までの距離, 内側か, 法線の向き"""
+    n = len(X); D = np.full(n, 9.); W = np.zeros((n, p.W.shape[1])); B = np.zeros(n); I = np.zeros(n); A = np.zeros(n); arm = (p.at['sa'] > .02) if 'sa' in p.at else np.zeros(n, bool); hs = np.asarray(C.M @ C.isarm) > .5; be = np.unique(geo.boundary(C.hf)); bt = cKDTree(C.X[be]); keep = C.t; Ni = nz((p.N[:, None] * 0 + p.N[:, None])[:, 0]); R = np.einsum('ni,ijk->njk', p.W, S.M[0]); Np = nz(np.einsum('njk,nk->nj', R, p.N))
+    for g in (False, True):
+        m = arm == g
+        if not m.any(): continue
+        if g and not hs.any(): continue
+        C.t = C._tall[(hs[C._tall].any(1)) == g] if hs.any() else C._tall; C._t = None; P = X[m]; Q, N, w, _ = C.proj(P, 8); d = np.linalg.norm(Q - P, axis=1); D[m] = d; W[m] = w; B[m] = bt.query(Q)[0]; I[m] = ((Q - P) * N).sum(1); A[m] = (N * Np[m]).sum(1)
+    C.t = keep; C._t = None; return D, W, B, I, A
+def under(S, p, *Cs, margin=.045, far=.075):
+    """外の布 C にいつも隠れる頂点の印（縁から margin より奥）。core.cull が消す。続けて縁の近くの重みを C に合わせる"""
+    X = lbs(p.V, p.W, S.M); hd = np.zeros(len(p.V), bool)
+    for C in Cs: D, W, B, I, A = _onto(S, p, C, X); hd |= (D < far) & (B > margin) & (I > -.004) & (A > -.2)
+    p.hide = hd if not hasattr(p, 'hide') else p.hide | hd; return follow(S, p, Cs[-1])
+def follow(S, p, C, r0=.026, r1=.05):
     """内側の部品 p の重みを、すぐ外にある布 C に合わせる（動いたとき突き出さない）"""
-    X = lbs(p.V, p.W, S.M); T = cKDTree(C.X); d, i = T.query(X, k=8); w = 1 / (d + .004) ** 2; w /= w.sum(1, keepdims=True); W2 = (C.hW[i] * w[..., None]).sum(1); k = ss(r1, r0, d[:, 0])[:, None]; g = np.unique(p.src, return_inverse=True)[1]
-    Wn = p.W * (1 - k) + W2 * k; Wn /= Wn.sum(1, keepdims=True); V = unlbs(X, Wn, S.M); n = len(p.V); W0 = p.M2 @ p.W; W1 = p.M2 @ Wn; Xh = lbs(p.hV, W0 / W0.sum(1, keepdims=True), S.M); p.hV = unlbs(Xh, W1 / W1.sum(1, keepdims=True), S.M); p.V = V; p.W = Wn; return p
+    X = lbs(p.V, p.W, S.M); D, W2, B, I, A = _onto(S, p, C, X); k = ss(r1, r0, D) * ss(.0, .4, A) * (I > -.004); f = p.f; g = np.unique(p.src, return_inverse=True)[1]; n = g.max() + 1; c = np.maximum(np.bincount(g, minlength=n), 1); avg = lambda a: (np.stack([np.bincount(g, a[:, j], minlength=n) for j in range(a.shape[1])], 1) / c[:, None])[g]; k = avg(geo.smooth(avg(k[:, None]), f, 4, .5, keep_boundary=False)); W2 = avg(W2)
+    Wn = p.W * (1 - k) + W2 * k; Wn /= Wn.sum(1, keepdims=True); V = unlbs(X, Wn, S.M); W0 = p.M2 @ p.W; W1 = p.M2 @ Wn; Xh = lbs(p.hV, W0 / W0.sum(1, keepdims=True), S.M); p.hV = unlbs(Xh, W1 / W1.sum(1, keepdims=True), S.M); p.V = V; p.W = Wn; return p
 
 # ---------- 上着
 NECK = dict(crew=(.70, .80, .64), wide=(.86, .92, .70), high=(.52, .56, .50), boat=(1.10, .86, .72), shirt=(.62, .70, .60))
@@ -496,4 +510,12 @@ def cuffring(C, sd, w=.035, th=.003, paint=None, name='cuff', lod=(150, 16), den
     X = np.concatenate(X); m = len(P); K = len(prof); I = np.arange(m); f = np.concatenate([np.stack([j * m + I, j * m + (I + 1) % m, (j + 1) * m + (I + 1) % m, (j + 1) * m + I], 1) for j in range(K - 1)]); fn = np.cross(X[f[:, 2]] - X[f[:, 0]], X[f[:, 3]] - X[f[:, 1]]); mk = (f[:, 0] >= m) & (f[:, 0] < 3 * m)
     if (fn[mk] * o[f[mk][:, 0] % m]).sum() < 0: f = f[:, ::-1]
     Ln = s[-1] + s[1] - s[0]; vv = np.r_[0, np.cumsum([np.hypot(prof[j + 1][0] - prof[j][0], prof[j + 1][1] - prof[j][1]) for j in range(K - 1)])]; U = np.stack([np.tile(s, K), np.repeat(vv, m)], 1); key = np.zeros(f.shape, int); g = f % m; wr_ = np.ptp(g, axis=1) > m // 2; key[wr_] = g[wr_] < m // 2
-    return attach(C, name, X, f, np.tile(W0, (len(X), 1)), paint, lod, uv=lambda f2, src, V_, A: (U[src] + np.stack([Ln * _k(f2, key, len(src)), 0 * src], 1), np.zeros(len(src), int)), key=key, density=density, attr=dict(z=np.repeat([p[0] / w for p in prof], m), s=np.tile(s, K)), fab=fab, cc=False)
+    q = attach(C, name, X, f, np.tile(W0, (len(X), 1)), paint, lod, uv=lambda f2, src, V_, A: (U[src] + np.stack([Ln * _k(f2, key, len(src)), 0 * src], 1), np.zeros(len(src), int)), key=key, density=density, attr=dict(z=np.repeat([p[0] / w for p in prof], m), s=np.tile(s, K)), fab=fab, cc=False); u = nz(np.cross(ax, [0, 0, 1.])); v = np.cross(ax, u); th_ = np.arctan2(o @ v, o @ u); i_ = np.argsort(th_); q.ringinfo = (c, ax, u, v, th_[i_], r0[i_] + r, w, sd); return q
+def tuck(S, p, rings, gap=.0035):
+    """袖の端を袖口の帯の内側へ収める（帯の上下から布がはみ出さない）"""
+    def go(V, W, sa):
+        X = lbs(V, W, S.M); ch = np.zeros(len(X), bool)
+        for q in rings:
+            c, ax, u, v, th, r0, w, sd = q.ringinfo; m = ((V[:, 0] > 0) == (sd == 'l')) & (sa > .3); d = X[m] - c; t = d @ ax; rad = d - np.outer(t, ax); th_ = np.arctan2(rad @ v, rad @ u); r = np.linalg.norm(rad, axis=1); lim = np.interp(th_, th, r0, period=2 * np.pi) - gap; k = ss(-w * .42, -w * .30, t); r2 = np.where(r > lim, r * (1 - k) + lim * k, r); t2 = np.minimum(t, w * .34); X[m] = c + np.outer(t2, ax) + rad * (r2 / (r + 1e-9))[:, None]; ch[np.where(m)[0][k > 0]] = True
+        V = V.copy(); V[ch] = unlbs(X[ch], W[ch], S.M); return V
+    W = p.M2 @ p.W; W /= W.sum(1, keepdims=True); p.hV = go(p.hV, W, p.M2 @ p.at['sa']); p.V = go(p.V, p.W, p.at['sa']); return p

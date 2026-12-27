@@ -72,7 +72,7 @@ def _gridf_(G):
 def wheels4(m, L, fn):
     for nm, (x, y, z, r, w) in zip(('FL', 'FR', 'RL', 'RR'), L):
         with wpart(m, 'WHEEL_' + nm, x, y, z, r): fn(m, r, w, nm)
-def arch(m, x0, x1, y, z, r, n=12, c=(.028, .028, .03), a0=-.35, a1=PI + .35):
+def arch(m, x0, x1, y, z, r, n=12, c=(.028, .028, .03), a0=-.20, a1=PI + .20):
     """タイヤハウスの内張り(両側)"""
     q = np.linspace(a0, a1, n + 1)
     for s in (1, -1):
@@ -103,6 +103,8 @@ def _gr(G):
     from carkit import _gridf
     return _gridf(G.shape[0], G.shape[1], True)
 def lever(m, a, b, r=.007, knob=.018, c=GRY, kc=BLK, bend=None): m.tube([a, *( [bend] if bend else []), b], r, 6, c=c, sw='metal', smooth_path=6 if bend else 0); m.ball(*b, knob, 9, 6, sc=(1, 1.25, 1), c=kc, sw='gloss')
+def doorcard(m, x, y0, y1, z0, z1, s, c=(.17, .172, .18)):
+    m.rbox(s * x, (y0 + y1) / 2, (z0 + z1) / 2, .03, y1 - y0, z1 - z0, r=.014, c=c, sw='vinyl'); m.rbox(s * (x - .03), y0 + (y1 - y0) * .62, (z0 + z1) / 2 - .02, .06, .05, (z1 - z0) * .5, r=.02, c=tuple(v * .7 for v in c), sw='vinyl'); m.rbox(s * (x - .02), y1 - .05, z1 - .16, .02, .022, .10, r=.006, c=CHR, sw='chrome'); m.rbox(s * (x - .018), y0 + .07, (z0 + z1) / 2, .02, .10, (z1 - z0) * .7, r=.01, c=tuple(v * .8 for v in c))
 # ---- 車外の部品
 def face_cell(m, cell, w, h, z=0, mat='M_plastic', c=WHITE, sub=(0, 0, 1, 1)): m.plate((-w / 2, -h / 2, z), (w / 2, -h / 2, z), (w / 2, h / 2, z), (-w / 2, h / 2, z), cell, sub, mat=mat, c=c)
 def nplate(m, p, n, i, w=.33, h=.165):
@@ -184,7 +186,7 @@ def boxf(x0, x1, y0, y1, z0, z1): c = V((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) 
 def strip(m, S, cell, z0, z1, y0, y1, s, n=3, nx=8, ny=3, k0=0, **k):
     """横に続く汚れ: 絵を左右反転しながらつなぐ(継ぎ目が出ない)"""
     e = np.linspace(z0, z1, n + 1)
-    for i in range(n): decal(m, S, cell, *qside(e[i], e[i + 1], y0, y1, s), nx, ny, flip=((i + k0) % 2 == 1) ^ (s < 0), **{'sub': (.08, 0, .92, 1), 'fade': (.12 * ((i == 0) if s > 0 else (i == n - 1)), 0, .12 * ((i == n - 1) if s > 0 else (i == 0)), 0), **k})
+    for i in range(n): decal(m, S, cell, *qside(e[i], e[i + 1], y0, y1, s), nx, ny, flip=((i + k0) % 2 == 1) ^ (s < 0), **{'sub': (.08, 0, .92, 1), 'fade': (.12 * ((i == n - 1) if s > 0 else (i == 0)), 0, .12 * ((i == 0) if s > 0 else (i == n - 1)), 0), **k})
 def grime(m, S, wheels, z0, z1, ylo, r=.30, seed=1, rust=1, mud=1., low=.17, col=WHITE, op=1.):
     """泥はね・さび・すり傷(両側で別の配置)"""
     g = np.random.default_rng(seed)

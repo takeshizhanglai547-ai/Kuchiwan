@@ -74,6 +74,9 @@ private:
 	void ThrowWeapon(const FBasouWeaponDef& W);
 	FVector AimPoint() const;
 	void EquipModel();
+	/** 目の前の岸や縁へよじ登る。登れる所が無ければ false */
+	bool ClimbOut();
+	void TickClimb(float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<USpringArmComponent> Arm;
 	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<UCameraComponent> Camera;
@@ -90,6 +93,12 @@ private:
 	float LookIdle = 0.f;
 	float Shake = 0.f;
 	float DodgeCool = 0.f;
+	/** カメラが水にもぐらないよう持ち上げる高さ */
+	float CamLift = 0.f;
+	float FarSeaWait = 0.f;
+	float ClimbTime = -1.f;
+	FVector ClimbFrom = FVector::ZeroVector;
+	FVector ClimbTo = FVector::ZeroVector;
 
 	FName Weapon = TEXT("fist");
 	int32 Combo = 0;

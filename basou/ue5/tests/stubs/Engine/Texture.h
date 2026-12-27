@@ -9,7 +9,9 @@ class UTexture : public UObject
 public:
 	using Super = UObject;
 public:
+	uint8 SRGB;
 	const FTextureResource * GetResource() const;
+	virtual void UpdateResource();
 	virtual bool Modify(bool bAlwaysMarkDirty);
 	UTexture();
 	static UClass* StaticClass();

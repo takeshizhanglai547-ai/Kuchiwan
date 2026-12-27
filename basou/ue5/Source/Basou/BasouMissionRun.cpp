@@ -1247,7 +1247,8 @@ void FBasouRun::TickEnts(float Dt)
 		if (E.Kind == FBasouEnt::EKind::Vehicle)
 		{
 			const ABasouNpc* Dr = E.Driver.Get();
-			if (V && !V->IsWrecked())
+			// ウメが使う車は、水につかって動かなくなったら壊れたのと同じ扱いで代わりを届ける。敵の車は今までどおり
+			if (V && !V->IsWrecked() && (E.bHadDriver || !V->IsFlooded()))
 			{
 				if (E.bHadDriver && (V->GetDriver() == Ume() || !Dr || Dr->IsDown() || Dr->GetVehicle() != V)) { E.bBeaten = true; V->DriveStop(); continue; }
 				if (E.Spec.Has(TEXT("rubber")) && E.Spec.Has(TEXT("route")))
@@ -1278,10 +1279,33 @@ void FBasouRun::TickEnts(float Dt)
 		FVector P = Old->SpawnPos;
 		const FBasouJson Spec = Old->Spec;
 		const bool bCar = Old->Kind == FBasouEnt::EKind::Vehicle;
-		if (bCar) { FRandomStream R(Id * 31 + static_cast<int32>(Age)); FVector Q; if (D->FindSpawnNear(Me(), 800.0, 2600.0, R, Q)) { P = Q; } }
+		ABasouVehicle* Sunk = Old->Vehicle();
+		if (bCar)
+		{
+			// 近い道ばたから順に、車体の四方まで乾いている所を探す。無ければ最初の置き場所
+			FRandomStream R(Id * 31 + static_cast<int32>(Age));
+			auto Dry = [this](const FVector& Q)
+			{
+				for (const FVector& Off : { FVector(0.0, 0.0, 0.0), FVector(260.0, 0.0, 0.0), FVector(-260.0, 0.0, 0.0), FVector(0.0, 260.0, 0.0), FVector(0.0, -260.0, 0.0) })
+				{
+					if (D->WaterDepth(Q + Off) > 5.0) { return false; }
+				}
+				return true;
+			};
+			bool bFound = false;
+			for (const double Far : { 2600.0, 2600.0, 2600.0, 5000.0, 5000.0, 9000.0, 9000.0, 15000.0 })
+			{
+				FVector Q;
+				if (D->FindSpawnNear(Me(), 800.0, Far, R, Q) && Dry(Q)) { P = Q; bFound = true; break; }
+			}
+			if (!bFound && !Dry(P)) { P = D->SnapToGround(D->SpawnPos); }
+			// 座ったままだと片づけられないので、先に降ろす
+			if (Sunk) { for (int32 I = 0; I < Sunk->SeatCount(); ++I) { if (ABasouCharacter* C = Sunk->GetOccupant(I)) { Sunk->Exit(C, true); } } }
+		}
 		const FString Name = Old->Name;
 		const double Hd = FMath::DegreesToRadians(90.0 - Old->SpawnYaw);
 		Release(*Old);
+		if (IsValid(Sunk)) { Sunk->bPersistent = false; }   // 「残す車」でも、沈んだ方は後で片づく
 		Ents.RemoveAll([Id](const TUniquePtr<FBasouEnt>& X) { return X->Id == Id; });
 		SpawnOne(Spec, P, Hd, 0);
 		if (Ents.Num() > 0) { Ents.Last()->Id = Id; }

@@ -17,6 +17,7 @@ public:
 struct FCanvasTextItemBase : public FCanvasItem
 {
 public:
+	float Depth;
 	FVector2D Scale;
 	virtual void SetColor(const FLinearColor& InColor);
 	FCanvasTextItemBase();

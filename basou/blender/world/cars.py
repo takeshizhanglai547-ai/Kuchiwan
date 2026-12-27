@@ -13,7 +13,15 @@ def main(ids=None, mods=('cars_small', 'cars_kei', 'cars_sedan', 'cars_big', 'ca
     for q in mods:
         if os.path.exists(os.path.join(HERE, q + '.py')): importlib.import_module(q)
     R = sys.modules['cars'].BUILDERS
+    T0 = time.time(); lim = float(os.environ.get('BASOU_SEC', 0)); done = os.path.join(D, '_done.txt')     # BASOU_SEC: その秒数を超えたら次の車種へ進まず終わる(続きは _done.txt を見て別の回に)
     for id in ids or list(R):
-        f, tags = R[id]; t = time.time(); m = Model(id, tags); f(m); G = Glb(); r = dict(emit(m, G), file='vehicles'); G.save(os.path.join(D, id + '.glb')); json.dump(r, open(os.path.join(D, id + '.json'), 'w')); print(f'   {time.time() - t:.1f}s', r['size'], flush=True)
+        if lim and time.time() - T0 > lim: break
+        if lim and os.path.exists(done) and id in open(done).read().split(): continue
+        if lim: open(done, 'a').write(id + ' ')
+        f, tags = R[id]; t = time.time(); m = Model(id, tags)
+        try: f(m)
+        except Exception:
+            import traceback; print('!!', id, traceback.format_exc()[-900:], flush=True); continue
+        G = Glb(); r = dict(emit(m, G), file='vehicles'); G.save(os.path.join(D, id + '.glb')); json.dump(r, open(os.path.join(D, id + '.json'), 'w')); print(f'   {time.time() - t:.1f}s', r['size'], flush=True)
 if __name__ == '__main__':
     sys.modules['cars'] = sys.modules['__main__']; main(sys.argv[1].split(',') if len(sys.argv) > 1 else None)

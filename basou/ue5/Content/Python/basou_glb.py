@@ -21,6 +21,7 @@ SKIP = re.compile(r'(^|_)LOD[1-9]$')
 FMT = {5120: 'b', 5121: 'B', 5122: 'h', 5123: 'H', 5125: 'I', 5126: 'f'}
 NORM = {5120: 127.0, 5121: 255.0, 5122: 32767.0, 5123: 65535.0}
 COMP = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
+FLIP_V = False             # UE が絵の番地の縦を逆に読むと分かったとき True（basou_build.py の check_axis が決める）
 NO_MAT = 'M_plain'         # 素材の指定が無い面に付ける名前
 
 
@@ -352,7 +353,12 @@ def write_glb(path, shape, name="mesh"):
         a0 = len(acc)
         acc.append({'bufferView': put(p.pos, 34962), 'componentType': 5126, 'count': n, 'type': 'VEC3', 'min': lo, 'max': hi})
         acc.append({'bufferView': put(p.nrm, 34962), 'componentType': 5126, 'count': n, 'type': 'VEC3'})
-        acc.append({'bufferView': put(p.uv, 34962), 'componentType': 5126, 'count': n, 'type': 'VEC2'})
+        uv = p.uv
+        if FLIP_V:
+            uv = array('f', uv)
+            for q in range(1, len(uv), 2):
+                uv[q] = 1.0 - uv[q]
+        acc.append({'bufferView': put(uv, 34962), 'componentType': 5126, 'count': n, 'type': 'VEC2'})
         acc.append({'bufferView': put(p.col, 34962), 'componentType': 5123, 'normalized': True, 'count': n, 'type': 'VEC4'})
         acc.append({'bufferView': put(p.idx, 34963), 'componentType': 5125, 'count': len(p.idx), 'type': 'SCALAR'})
         prims.append({'attributes': {'POSITION': a0, 'NORMAL': a0 + 1, 'TEXCOORD_0': a0 + 2, 'COLOR_0': a0 + 3}, 'indices': a0 + 4, 'material': len(mats), 'mode': 4})

@@ -9,6 +9,19 @@ from prev import render, sheet, tri
 from PIL import Image
 OUT = geo.TMP
 
+def thin(q, k):
+    """毛束を一様に間引く（k=残す割合）。残りは少し太く見えるよう法線はそのまま"""
+    n = len(q['v']); _, l = geo.components(n, np.c_[q['t'], q['t'][:, 2:]]); c = l.max() + 1; keep = np.random.default_rng(5).random(c)[l[q['t'][:, 0]]] < k; t = q['t'][keep]; u, i = np.unique(t, return_inverse=True); return {a: (i.reshape(-1, 3) if a == 't' else b[u] if isinstance(b, np.ndarray) and len(b) == n else b) for a, b in q.items()}
+def fit(near, ps, hd, cap):
+    """契約 §11.1 の三角形数に収める: 近景=服+頭+髪 cap、LOD1 6k、LOD2 1.2k"""
+    L = {id(p): list(core.lods(p)) + [0, 0] for p in ps}; body = sum(L[id(p)][0] for p in near); he = sum(p.lod[0] for p in hd['head']); ha = sum(len(q['t']) for q in hd['hair']); room = cap * .985 - body
+    if he + ha > room:
+        k = max(.55, min(1, (room - he * .88) / max(ha, 1))); print('FIT body %d head %d hair %d room %d hair x%.2f' % (body, he, ha, room, k), flush=True); hd['hair'] = [thin(q, k) for q in hd['hair']]; ha = sum(len(q['t']) for q in hd['hair']); z = min(1, (room - ha) / he)
+        for p in hd['head']: p.lod = (int(p.lod[0] * z),) + tuple(p.lod[1:])
+    z = [min(1, m / max(1, sum(L[id(p)][i + 1] for p in ps))) for i, m in enumerate((5700, 1120))]
+    for p in ps:
+        if not p.lod0only: l = L[id(p)]; p.lod = (l[0], int(l[1] * z[0]), int(l[2] * z[1]))
+
 def build(name, res=None, prev=True, save=True, fast=False):
     t0 = time.time(); [os.makedirs(OUT + '/' + k, exist_ok=True) for k in ('raw', 'web', 'prev')]; d = specs.ALL[name](); H, S = d['H'], d['S']; hero = d.get('hero', False); res = res or ((2048 if hero else 1024) // (2 if fast else 1)); hd = headpack.take(d); ps = d['parts']   # 頭と髪は別の絵へ
     # 服に隠れる肌と布の裏側を消し、縁を少し沈める
@@ -21,7 +34,7 @@ def build(name, res=None, prev=True, save=True, fast=False):
     for b in BONES:
         if b != 'Root': H.J[b] = H.J[b] + np.array([0, dy, 0])
     if d.get('lens'): d['lens'] = (d['lens'][0] + np.array([0, dy, 0]), d['lens'][1])
-    core.lodgen(ps); core.layout(ps, res); vs = [{**(dict() if hero else dict(browb=.8, brown=.4)), **S, **v} for v in d['variants']]; t1 = time.time()
+    fit(near, ps, hd, 40000 if hero else 25000); core.lodgen(ps); core.layout(ps, res); vs = [{**(dict() if hero else dict(browb=.8, brown=.4)), **S, **v} for v in d['variants']]; t1 = time.time()
     o = core.bake(ps, res, vs, ss=2); lods = [core.mesh(near, 0, []), core.mesh(ps, 1, []), core.mesh(ps, 2, [])]; print(name, 'sole dy %.3f' % dy, 'tris', [len(m['t']) for m in lods], 'cloth %.0fs bake %.0fs' % (t1 - t0, time.time() - t1), {p.name: len(p.lt[0]) for p in near}, flush=True)
     if save:
         J = H.J; ex = dict(id=name, height=H.height, variants=len(vs), stoop=d.get('stoop', 0), leg=float(J['thigh_l'][1] - J['foot_l'][1]), thigh=float(J['thigh_l'][1]), pelvis=float(J['pelvis'][1]), hero=hero); headpack.write(name, d, H, hd, o, lods, ex, OUT, **(dict(headres=512, headss=1) if fast else {}))

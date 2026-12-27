@@ -18,6 +18,7 @@ public:
 	template <class T> T * GetController() const;
 	FRotator GetControlRotation() const;
 	virtual void AddMovementInput(FVector WorldDirection, float ScaleValue = float{}, bool bForce = bool{});
+	virtual bool IsPlayerControlled() const;
 	virtual void BeginPlay();
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason);
 	virtual FVector GetVelocity() const;

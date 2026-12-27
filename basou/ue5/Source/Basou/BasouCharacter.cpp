@@ -13,6 +13,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -219,6 +220,8 @@ void ABasouCharacter::KnockDown(const FVector& Velocity, float Seconds)
 {
 	if (Vehicle) { Vehicle->Exit(this, true); }
 	bDown = true;
+	bSwim = false;
+	Drift = FVector::ZeroVector;
 	bGettingUp = false;
 	DownTime = Seconds;
 	RagdollAge = 0.f;
@@ -249,6 +252,15 @@ void ABasouCharacter::UpdateDown(float DeltaSeconds)
 		// 当たり判定の筒を、転がっている腰の位置に追従させる
 		const FVector P = BodyLocation();
 		UBasouData* D = Data();
+		const FBasouWaterPoint W = D ? D->WaterAt(P) : FBasouWaterPoint();
+		if (W.IsWet() && W.Kind != EBasouWater::Ditch)
+		{
+			// 気を失っていても沈まない。流れに運ばれる
+			const FVector V = M->GetPhysicsLinearVelocity(TEXT("pelvis"));
+			const double Sub = FMath::Clamp((W.Z - P.Z + 16.0) / 32.0, 0.0, 1.0);
+			const FVector Push = (W.Flow - V) * (2.6 * Sub) + FVector(0.0, 0.0, 980.0 * 1.55 * Sub);
+			if (Sub > 0.0) { M->AddForceToAllBodiesBelow(Push, TEXT("pelvis"), true, true); }
+		}
 		const double Ground = D ? D->SnapToGround(P).Z : P.Z;
 		SetActorLocation(FVector(P.X, P.Y, FMath::Max(P.Z, Ground) + GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 0.5), false, nullptr, ETeleportType::TeleportPhysics);
 		const bool bSettled = M->GetPhysicsLinearVelocity(TEXT("pelvis")).Size() < 60.0 || RagdollAge > 8.f;
@@ -270,19 +282,27 @@ void ABasouCharacter::GetUp()
 		M->AttachToComponent(GetCapsuleComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 		M->SetRelativeLocationAndRotation(MeshRelLoc, MeshRelRot);
 	}
-	const FVector Ground = D ? D->SnapToGround(P) : P;
+	FVector Ground = D ? D->SnapToGround(P) : P;
+	// 深い水の中で気がついたら、底ではなく水面で起きて泳ぎだす
+	double Surface = 0.0;
+	const bool bDeep = D && D->WaterHeight(P, Surface) && Surface - Ground.Z > GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 1.31;
+	if (bDeep) { Ground.Z = Surface - GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 1.4; }
 	SetActorLocation(Ground + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.0), false, nullptr, ETeleportType::TeleportPhysics);
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 	bDown = false;
 	bRagdoll = false;
 	if (Hp <= 0.f) { Hp = MaxHp * 0.6f; }
-	ActionTime = FMath::Max(0.6f, PlayClip(TEXT("getup"), 0.05f) * 0.9f);
+	if (bDeep) { ActionTime = 0.f; }
+	else { ActionTime = FMath::Max(0.6f, PlayClip(TEXT("getup"), 0.05f) * 0.9f); }
 }
 
 void ABasouCharacter::SeatIn(ABasouVehicle* InVehicle, int32 Seat, const FVector& SeatPos, FName SitClip)
 {
 	Vehicle = InVehicle;
+	bSwim = false;
+	Wade = 0.f;
+	Drift = FVector::ZeroVector;
 	SeatIndex = Seat;
 	StunTime = 0.f;
 	ActionTime = 0.f;
@@ -309,6 +329,109 @@ void ABasouCharacter::Unseat(const FVector& At, double Yaw)
 	StopClip(0.2f);
 }
 
+// ───────────────────────── 水と足音 ─────────────────────────
+
+float ABasouCharacter::WadeSlow() const { return 1.f - 0.5f * FMath::Clamp((Wade - 25.f) / 80.f, 0.f, 1.f); }
+
+void ABasouCharacter::TickWater(float DeltaSeconds)
+{
+	UBasouData* D = Data();
+	// 乾いた所にいる間は、ときどき調べるだけにする
+	WaterWait -= DeltaSeconds;
+	if (!D || bScripted || (!bSwim && Wade <= 0.f && Drift.IsNearlyZero() && WaterWait > 0.f && !IsPlayerControlled())) { return; }
+	WaterWait = 0.12f;
+	UCharacterMovementComponent* Mv = GetCharacterMovement();
+	const FVector Feet = FeetLocation();
+	const FBasouWaterPoint W = D->WaterAt(Feet);
+	const double Depth = W.IsWet() ? W.Z - Feet.Z : 0.0;
+	Wade = static_cast<float>(FMath::Max(0.0, Depth));
+	ABasouGameMode* G = Mode();
+	ABasouFx* Fx = G ? G->GetFx() : nullptr;
+
+	// 背の高さ160cmの人で、深さ105cmから泳ぎ、85cmで足が着く
+	const double Tall = GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 2.0;
+	const bool bWas = bSwim;
+	bSwim = Depth > Tall * (bWas ? 0.53 : 0.656);
+	const FVector Surface(Feet.X, Feet.Y, W.Z);
+	if (bSwim && !bWas)
+	{
+		const double Vz = Mv->Velocity.Z;
+		if (Fx) { Fx->Burst(EBasouFx::Water, Surface, static_cast<float>(FMath::Clamp(-Vz / 600.0, 0.6, 2.0))); }
+		if (G) { G->PlaySfx(TEXT("splash"), Surface, static_cast<float>(FMath::Clamp(-Vz / 800.0, 0.35, 1.0))); }
+		if (Vz < -400.0) { Mv->Velocity.Z = Vz * 0.35; }
+		if (IsCrouched()) { UnCrouch(false); }
+		StepRun = 0.f;
+	}
+	else if (bWas && !bSwim)
+	{
+		if (Mv->IsFlying()) { Mv->SetMovementMode(MOVE_Falling); }
+		StopClip(0.25f);
+	}
+	if (bSwim)
+	{
+		if (!Mv->IsFlying()) { Mv->SetMovementMode(MOVE_Flying); }
+		Mv->MaxFlySpeed = SwimSpeed;
+		Mv->BrakingDecelerationFlying = 500.f;
+		// 頭が出る高さを保つ。波が来れば上下する
+		const double Want = FMath::Clamp((W.Z - Tall * 0.7 - Feet.Z) * 3.5, -200.0, 240.0);
+		Mv->Velocity.Z = Want + (Mv->Velocity.Z - Want) * FMath::Exp(-5.0 * DeltaSeconds);
+		if (ActionTime <= 0.f && StunTime <= 0.f) { PlayClip(TEXT("swim"), 0.25f, true); }
+		if (Mv->Velocity.Size2D() > 80.0)
+		{
+			StepRun += DeltaSeconds;
+			if (StepRun > 0.35f) { StepRun = 0.f; if (Fx) { Fx->Burst(EBasouFx::Spray, Surface + GetActorForwardVector() * 35.0, 0.45f); } }
+		}
+	}
+
+	// 流される
+	const double Rate = W.Flow.Size2D();
+	const double Hold = bSwim ? 0.85 : Depth > 30.0 ? FMath::Clamp((Depth - 35.0) / 70.0, 0.0, 1.0) * FMath::Clamp(Rate / 120.0, 0.0, 1.0) * 0.55 : 0.0;
+	Drift += (W.Flow * Hold - Drift) * (1.0 - FMath::Exp(-4.0 * DeltaSeconds));
+	if (Drift.SizeSquared() > 4.0) { AddActorWorldOffset(Drift * DeltaSeconds, true, nullptr, ETeleportType::None); }
+	else if (Hold <= 0.0) { Drift = FVector::ZeroVector; }
+
+	// 浅瀬を歩くしぶき
+	const double Speed = Mv->Velocity.Size2D();
+	if (!bSwim && Depth > 12.0 && Speed > 100.0 && Mv->IsMovingOnGround())
+	{
+		SprayWait -= DeltaSeconds;
+		if (SprayWait <= 0.f)
+		{
+			SprayWait = static_cast<float>(62.0 / Speed);
+			if (Fx) { Fx->Burst(EBasouFx::Spray, Surface + FVector(0.0, 0.0, 2.0), static_cast<float>(FMath::Clamp(Speed / 900.0, 0.2, 0.9)), GetActorForwardVector() * Speed * 0.35); }
+		}
+	}
+}
+
+void ABasouCharacter::TickSteps(float DeltaSeconds)
+{
+	const double Speed = GetVelocity().Size2D();
+	if (bAnimal || bSwim || Speed < 60.0 || !GetCharacterMovement()->IsMovingOnGround()) { return; }
+	const bool bMe = IsPlayerControlled();
+	StepRun += static_cast<float>(Speed * DeltaSeconds);
+	if (StepRun < (Speed > 550.0 ? 105.f : Speed > 200.0 ? 74.f : 56.f)) { return; }
+	StepRun = 0.f;
+	ABasouGameMode* G = Mode();
+	const UBasouData* D = Data();
+	if (!G || !D) { return; }
+	const FVector Feet = FeetLocation();
+	const ABasouCharacter* U = Cast<ABasouCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	// ほかの人の足音は、すぐ近くだけ
+	if (!bMe && (!U || FVector::Dist(U->BodyLocation(), Feet) > 1300.0)) { return; }
+	const FBasouSurface& S = D->SurfaceAt(Feet);
+	const bool bWet = Wade > 3.f || (S.Step == EBasouStep::Wet && D->WaterKind(Feet) != EBasouWater::Dry);
+	const float Vol = (bMe ? 0.55f : 0.3f) * (IsCrouched() ? 0.35f : 1.f) * static_cast<float>(FMath::Clamp(0.4 + Speed / 900.0, 0.4, 1.2));
+	const float Pitch = FMath::FRandRange(0.92f, 1.08f);
+	if (bWet) { G->PlaySfx(TEXT("step_water"), Feet, Vol, Pitch); }
+	else if (S.Step == EBasouStep::Hard) { G->PlaySfx(TEXT("step_hard"), Feet, Vol, Pitch); }
+	else if (S.Step == EBasouStep::Gravel) { G->PlaySfx(TEXT("step_gravel"), Feet, Vol, Pitch); }
+	else { G->PlaySfx(TEXT("step_soft"), Feet, Vol, Pitch); }
+	if (bMe && Speed > 550.0 && !bWet && S.bDust)
+	{
+		if (ABasouFx* Fx = G->GetFx()) { Fx->Burst(EBasouFx::Dust, Feet + FVector(0.0, 0.0, 5.0), 0.42f); }
+	}
+}
+
 void ABasouCharacter::FellOutOfWorld(const UDamageType& DmgType)
 {
 	// 奈落に落ちても消さずに道へ戻す
@@ -330,6 +453,7 @@ void ABasouCharacter::Tick(float DeltaSeconds)
 		if (StunTime <= 0.f) { StopClip(0.2f); }
 	}
 	if (bDown) { UpdateDown(DeltaSeconds); }
+	else if (!Vehicle && !IsHidden()) { TickWater(DeltaSeconds); TickSteps(DeltaSeconds); }
 
 	if (UBasouAnimInstance* A = Anim())
 	{

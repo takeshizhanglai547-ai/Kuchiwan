@@ -46,8 +46,8 @@ ALT = dict(   # 群衆の顔ちがい(id1 モーフ)
     jockey='head/head-square:.8 cheek/{lr}-cheek-volume-incr:.8 nose/nose-width2-incr:.7 chin/chin-width-incr:.5')
 OF, OE, OA, ME, MA, YA, YM, MM, OM, OX, YE, OMC = 'of oe oa me ma ya ym mm om ox ye omc'.split()
 SKIN = dict(
-    ume=dict(photo={OF: .7, OE: .3}, tone='#c99a78', age=1.0, spots=.4, red=1.15, wr=1.0, brow='#6e665d', browk=1.3, browa=.95, browid=8, seed=3, lip='#a4625a', lipk=.45, lashk=.45, iris='#3a2418', hair='#8d8882', hair2='#e6e2da', gray=.0, scalp='normal', hem=(-.05, .07), scalpc=.95),
-    kiyo=dict(photo={OE: .75, OF: .25}, tone='#d2a283', age=.85, spots=.35, red=1.1, wr=.8, brow='#4b3438', browk=.55, browa=.95, seed=8, lip='#9c2532', lipk=.88, lashk=.9, makeup=1., iris='#33211a', hair='#5b4672', hair2='#a591ba', gray=0, gloss=.5, scalp='normal', hem=(-.02, .10), browlen=.0046, browlift=.08, browhw=.00012),
+    ume=dict(photo={OF: .7, OE: .3}, tone='#c99a78', age=1.0, spots=.4, red=1.15, wr=1.0, brow='#6e665d', browk=1.3, browa=.95, browid=8, seed=3, lip='#a4625a', lipk=.45, lashk=.45, crk=.95, lentigo=[(-.66, 7.36, .062), (-.74, 7.20, .034), (-.60, 7.00, .040), (.70, 7.22, .052), (.62, 7.46, .030), (.55, 6.86, .034), (-.36, 7.86, .036), (.24, 7.93, .026), (.80, 6.92, .040), (-.82, 6.78, .046)], mole=[(.30, 6.44, .020)], iris='#3a2418', hair='#8d8882', hair2='#e6e2da', gray=.0, scalp='ume', hem=(-.10, .12), scalpc=.95, scalpcol='#c4bdb4'),
+    kiyo=dict(photo={OE: .75, OF: .25}, tone='#c89a79', age=.85, spots=.35, red=1.1, wr=.8, brow='#4b3438', browk=.55, browa=.95, seed=8, lip='#9c2532', lipk=.88, lashk=.9, makeup=1., crk=.72, lentigo=[(.70, 7.18, .044), (.62, 7.02, .026), (-.72, 7.10, .040), (-.60, 7.42, .026), (-.78, 6.84, .034)], mole=[(.40, 6.72, .017)], lentk=.34, iris='#33211a', hair='#5b4672', hair2='#a591ba', gray=0, gloss=.5, scalp='normal', hem=(-.02, .10), browlen=.0046, browlift=.08, browhw=.00012),
     jiji=dict(photo={OX: .55, OM: .45}, tone='#ab7e5c', age=1.0, spots=.6, red=1.2, wr=1.15, brow='#8d877e', brow2='#d2ccc2', browk=1.1, browa=.55, browlen=.0085, browlift=.34, browct=210, hat=7.90, seed=5, lip='#8d5b4c', lipk=.35, lashk=.3, stubble=.5, beard='#a9a59e', iris='#3f2c20', hair='#8f8b84', hair2='#d9d6cf', gloss=.7, scalp='bald'),
     baba=dict(photo={OF: .45, OE: .55}, tone='#bd8c67', age=1.0, spots=.7, red=1.2, wr=1.25, brow='#8d867c', brow2='#b9b2a7', browk=.7, browa=.6, seed=14, lip='#94604f', lipk=.3, lashk=.3, iris='#3b281d', hair='#918d87', hair2='#d9d6d0', gray=.3, gloss=.4, scalp='normal'),
     oyaji=dict(photo={MM: .45, OX: .55}, tone='#b57f5b', age=.6, spots=.25, red=1.6, wr=.75, brow='#231c19', browk=1.35, browa=.95, seed=21, lip='#96594b', lipk=.45, lashk=.5, stubble=.75, beard='#35322f', iris='#2f1d14', hair='#1c1816', hair2='#4a423c', gray=.12, gloss=.7, scalp='recede'),
@@ -70,16 +70,16 @@ def hairset(H, S, hero=False):
     import skinparts as SP
     n = S['id']; far = []; R = {}
     if n == 'ume': c, far, tie = HR.updo(H, S, (0, 8.08, -.50), .034, True, squash=.86); far += _tie(H, tie, .034)
-    elif n == 'kiyo': c, far = HR.perm(H, S, .029, True, n=560, rho=.0076, top=.15, w=.0112)
-    elif n == 'baba': c, far = HR.perm(H, S, .018, False, n=700, rho=.0072, w=.0125)
-    elif n == 'okami': c, far, tie = HR.updo(H, S, (0, 7.42, -.62), .030, False, squash=.8, nbun=30, wisps=80, side=10)
-    elif n == 'musume': c, far = HR.longbob(H, S)
+    elif n == 'kiyo': c, far = HR.perm(H, S, .029, True, n=510, rho=.0077, top=.15, w=.0098)
+    elif n == 'baba': c, far = HR.perm(H, S, .018, False, n=480, rho=.0076, w=.0122)
+    elif n == 'okami': c, far, tie = HR.updo(H, S, (0, 7.42, -.62), .030, False, squash=.8, nbun=26, wisps=45, side=0)
+    elif n == 'musume': c, far = HR.longbob(H, S, n=235, bangs=64)
     elif n == 'jiji': c, far = HR.crop(H, S, n=430, L=(.020, .034), w=.0125, far=.004)
-    elif n == 'oyaji': c, far = HR.crop(H, S, n=1000, L=(.012, .017), sideL=(.012, .017), stand=.75, w=.0085, h=(.001, .0035), lift=.30, far=.005, messy=.16)
-    elif n == 'wakamono': c, far = HR.crop(H, S, n=500, L=(.042, .064), sideL=(.030, .046), lift=.42, fwd=.5, w=.0145, h=(.003, .012), fringe_=52, messy=.30, far=.012)
-    elif n == 'saionji': c, far = HR.crop(H, S, n=460, L=(.060, .085), sideL=(.034, .050), lift=.12, back=1., w=.0145, h=(.002, .0085), messy=.07, far=.010, side=.9); c += HR.tuft(H, S, 60, S['mustache'])
+    elif n == 'oyaji': c, far = HR.crop(H, S, n=820, L=(.012, .018), sideL=(.012, .017), stand=.75, w=.0080, h=(.001, .0035), lift=.30, far=.005, messy=.16)
+    elif n == 'wakamono': c, far = HR.crop(H, S, n=430, L=(.042, .064), sideL=(.030, .046), lift=.42, fwd=.5, w=.0145, h=(.003, .012), fringe_=52, messy=.30, far=.012)
+    elif n == 'saionji': c, far = HR.crop(H, S, n=420, L=(.060, .085), sideL=(.034, .050), lift=.12, back=1., w=.0145, h=(.002, .0085), messy=.07, far=.010, side=.9); c += HR.tuft(H, S, 60, S['mustache'])
     elif n == 'riot': c, far = [], []
-    else: c, far = HR.crop(H, S, n=760, L=(.013, .020), w=.0085, h=(.0008, .0030), lift=.25, far=.004)
+    else: c, far = HR.crop(H, S, n=740, L=(.013, .021), w=.0076, h=(.0008, .0030), lift=.25, far=.004)
     return [dict(q, grp='hair') for q in c] + far
 def _tie(H, t, rb):
     import props as PR, paint as PT

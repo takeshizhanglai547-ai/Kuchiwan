@@ -13,6 +13,7 @@ public:
 	int32 GetInstanceCount() const;
 	bool GetInstanceTransform(int32 InstanceIndex, FTransform& OutInstanceTransform, bool bWorldSpace = bool{}) const;
 	void SetCullDistances(int32 StartCullDistance, int32 EndCullDistance);
+	void SetRemoveSwap();
 	virtual TArray< int32 > AddInstances(const TArray< FTransform >& InstanceTransforms, bool bShouldReturnIndices, bool bWorldSpace = bool{}, bool bUpdateNavigation = bool{});
 	virtual void ClearInstances();
 	virtual bool RemoveInstance(int32 InstanceIndex);

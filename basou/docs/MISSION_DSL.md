@@ -1,7 +1,7 @@
 # 任務データの書式（data/missions.json）
 
 Web版（`src/mission/runner.js` + `steps.js`）と UE5 版が同じ JSON を読む。実行系が変わっても、この文書の意味を守れば同じ任務になる。
-長さは m、時間は秒、所持金は円、角度はラジアン。`heading 0 = +Z(南)`、前方 = `(sin h, 0, cos h)`。UE へは `X=-z*100, Y=x*100, Z=y*100`（cm）。
+長さは m、時間は秒、所持金は円、角度はラジアン。`heading 0 = +Z(南)`、前方 = `(sin h, 0, cos h)`。UE へは `X=x*100, Y=z*100, Z=y*100`（cm）。
 
 ## 全体
 ```
@@ -47,7 +47,7 @@ y は地面（屋内は床）の高さ。
 | `prop` | data/models.json の造形。`hp radius height` があれば壊せる |
 | `animal` | `inoshishi saru` など。`hp behavior` |
 
-`behavior`: `idle guard attack flee follow wander leave`。手順で必要な乗り物が壊れたら約5秒後に代わりが近くへ届く。`driver` つきの車（敵）は届かず「倒した」になる。
+`behavior`: `idle guard attack flee follow wander leave`。手順で必要な乗り物が壊れるか、水につかって動かなくなったら、約4秒後に代わりが近くの道ばたへ届く（UE版は乾いた場所を選ぶ）。ウメがまだ座っていれば先に降ろし、その間に動くようになったら数え直す。`respawn:false` なら届かない。`driver` つきの車（敵）は届かず「倒した」になる。
 
 ## 手順の共通項目
 | 項目 | 意味 |
@@ -58,7 +58,7 @@ y は地面（屋内は床）の高さ。
 | `if unless` | 任務フラグによる実行条件 |
 | `id` | `goto` の飛び先 |
 | `checkpoint:false` `at0` | 区切りにしない / 再開位置を指定 |
-| `failOn[]` | `npcDown:tag` `vehicleDestroyed:tag` `wanted:n` |
+| `failOn[]` | `npcDown:tag` `vehicleDestroyed:tag` `wanted:n`。`vehicleDestroyed` は壊れたときだけで、水没では失敗にならない |
 | `detect` | `{ents,r,fov,sec,fail?,say?,wanted?}`。視界で気配が溜まる。しゃがむと半分、変装で 0.75 倍。`fail` なしなら襲ってくる |
 | `avoid[]` | `{位置,r,fail?|wanted?,say?}` 近づいてはいけない所 |
 

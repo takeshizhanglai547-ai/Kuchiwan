@@ -2158,6 +2158,47 @@ true,
 "update_overlaps_method_during_level_streaming"
 ]
 },
+"CollectionParameterBase": {
+"base": "StructBase",
+"ctor": [],
+"enums": [],
+"methods": {},
+"props": [
+"parameter_name"
+]
+},
+"CollectionScalarParameter": {
+"base": "CollectionParameterBase",
+"ctor": [],
+"enums": [],
+"methods": {},
+"props": [
+"default_value",
+"parameter_name"
+]
+},
+"CollectionVectorParameter": {
+"base": "CollectionParameterBase",
+"ctor": [],
+"enums": [],
+"methods": {},
+"props": [
+"default_value",
+"parameter_name"
+]
+},
+"CollisionTraceFlag": {
+"base": "EnumBase",
+"ctor": [],
+"enums": [
+"CTF_USE_COMPLEX_AS_SIMPLE",
+"CTF_USE_DEFAULT",
+"CTF_USE_SIMPLE_AND_COMPLEX",
+"CTF_USE_SIMPLE_AS_COMPLEX"
+],
+"methods": {},
+"props": []
+},
 "Color": {
 "base": "StructBase",
 "ctor": [
@@ -2185,6 +2226,38 @@ true,
 ],
 "methods": {},
 "props": []
+},
+"CustomInput": {
+"base": "StructBase",
+"ctor": [],
+"enums": [],
+"methods": {},
+"props": [
+"input_name"
+]
+},
+"CustomMaterialOutputType": {
+"base": "EnumBase",
+"ctor": [],
+"enums": [
+"CMOT_FLOAT1",
+"CMOT_FLOAT2",
+"CMOT_FLOAT3",
+"CMOT_FLOAT4",
+"CMOT_MATERIAL_ATTRIBUTES"
+],
+"methods": {},
+"props": []
+},
+"CustomOutput": {
+"base": "StructBase",
+"ctor": [],
+"enums": [],
+"methods": {},
+"props": [
+"output_name",
+"output_type"
+]
 },
 "DirectionalLight": {
 "base": "Light",
@@ -3118,6 +3191,17 @@ true,
 "methods": {},
 "props": []
 },
+"ElementID": {
+"base": "StructBase",
+"ctor": [
+"id_value"
+],
+"enums": [],
+"methods": {},
+"props": [
+"id_value"
+]
+},
 "EnumBase": {
 "base": "_WrapperBase",
 "ctor": [],
@@ -3548,6 +3632,21 @@ false,
 "volumetric_fog_scattering_distribution",
 "volumetric_fog_start_distance",
 "volumetric_fog_static_lighting_scattering_intensity"
+]
+},
+"ExponentialHeightFogData": {
+"base": "StructBase",
+"ctor": [
+"fog_density",
+"fog_height_falloff",
+"fog_height_offset"
+],
+"enums": [],
+"methods": {},
+"props": [
+"fog_density",
+"fog_height_falloff",
+"fog_height_offset"
 ]
 },
 "Factory": {
@@ -6264,6 +6363,34 @@ true,
 },
 "props": []
 },
+"MaterialExposedViewProperty": {
+"base": "EnumBase",
+"ctor": [],
+"enums": [
+"MEVP_BUFFER_SIZE",
+"MEVP_FIELD_OF_VIEW",
+"MEVP_FIRST_PERSON_FIELD_OF_VIEW",
+"MEVP_FIRST_PERSON_SCALE",
+"MEVP_FIRST_PERSON_TAN_HALF_FIELD_OF_VIEW",
+"MEVP_NEAR_PLANE",
+"MEVP_POST_VOLUME_USER_FLAGS",
+"MEVP_PRE_EXPOSURE",
+"MEVP_RESOLUTION_FRACTION",
+"MEVP_RUNTIME_VIRTUAL_TEXTURE_MAX_LEVEL",
+"MEVP_RUNTIME_VIRTUAL_TEXTURE_OUTPUT_DERIVATIVE",
+"MEVP_RUNTIME_VIRTUAL_TEXTURE_OUTPUT_LEVEL",
+"MEVP_TAN_HALF_FIELD_OF_VIEW",
+"MEVP_TEMPORAL_SAMPLE_COUNT",
+"MEVP_TEMPORAL_SAMPLE_INDEX",
+"MEVP_TEMPORAL_SAMPLE_OFFSET",
+"MEVP_VIEWPORT_OFFSET",
+"MEVP_VIEW_SIZE",
+"MEVP_WORLD_SPACE_CAMERA_POSITION",
+"MEVP_WORLD_SPACE_VIEW_POSITION"
+],
+"methods": {},
+"props": []
+},
 "MaterialExpression": {
 "base": "Object",
 "ctor": [
@@ -6294,6 +6421,34 @@ true,
 "material_expression_editor_y"
 ]
 },
+"MaterialExpressionAppendVector": {
+"base": "MaterialExpression",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"desc",
+"material_expression_editor_x",
+"material_expression_editor_y"
+]
+},
+"MaterialExpressionCameraPositionWS": {
+"base": "MaterialExpression",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"desc",
+"material_expression_editor_x",
+"material_expression_editor_y"
+]
+},
 "MaterialExpressionClamp": {
 "base": "MaterialExpression",
 "ctor": [
@@ -6309,6 +6464,24 @@ true,
 "material_expression_editor_y",
 "max_default",
 "min_default"
+]
+},
+"MaterialExpressionCollectionParameter": {
+"base": "MaterialExpression",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"collection",
+"desc",
+"group",
+"material_expression_editor_x",
+"material_expression_editor_y",
+"parameter_name",
+"sort_priority"
 ]
 },
 "MaterialExpressionComponentMask": {
@@ -6354,6 +6527,43 @@ true,
 "methods": {},
 "props": [
 "constant",
+"desc",
+"material_expression_editor_x",
+"material_expression_editor_y"
+]
+},
+"MaterialExpressionCustom": {
+"base": "MaterialExpression",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"additional_defines",
+"additional_outputs",
+"code",
+"contains_clip_instruction",
+"desc",
+"description",
+"include_file_paths",
+"inputs",
+"material_expression_editor_x",
+"material_expression_editor_y",
+"output_type",
+"show_code"
+]
+},
+"MaterialExpressionCustomOutput": {
+"base": "MaterialExpression",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
 "desc",
 "material_expression_editor_x",
 "material_expression_editor_y"
@@ -6406,6 +6616,20 @@ true,
 "material_expression_editor_y"
 ]
 },
+"MaterialExpressionMakeMaterialAttributes": {
+"base": "MaterialExpression",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"desc",
+"material_expression_editor_x",
+"material_expression_editor_y"
+]
+},
 "MaterialExpressionMultiply": {
 "base": "MaterialExpression",
 "ctor": [
@@ -6436,24 +6660,6 @@ true,
 "material_expression_editor_y"
 ]
 },
-"MaterialExpressionPanner": {
-"base": "MaterialExpression",
-"ctor": [
-"outer",
-"name"
-],
-"enums": [],
-"methods": {},
-"props": [
-"const_coordinate",
-"desc",
-"fractional_part",
-"material_expression_editor_x",
-"material_expression_editor_y",
-"speed_x",
-"speed_y"
-]
-},
 "MaterialExpressionParameter": {
 "base": "MaterialExpression",
 "ctor": [
@@ -6469,6 +6675,20 @@ true,
 "material_expression_editor_y",
 "parameter_name",
 "sort_priority"
+]
+},
+"MaterialExpressionPixelDepth": {
+"base": "MaterialExpressionExternalCodeBase",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"desc",
+"material_expression_editor_x",
+"material_expression_editor_y"
 ]
 },
 "MaterialExpressionScalarParameter": {
@@ -6511,6 +6731,20 @@ true,
 "period"
 ]
 },
+"MaterialExpressionSingleLayerWaterMaterialOutput": {
+"base": "MaterialExpressionCustomOutput",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"desc",
+"material_expression_editor_x",
+"material_expression_editor_y"
+]
+},
 "MaterialExpressionTextureBase": {
 "base": "MaterialExpression",
 "ctor": [
@@ -6547,6 +6781,33 @@ true,
 "v_tiling"
 ]
 },
+"MaterialExpressionTextureObjectParameter": {
+"base": "MaterialExpressionTextureSampleParameter",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"automatic_view_mip_bias",
+"channel_names",
+"const_coordinate",
+"const_mip_value",
+"desc",
+"gather_mode",
+"group",
+"is_default_meshpaint_texture",
+"material_expression_editor_x",
+"material_expression_editor_y",
+"mip_value_mode",
+"parameter_name",
+"sampler_source",
+"sampler_type",
+"sort_priority",
+"texture"
+]
+},
 "MaterialExpressionTextureSample": {
 "base": "MaterialExpressionTextureBase",
 "ctor": [
@@ -6571,6 +6832,33 @@ true,
 "texture"
 ]
 },
+"MaterialExpressionTextureSampleParameter": {
+"base": "MaterialExpressionTextureSample",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"automatic_view_mip_bias",
+"channel_names",
+"const_coordinate",
+"const_mip_value",
+"desc",
+"gather_mode",
+"group",
+"is_default_meshpaint_texture",
+"material_expression_editor_x",
+"material_expression_editor_y",
+"mip_value_mode",
+"parameter_name",
+"sampler_source",
+"sampler_type",
+"sort_priority",
+"texture"
+]
+},
 "MaterialExpressionTime": {
 "base": "MaterialExpression",
 "ctor": [
@@ -6586,6 +6874,20 @@ true,
 "material_expression_editor_y",
 "override_period",
 "period"
+]
+},
+"MaterialExpressionTruncateLWC": {
+"base": "MaterialExpression",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"desc",
+"material_expression_editor_x",
+"material_expression_editor_y"
 ]
 },
 "MaterialExpressionVectorParameter": {
@@ -6621,6 +6923,49 @@ true,
 "desc",
 "material_expression_editor_x",
 "material_expression_editor_y"
+]
+},
+"MaterialExpressionVertexNormalWS": {
+"base": "MaterialExpressionExternalCodeBase",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"desc",
+"material_expression_editor_x",
+"material_expression_editor_y"
+]
+},
+"MaterialExpressionVertexTangentWS": {
+"base": "MaterialExpressionExternalCodeBase",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"desc",
+"material_expression_editor_x",
+"material_expression_editor_y"
+]
+},
+"MaterialExpressionViewProperty": {
+"base": "MaterialExpression",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"desc",
+"material_expression_editor_x",
+"material_expression_editor_y",
+"property_"
 ]
 },
 "MaterialExpressionWorldPosition": {
@@ -6761,6 +7106,76 @@ false,
 "preview_mesh",
 "subsurface_profile",
 "thumbnail_info"
+]
+},
+"MaterialParameterCollection": {
+"base": "Object",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {
+"get_base_parameter_collection": [
+0,
+0,
+false,
+[]
+],
+"get_scalar_parameter_default_value": [
+1,
+1,
+false,
+[
+"parameter_name"
+]
+],
+"get_scalar_parameter_names": [
+0,
+0,
+false,
+[]
+],
+"get_vector_parameter_default_value": [
+1,
+1,
+false,
+[
+"parameter_name"
+]
+],
+"get_vector_parameter_names": [
+0,
+0,
+false,
+[]
+]
+},
+"props": [
+"base",
+"scalar_parameters",
+"vector_parameters"
+]
+},
+"MaterialParameterCollectionFactoryNew": {
+"base": "Factory",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"asset_import_task",
+"automated_import_data",
+"context_class",
+"create_new",
+"edit_after_new",
+"editor_import",
+"formats",
+"supported_class",
+"supported_workflows",
+"text"
 ]
 },
 "MaterialProperty": {
@@ -7066,6 +7481,800 @@ false,
 "visible_in_scene_capture_only"
 ]
 },
+"MeshDescriptionBase": {
+"base": "Object",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {
+"compute_polygon_triangulation": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"create_edge": [
+2,
+2,
+false,
+[
+"vertex_id0",
+"vertex_id1"
+]
+],
+"create_edge_with_id": [
+3,
+3,
+false,
+[
+"edge_id",
+"vertex_id0",
+"vertex_id1"
+]
+],
+"create_polygon": [
+1,
+1,
+false,
+[
+"polygon_group_id"
+]
+],
+"create_polygon_group": [
+0,
+0,
+false,
+[]
+],
+"create_polygon_group_with_id": [
+1,
+1,
+false,
+[
+"polygon_group_id"
+]
+],
+"create_polygon_with_id": [
+2,
+2,
+false,
+[
+"polygon_id",
+"polygon_group_id"
+]
+],
+"create_triangle": [
+2,
+2,
+false,
+[
+"polygon_group_id",
+"vertex_instance_i_ds"
+]
+],
+"create_triangle_with_id": [
+3,
+3,
+false,
+[
+"triangle_id",
+"polygon_group_id",
+"vertex_instance_i_ds"
+]
+],
+"create_vertex": [
+0,
+0,
+false,
+[]
+],
+"create_vertex_instance": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"create_vertex_instance_with_id": [
+2,
+2,
+false,
+[
+"vertex_instance_id",
+"vertex_id"
+]
+],
+"create_vertex_with_id": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"delete_edge": [
+1,
+1,
+false,
+[
+"edge_id"
+]
+],
+"delete_polygon": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"delete_polygon_group": [
+1,
+1,
+false,
+[
+"polygon_group_id"
+]
+],
+"delete_triangle": [
+1,
+1,
+false,
+[
+"triangle_id"
+]
+],
+"delete_vertex": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"delete_vertex_instance": [
+1,
+1,
+false,
+[
+"vertex_instance_id"
+]
+],
+"empty": [
+0,
+0,
+false,
+[]
+],
+"get_edge_connected_polygons": [
+1,
+1,
+false,
+[
+"edge_id"
+]
+],
+"get_edge_connected_triangles": [
+1,
+1,
+false,
+[
+"edge_id"
+]
+],
+"get_edge_count": [
+0,
+0,
+false,
+[]
+],
+"get_edge_vertex": [
+2,
+2,
+false,
+[
+"edge_id",
+"vertex_number"
+]
+],
+"get_edge_vertices": [
+1,
+1,
+false,
+[
+"edge_id"
+]
+],
+"get_num_edge_connected_polygons": [
+1,
+1,
+false,
+[
+"edge_id"
+]
+],
+"get_num_edge_connected_triangles": [
+1,
+1,
+false,
+[
+"edge_id"
+]
+],
+"get_num_polygon_group_polygons": [
+1,
+1,
+false,
+[
+"polygon_group_id"
+]
+],
+"get_num_polygon_internal_edges": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"get_num_polygon_triangles": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"get_num_polygon_vertices": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"get_num_vertex_connected_edges": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"get_num_vertex_connected_polygons": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"get_num_vertex_connected_triangles": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"get_num_vertex_instance_connected_polygons": [
+1,
+1,
+false,
+[
+"vertex_instance_id"
+]
+],
+"get_num_vertex_instance_connected_triangles": [
+1,
+1,
+false,
+[
+"vertex_instance_id"
+]
+],
+"get_num_vertex_vertex_instances": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"get_polygon_adjacent_polygons": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"get_polygon_count": [
+0,
+0,
+false,
+[]
+],
+"get_polygon_group_count": [
+0,
+0,
+false,
+[]
+],
+"get_polygon_group_polygons": [
+1,
+1,
+false,
+[
+"polygon_group_id"
+]
+],
+"get_polygon_internal_edges": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"get_polygon_perimeter_edges": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"get_polygon_polygon_group": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"get_polygon_triangles": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"get_polygon_vertex_instances": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"get_polygon_vertices": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"get_triangle_adjacent_triangles": [
+1,
+1,
+false,
+[
+"triangle_id"
+]
+],
+"get_triangle_count": [
+0,
+0,
+false,
+[]
+],
+"get_triangle_edges": [
+1,
+1,
+false,
+[
+"triangle_id"
+]
+],
+"get_triangle_polygon": [
+1,
+1,
+false,
+[
+"triangle_id"
+]
+],
+"get_triangle_polygon_group": [
+1,
+1,
+false,
+[
+"triangle_id"
+]
+],
+"get_triangle_vertex_instance": [
+2,
+2,
+false,
+[
+"triangle_id",
+"index"
+]
+],
+"get_triangle_vertex_instances": [
+1,
+1,
+false,
+[
+"triangle_id"
+]
+],
+"get_triangle_vertices": [
+1,
+1,
+false,
+[
+"triangle_id"
+]
+],
+"get_vertex_adjacent_vertices": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"get_vertex_connected_edges": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"get_vertex_connected_polygons": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"get_vertex_connected_triangles": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"get_vertex_count": [
+0,
+0,
+false,
+[]
+],
+"get_vertex_instance_connected_polygons": [
+1,
+1,
+false,
+[
+"vertex_instance_id"
+]
+],
+"get_vertex_instance_connected_triangles": [
+1,
+1,
+false,
+[
+"vertex_instance_id"
+]
+],
+"get_vertex_instance_count": [
+0,
+0,
+false,
+[]
+],
+"get_vertex_instance_for_polygon_vertex": [
+2,
+2,
+false,
+[
+"polygon_id",
+"vertex_id"
+]
+],
+"get_vertex_instance_for_triangle_vertex": [
+2,
+2,
+false,
+[
+"triangle_id",
+"vertex_id"
+]
+],
+"get_vertex_instance_pair_edge": [
+2,
+2,
+false,
+[
+"vertex_instance_id0",
+"vertex_instance_id1"
+]
+],
+"get_vertex_instance_vertex": [
+1,
+1,
+false,
+[
+"vertex_instance_id"
+]
+],
+"get_vertex_pair_edge": [
+2,
+2,
+false,
+[
+"vertex_id0",
+"vertex_id1"
+]
+],
+"get_vertex_position": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"get_vertex_vertex_instances": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"is_edge_internal": [
+1,
+1,
+false,
+[
+"edge_id"
+]
+],
+"is_edge_internal_to_polygon": [
+2,
+2,
+false,
+[
+"edge_id",
+"polygon_id"
+]
+],
+"is_edge_valid": [
+1,
+1,
+false,
+[
+"edge_id"
+]
+],
+"is_empty": [
+0,
+0,
+false,
+[]
+],
+"is_polygon_group_valid": [
+1,
+1,
+false,
+[
+"polygon_group_id"
+]
+],
+"is_polygon_valid": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"is_triangle_part_of_ngon": [
+1,
+1,
+false,
+[
+"triangle_id"
+]
+],
+"is_triangle_valid": [
+1,
+1,
+false,
+[
+"triangle_id"
+]
+],
+"is_vertex_instance_valid": [
+1,
+1,
+false,
+[
+"vertex_instance_id"
+]
+],
+"is_vertex_orphaned": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"is_vertex_valid": [
+1,
+1,
+false,
+[
+"vertex_id"
+]
+],
+"reserve_new_edges": [
+1,
+1,
+false,
+[
+"number_of_new_edges"
+]
+],
+"reserve_new_polygon_groups": [
+1,
+1,
+false,
+[
+"number_of_new_polygon_groups"
+]
+],
+"reserve_new_polygons": [
+1,
+1,
+false,
+[
+"number_of_new_polygons"
+]
+],
+"reserve_new_triangles": [
+1,
+1,
+false,
+[
+"number_of_new_triangles"
+]
+],
+"reserve_new_vertex_instances": [
+1,
+1,
+false,
+[
+"number_of_new_vertex_instances"
+]
+],
+"reserve_new_vertices": [
+1,
+1,
+false,
+[
+"number_of_new_vertices"
+]
+],
+"reverse_polygon_facing": [
+1,
+1,
+false,
+[
+"polygon_id"
+]
+],
+"set_polygon_polygon_group": [
+2,
+2,
+false,
+[
+"polygon_id",
+"polygon_group_id"
+]
+],
+"set_polygon_vertex_instances": [
+2,
+2,
+false,
+[
+"polygon_id",
+"vertex_instance_i_ds"
+]
+],
+"set_vertex_position": [
+2,
+2,
+false,
+[
+"vertex_id",
+"position"
+]
+]
+},
+"props": []
+},
+"MeshNaniteSettings": {
+"base": "StructBase",
+"ctor": [
+"enabled",
+"explicit_tangents",
+"lerp_u_vs",
+"separable",
+"voxel_ndf",
+"voxel_opacity",
+"shape_preservation",
+"position_precision",
+"normal_precision",
+"tangent_precision",
+"bone_weight_precision",
+"keep_percent_triangles",
+"trim_relative_error",
+"generate_fallback",
+"fallback_target",
+"fallback_percent_triangles",
+"fallback_relative_error",
+"max_edge_length_factor",
+"num_rays",
+"voxel_level",
+"ray_back_up",
+"displacement_uv_channel"
+],
+"enums": [],
+"methods": {},
+"props": [
+"b_preserve_area",
+"bone_weight_precision",
+"displacement_maps",
+"displacement_uv_channel",
+"enabled",
+"explicit_tangents",
+"fallback_percent_triangles",
+"fallback_relative_error",
+"fallback_target",
+"generate_fallback",
+"keep_percent_triangles",
+"lerp_u_vs",
+"max_edge_length_factor",
+"nanite_assembly_data",
+"normal_precision",
+"num_rays",
+"position_precision",
+"ray_back_up",
+"separable",
+"shape_preservation",
+"tangent_precision",
+"target_minimum_residency_in_kb",
+"trim_relative_error",
+"voxel_level",
+"voxel_ndf",
+"voxel_opacity"
+]
+},
 "Name": {
 "base": "_WrapperBase",
 "ctor": [
@@ -7095,6 +8304,28 @@ false,
 []
 ]
 },
+"props": []
+},
+"NaniteFallbackTarget": {
+"base": "EnumBase",
+"ctor": [],
+"enums": [
+"AUTO",
+"PERCENT_TRIANGLES",
+"RELATIVE_ERROR"
+],
+"methods": {},
+"props": []
+},
+"NaniteShapePreservation": {
+"base": "EnumBase",
+"ctor": [],
+"enums": [
+"NONE",
+"PRESERVE_AREA",
+"VOXELIZE"
+],
+"methods": {},
 "props": []
 },
 "NavigationObjectBase": {
@@ -12771,6 +14002,684 @@ false,
 "writes_to_material_cache"
 ]
 },
+"StaticMeshDescription": {
+"base": "MeshDescriptionBase",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {
+"create_cube": [
+3,
+3,
+false,
+[
+"center",
+"half_extents",
+"polygon_group"
+]
+],
+"get_vertex_instance_uv": [
+1,
+2,
+false,
+[
+"vertex_instance_id",
+"uv_index"
+]
+],
+"set_polygon_group_material_slot_name": [
+2,
+2,
+false,
+[
+"polygon_group_id",
+"slot_name"
+]
+],
+"set_vertex_instance_uv": [
+2,
+3,
+false,
+[
+"vertex_instance_id",
+"uv",
+"uv_index"
+]
+]
+},
+"props": []
+},
+"StaticMeshEditorSubsystem": {
+"base": "EditorSubsystem",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {
+"add_simple_collisions": [
+2,
+2,
+false,
+[
+"static_mesh",
+"shape_type"
+]
+],
+"add_simple_collisions_with_notification": [
+3,
+3,
+false,
+[
+"static_mesh",
+"shape_type",
+"apply_changes"
+]
+],
+"add_uv_channel": [
+2,
+2,
+false,
+[
+"static_mesh",
+"lod_index"
+]
+],
+"bulk_set_convex_decomposition_collisions": [
+4,
+4,
+false,
+[
+"static_meshes",
+"hull_count",
+"max_hull_verts",
+"hull_precision"
+]
+],
+"bulk_set_convex_decomposition_collisions_with_notification": [
+5,
+5,
+false,
+[
+"static_meshes",
+"hull_count",
+"max_hull_verts",
+"hull_precision",
+"apply_changes"
+]
+],
+"create_proxy_mesh_actor": [
+2,
+2,
+false,
+[
+"actors_to_merge",
+"merge_options"
+]
+],
+"enable_section_affect_distance_field_lighting": [
+4,
+4,
+false,
+[
+"static_mesh",
+"affect_distance_field_lighting",
+"lod_index",
+"section_index"
+]
+],
+"enable_section_cast_shadow": [
+4,
+4,
+false,
+[
+"static_mesh",
+"cast_shadow",
+"lod_index",
+"section_index"
+]
+],
+"enable_section_collision": [
+4,
+4,
+false,
+[
+"static_mesh",
+"collision_enabled",
+"lod_index",
+"section_index"
+]
+],
+"enable_section_force_opaque": [
+4,
+4,
+false,
+[
+"static_mesh",
+"force_opaque",
+"lod_index",
+"section_index"
+]
+],
+"enable_section_visible_in_ray_tracing": [
+4,
+4,
+false,
+[
+"static_mesh",
+"visible_in_ray_tracing",
+"lod_index",
+"section_index"
+]
+],
+"generate_box_uv_channel": [
+6,
+6,
+false,
+[
+"static_mesh",
+"lod_index",
+"uv_channel_index",
+"position",
+"orientation",
+"size"
+]
+],
+"generate_cylindrical_uv_channel": [
+6,
+6,
+false,
+[
+"static_mesh",
+"lod_index",
+"uv_channel_index",
+"position",
+"orientation",
+"tiling"
+]
+],
+"generate_planar_uv_channel": [
+6,
+6,
+false,
+[
+"static_mesh",
+"lod_index",
+"uv_channel_index",
+"position",
+"orientation",
+"tiling"
+]
+],
+"get_collision_complexity": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"get_convex_collision_count": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"get_lod_build_settings": [
+2,
+2,
+false,
+[
+"static_mesh",
+"lod_index"
+]
+],
+"get_lod_count": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"get_lod_group": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"get_lod_material_slot": [
+3,
+3,
+false,
+[
+"static_mesh",
+"lod_index",
+"section_index"
+]
+],
+"get_lod_reduction_settings": [
+2,
+2,
+false,
+[
+"static_mesh",
+"lod_index"
+]
+],
+"get_lod_screen_sizes": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"get_nanite_settings": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"get_nanite_source_filename": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"get_num_uv_channels": [
+2,
+2,
+false,
+[
+"static_mesh",
+"lod_index"
+]
+],
+"get_number_materials": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"get_number_verts": [
+2,
+2,
+false,
+[
+"static_mesh",
+"lod_index"
+]
+],
+"get_simple_collision_count": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"has_instance_vertex_colors": [
+1,
+1,
+false,
+[
+"static_mesh_component"
+]
+],
+"has_vertex_colors": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"import_lod": [
+3,
+3,
+false,
+[
+"base_static_mesh",
+"lod_index",
+"source_filename"
+]
+],
+"import_nanite_hi_res_mesh": [
+3,
+3,
+false,
+[
+"static_mesh",
+"source_filename",
+"show_dialog_when_file_missing"
+]
+],
+"insert_uv_channel": [
+3,
+3,
+false,
+[
+"static_mesh",
+"lod_index",
+"uv_channel_index"
+]
+],
+"is_section_affect_distance_field_lighting_enabled": [
+3,
+3,
+false,
+[
+"static_mesh",
+"lod_index",
+"section_index"
+]
+],
+"is_section_cast_shadow_enabled": [
+3,
+3,
+false,
+[
+"static_mesh",
+"lod_index",
+"section_index"
+]
+],
+"is_section_collision_enabled": [
+3,
+3,
+false,
+[
+"static_mesh",
+"lod_index",
+"section_index"
+]
+],
+"is_section_force_opaque_enabled": [
+3,
+3,
+false,
+[
+"static_mesh",
+"lod_index",
+"section_index"
+]
+],
+"is_section_visible_in_ray_tracing_enabled": [
+3,
+3,
+false,
+[
+"static_mesh",
+"lod_index",
+"section_index"
+]
+],
+"join_static_mesh_actors": [
+2,
+2,
+false,
+[
+"actors_to_join",
+"join_options"
+]
+],
+"merge_static_mesh_actors": [
+2,
+2,
+false,
+[
+"actors_to_merge",
+"merge_options"
+]
+],
+"reimport_all_custom_lo_ds": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"reimport_all_custom_lods": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"remove_collisions": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"remove_collisions_with_notification": [
+2,
+2,
+false,
+[
+"static_mesh",
+"apply_changes"
+]
+],
+"remove_lods": [
+1,
+1,
+false,
+[
+"static_mesh"
+]
+],
+"remove_uv_channel": [
+3,
+3,
+false,
+[
+"static_mesh",
+"lod_index",
+"uv_channel_index"
+]
+],
+"replace_mesh_components_materials": [
+3,
+3,
+false,
+[
+"mesh_components",
+"material_to_be_replaced",
+"new_material"
+]
+],
+"replace_mesh_components_materials_on_actors": [
+3,
+3,
+false,
+[
+"actors",
+"material_to_be_replaced",
+"new_material"
+]
+],
+"replace_mesh_components_meshes": [
+3,
+3,
+false,
+[
+"mesh_components",
+"mesh_to_be_replaced",
+"new_mesh"
+]
+],
+"replace_mesh_components_meshes_on_actors": [
+3,
+3,
+false,
+[
+"actors",
+"mesh_to_be_replaced",
+"new_mesh"
+]
+],
+"set_allow_cpu_access": [
+2,
+2,
+false,
+[
+"static_mesh",
+"allow_cpu_access"
+]
+],
+"set_convex_decomposition_collisions": [
+4,
+4,
+false,
+[
+"static_mesh",
+"hull_count",
+"max_hull_verts",
+"hull_precision"
+]
+],
+"set_convex_decomposition_collisions_with_notification": [
+5,
+5,
+false,
+[
+"static_mesh",
+"hull_count",
+"max_hull_verts",
+"hull_precision",
+"apply_changes"
+]
+],
+"set_generate_lightmap_uv": [
+2,
+2,
+false,
+[
+"static_mesh",
+"generate_lightmap_u_vs"
+]
+],
+"set_lod_build_settings": [
+3,
+3,
+false,
+[
+"static_mesh",
+"lod_index",
+"build_options"
+]
+],
+"set_lod_from_static_mesh": [
+5,
+5,
+false,
+[
+"destination_static_mesh",
+"destination_lod_index",
+"source_static_mesh",
+"source_lod_index",
+"reuse_existing_material_slots"
+]
+],
+"set_lod_group": [
+2,
+3,
+false,
+[
+"static_mesh",
+"lod_group",
+"rebuild_immediately"
+]
+],
+"set_lod_material_slot": [
+4,
+4,
+false,
+[
+"static_mesh",
+"material_slot_index",
+"lod_index",
+"section_index"
+]
+],
+"set_lod_reduction_settings": [
+3,
+3,
+false,
+[
+"static_mesh",
+"lod_index",
+"reduction_options"
+]
+],
+"set_lod_screen_sizes": [
+2,
+2,
+false,
+[
+"static_mesh",
+"screen_sizes"
+]
+],
+"set_lods": [
+2,
+2,
+false,
+[
+"static_mesh",
+"reduction_options"
+]
+],
+"set_lods_with_notification": [
+3,
+3,
+false,
+[
+"static_mesh",
+"reduction_options",
+"apply_changes"
+]
+],
+"set_nanite_settings": [
+2,
+3,
+false,
+[
+"static_mesh",
+"nanite_settings",
+"apply_changes"
+]
+],
+"update_nanite_source_filename": [
+2,
+2,
+false,
+[
+"static_mesh",
+"new_source_filename"
+]
+]
+},
+"props": []
+},
 "StreamableRenderAsset": {
 "base": "Object",
 "ctor": [
@@ -13134,6 +15043,17 @@ false,
 "virtual_texture_streaming",
 "virtual_texture_streaming_priority"
 ]
+},
+"TextureAddress": {
+"base": "EnumBase",
+"ctor": [],
+"enums": [
+"TA_CLAMP",
+"TA_MIRROR",
+"TA_WRAP"
+],
+"methods": {},
+"props": []
 },
 "TextureCompressionSettings": {
 "base": "EnumBase",
@@ -14252,6 +16172,412 @@ false,
 "z"
 ]
 },
+"Vector2D": {
+"base": "StructBase",
+"ctor": [
+"x",
+"y"
+],
+"enums": [],
+"methods": {
+"__add__": [
+1,
+1,
+false,
+[
+"other"
+]
+],
+"__eq__": [
+1,
+1,
+false,
+[
+"other"
+]
+],
+"__iadd__": [
+1,
+1,
+false,
+[
+"other"
+]
+],
+"__imul__": [
+1,
+1,
+false,
+[
+"other"
+]
+],
+"__isub__": [
+1,
+1,
+false,
+[
+"other"
+]
+],
+"__mul__": [
+1,
+1,
+false,
+[
+"other"
+]
+],
+"__ne__": [
+1,
+1,
+false,
+[
+"other"
+]
+],
+"__neg__": [
+0,
+0,
+false,
+[]
+],
+"__or__": [
+1,
+1,
+false,
+[
+"other"
+]
+],
+"__sub__": [
+1,
+1,
+false,
+[
+"other"
+]
+],
+"__truediv__": [
+1,
+1,
+false,
+[
+"other"
+]
+],
+"__xor__": [
+1,
+1,
+false,
+[
+"other"
+]
+],
+"add": [
+1,
+1,
+false,
+[
+"b"
+]
+],
+"add_float": [
+1,
+1,
+false,
+[
+"b"
+]
+],
+"clamped_axes": [
+2,
+2,
+false,
+[
+"min_axis_val",
+"max_axis_val"
+]
+],
+"cross": [
+1,
+1,
+false,
+[
+"b"
+]
+],
+"distance": [
+1,
+1,
+false,
+[
+"v2"
+]
+],
+"distance_squared": [
+1,
+1,
+false,
+[
+"v2"
+]
+],
+"divide": [
+1,
+1,
+false,
+[
+"b"
+]
+],
+"divide_float": [
+0,
+1,
+false,
+[
+"b"
+]
+],
+"dot": [
+1,
+1,
+false,
+[
+"b"
+]
+],
+"equals": [
+1,
+1,
+false,
+[
+"b"
+]
+],
+"get_abs": [
+0,
+0,
+false,
+[]
+],
+"get_abs_max": [
+0,
+0,
+false,
+[]
+],
+"get_max": [
+0,
+0,
+false,
+[]
+],
+"get_min": [
+0,
+0,
+false,
+[]
+],
+"get_rotated": [
+1,
+1,
+false,
+[
+"angle_deg"
+]
+],
+"int_point": [
+0,
+0,
+false,
+[]
+],
+"interp_to": [
+3,
+3,
+false,
+[
+"target",
+"delta_time",
+"interp_speed"
+]
+],
+"interp_to_constant": [
+3,
+3,
+false,
+[
+"target",
+"delta_time",
+"interp_speed"
+]
+],
+"is_near_equal": [
+1,
+2,
+false,
+[
+"b",
+"error_tolerance"
+]
+],
+"is_nearly_zero": [
+0,
+1,
+false,
+[
+"tolerance"
+]
+],
+"is_not_near_equal": [
+1,
+2,
+false,
+[
+"b",
+"error_tolerance"
+]
+],
+"is_zero": [
+0,
+0,
+false,
+[]
+],
+"length": [
+0,
+0,
+false,
+[]
+],
+"length_squared": [
+0,
+0,
+false,
+[]
+],
+"multiply": [
+1,
+1,
+false,
+[
+"b"
+]
+],
+"multiply_float": [
+1,
+1,
+false,
+[
+"b"
+]
+],
+"negated": [
+0,
+0,
+false,
+[]
+],
+"normal": [
+0,
+1,
+false,
+[
+"tolerance"
+]
+],
+"normal_unsafe": [
+0,
+0,
+false,
+[]
+],
+"normalize": [
+0,
+1,
+false,
+[
+"tolerance"
+]
+],
+"not_equal": [
+1,
+1,
+false,
+[
+"b"
+]
+],
+"set": [
+2,
+2,
+false,
+[
+"x",
+"y"
+]
+],
+"spherical_to_unit_cartesian": [
+0,
+0,
+false,
+[]
+],
+"subtract": [
+1,
+1,
+false,
+[
+"b"
+]
+],
+"subtract_float": [
+1,
+1,
+false,
+[
+"b"
+]
+],
+"to_direction_and_length": [
+0,
+0,
+false,
+[]
+],
+"to_rounded": [
+0,
+0,
+false,
+[]
+],
+"to_sign": [
+0,
+0,
+false,
+[]
+],
+"truncated": [
+0,
+0,
+false,
+[]
+],
+"vector": [
+0,
+1,
+false,
+[
+"z"
+]
+]
+},
+"props": [
+"x",
+"y"
+]
+},
 "Vector4": {
 "base": "StructBase",
 "ctor": [
@@ -14575,6 +16901,17 @@ false,
 "x",
 "y",
 "z"
+]
+},
+"VertexInstanceID": {
+"base": "ElementID",
+"ctor": [
+"id_value"
+],
+"enums": [],
+"methods": {},
+"props": [
+"id_value"
 ]
 },
 "Volume": {

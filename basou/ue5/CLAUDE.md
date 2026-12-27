@@ -15,7 +15,7 @@
 ## 全体のつながり
 
 ```
-basou/data/*.json, *.bin      村・任務・人・乗り物の数値（ブラウザー版と共用。ここが本物）
+basou/data/*.json, *.bin      村・地形・水・任務・人・乗り物の数値（ブラウザー版と共用。ここが本物）
 basou/assets/world/ue/*.glb   建物・小物・植物・乗り物（非圧縮）
 basou/ue5/Import/             人物・動き・動物・地面の絵（UE 用に整えた物）
         │  Content/Python/basou_build.py（村づくり）
@@ -39,7 +39,8 @@ Content/Data/  …… 数値の写し＋ue_models.json＋ue_chars.json（同上�
 | 組み立てだけ | `<UE>\Engine\Build\BatchFiles\Build.bat BasouEditor Win64 Development -Project="<ue5>\Basou.uproject" -WaitMutex` |
 | 村づくりだけ | `REBUILD_VILLAGE.bat` |
 | 書式の検査 | `python tools\lint_ue.py` |
-| 村づくりの試験（偽の unreal で最後まで流す） | `python tests\test_python.py` |
+| 村づくりの試験（偽の unreal で最後まで流す。C++ の組み立て道具も要る） | `python tests\test_python.py` |
+| 波と流れの式の突き合わせ（Node.js と C++ の組み立て道具が要る） | `python tests\test_waves.py` |
 | 偽ヘッダーでの構文検査（clang がある場合だけ） | `python tests\clang_check.py` |
 
 - Python が無ければ、エンジン付属の `<UE>\Engine\Binaries\ThirdParty\Python3\Win64\python.exe` を使う
@@ -105,10 +106,30 @@ C++ はアセットを名前で読む。無いときは日本語の警告を1回
 
 | ファイル | 役目 |
 |---|---|
-| basou_build.py | 本体。取り込み、素材づくり、配置、保存、報告 |
-| basou_glb.py | GLB を1モデル1ファイルに分ける（当たり判定・部品・目印の名前もここ） |
-| basou_geo.py | 地形・道・川・田んぼ・草・電線などの形の計算 |
+| basou_build.py | 本体。全体の流れ、取り込み、配置、保存、報告 |
+| basou_ue.py | UE とのやりとりの共通部（報告、取り込みの予約、素材を部品から組む `Mat`） |
+| basou_glb.py | GLB を1モデル1ファイルに分ける（当たり判定・部品・目印・素材の設定もここ） |
+| basou_geo.py | 地形・外の山・道・田畑・草・木の散らし方・地図の絵・地面の種類の図 |
+| basou_struct.py | 橋・石垣・塀・坑口・石段・堰・岸壁・線路・用水路・電線・路面の線（1つの物ごとに1アセット） |
+| basou_water.py | `data/water.bin` を読み、川・滝・海の水面の形と、素材へ渡す数値の絵を作る |
+| basou_hlsl.py | 地面・道・石垣・水の、画素ごとの計算（HLSL の文字） |
+| basou_mats.py | 絵の取り込みと、素材づくり（専用の素材と、GLB から自動で作る素材） |
 | basou_wav.py | 効果音の合成 |
+
+`Import/tex` の絵は `tools/prep_tex.py` が `basou/assets/tex` から作る（Pillow と numpy が要る。元の絵が変わったかは `--check` で分かる）。
+
+### 地面
+
+- 1m の升目。128m 四方の板 64 枚（1枚 32,768 三角形、合計 2,097,152）。Nanite で描き、当たり判定は同じ三角形そのまま。だから Nanite の代替の形は1枚も減らさない設定にしてある（`exact`）
+- 高さを聞くとき（`Village.at`、C++ の `BasouData`）は、升を u+v=1 の斜めで割った三角形の上の高さを返す。割り方を変えると足が浮く
+- 色と種類は形に持たせず、素材 `M_Terrain` が世界の位置から図（`T_map_w0〜2`、`T_map_land`）を読んで決める。用水路の通る升だけ、底を抜ける `M_TerrainCut`
+
+### 水（川4本・滝・海）
+
+- 式のおおもとは `basou/src/world/hydro.js`。C++ は `Source/Basou/BasouWaves.h`、素材は `basou_hlsl.py`。**3か所は同じ式なので、1つだけ直さない**。`tests/test_waves.py` と `tests/test_python.py` の `Hlsl` が食い違いを見つける
+- 波の時刻は C++ が毎コマ `MPC_Water`（Ph0, Ph1, Rain, Night）に入れる。C++ が動いていないエディター画面では波は止まって見える
+- 水のメッシュに当たり判定は無い。水の中かどうかは C++ の `UBasouData`（`WaterHeight` `WaterFlow` `WaterKind`）が答える。`BasouWater` は船・しぶき・音を動かす係
+- 川の uv は「数値の絵の中の番地」で、模様の位置ではない。海の uv は「升の大きさ」と「地面の高さ」
 
 - 中身の指紋を `Saved/BasouBuild/state.json` に持ち、変わらない物は取り込み直さない。全部やり直すときはこのファイルを消す
 - 地面は Landscape ではなく、64枚の静的メッシュ（見える形のまま当たり判定）
@@ -119,10 +140,11 @@ C++ はアセットを名前で読む。無いときは日本語の警告を1回
 
 1. **C++ の組み立て**: 偽ヘッダーでしか検査していない。とくに `BasouAnimInstance.cpp`（骨の配列の型）、`BasouHUD.cpp`（Canvas と文字）、`BasouBuildLibrary.cpp`（当たり判定）、`BasouJson.cpp`
 2. **人物の取り込み**: 53個の動きの名前が `A_<動き>` に直っているか、2人目以降が同じ Skeleton になっているか
-3. **素材づくり**: 端子の名前の違いで線がつながらず、灰色や黒になる
+3. **素材づくり**: 端子の名前の違いで線がつながらず、灰色や黒になる。地面・道・石垣・水は HLSL を書いた `Custom` ノードなので、書き間違いは素材エディターの赤い文字で分かる
 4. **頂点の色**: 建物が暗すぎ・白すぎるときは、素材の数値 `VtxGamma` を 0 にして比べる
 5. **コマンド画面だけの村づくり**: `-run=pythonscript` で終わらないときは、自動でエディターを開いてやり直す
-6. **重さ**: 木や草が多い。`stat unit` と `stat gpu` で測ってから直す
+6. **水の見た目**: 濃さの単位を確かめられていない。濃すぎ・透けすぎなら素材の数値 `WaterUnit` を動かす
+7. **重さ**: 木や草が多い。`stat unit` と `stat gpu` で測ってから直す
 
 ## エディターとつなぐ
 

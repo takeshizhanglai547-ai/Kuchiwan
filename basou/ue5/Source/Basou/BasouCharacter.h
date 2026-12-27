@@ -35,6 +35,9 @@ public:
 	/** 気絶中か（倒れて動けない） */
 	bool IsDown() const { return bDown; }
 	bool IsBusy() const { return bDown || ActionTime > 0.f || StunTime > 0.f; }
+	bool IsSwimming() const { return bSwim; }
+	/** 足もとから水面までの深さ（cm）。水が無ければ 0 */
+	float GetWade() const { return Wade; }
 	float HpRatio() const { return MaxHp > 0.f ? Hp / MaxHp : 0.f; }
 	void Heal(float Amount) { Hp = FMath::Min(MaxHp, Hp + Amount); }
 	/** 体の本当の位置（ラグドール中は腰、乗車中は車） */
@@ -78,6 +81,13 @@ public:
 
 protected:
 	void UpdateDown(float DeltaSeconds);
+	/** 水の中: 深ければ泳ぎ、浅ければ足をとられ、流れに押される */
+	void TickWater(float DeltaSeconds);
+	void TickSteps(float DeltaSeconds);
+	/** 足が水につかって遅くなる割合 0.5..1 */
+	float WadeSlow() const;
+	/** 泳ぐ速さ cm/s */
+	float SwimSpeed = 190.f;
 
 	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<UStaticMeshComponent> HandMesh;
 	/** 人物モデルが無いときに代わりに見せる円柱 */
@@ -90,6 +100,14 @@ protected:
 	bool bDown = false;
 	bool bRagdoll = false;
 	bool bGettingUp = false;
+	bool bSwim = false;
+	/** よじ登りなど、決まった道すじで体を動かしている間は水の処理を休む */
+	bool bScripted = false;
+	float Wade = 0.f;
+	float WaterWait = 0.f;
+	float SprayWait = 0.f;
+	float StepRun = 0.f;
+	FVector Drift = FVector::ZeroVector;
 	float DownTime = 0.f;
 	float RagdollAge = 0.f;
 	float StunTime = 0.f;

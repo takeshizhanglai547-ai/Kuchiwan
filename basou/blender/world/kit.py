@@ -34,7 +34,7 @@ def bez(p, n):
 
 class Part:
     """1ノード分の面集合"""
-    def __init__(s, name, pivot=(0, 0, 0), extras=None, ao=True): s.name = name; s.pivot = V(pivot); s.faces = []; s.extras = extras or {}; s.ao = ao; s.kids = []; s.gid = 0
+    def __init__(s, name, pivot=(0, 0, 0), extras=None, ao=True): s.name = name; s.pivot = V(pivot); s.faces = []; s.extras = extras or {}; s.ao = ao; s.kids = []; s.gid = 0; s.inst = {}
 
 class Model:
     def __init__(s, id, tags=()):
@@ -55,6 +55,10 @@ class Model:
         if not raw and np.linalg.det(s.M[-1][:3, :3]) < 0: P = P[::-1]; uvs = uvs[::-1]; normals = normals[::-1] if normals is not None else None
         s.cur.faces.append((P, [tuple(u) for u in uvs], mat, smooth, tuple(s.tint) if c is None else (tuple(c) if np.ndim(c) == 1 else [tuple(q) for q in c]), normals))
     def gid(s): s.cur.gid += 1; return s.cur.gid
+    def inst(s, key, make, mat):
+        """同じ面の組を何度も置く(形は1回だけ書き出す)。make()->faces はローカル座標、mat=現在の座標系から見た4x4。AOは掛からない"""
+        if key not in s.cur.inst: s.cur.inst[key] = (make(), [])
+        s.cur.inst[key][1].append(s.M[-1] @ mat)
     # -- トリムシート面
     def poly(s, pts, band, u=None, c=None, s0=None, t0=None, smooth=0, mat=None, sub=None, off=None):
         """平面多角形(外から見て反時計回り)を帯へ投影。帯高/周期を超える分は分割。u=木目/横方向"""
@@ -346,6 +350,7 @@ def colmesh():
     if _colmesh is None:
         me = bpy.data.meshes.new('COLBOX'); v = [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]; me.from_pydata(v, [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]); _colmesh = me
     return _colmesh
+_C = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]])
 def emit(M, colln):
     """モデル→Blenderオブジェクト。名前は '<id>::<node>'、書き出し後に戻す"""
     tree = build_ao(M); root = bpy.data.objects.new(M.id, None); colln.objects.link(root); tris = 0; ltris = 0
@@ -361,6 +366,9 @@ def emit(M, colln):
             if p.extras.get('empty'): add(p.name, None, p.pivot, ex=p.extras)
             continue
         n = p.name; pa = objs.get(p.extras.get('parent')); ob = add(n, me, (p.pivot - pa[1]) if pa else p.pivot, parent=pa[0] if pa else root, ex=p.extras); objs[n] = (ob, p.pivot); tris += sum(len(q.vertices) - 2 for q in me.polygons)
+        for j, (F_, Ms) in enumerate(p.inst.values()):
+            t_ = Part('i'); t_.faces = F_; ie = mesh_from(M, t_, f'{M.id}_{n}_i{j}', None, 1)
+            for w_ in Ms: w_ = w_.copy(); w_[:3, 3] -= p.pivot; o = add('k', ie, parent=ob); o.matrix_local = Matrix((_C @ w_ @ _C.T).tolist()); tris += sum(len(q.vertices) - 2 for q in ie.polygons)
         for f in p.faces:
             for q in f[0]: lo = np.minimum(lo, q); hi = np.maximum(hi, q)
     if M.lod:

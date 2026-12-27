@@ -13,6 +13,7 @@ public:
 public:
 	USceneComponent(const FObjectInitializer&);
 	FBoxSphereBounds Bounds;
+	TEnumAsByte< EComponentMobility::Type > Mobility;
 	const FBoxSphereBounds & GetBounds() const;
 	FVector GetComponentLocation() const;
 	const FTransform & GetComponentTransform() const;
@@ -25,6 +26,7 @@ public:
 	void SetRelativeScale3D(FVector NewScale3D);
 	void SetupAttachment(USceneComponent* InParent, FName InSocketName = FName{});
 	void SetVisibility(bool bNewVisibility, bool bPropagateToChildren = bool{});
+	void SetWorldLocation(FVector NewLocation, bool bSweep = bool{}, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType{});
 	void SetWorldRotation(FRotator NewRotation, bool bSweep = bool{}, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType{});
 	void SetWorldRotation(const FQuat& NewRotation, bool bSweep = bool{}, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType{});
 	virtual bool AttachToComponent(USceneComponent* InParent, const FAttachmentTransformRules& AttachmentRules, FName InSocketName = FName{});

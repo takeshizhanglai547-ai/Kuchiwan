@@ -27,6 +27,7 @@ public:
 	TArray< FName > Tags;
 	void AddActorLocalRotation(const FQuat& DeltaRotation, bool bSweep = bool{}, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType{});
 	void AddActorLocalRotation(FRotator DeltaRotation, bool bSweep = bool{}, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType{});
+	void AddActorWorldOffset(FVector DeltaLocation, bool bSweep, FHitResult* OutSweepHitResult, ETeleportType Teleport);
 	bool AttachToActor(AActor* ParentActor, const FAttachmentTransformRules& AttachmentRules, FName SocketName = FName{});
 	bool AttachToComponent(USceneComponent* Parent, const FAttachmentTransformRules& AttachmentRules, FName SocketName = FName{});
 	bool Destroy(bool bNetForce = bool{}, bool bShouldModifyLevel = bool{});
@@ -41,6 +42,7 @@ public:
 	UGameInstance * GetGameInstance() const;
 	ULevel * GetLevel() const;
 	bool HasActorBegunPlay() const;
+	bool IsActorBeingDestroyed() const;
 	bool IsHidden() const;
 	void SetActorEnableCollision(bool bNewActorEnableCollision);
 	bool SetActorLocation(const FVector& NewLocation, bool bSweep = bool{}, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType{});

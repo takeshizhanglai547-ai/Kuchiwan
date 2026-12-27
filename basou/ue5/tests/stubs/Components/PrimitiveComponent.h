@@ -17,6 +17,7 @@ public:
 public:
 	FBoxSphereBounds Bounds; // USceneComponent
 	TDynamicMulticast<UPrimitiveComponent*, AActor*, UPrimitiveComponent*, FVector, const FHitResult&> OnComponentHit;
+	FVector GetCenterOfMass(FName BoneName) const;
 	FVector GetPhysicsAngularVelocityInRadians(FName BoneName = FName{}) const;
 	FVector GetPhysicsLinearVelocity(FName BoneName = FName{}) const;
 	FVector GetPhysicsLinearVelocityAtPoint(FVector Point, FName BoneName = FName{}) const;
@@ -38,6 +39,7 @@ public:
 	virtual void SetMassOverrideInKg(FName BoneName, float MassInKg = float{}, bool bOverrideMass = bool{});
 	virtual void SetMaterial(int32 ElementIndex, UMaterialInterface* Material);
 	virtual void SetNotifyRigidBodyCollision(bool bNewNotifyRigidBodyCollision);
+	virtual void SetPhysicsAngularVelocityInRadians(FVector NewAngVel, bool bAddToCurrent, FName BoneName);
 	virtual void SetPhysicsLinearVelocity(FVector NewVel, bool bAddToCurrent = bool{}, FName BoneName = FName{});
 	virtual void SetSimulatePhysics(bool bSimulate);
 	virtual void BeginPlay();

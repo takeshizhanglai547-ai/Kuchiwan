@@ -217,14 +217,14 @@ def browmap(H, S):
     def f(b_):
         out = np.zeros(len(b_)); m = np.where((b_[:, 1] > p[:, 1].min() - .1) & (b_[:, 1] < p[:, 1].max() + .1) & (np.abs(b_[:, 0]) < np.abs(p[:, 0]).max() + .05) & (b_[:, 2] > .5))[0]
         if len(m) == 0: return out
-        dd, i = T.query(b_[m], k=4); w = 1 / (dd + 1e-5) ** 2; q = (u[i] * w[..., None]).sum(1) / w.sum(1)[:, None]; al = look(path, q)[:, 3]; out[m] = np.where(dd[:, 0] < .03, al, 0); return out
+        dd, i = T.query(b_[m], k=4); w = 1 / (dd + 1e-5) ** 2; q = (u[i] * w[..., None]).sum(1) / w.sum(1)[:, None]; al = look(path, q)[:, 3]; xm = np.abs(p[:, 0]).max(); ax = np.abs(b_[m, 0]) + .03 * PT.noise(b_[m], 30, 4); out[m] = al * PT.ss(.03, .012, dd[:, 0]) * PT.ss(xm - .015, xm - .15, ax); return out
     return f
 
 def headset(H, S, hero=False, glasses=False):
     """近景の頭ひとそろい（grp='head'）＋遠景用。戻り (parts, lens)"""
-    S['browf'] = browmap(H, S); n = S.get('headtri', 11000 if hero else 6600); ps = head(H, S, (n, 0)); ps += [eyes(H, S, (800 if hero else 420, 0)), teeth(H, S, (1100 if hero else 560, 0)), tongue(H, S, (160 if hero else 80, 0))]
+    S['browf'] = browmap(H, S); n = S.get('headtri', 8500 if hero else 4900); ps = head(H, S, (n, 0)); ps += [eyes(H, S, (760 if hero else 320, 0)), teeth(H, S, (1500 if hero else 560, 0)), tongue(H, S, (160 if hero else 80, 0))]
     if S.get('lashk', .5) > 0: ps.append(lashes(H, S, *((52, 26) if hero else (30, 0))))
-    bh = browhairs(H, S, S.get('browct', 250 if hero else 130))
+    bh = browhairs(H, S, S.get('browct', 250 if hero else 90))
     if bh is not None: ps.append(bh)
     lens = None
     if glasses: g, lens = spectacles(H, S); ps.append(g)

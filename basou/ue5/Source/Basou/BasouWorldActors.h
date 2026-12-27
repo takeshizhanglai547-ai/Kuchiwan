@@ -42,12 +42,21 @@ public:
 	FName GetBreakKind() const { return BreakKind; }
 	/** いちばん近い個体の位置。無ければ false */
 	bool Nearest(const FVector& P, double MaxDist, FVector& Out) const;
+	/** 船・ブイ: いま海の上にある個体を覚えて、波で揺らせるようにする。1つも無ければ false */
+	bool StartFloating();
+	/** 覚えた個体を波に合わせる。Eye から遠い物は動かさない */
+	void TickFloating(const FVector& Eye);
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<UInstancedStaticMeshComponent> Instances;
 	UPROPERTY(EditAnywhere, Category = "Basou") FName ModelId;
 	UPROPERTY(EditAnywhere, Category = "Basou") FName BreakKind;
 	UPROPERTY(EditAnywhere, Category = "Basou") float MassKg = 10.f;
+	/** 船やブイの、波が無いときの置き方 */
+	struct FMoored { int32 Index = 0; FTransform Rest; };
+	TArray<FMoored> Moored;
+	/** 水の上に浮く種類のモデルか */
+	static bool IsFloater(FName Id);
 };
 
 /** 引き戸・開き戸。人が近づくと開く */

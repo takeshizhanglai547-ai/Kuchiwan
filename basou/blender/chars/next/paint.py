@@ -107,8 +107,8 @@ def skin(x, S):
         for j, (pts, w, dep, age) in enumerate(WR + NECK):
             a = ss(age - .22, age + .3, A) * wr
             if a <= 0: continue
-            d, t = dcurve(Y, pts, w * 5); m = np.isfinite(d); q = d[m] / w / (.8 + .35 * noise(b[m], 11, sd + j)); e = (ss(0, .18, t[m]) if pts[0][0] > .02 else 1) * ss(1, .6, t[m]) * a * np.clip(.62 + .8 * noise(b[m], 7, sd + 3 + j), 0, 1.3); g = np.exp(-np.abs(q) ** 1.5); h[m] += dep * .62e-3 * e * (-g + .42 * np.exp(-((np.abs(q) - 2) / 1.2) ** 2)); crease[m] = np.maximum(crease[m], g * e * dep)
-    c = c * (1 - np.clip(crease * .15, 0, .26))[:, None] * [1, .985, .97]
+            d, t = dcurve(Y, pts, w * 5); m = np.isfinite(d); q = d[m] / w / (.8 + .35 * noise(b[m], 11, sd + j)); e = (ss(0, .18, t[m]) if pts[0][0] > .02 else 1) * ss(1, .6, t[m]) * a * np.clip(.62 + .8 * noise(b[m], 7, sd + 3 + j), 0, 1.3); g = np.exp(-np.abs(q) ** 1.5); h[m] += dep * S.get('crk', .62) * 1e-3 * e * (-g + .42 * np.exp(-((np.abs(q) - 2) / 1.2) ** 2)); crease[m] = np.maximum(crease[m], g * e * dep)
+    c = c * (1 - np.clip(crease * .15 * S.get('crk', .62) / .62, 0, .36))[:, None] * mix(np.ones(3), np.array([1.03, .95, .90]), np.clip(crease, 0, 1))
     # 血色: 鼻・頬・あご・耳・まぶた・指の関節
     red = np.array([.055, -.05, -.045]) * S.get('red', 1); r = np.zeros(n)
     if isface:
@@ -127,6 +127,9 @@ def skin(x, S):
         base = X if isface else x.uv * 10
         for f, th, k, e in ((6, .22, .20, 1), (13, .17, .20, .5), (30, .13, .13, .35)):
             U = base + .035 * np.stack([noise(base, 14, sd + 8), noise(base, 14, sd + 6)], 1) + .012 * np.stack([noise(base, 45, sd + 1), noise(base, 45, sd + 2)], 1); d, _, i = cells(U, f * .55, int(f) + sd); wh = (.22 + ss(.3, .62, ax) + .4 * ss(7.5, 7.8, X[:, 1])) * (1 - .8 * ss(.45, .1, b[:, 2])) if isface else .8; s = ss(th * 1.7, th * .3, d / (.4 + i)) * (i > 1 - S['spots'] * .5 * e) * np.clip(wh, 0, 1.2) * np.clip(.75 + .7 * med, 0, 1.2) * (1 - lip); c = mix(c, c * [.66, .54, .44], np.clip(s * k * 1.9, 0, .72))
+    if isface and S.get('lentigo'):
+        for i, (mx, my, mr) in enumerate(S['lentigo']):
+            U = X + mr * .55 * np.stack([noise(X, 1.6 / mr, sd + i), noise(X, 1.6 / mr, sd + i + 40)], 1) + mr * .18 * np.stack([noise(X, 5 / mr, sd + i), noise(X, 5 / mr, sd + i + 40)], 1); q = np.hypot(U[:, 0] - mx, (U[:, 1] - my) * 1.15) / mr; k = ss(1.25, .60, q) * (.78 + .22 * ss(.45, .95, q)) * np.clip(.8 + .5 * med, .4, 1.1) * face * (1 - lip); c = mix(c, c * [.70, .58, .47], S.get('lentk', .48) * k); h = h + 4e-5 * k
     if isface and S.get('mole'):
         for mx, my, mr in S['mole']: q = ss(1.15, .7, np.hypot(X[:, 0] - mx, X[:, 1] - my) / mr) * face; c = mix(c, C('#4a2f22'), q * .85); h = h + q * 5e-4
     ro = .50 + .05 * med + .05 * A - .07 * h1 / .05
@@ -139,7 +142,7 @@ def skin(x, S):
         mk = S.get('makeup', 0)
         if mk: c = mix(c, c * [1.02, .84, .86], .55 * mk * G(XX, (.46, 6.93), (.16, .13))); c = mix(c, C('#7d5a78') if mk > .8 else C('#8a6250'), .38 * mk * G(XX, (.35, 7.37), (.17, .05)))
         # まぶたの縁: 粘膜の湿り→まつげの際
-        we = ss(.55, .95, lid); c = mix(c, C('#b5685a'), .55 * ss(.12, .30, lid) * (1 - we) ); c = mix(c, C(S.get('lash', '#2b1d18')), np.clip(we * S.get('lashk', .6) * .95, 0, 1)); ro = np.where(lid > .12, .22, ro)
+        we = ss(.80, 1., lid); c = mix(c, C('#b5685a'), .55 * ss(.12, .30, lid) * (1 - we) ); c = mix(c, C(S.get('lash', '#2b1d18')), np.clip(we * S.get('lashk', .6) * .95, 0, 1)); ro = np.where(lid > .12, .22, ro)
         # 眉
         if S.get('browf') is not None:
             bk = np.clip(S['browf'](b) * S.get('browk', 1) * 1.35, 0, 1) * S.get('browa', .9); c = mix(c, C(S.get('brow', '#2a2320')) * (1 + .25 * noise(P, 900, 2))[:, None], bk); h = h + bk * 3.2e-4; ro = mix(ro[:, None], np.array([.62]), bk)[:, 0]
@@ -150,11 +153,13 @@ def skin(x, S):
         if S.get('mustache'): k = ss(1.15, .4, np.hypot((ax - .12) / .19, (X[:, 1] - 6.735 + ax * .25) / .055)) * face; c = mix(c, C(S['mustache']) * .7, k * .55)
         # 生え際から頭皮の毛根
         if S.get('scalp') is not None:
-            s = S['scalp'](b); th = np.arctan2(b[:, 0], b[:, 2] - .45); st = noise(np.stack([th * 120 + b[:, 1] * 6 + 4 * noise(b, 3, 5), b[:, 1] * 6], 1), 1, sd + 21); st2 = noise(np.stack([th * 260 + 6 * noise(b, 5, 6), b[:, 1] * 9], 1), 1, sd + 22); hm_ = S.get('hem', (-.10, .22)); hw = (hm_[1] - hm_[0]) / .32; k = np.clip(ss(*hm_, s + hw * (.10 * st + .05 * st2 + .05 * noise(b, 5, sd + 23))) * (.62 + .30 * st + .15 * st2 + .35 * ss(.02, .2, s)), 0, 1); c = mix(c, C(S['hair']) * S.get('scalpc', .75) * (.85 + .2 * st)[:, None], k * S.get('scalpk', .9) * head); ro = np.where(k > .4, .7, ro)
+            s = S['scalp'](b); th = np.arctan2(b[:, 0], b[:, 2] - .45); st = noise(np.stack([th * 120 + b[:, 1] * 6 + 4 * noise(b, 3, 5), b[:, 1] * 6], 1), 1, sd + 21); st2 = noise(np.stack([th * 260 + 6 * noise(b, 5, 6), b[:, 1] * 9], 1), 1, sd + 22); hm_ = S.get('hem', (-.10, .22)); hw = (hm_[1] - hm_[0]) / .32; k = np.clip(ss(*hm_, s + hw * (.10 * st + .05 * st2 + .05 * noise(b, 5, sd + 23))) * (.62 + .30 * st + .15 * st2 + .35 * ss(.02, .2, s)), 0, 1); c = mix(c, C(S.get('scalpcol', S['hair'])) * S.get('scalpc', .75) * (.85 + .2 * st)[:, None], k * S.get('scalpk', .9) * head); ro = np.where(k > .4, .7, ro)
     if 'nail' in x.a: k = ss(.3, .6, x.a['nail']); c = mix(c, C('#cf9f8c') * (1 - .1 * A) * (1 + .05 * noise(P * [1, .2, 1], 600, 2))[:, None], k * .85); ro = ro - .18 * k; h = h * (1 - .8 * k)
-    ao = np.clip(x.ao, 0, 1); o = ao ** .7; hk = (k_scalp(S, b) if isface else 0) * np.ones(n); c = c * mix((o[:, None] ** np.array([.66, 1.0, 1.09])) ** .85, np.tile((.45 + .55 * o)[:, None], (1, 3)), hk)
+    ao = np.clip(x.ao, 0, 1)
+    if isface: ao = np.maximum(ao, .80 * ss(.0, .10, lid))   # 開いた目では隠れるまぶたの面。閉じたとき黒くならないように
+    o = ao ** .7; hk = (k_scalp(S, b) if isface else 0) * np.ones(n); c = c * mix((o[:, None] ** np.array([.66, 1.0, 1.09])) ** .85, np.tile((.45 + .55 * o)[:, None], (1, 3)), hk)
     sk = np.ones(n); oc = (1 - ao) if isface and getattr(x.part, 'grp', '') == 'head' else 0.
-    if isface: sk = 1 - .85 * np.clip(bk, 0, 1); sk = sk * (1 - .9 * k_scalp(S, b)); sk = np.where(lid > .6, .4, sk)
+    if isface: sk = 1 - .85 * np.clip(bk, 0, 1); sk = sk * (1 - .9 * k_scalp(S, b)); sk = np.where(lid > .6, .4, sk); sk = sk * (.80 + .20 * np.clip(ss(.78, .85, np.abs(b[:, 0])) * ss(6.45, 6.75, b[:, 1]) * ss(7.75, 7.6, b[:, 1]) + .9 * G(XX, (.17, 6.90), (.05, .06)), 0, 1))   # .8=ふつうの肌, 1=光が透ける薄い所(耳・小鼻)
     return dict(col=np.clip(c, 0, 1), rough=np.clip(ro, .2, .9), skin=sk, h=h, metal=oc)
 def k_scalp(S, b): return ss(0, .15, S['scalp'](b)) if S.get('scalp') is not None else 0
 
@@ -170,7 +175,7 @@ def _mhimg(p, uv):
     from skinparts import look; return look(p, uv)[:, :3]
 def teeth(x, S):
     """歯と歯ぐき。写真素材の色を日本の高齢者らしく黄ばませる"""
-    c = _mhimg('sys/teeth/teeth_base/teeth.png', x.uv).astype(float); g = ss(.10, .28, c[:, 0] - c[:, 1]); A = S.get('age', .5); L = c.mean(1); y = x.P[:, 1]; t = np.array([.80, .735, .60]) * (1 - .10 * A) - np.array([0, .035, .09]) * A; tc = t * np.clip(.55 + .75 * L, .35, 1.12)[:, None] * (1 + .05 * noise(np.stack([x.P[:, 0] * 700, y * 60], 1), 1, 2))[:, None]; c = mix(tc, np.array([.60, .27, .25]) * np.clip(.45 + 1.4 * L, .4, 1.2)[:, None], g); dz = x.part.V[:, 2].max() - x.P[:, 2]; bk = ss(.005, .026, dz); c = c * (1 - .62 * bk)[:, None]; return dict(col=c, rough=.24 + .12 * g + .3 * bk, skin=.35 * g, metal=.12 + .7 * bk)
+    c = _mhimg('sys/teeth/teeth_base/teeth.png', x.uv).astype(float); g = ss(.10, .28, c[:, 0] - c[:, 1]); A = S.get('age', .5); L = c.mean(1); y = x.P[:, 1]; t = np.array([.83, .775, .675]) * (1 - .08 * A) - np.array([0, .025, .065]) * A; tc = t * np.clip(.55 + .75 * L, .35, 1.12)[:, None] * (1 + .05 * noise(np.stack([x.P[:, 0] * 700, y * 60], 1), 1, 2))[:, None]; c = mix(tc, np.array([.60, .27, .25]) * np.clip(.45 + 1.4 * L, .4, 1.2)[:, None], g); dz = x.part.V[:, 2].max() - x.P[:, 2]; bk = ss(.005, .026, dz); c = c * (1 - .62 * bk)[:, None]; return dict(col=c, rough=.24 + .12 * g + .3 * bk, skin=.35 * g, metal=.12 + .7 * bk)
 def tongue(x, S): c = _mhimg('sys/tongue/tongue01/tongue01_diffuse.png', x.uv).astype(float); L = c.mean(1); c = np.array([.62, .30, .28]) * np.clip(L / .62, .5, 1.25)[:, None]; dz = x.part.V[:, 2].max() - x.P[:, 2]; return dict(col=c * (1 - .7 * ss(.008, .035, dz))[:, None], rough=.36, skin=.5, h=noise(x.P, 1100, 3) * 6e-5, metal=.25 + .6 * ss(.008, .035, dz))
 def oral(x, S): b = x.a['Pb']; k = ss(1.35, .75, b[:, 2]); c = mix(np.tile(C('#7c3a34'), (x.n, 1)), C('#1c0807'), k); return dict(col=c, rough=.62, skin=.3, metal=.45 + .5 * k)
 def lash(x, S): return dict(col=np.tile(C(S.get('lashc', '#1d1512' if S.get('age', 0) < .8 or S.get('makeup') else '#4a413b')), (x.n, 1)), rough=.6, skin=0)

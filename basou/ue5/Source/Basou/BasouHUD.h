@@ -7,6 +7,7 @@
 #include "BasouTypes.h"
 #include "BasouHUD.generated.h"
 
+struct FBasouPoi;
 class UFont;
 class UTexture2D;
 
@@ -100,9 +101,14 @@ private:
 	void DrawVehicle();
 	void DrawMenu();
 	void DrawBigMap();
+	void MakeWaterTexture();
+	/** 地図の拠点の絵柄。漁港は錨、岬は灯台、浜は波。ほかは白い点 */
+	void PoiMark(const FBasouPoi& P, const FVector2D& Q, float Size);
 	void DrawTitle();
 
 	UPROPERTY() TObjectPtr<UTexture2D> MapTexture;
+	/** 海と川。水のデータから起動時に描き、地図の絵の上に重ねる */
+	UPROPERTY() TObjectPtr<UTexture2D> WaterTexture;
 	UPROPERTY() TObjectPtr<UTexture2D> LogoTexture;
 	/** 文字の形。Content/Fonts の TTF があればそれ、なければエンジン標準 */
 	TSharedPtr<const FCompositeFont> Typeface;

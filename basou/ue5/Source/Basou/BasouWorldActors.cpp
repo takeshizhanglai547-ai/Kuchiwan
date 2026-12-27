@@ -6,6 +6,7 @@
 #include "BasouGameMode.h"
 #include "BasouPlayer.h"
 #include "BasouVehicle.h"
+#include "BasouWater.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Components/AudioComponent.h"
@@ -40,7 +41,59 @@ void ABasouInstanceGroup::Setup(UStaticMesh* Mesh, const TArray<FTransform>& Tra
 	Instances->SetStaticMesh(Mesh);
 	Instances->SetCollisionProfileName(bCollide ? TEXT("BlockAll") : TEXT("NoCollision"));
 	if (CullDistance > 0.f) { Instances->SetCullDistances(FMath::RoundToInt(CullDistance * 0.8f), FMath::RoundToInt(CullDistance)); }
+	if (IsFloater(ModelId)) { Instances->SetMobility(EComponentMobility::Movable); }
 	Instances->AddInstances(Transforms, false, true, false);
+}
+
+bool ABasouInstanceGroup::IsFloater(FName Id)
+{
+	const FString N = Id.ToString();
+	return N.StartsWith(TEXT("boat")) || N == TEXT("buoy");
+}
+
+bool ABasouInstanceGroup::StartFloating()
+{
+	Moored.Reset();
+	const UBasouData* D = UBasouData::Get(this);
+	if (!D || !IsFloater(ModelId) || Instances->Mobility != EComponentMobility::Movable) { return false; }
+	for (int32 I = 0; I < Instances->GetInstanceCount(); ++I)
+	{
+		FMoored M;
+		M.Index = I;
+		// 陸に揚げてある船は動かさない
+		if (Instances->GetInstanceTransform(I, M.Rest, true) && D->WaterKind(M.Rest.GetLocation()) == EBasouWater::Sea) { Moored.Add(M); }
+	}
+	return Moored.Num() > 0;
+}
+
+void ABasouInstanceGroup::TickFloating(const FVector& Eye)
+{
+	const UBasouData* D = UBasouData::Get(this);
+	if (!D) { return; }
+	// ブイは小さいので波にそのまま乗り、船は長いのでならされる
+	const bool bSmall = ModelId == TEXT("buoy");
+	const double Reach = bSmall ? 50.0 : 160.0;
+	const double Follow = bSmall ? 0.9 : 0.75;
+	const double Still = D->GetHydro().SeaHead().Level * 100.0;
+	bool bMoved = false;
+	for (const FMoored& M : Moored)
+	{
+		const FVector P = M.Rest.GetLocation();
+		double Z = 0.0;
+		if (FVector::Dist2D(P, Eye) > 26000.0 || !D->WaterHeight(P, Z)) { continue; }
+		double Zx = Z;
+		double Zy = Z;
+		D->WaterHeight(P + FVector(Reach, 0.0, 0.0), Zx);
+		D->WaterHeight(P + FVector(0.0, Reach, 0.0), Zy);
+		const FVector N = FVector((Z - Zx) / Reach * Follow, (Z - Zy) / Reach * Follow, 1.0).GetSafeNormal();
+		const FVector Axis = FVector::CrossProduct(FVector::UpVector, N);
+		const double Sin = Axis.Size();
+		FQuat Q = M.Rest.GetRotation();
+		if (Sin > 1.0e-5) { Q = FQuat(Axis / Sin, FMath::Asin(FMath::Min(1.0, Sin))) * Q; }
+		Instances->UpdateInstanceTransform(M.Index, FTransform(Q, P + FVector(0.0, 0.0, (Z - Still) * Follow), M.Rest.GetScale3D()), true, false, true);
+		bMoved = true;
+	}
+	if (bMoved) { Instances->MarkRenderStateDirty(); }
 }
 
 void ABasouInstanceGroup::SetBreakable(FName Kind, float MaxMassKg)
@@ -60,7 +113,12 @@ bool ABasouInstanceGroup::Knock(int32 Index, const FVector& Velocity, double Imp
 	FTransform T;
 	if (!Instances->GetInstanceTransform(Index, T, true)) { return false; }
 	UStaticMesh* Mesh = Instances->GetStaticMesh();
-	Instances->RemoveInstance(Index);
+	// 「最後の1個を空いた番号へ移す」詰め方に決めてから消す。浮かべている物の番号も同じように直す
+	const int32 Last = Instances->GetInstanceCount() - 1;
+	Instances->SetRemoveSwap();
+	if (!Instances->RemoveInstance(Index)) { return false; }
+	Moored.RemoveAll([Index](const FMoored& M) { return M.Index == Index; });
+	for (FMoored& M : Moored) { if (M.Index == Last) { M.Index = Index; } }
 
 	const FString Kind = BreakKind.ToString();
 	ABasouGameMode* G = BasouModeOf(this);
@@ -91,6 +149,7 @@ bool ABasouInstanceGroup::Knock(int32 Index, const FVector& Velocity, double Imp
 			C->SetPhysicsLinearVelocity(Velocity);
 			C->SetPhysicsAngularVelocityInDegrees(FVector(220.0, 160.0, 90.0));
 			A->SetLifeSpan(25.f);
+			if (G && G->GetWater()) { G->GetWater()->AddFloating(C, ModelId); }
 		}
 	}
 	return true;

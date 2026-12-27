@@ -6,12 +6,18 @@ import carkit, carparts, car_atlas as CA
 from carparts import *
 SCR = CA.SCR; OUTB = os.path.join(SCR, 'out')
 # ================= 絵 =================
+def pack2(L, w, h, q=16):
+    """段差詰め(空いた所へ低い位置から置く)"""
+    sk = np.zeros(w // q, int); o = {}
+    for n, a, b, *_ in sorted(L, key=lambda e: (-e[2], -e[1])):
+        k = -(-a // q); t = [int(sk[i:i + k].max()) for i in range(len(sk) - k + 1)]; i = int(np.argmin(t)); assert t[i] + b <= h, ('atlas full', n); o[n] = (i * q, t[i], a, b); sk[i:i + k] = t[i] + b
+    return o
 class Atlas:
     """car_atlas と同じ使い方の、船だけの小さなアトラス"""
     W = H = 1024; DW, DH = 512, 512
     LIST = [('hull', 512, 512, 2.0), ('plank', 512, 256, 1.6), ('gel', 256, 256, 1.2), ('deck', 256, 256, 1.0), ('wood', 256, 128, .8), ('fbox', 256, 128, .5), ('tarp', 128, 128, .5), ('rust', 128, 128, .5), ('rustpaint', 128, 128, .5), ('galv', 128, 128, .6), ('metal', 128, 128, .5), ('rubber', 128, 128, .5), ('plastic', 128, 128, .5), ('net', 128, 128, .16), ('weave', 128, 128, .4), ('tread', 128, 128, .3), ('kago', 128, 64, .3), ('rope', 64, 64, .10), ('scr', 128, 96, .3), ('gauge', 128, 64, .3), ('vinyl', 64, 64, .3), ('refl', 64, 64, .22), ('lens', 64, 64, .2), ('lensr', 64, 64, .13), ('lensg', 64, 64, .13), ('gloss', 32, 32, .5), ('chrome', 32, 32, .5), ('radiator', 64, 64, .3), ('moq', 64, 64, .3)]
     DLIST = [('t_name', 512, 128), ('t_reg', 256, 48), ('t_port', 128, 64), ('rustrun', 128, 128), ('streak', 256, 128), ('scuff', 256, 96), ('weed', 512, 96)]
-    def __init__(s): s.CELL = CA.pack(s.LIST, s.W, s.H, 2); s.DCELL = CA.pack(s.DLIST, s.DW, s.DH, 2); s.SW = {e[0]: (e[3] or .5) for e in s.LIST}
+    def __init__(s): s.CELL = pack2(s.LIST, s.W, s.H); s.DCELL = pack2(s.DLIST, s.DW, s.DH); s.SW = {e[0]: (e[3] or .5) for e in s.LIST}
     def cell(s, n): return s.CELL[n]
     def uv(s, n, u, v, alpha=False):
         x, y, w, h = s.DCELL[n] if alpha else s.CELL[n]; W, H = (s.DW, s.DH) if alpha else (s.W, s.H); return ((x + 1.5 + (w - 3) * u) / W, 1 - (y + 1.5 + (h - 3) * (1 - v)) / H)
@@ -60,6 +66,7 @@ def paint():
     x, y, w, h = BA.DCELL['weed']; v = 1 - np.arange(h)[:, None] / h; n = noise(h, w, 12, 40, 22, 1.2); n3 = noise(h, w, 30, 130, 23, 1.); e = np.minimum(1, np.minimum(np.arange(w), w - 1 - np.arange(w)) / 24.); dp('weed', np.array([.20, .235, .10]) * (.55 + .9 * n3[..., None]), smooth(.42, .60, n * .55 + n3 * .30 + (.62 - v) * .62) * e * smooth(0, .12, v) * .92)
     Image.fromarray((np.clip(D, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(os.path.join(OUTB, 'boat_decal.png')); print('boat atlas ok')
 # ================= 道具 =================
+ident = __import__('builtins').id
 def pp(t): t = abs(t) % 2; return 2 - t if t > 1 else t      # 折り返しの繰り返し(継ぎ目を割らずに模様を続ける)
 def gt(m, G, cell, U, Vv, close=False, **k):
     """格子+実寸の模様。U,Vv=各点の(枠の幅を1とした)座標"""
@@ -67,26 +74,32 @@ def gt(m, G, cell, U, Vv, close=False, **k):
 def orient(G, out):
     """格子の面の向きを out 側に"""
     G = np.asarray(G, float); g = G.reshape(-1, 3); n = vnorm(g, carkit._gridf(G.shape[0], G.shape[1], False)); return bool((n * out).sum() < 0)
-def coil(m, x, y, z, r, turns, th=.012, c=(.80, .74, .58), seed=1, flat=.35, n=16, sg=5, sw='rope', rot=None):
+def coil(m, x, y, z, r, turns, th=.012, c=(.80, .74, .58), seed=1, flat=.35, n=9, sg=3, sw='rope', rot=None):
     """巻いた綱"""
-    g = np.random.default_rng(seed); k = int(turns * n) + 1; a = np.arange(k) * 2 * PI / n; ph_ = g.uniform(0, 6, 4); R = r * (1 + .10 * np.sin(a * .73 + ph_[0]) + .05 * np.sin(a * 1.9 + ph_[1])) * (1 - .18 * (np.arange(k) / k)); Y = th + (np.arange(k) / n) * th * flat * 2 + th * .5 * (1 + np.sin(a * 1.31 + ph_[2]))
+    turns = min(turns, 3); g = np.random.default_rng(seed); k = int(turns * n) + 1; a = np.arange(k) * 2 * PI / n; ph_ = g.uniform(0, 6, 4); R = r * (1 + .10 * np.sin(a * .73 + ph_[0]) + .05 * np.sin(a * 1.9 + ph_[1])) * (1 - .18 * (np.arange(k) / k)); Y = th + (np.arange(k) / n) * th * flat * 2 + th * .5 * (1 + np.sin(a * 1.31 + ph_[2]))
     with m.at(x, y, z, rot): m.tube(np.stack([R * np.cos(a), Y, R * np.sin(a)], 1), th, sg, c=c, sw=sw)
 def rope(m, P, r=.010, c=(.80, .74, .58), sg=5, k=10, sw='rope'): m.tube(P, r, sg, c=c, sw=sw, smooth_path=k, caps=False)
-def oldtyre(m, x, y, z, r=.27, w=.15, c=(.60, .60, .61), rot=None, n=18):
-    q = np.linspace(0, 2 * PI, 9)[:-1]; ri = r * .60; mid = (r + ri) / 2; pr = [(mid + (r - ri) / 2 * (abs(math.cos(a)) ** .7) * (1 if math.cos(a) > 0 else -1), w / 2 * (abs(math.sin(a)) ** .7) * (1 if math.sin(a) > 0 else -1)) for a in q]
-    with m.at(x, y, z, rot): m.lathe(pr[::-1] + [pr[-1]], n=n, ax='x', c=c, sw='tread', uvf=lambda i, t: BA.uv('tread', i / 8, pp(t * 6)))
+def oldtyre(m, x, y, z, r=.27, w=.15, c=(.60, .60, .61), rot=None, n=12):
+    q = np.linspace(0, 2 * PI, 7)[:-1] + PI / 6; ri = r * .60; mid = (r + ri) / 2; pr = [(mid + (r - ri) / 2 * (abs(math.cos(a)) ** .7) * (1 if math.cos(a) > 0 else -1), w / 2 * (abs(math.sin(a)) ** .7) * (1 if math.sin(a) > 0 else -1)) for a in q]
+    with m.at(x, y, z, rot): m.lathe(pr[::-1] + [pr[-1]], n=n, ax='x', c=c, sw='tread', uvf=lambda i, t: BA.uv('tread', i / 6, pp(t * 6)))
 def crate_(m, x, y, z, t=0, w=.52, h=.28, d=.36, c=WHITE, cell='kago', fill=None):
     with m.at(x, y, z, ry(t)):
         e = .012; [m.bx(*q, r=.004, c=c, sw=cell) for q in ((-w / 2, w / 2, 0, h, d / 2 - e, d / 2), (-w / 2, w / 2, 0, h, -d / 2, -d / 2 + e), (w / 2 - e, w / 2, 0, h, -d / 2 + e, d / 2 - e), (-w / 2, -w / 2 + e, 0, h, -d / 2 + e, d / 2 - e), (-w / 2 + e, w / 2 - e, .004, .016, -d / 2 + e, d / 2 - e))]
         m.sweep([(-w / 2, h, d / 2), (w / 2, h, d / 2), (w / 2, h, -d / 2), (-w / 2, h, -d / 2), (-w / 2, h, d / 2)], [(-.010, -.016), (.010, -.016), (.010, .004), (-.010, .004)], hard=True, c=np.array(c) * .95, sw='plastic')
         if fill: mound(m, 0, .02, 0, w * .47, h * .80, d * .46, **fill)
-def mound(m, x, y, z, a, h, b, c=(.55, .62, .58), sw='net', seed=2, n=18, k=6, amp=.22, floats=0, fc=(.92, .40, .10), tile=.16):
+def mound(m, x, y, z, a, h, b, c=(.55, .62, .58), sw='net', seed=2, n=13, k=4, amp=.22, floats=0, fc=(.92, .40, .10), tile=.16):
     """網の山"""
     g = np.random.default_rng(seed); f1, f2, f3 = g.uniform(0, 6, 3); G = []; q = np.arange(n + 1) * 2 * PI / n
     for i in range(k + 1): t = i / k; r = math.cos(t * PI / 2) ** .62; w = 1 + amp * (np.sin(q * 3 + f1 + t * 2) * .5 + np.sin(q * 5 + f2 + t * 5) * .32 + np.sin(q * 8 + f3) * .18) * (1 - t * .4); G.append(np.stack([x + a * r * w * np.cos(q), y + h * math.sin(t * PI / 2) ** .8 * (1 + amp * .5 * np.sin(q * 2 + f3) * r) + 0 * q, z + b * r * w * np.sin(q)], 1))
     G = np.array(G); gt(m, G, sw, G[..., 0] / tile + G[..., 1] / tile * .6, G[..., 2] / tile + G[..., 1] / tile * .8, c=c, flip=orient(G, G.reshape(-1, 3) - V(x, y, z)))
     if floats:
-        for i in range(floats): t = i / floats * 2 * PI * .8 + f1; r = .72 + .2 * math.sin(i * 2.2); s = V(x + a * r * math.cos(t), y + h * math.sqrt(max(0, 1 - r * r * .85)) + .02, z + b * r * math.sin(t)); m.ball(*s, .042, 8, 6, sc=(1, 1, 1.35), rot=ry(t), c=fc, sw='plastic')
+        for i in range(floats): t = i / floats * 2 * PI * .8 + f1; r = .72 + .2 * math.sin(i * 2.2); s = V(x + a * r * math.cos(t), y + h * math.sqrt(max(0, 1 - r * r * .85)) + .02, z + b * r * math.sin(t)); m.ball(*s, .042, 6, 4, sc=(1, 1, 1.35), rot=ry(t), c=fc, sw='plastic')
+def fbox_(m, x, y, z, w, h, d, a):
+    """発泡の魚箱。四方と上に刷り文字(裏返らない)"""
+    with m.at(x, y, z, ry(a)):
+        m.rbox(0, 0, 0, w, h, d, r=.012, c=(.96, .965, .96), sw='gel'); e = .0012
+        for k, (u, t) in enumerate(((w, d), (d, w), (w, d), (d, w))):
+            with m.at(0, 0, 0, ry(k * PI / 2)): u2, h2 = u / 2 - .014, h / 2 - .014; m.plate((-u2, -h2, t / 2 + e), (u2, -h2, t / 2 + e), (u2, h2, t / 2 + e), (-u2, h2, t / 2 + e), 'fbox', c=WHITE)
 # ================= 漁船 =================
 def fishing(m):
     """小型のFRP漁船 全長9.5m 幅2.6m。喫水線 y=0"""
@@ -96,10 +109,10 @@ def fishing(m):
     def half(y, z):
         k, c, s_ = yk(z), yc(z), ys(z); w1 = (y - k) / np.maximum(c - k, 2e-3); lo = bc(z) * np.sign(w1) * np.abs(w1) ** .85; w2 = np.clip((y - c) / np.maximum(s_ - c, 2e-3), 0, 1.3); return np.where(y < c, np.where(w1 < 0, w1 * bc(z), lo), bc(z) + (bs(z) - bc(z)) * w2 ** pw(z))
     fh = lambda P: (np.abs(P[:, 0]) - half(P[:, 1], P[:, 2])); Sh = Surf(lambda P: np.maximum(np.maximum(fh(P), P[:, 1] - 1.6), np.maximum(-4.56 - P[:, 2], P[:, 1] - ys(P[:, 2]))))
-    Z = np.unique(np.round(np.r_[np.arange(-4.56, 2.0, .28), -4.0, -2.0, 0, np.arange(2.0, 4.0, .16), 4.0, np.linspace(4.08, 4.75, 9)], 3)); Z = Z[np.r_[True, np.diff(Z) > .05]]; Z[-1] = 4.75
-    nl, nu = 6, 11; low = np.array([[(bc(z) * u ** .85, yk(z) + (yc(z) - yk(z)) * u, z) for z in Z] for u in np.linspace(0, 1, nl)]); up = np.array([[(bc(z) + (bs(z) - bc(z)) * w ** pw(z), yc(z) + (ys(z) - yc(z)) * w, z) for z in Z] for w in np.linspace(0, 1, nu) ** 1.15])
+    Z = np.unique(np.round(np.r_[np.arange(-4.56, 1.8, .70), np.arange(1.9, 4.0, .30), np.linspace(4.10, 4.75, 5)], 3)); Z = Z[np.r_[True, np.diff(Z) > .05]]; Z[-1] = 4.75
+    nl, nu = 4, 6; low = np.array([[(bc(z) * u ** .85, yk(z) + (yc(z) - yk(z)) * u, z) for z in Z] for u in np.linspace(0, 1, nl)]); up = np.array([[(bc(z) + (bs(z) - bc(z)) * w ** pw(z), yc(z) + (ys(z) - yc(z)) * w, z) for z in Z] for w in np.linspace(0, 1, nu) ** 1.15])
     pts = np.vstack([low.reshape(-1, 3), up.reshape(-1, 3)]); nz = len(Z); F = np.vstack([carkit._gridf(nl, nz, False), carkit._gridf(nu, nz, False) + nl * nz]); _, i0, inv = np.unique(np.round(pts, 4), axis=0, return_index=True, return_inverse=True); F = inv.ravel()[F]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]; T = Tri(pts[i0], F, fh, True); T.solve = lambda P, ax, it=6: P      # 切り口は三角形の上に置く
-    zz = np.linspace(-4.7, 4.76, 60); yrub = lambda z: ys(z) - .10; T.region('red', [(-9, -9), (9, -9), (9, .02), (-9, .02)], 0, ANY); T.region('boot', [(-9, .02), (9, .02), (9, .075), (-9, .075)], 0, ANY, only='body'); T.region('band', [(z, yrub(z) - .17) for z in zz] + [(z, 9) for z in zz[::-1]], 0, ANY, only='body')
+    zz = np.linspace(-4.7, 4.76, 26); yrub = lambda z: ys(z) - .10; T.region('red', [(-9, -9), (9, -9), (9, .02), (-9, .02)], 0, ANY); T.region('boot', [(-9, .02), (9, .02), (9, .075), (-9, .075)], 0, ANY, only='body'); T.region('band', [(z, yrub(z) - .17) for z in zz] + [(z, 9) for z in zz[::-1]], 0, ANY, only='body')
     for sg in (1, -1):
         with m.at(sc=(sg, 1, 1)):
             for nm, c in (('body', WG), ('red', RED), ('boot', (.07, .11, .20)), ('band', BL)): P, f = T.sub(nm); m.add(P, f, c=c, N=T.grad(P, 4e-3), uv=[BA.uv('hull', pp(p[2] / 2.0), np.clip((p[1] + .5) / 2, 0, 1)) for p in P])
@@ -113,26 +126,27 @@ def fishing(m):
         with m.at(0, -.36, -4.12, rz(k * 2 * PI / 3 + .4)): G = [[(r_ * math.sin(a), r_ * math.cos(a), .055 * (a / .5) * (1.2 - r_ * 3)) for a in np.linspace(-.5, .5, 5) * (1 if r_ < .15 else .8 if r_ < .18 else .35)] for r_ in (.04, .10, .15, .18, .19)]; m.grid(G, c=(.62, .47, .26), sw='metal'); m.grid(np.array(G) - [0, 0, .008], flip=True, c=(.55, .42, .24), sw='metal')
     m.poly([(-4.56, -.52), (-4.30, -.54), (-4.26, -.10), (-4.52, -.06)], -.014, .028, ax=0, r=.008, c=RED, sw='gel')
     # 舷(ブルワーク): 防舷材・笠木・内側
-    Zr = np.r_[np.linspace(-4.56, 2.0, 18), np.linspace(2.3, 4.0, 9), np.linspace(4.1, 4.74, 8)]; C = np.stack([bs(Zr), ys(Zr), Zr], 1); tn = np.gradient(C[:, [0, 2]], axis=0); nn = unit(np.stack([tn[:, 1], -tn[:, 0]], 1)); nn[-1] = (0, 1); fd = lambda z: np.where(np.asarray(z) < 2.62, .28, ys(z) - .15)
+    Zr = np.r_[np.linspace(-4.56, 1.8, 9), np.linspace(2.2, 4.0, 6), np.linspace(4.2, 4.74, 4)]; C = np.stack([bs(Zr), ys(Zr), Zr], 1); tn = np.gradient(C[:, [0, 2]], axis=0); nn = unit(np.stack([tn[:, 1], -tn[:, 0]], 1)); nn[-1] = (0, 1); fd = lambda z: np.where(np.asarray(z) < 2.62, .28, ys(z) - .15)
     def rail_(S_, close=False, **k):
         G = []
         for a, b in S_: q = C + np.stack([nn[:, 0] * a, np.full(len(C), b), nn[:, 1] * a], 1); q[:, 0] = np.maximum(q[:, 0], 0); G.append(q)
-        G = np.array(G); gt(m, G, k.pop('cell', 'gel'), Zr / 1.2, np.arange(len(S_))[:, None] * .09, flip=orient(G, np.concatenate([np.tile(np.r_[0, 0, 0], (0, 3)), (G - G.mean(0)).reshape(-1, 3)])), **k)
+        G = np.array(G); gt(m, G, k.pop('cell', 'gel'), Zr / 1.2, np.arange(len(S_))[:, None] * .09, flip=orient(G, (G - G.mean(0)).reshape(-1, 3)), **k)
     for sg in (1, -1):
         with m.at(sc=(sg, 1, 1)):
-            rail_([(0, -.145), (.022, -.142), (.040, -.122), (.044, -.10), (.040, -.078), (.022, -.058), (0, -.055)], c=(.40, .40, .41), cell='rubber'); rail_([(.0, -.055), (.012, -.050), (.026, -.030), (.026, .012), (.014, .030), (-.10, .034), (-.116, .022), (-.118, -.012), (-.088, -.030)], c=DK)
-            q = C - np.stack([nn[:, 0] * .088, np.full(len(C), .03), nn[:, 1] * .088], 1); q[:, 0] = np.maximum(q[:, 0], 0); b = q.copy(); b[:, 1] = fd(Zr); b[:, 0] = np.maximum(b[:, 0] - .03, 0); G = np.array([q * (1 - t) + b * t for t in (0, .5, 1)]); gt(m, G, 'gel', Zr / 1.2, np.array([0, .25, .5])[:, None], c=WG, flip=orient(G, np.tile([-1., 0, 0], (G.size // 3, 1))))
+            rail_([(0, -.145), (.034, -.130), (.044, -.10), (.034, -.070), (0, -.055)], c=(.40, .40, .41), cell='rubber'); rail_([(.0, -.055), (.026, -.030), (.024, .018), (.010, .032), (-.10, .034), (-.118, .015), (-.088, -.030)], c=DK)
+            q = C - np.stack([nn[:, 0] * .088, np.full(len(C), .03), nn[:, 1] * .088], 1); q[:, 0] = np.maximum(q[:, 0], 0); b = q.copy(); b[:, 1] = fd(Zr); b[:, 0] = np.maximum(b[:, 0] - .03, 0); G = np.array([q * (1 - t) + b * t for t in (0, 1)]); gt(m, G, 'gel', Zr / 1.2, np.array([0, .5])[:, None], c=WG, flip=orient(G, np.tile([-1., 0, 0], (G.size // 3, 1))))
             for z in np.arange(-4.0, 2.4, .72):     # 肋材と排水口
                 x = float(bs(z)) - .10; m.bx(x - .055, x + .01, .28, float(ys(z)) - .03, z - .022, z + .022, r=.010, c=WG, sw='gel')
                 if abs(z + .4) > .1: m.bx(x - .024, x + .014, .285, .335, z + .24, z + .46, r=.004, c=(.03, .03, .032), sw='rubber')
     # 甲板と前甲板
-    Zd = np.r_[np.linspace(-4.52, 2.62, 16)]; w = bs(Zd) - .115; X = np.linspace(-1, 1, 9); G = np.array([[(x * a, .28 + .018 * (1 - x * x), z) for x in X] for a, z in zip(w, Zd)]); gt(m, G, 'deck', G[..., 0] / 1.0, G[..., 2] / 1.0, c=DK, flip=orient(G, np.tile([0, 1., 0], (G.size // 3, 1))))
-    Zf = np.r_[np.linspace(2.62, 4.2, 9), np.linspace(4.3, 4.70, 5)]; w = np.maximum(bs(Zf) - .095, .002); X = np.linspace(-1, 1, 7); G = np.array([[(x * a, float(fd(z + 1e-6)) + .02 * (1 - x * x), z) for x in X] for a, z in zip(w, Zf)]); gt(m, G, 'deck', G[..., 0] / 1.0, G[..., 2] / 1.0, c=DK, flip=orient(G, np.tile([0, 1., 0], (G.size // 3, 1))))
+    Zd = np.r_[np.linspace(-4.52, 2.62, 9)]; w = bs(Zd) - .115; X = np.linspace(-1, 1, 5); G = np.array([[(x * a, .28 + .018 * (1 - x * x), z) for x in X] for a, z in zip(w, Zd)]); gt(m, G, 'deck', G[..., 0] / 1.0, G[..., 2] / 1.0, c=DK, flip=orient(G, np.tile([0, 1., 0], (G.size // 3, 1))))
+    Zf = np.r_[np.linspace(2.62, 4.2, 6), np.linspace(4.4, 4.70, 3)]; w = np.maximum(bs(Zf) - .095, .002); X = np.linspace(-1, 1, 3); G = np.array([[(x * a, float(fd(z + 1e-6)) + .02 * (1 - x * x), z) for x in X] for a, z in zip(w, Zf)]); gt(m, G, 'deck', G[..., 0] / 1.0, G[..., 2] / 1.0, c=DK, flip=orient(G, np.tile([0, 1., 0], (G.size // 3, 1))))
     x = float(bs(2.62)) - .10; m.bx(-x, x, .28, float(fd(2.7)) + .012, 2.585, 2.625, r=.008, c=WG, sw='gel'); m.bx(-x, x, float(fd(2.7)) - .03, float(fd(2.7)) + .024, 2.565, 2.64, r=.012, c=(.55, .45, .34), sw='wood'); m.rbox(0, .56, 2.578, .62, .40, .02, r=.012, c=(.86, .88, .88), sw='gel'); m.rbox(.24, .56, 2.56, .03, .09, .02, r=.008, c=INOX, sw='metal'); [m.rbox(-.29, .56 + k * .12, 2.565, .05, .035, .014, r=.004, c=INOX, sw='metal') for k in (1, -1)]
+    m.keep = {ident(g) for p in m.parts for g in p.g if g[4] == 'M_plastic' and float(np.ptp(g[0], 0).max()) > 2.5}     # 船体・舷・甲板は間引かない
     # 魚倉のふた・置き物
     for i, (x, z) in enumerate([(-.42, 1.98), (.42, 1.98), (-.42, 1.18), (.42, 1.18), (0, .42)]):
         a, b = (.74, .70) if i < 4 else (1.10, .56); m.rbox(x, .335, z, a + .05, .10, b + .05, r=.016, c=WG, sw='gel'); m.rbox(x, .408, z, a, .055, b, r=.022, c=(.50, .66, .72), sw='deck'); m.rbox(x, .437, z, a - .12, .008, b - .12, r=.004, c=(.46, .62, .69), sw='deck'); [m.rbox(x + s * a * .30, .4385, z, .12, .008, .045, r=.004, c=(.04, .04, .042), sw='rubber') for s in (1, -1)]
-    mound(m, -.43, .435, 1.30, .36, .30, .40, c=(.36, .74, .62), seed=4, floats=9, amp=.30); crate_(m, .44, .437, 2.02, .06, c=WHITE); crate_(m, .46, .437, 1.20, -.10, c=WHITE, fill=dict(c=(.62, .60, .52), sw='net', seed=7, n=12, k=4)); m.rbox(-.44, .555, 2.02, .50, .24, .34, r=.014, rot=ry(.12), c=WHITE, sw='fbox'); m.rbox(-.43, .790, 2.01, .50, .22, .34, r=.014, rot=ry(-.05), c=WHITE, sw='fbox'); m.rbox(-.43, .905, 2.01, .505, .03, .345, r=.008, rot=ry(-.05), c=(.97, .97, .97), sw='plastic')
+    mound(m, -.43, .435, 1.30, .36, .30, .40, c=(.36, .74, .62), seed=4, floats=9, amp=.30); crate_(m, .44, .437, 2.02, .06, c=WHITE); crate_(m, .46, .437, 1.20, -.10, c=WHITE, fill=dict(c=(.62, .60, .52), sw='net', seed=7, n=8, k=2)); fbox_(m, -.44, .555, 2.02, .50, .24, .34, .12); fbox_(m, -.43, .790, 2.01, .50, .22, .34, -.05); m.rbox(-.43, .905, 2.01, .505, .03, .345, r=.008, rot=ry(-.05), c=(.97, .97, .97), sw='plastic')
     m.lathe([(.12, 0), (.145, .25), (.150, .255), (.150, .262), (.140, .262), (.115, .02), (0, .02)], .82, .29, .10, n=16, hard=(1, 3, 4, 5), c=(.20, .42, .68), sw='plastic'); m.tube([(.82 + .148 * math.cos(a), .55 - .07 * math.sin(a), .10 + .02) for a in np.linspace(0, PI, 8)], .004, 5, c=INOX, sw='metal'); coil(m, .80, .29, -.55, .20, 4, .011, (.30, .42, .62), 3); coil(m, -.86, .29, .48, .17, 4, .012, seed=5)
     # 舳先: 綱止め・錨・巻き綱
     yf = float(fd(3.35)); [m.lathe([(.040, 0), (.036, .02), (.036, .20), (.050, .215), (.046, .245), (0, .25)], s * .13, yf + .01, 3.42, n=10, c=(.52, .50, .48), sw='rust') for s in (1, -1)]; m.tube([(-.22, yf + .14, 3.42), (.22, yf + .14, 3.42)], .020, 8, c=(.52, .50, .48), sw='rust'); m.rbox(0, yf + .018, 3.42, .44, .02, .22, r=.006, c=(.50, .48, .46), sw='rust'); coil(m, .30, yf + .01, 2.98, .20, 5, .014, seed=8); rope(m, [(.13, yf + .12, 3.42), (.22, yf + .07, 3.30), (.36, yf + .05, 3.12)], .013)
@@ -154,14 +168,14 @@ def fishing(m):
         x = float(bs(-3.7)) - .06; m.tube([(s * x, 1.98, -4.36), (s * x, 2.12, -2.98)], .013, 6, c=INOX, sw='galv')
     Xa, Za = np.linspace(-1, 1, 11), np.linspace(0, 1, 8); G = np.array([[(x * (1.17 + .02 * math.sin(t * 9 + x * 3)), 2.16 + .14 * t - .115 * abs(x) ** 2.2 - .035 * math.sin(PI * t) * (1 - x * x) + .010 * math.sin(x * 11 + t * 7) - (.10 * ((abs(x) - .8) / .2) if abs(x) > .8 else 0), -4.44 + 1.55 * t + .012 * math.sin(x * 14)) for x in Xa] for t in Za]); [gt(m, G - [0, k, 0], 'tarp', G[..., 0] / .5, G[..., 2] / .5, c=(1, 1, 1) if not k else (.72, .72, .74), flip=orient(G, np.tile([0, 1. if not k else -1., 0], (G.size // 3, 1)))) for k in (0, .006)]
     for s in (1, -1): [rope(m, [(s * 1.17, 2.0 + .1 * t, -4.40 + 1.5 * t), (s * 1.20, 1.90 + .1 * t, -4.40 + 1.5 * t), (s * (float(bs(-3.7)) - .05), 1.90 + .1 * t, -4.40 + 1.5 * t)], .005, (.9, .9, .88), 4, 4) for t in (.05, .35, .65, .95)]
-    mound(m, .38, .29, -3.78, .52, .42, .50, c=(.30, .62, .52), seed=11, n=22, k=7, amp=.26, floats=14); [m.ball(x, .29 + r, z, r, 12, 8, c=c, sw='plastic') or m.lathe([(r * .22, r * .93), (r * .20, r * 1.16), (r * .10, r * 1.18)], x, .29 + r, z, n=8, c=np.array(c) * .8, sw='plastic') for x, z, r, c in ((-.72, -4.10, .17, (.93, .42, .12)), (-.40, -4.22, .14, (.93, .42, .12)), (-.78, -3.72, .15, (.93, .80, .20)))]; crate_(m, -.62, .29, -3.24, .1, c=(1.25, .75, .45)); coil(m, .72, .29, -3.02, .19, 5, .012, seed=13)
+    mound(m, .38, .29, -3.78, .52, .42, .50, c=(.30, .62, .52), seed=11, n=16, k=5, amp=.26, floats=10); [m.ball(x, .29 + r, z, r, 12, 8, c=c, sw='plastic') or m.lathe([(r * .22, r * .93), (r * .20, r * 1.16), (r * .10, r * 1.18)], x, .29 + r, z, n=8, c=np.array(c) * .8, sw='plastic') for x, z, r, c in ((-.72, -4.10, .17, (.93, .42, .12)), (-.40, -4.22, .14, (.93, .42, .12)), (-.78, -3.72, .15, (.93, .80, .20)))]; crate_(m, -.62, .29, -3.24, .1, c=(1.25, .75, .45)); coil(m, .72, .29, -3.02, .19, 5, .012, seed=13)
     m.rbox(0, .47, -2.62, .95, .38, .58, r=.03, c=WG, sw='gel'); m.rbox(0, .67, -2.62, 1.0, .03, .63, r=.012, c=(.50, .66, .72), sw='deck'); m.tube([(.36, .66, -2.62), (.36, 1.45, -2.62), (.36, 1.52, -2.70)], .042, 9, c=(.40, .36, .33), sw='rust', smooth_path=8)      # 機関室の覆いと煙突
     # 汚れと文字
     for s in (1, -1):
         q = lambda z0, z1, y0, y1: [(s * 3 * 0 + s * 1.6, y0, a) for a in ((z1, z0) if s > 0 else (z0, z1))] + [(s * 1.6, y1, a) for a in ((z0, z1) if s > 0 else (z1, z0))]
-        decal(m, Sh, 't_name', *q(2.55, 3.65, .56, .84), (-s, 0, 0), 12, 4, off=.004); decal(m, Sh, 't_reg', *q(-3.6, -2.6, .33, .45), (-s, 0, 0), 6, 1, off=.004)
-        for z in (-3.9, -1.9, .3, 1.75): decal(m, Sh, 'rustrun', *q(z, z + .30, .22, float(yrub(z)) - .05), (-s, 0, 0), 2, 3, off=.003, op=.8)
-        [decal(m, Sh, 'streak', *q(z, z + 1.5, .10, float(yrub(z)) - .04), (-s, 0, 0), 6, 4, off=.0025, flip=i % 2 > 0, op=.8) for i, z in enumerate((-4.4, -2.7, -1.0, .7))]; [decal(m, Sh, 'weed', *q(z, z + 1.7, -.13, .13), (-s, 0, 0), 7, 3, off=.0035, flip=i % 2 > 0) for i, z in enumerate((-4.5, -2.8, -1.1, .6))]; [decal(m, Sh, 'scuff', *q(z, z + .6, .28, .50), (-s, 0, 0), 4, 2, off=.004) for z in (-3.45, -1.05, 1.25)]
+        decal(m, Sh, 't_name', *q(2.55, 3.65, .56, .84), (-s, 0, 0), 12, 4, off=.008); decal(m, Sh, 't_reg', *q(-3.6, -2.6, .33, .45), (-s, 0, 0), 6, 1, off=.008)
+        for z in (-3.9, -1.9, .3, 1.75): decal(m, Sh, 'rustrun', *q(z, z + .30, .22, float(yrub(z)) - .05), (-s, 0, 0), 2, 3, off=.007, op=.8)
+        [decal(m, Sh, 'streak', *q(z, z + 1.5, .10, float(yrub(z)) - .04), (-s, 0, 0), 6, 4, off=.006, flip=i % 2 > 0, op=.8) for i, z in enumerate((-4.4, -2.7, -1.0, .7))]; [decal(m, Sh, 'weed', *q(z, z + 1.7, -.13, .13), (-s, 0, 0), 7, 3, off=.007, flip=i % 2 > 0) for i, z in enumerate((-4.5, -2.8, -1.1, .6))]; [decal(m, Sh, 'scuff', *q(z, z + .6, .28, .50), (-s, 0, 0), 4, 2, off=.008) for z in (-3.45, -1.05, 1.25)]
     with m.at(0, .52, -4.563, ry(PI)): m.plate((-.27, -.13, .002), (.27, -.13, .002), (.27, .13, .002), (-.27, .13, .002), uv=None) if False else m.add([(-.30, -.14, .002), (.30, -.14, .002), (.30, .14, .002), (-.30, .14, .002)], [(0, 1, 2), (0, 2, 3)], 'M_detail', uv=[(*BA.uv('t_port', a, b, True), 1) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))])
     m.COL(-1.3, 1.3, -.55, 1.15, -4.6, 4.6); m.COL(-.85, .85, .95, 2.85, -2.3, -.1)
     # 遠景
@@ -174,17 +188,17 @@ def fishing(m):
 def house(m, WG, BL, INOX):
     """操舵室"""
     def f(P): x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; zf = -.17 - .10 * (y - .3) - .06 * (x / .8) ** 2; return rmax(rmax(x - (.80 - .016 * (y - .3)), np.maximum(z - zf, -2.22 - z), .075), np.maximum(y - 2.44, .22 - y), .05)
-    T = hull(f, (0, .16, -2.34), (.90, 2.54, -.04), .028, 5200); S = Surf(f); fr = lambda c, n: n[:, 2] > .3; sd = lambda c, n: n[:, 0] > .3; bk = lambda c, n: n[:, 2] < -.3; q = lambda a, b, c, d, r=.05: rpoly([(a, c), (b, c), (b, d), (a, d)], r, 4)
+    T = hull(f, (0, .16, -2.34), (.90, 2.54, -.04), .028, 1700); S = Surf(f); fr = lambda c, n: n[:, 2] > .3; sd = lambda c, n: n[:, 0] > .3; bk = lambda c, n: n[:, 2] < -.3; q = lambda a, b, c, d, r=.05: rpoly([(a, c), (b, c), (b, d), (a, d)], r, 2)
     W0, W1, W2, W3, W4 = q(-.22, .22, 1.42, 2.12), q(.285, .700, 1.42, 2.12), q(-1.02, -.40, 1.42, 2.12), q(-1.88, -1.26, 1.42, 2.12), q(-.40, .40, 1.45, 2.10); DR = q(-1.98, -1.16, .44, 2.26, .04)
-    T.region('w0', W0, 2, fr); T.region('w1', W1, 2, fr); T.region('w2', W2, 0, sd); T.region('door', DR, 0, sd, only='body'); T.region('w3', W3, 0, sd, only='door'); T.region('w4', W4, 2, bk); T.thin(.0006); panel(m, T, 'body', 'M_plastic', WG, gap=.0, bev=.002, depth=.02, sw='gel'); panel(m, T, 'door', 'M_plastic', (.90, .925, .93), gap=.010, bev=.004, depth=.03, off=.010, sw='gel')
-    [glass(m, T, k, seal=.024, sealc=(.50, .51, .52), sealsw='metal', seal_h=.006) for k in ('w0', 'w1', 'w2', 'w3', 'w4')]; liner(m, T, [('a', W0, 2, fr), ('b', W1, 2, fr), ('c', W2, 0, sd), ('d', W3, 0, sd), ('e', W4, 2, bk)], off=.030, tris=700, col=(.66, .60, .48))
+    T.region('w0', W0, 2, fr); T.region('w1', W1, 2, fr); T.region('w2', W2, 0, sd); T.region('door', DR, 0, sd, only='body'); T.region('w3', W3, 0, sd, only='door'); T.region('w4', W4, 2, bk); T.thin(.0015); panel(m, T, "body", "M_plastic", WG, gap=.0, bev=.002, depth=.02, sw='gel'); panel(m, T, 'door', 'M_plastic', (.90, .925, .93), gap=.010, bev=.004, depth=.03, off=.010, sw='gel')
+    [glass(m, T, k, seal=.024, sealc=(.50, .51, .52), sealsw='metal', seal_h=.006) for k in ('w0', 'w1', 'w2', 'w3', 'w4')]; liner(m, T, [('a', W0, 2, fr), ('b', W1, 2, fr), ('c', W2, 0, sd), ('d', W3, 0, sd), ('e', W4, 2, bk)], off=.030, tris=260, col=(.66, .60, .48))
     # 屋根・上のもの
     G = []; X = np.linspace(-1, 1, 9)
     m.poly(rpoly([(-.93, -2.42), (.93, -2.42), (.93, -.24), (.70, -.06), (-.70, -.06), (-.93, -.24)], .10, 4), 2.425, .055, ax=1, r=.016, c=BL, sw='gel'); m.poly(rpoly([(-.86, -2.34), (.86, -2.34), (.86, -.26), (.66, -.13), (-.66, -.13), (-.86, -.26)], .10, 4), 2.478, .022, ax=1, r=.010, c=WG, sw='gel')
-    m.lathe([(.05, 0), (.05, .10), (.075, .11), (.075, .135)], .0, 2.50, -.98, n=10, c=INOX, sw='galv'); m.lathe([(.05, 0), (.25, .015), (.285, .05), (.285, .11), (.25, .15), (.12, .175), (0, .18)], .0, 2.635, -.98, n=24, c=(.95, .95, .95), sw='gloss'); m.lathe([(.287, .066), (.290, .070), (.290, .078), (.287, .082)], .0, 2.635, -.98, n=24, c=(.25, .26, .28), sw='plastic')      # レーダー
+    m.lathe([(.05, 0), (.05, .10), (.075, .11), (.075, .135)], .0, 2.50, -.98, n=10, c=INOX, sw='galv'); m.lathe([(.05, 0), (.25, .015), (.285, .05), (.285, .11), (.25, .15), (.12, .175), (0, .18)], .0, 2.635, -.98, n=14, c=(.95, .95, .95), sw='gloss'); m.lathe([(.287, .066), (.290, .070), (.290, .078), (.287, .082)], .0, 2.635, -.98, n=14, c=(.25, .26, .28), sw='plastic')      # レーダー
     m.lathe([(.02, 0), (.02, .16), (.055, .165), (.060, .185), (.040, .215), (0, .225)], .55, 2.50, -1.45, n=12, c=(.95, .95, .95), sw='gloss'); [m.tube([(x, 2.50, z), (x, 2.60, z), (x + .02, y, z - .10)], [.012, .011, .003], 6, c=(.93, .93, .93), sw='gloss') for x, z, y in ((-.70, -2.05, 3.95), (.72, -2.15, 3.70))]
     m.tube([(-.52, 2.50, -.42), (-.52, 2.62, -.42)], .018, 8, c=INOX, sw='metal'); round_lamp(m, (-.52, 2.70, -.34), (0, -.05, 1), .085, .07, shell=(.12, (.86, .87, .88), 'M_plastic'), rim=.008, bulge=.10); [m.lathe([(.055, .16), (.032, .10), (.018, .04), (.015, 0), (.024, -.05), (0, -.06)], .46 + i * .11, 2.56, -.44, n=12, ax='z', c=(.80, .80, .78), sw='chrome') for i in range(2)]; m.rbox(.515, 2.515, -.45, .20, .03, .10, r=.006, c=INOX, sw='metal')
-    m.lathe([(0, -.36), (.10, -.355), (.17, -.33), (.18, -.30), (.18, .30), (.17, .33), (.10, .355), (0, .36)], .0, 2.70, -1.82, n=16, ax='x', c=(.94, .95, .94), sw='gel'); [m.lathe([(.183, -.012), (.185, -.008), (.185, .008), (.183, .012)], x, 2.70, -1.82, n=16, ax='x', c=(.25, .25, .26), sw='metal') for x in (-.22, 0, .22)]; [m.bx(x - .02, x + .02, 2.50, 2.58, -2.0, -1.64, r=.006, c=INOX, sw='galv') for x in (-.22, .22)]      # 救命いかだの筒
+    m.lathe([(0, -.36), (.10, -.355), (.17, -.33), (.18, -.30), (.18, .30), (.17, .33), (.10, .355), (0, .36)], .0, 2.70, -1.82, n=12, ax='x', c=(.94, .95, .94), sw='gel'); [m.lathe([(.183, -.012), (.185, -.008), (.185, .008), (.183, .012)], x, 2.70, -1.82, n=12, ax='x', c=(.25, .25, .26), sw='metal') for x in (-.22, 0, .22)]; [m.bx(x - .02, x + .02, 2.50, 2.58, -2.0, -1.64, r=.006, c=INOX, sw='galv') for x in (-.22, .22)]      # 救命いかだの筒
     for s in (1, -1):
         m.tube([(s * .83, 2.48, -.42), (s * .83, 2.56, -.42), (s * .83, 2.56, -2.24), (s * .83, 2.48, -2.24)], .012, 7, c=INOX, sw='metal'); p, n = S.side(-.62, 2.28, s)
         with m.at(p[0] + s * .05, 2.27, -.62): m.rbox(0, 0, 0, .09, .13, .13, r=.01, c=(.04, .04, .042)); m.rbox(s * .012, 0, .030, .075, .09, .08, r=.025, c=WHITE, sw='lensr' if s > 0 else 'lensg')
@@ -206,7 +220,7 @@ def house(m, WG, BL, INOX):
     with m.at(-.36, 1.22, -.735, rx(-.30) @ ry(PI)): m.rbox(0, .10, -.02, .30, .24, .06, r=.012, c=(.06, .06, .062)); face_cell(m, 'scr', .25, .18, .012); m.plate((-.125, .01, .0115), (.125, .01, .0115), (.125, .19, .0115), (-.125, .19, .0115), 'scr')
     with m.at(.30, 1.27, -.745, rx(-.30) @ ry(PI)): m.rbox(0, .04, -.02, .30, .15, .05, r=.010, c=(.10, .10, .105)); m.plate((-.13, -.025, .006), (.13, -.025, .006), (.13, .105, .006), (-.13, .105, .006), 'gauge')
     with m.at(-.05, 1.06, -.90, rx(-1.25)):
-        q = np.arange(18) * 2 * PI / 18; m.tube(np.stack([.20 * np.cos(q), 0 * q, .20 * np.sin(q)], 1), .013, 7, closed=True, c=(.42, .25, .14), sw='wood'); [m.tube([(0, 0, 0), (.27 * math.cos(a), 0, .27 * math.sin(a))], [.012, .011], 6, c=(.42, .25, .14), sw='wood') for a in np.arange(6) * PI / 3]; m.lathe([(.05, -.03), (.05, .02), (.03, .035), (0, .037)], n=12, c=(.66, .52, .28), sw='metal')
+        q = np.arange(12) * 2 * PI / 12; m.tube(np.stack([.20 * np.cos(q), 0 * q, .20 * np.sin(q)], 1), .013, 4, closed=True, c=(.42, .25, .14), sw='wood'); [m.tube([(0, 0, 0), (.27 * math.cos(a), 0, .27 * math.sin(a))], [.012, .011], 6, c=(.42, .25, .14), sw='wood') for a in np.arange(6) * PI / 3]; m.lathe([(.05, -.03), (.05, .02), (.03, .035), (0, .037)], n=12, c=(.66, .52, .28), sw='metal')
     [lever(m, (.42 + i * .07, 1.20, -.80), (.42 + i * .07, 1.36, -.88 + i * .05), .007, .020, kc=((.75, .12, .10), (.1, .1, .1))[i]) for i in range(2)]; m.rbox(-.05, .62, -1.42, .40, .04, .34, r=.015, c=(.30, .18, .12), sw='vinyl'); m.tube([(-.05, .31, -1.42), (-.05, .60, -1.42)], .03, 8, c=INOX, sw='metal'); m.rbox(-.05, .68, -1.42, .38, .08, .32, r=.03, c=(.30, .14, .10), sw='vinyl'); m.rbox(.52, 1.55, -2.10, .36, .02, .18, r=.004, c=(.55, .45, .33), sw='wood'); [m.lathe([(.035, 0), (.035, .11), (.02, .13), (.02, .15), (0, .15)], .42 + i * .10, 1.56, -2.10, n=8, c=c, sw='plastic') for i, c in enumerate(((.2, .5, .3), (.85, .82, .7)))]
     m.rbox(.10, 1.84, -.46, .05, .08, .008, r=.003, c=(.75, .12, .10), sw='weave'); m.tube([(.10, 2.20, -.45), (.10, 1.88, -.46)], .002, 4, c=(.9, .85, .6))
 # ================= 和船 =================
@@ -231,7 +245,7 @@ def small(m):
             G = np.array(G); gt(m, G, 'plank', U, np.array([.70, .78, .79, .88, .89, .95])[:, None], c=np.array(WD) * 1.04, flip=orient(G, (G - G.mean(0)).reshape(-1, 3)))
             m.tube(c0(lambda z: bm(z) + .006, ym, Z), .0055, 5, c=(.10, .09, .08), sw='rope'); m.tube(c0(lambda z: bb(z) + .004, yb, Z), .0055, 5, c=(.10, .09, .08), sw='rope')      # 槙肌
             for z in np.arange(-2.45, 2.2, .235):      # 釘頭
-                for O, N, tt in ((O1, N1, .84), (O2, N2, .16), (O2, N2, .93)): j = tt * (len(O) - 1); i = np.searchsorted(Z, z) - 1; f = (z - Z[i]) / (Z[i + 1] - Z[i]); a, b = int(j), min(int(j) + 1, len(O) - 1); g = lambda Q: ((Q[a, i] * (1 - f) + Q[a, i + 1] * f) * (1 - j + a) + (Q[b, i] * (1 - f) + Q[b, i + 1] * f) * (j - a)); p, n = g(O), unit(g(N)); rivets(m, [p + n * .0005], n, .0085, .0016, 5, (.30, .42, .36), 'metal')
+                for O, N, tt in ((O1, N1, .84), (O2, N2, .16)): j = tt * (len(O) - 1); i = np.searchsorted(Z, z) - 1; f = (z - Z[i]) / (Z[i + 1] - Z[i]); a, b = int(j), min(int(j) + 1, len(O) - 1); g = lambda Q: ((Q[a, i] * (1 - f) + Q[a, i + 1] * f) * (1 - j + a) + (Q[b, i] * (1 - f) + Q[b, i + 1] * f) * (j - a)); p, n = g(O), unit(g(N)); rivets(m, [p + n * .0005], n, .0085, .0016, 4, (.30, .42, .36), 'metal')
     # 船底・戸立て・水押し
     for k, yo in ((0, 0), (1, th)):
         G = np.array([[(x * (float(bb(z)) - (.01 if k else -.004)), float(yb(z)) + yo, z) for x in np.linspace(-1, 1, 7)] for z in Z]); gt(m, G.transpose(1, 0, 2), 'plank', U, np.linspace(0, 1, 7)[:, None] * .7, c=(.40, .42, .32) if not k else (.52, .47, .40), flip=orient(G.transpose(1, 0, 2), np.tile([0, -1. if not k else 1., 0], (G.size // 3, 1))))
@@ -246,7 +260,7 @@ def small(m):
     a, b = V(.20, .262, -2.50), V(.10, .300, 1.55); d = b - a; m.sweep([a, a + d * .20, a + d * .46], [(-.060, -.006), (.060, -.006), (.050, .010), (-.050, .010)], scale=[1.05, 1, .55], hard=True, caps=True, c=(.86, .76, .60), sw='plank'); m.tube([a + d * .40 + V(0, .012, 0), a + d * .55 + V(0, .02, 0), a + d * .96 + V(0, .03, 0)], [.030, .032, .024], 9, c=(.88, .78, .62), sw='plank'); [rope(m, [a + d * t + V(.036 * math.cos(q), .02 + .030 * math.sin(q), .05 * q / 6) for q in np.linspace(0, 6 * PI, 22)], .005, sg=4, k=0) for t in (.42, .47)]
     m.lathe([(.020, 0), (.020, .05), (.028, .06), (.024, .085), (0, .09)], float(bt(-2.3)) - .02, float(yt(-2.3)) + .008, -2.30, n=9, c=(.45, .42, .38), sw='metal'); P = [V(-.44, .325, -2.42), V(-.40, .300, 2.02)]; m.tube([P[0] + (P[1] - P[0]) * t for t in np.linspace(0, 1, 9)], [.017] * 9, 7, c=(.78, .72, .44), sw='wood'); [m.lathe([(.0175, -.006), (.0205, 0), (.0175, .006)], *(P[0] + (P[1] - P[0]) * t), n=7, ax='z', c=(.62, .56, .32), sw='wood') for t in np.linspace(.06, .94, 11)]
     with m.at(-.18, -.108, .78, ry(.4)): m.lathe([(.115, 0), (.135, .20), (.122, .20), (.104, .018), (0, .018)], n=16, hard=(1, 2, 3), c=(.95, .86, .70), sw='wood'); [m.lathe([(.119 + h * .09, h - .008), (.123 + h * .09, h), (.121 + h * .09, h + .008)], n=16, c=(.55, .42, .22), sw='metal') for h in (.035, .150)]; m.tube([(-.128, .19, 0), (-.128, .30, 0), (.128, .30, 0), (.128, .19, 0)], .009, 6, c=(.90, .80, .64), sw='wood')
-    coil(m, .14, -.108, .66, .15, 4, .012, seed=21); mound(m, -.05, -.11, -.48, .36, .22, .34, c=(.46, .60, .52), seed=23, n=20, k=6, amp=.28, floats=7, fc=(.80, .62, .40)); m.rbox(.02, .315, -2.12, .44, .20, .32, r=.012, rot=ry(.10), c=WHITE, sw='fbox'); coil(m, 0, .295, 1.86, .12, 3, .011, seed=25); rope(m, [(.06, .31, 1.92), (.04, .34, 2.2), (.02, .47, 2.60), (.05, .50, 2.72)], .011)
+    coil(m, .14, -.108, .66, .15, 4, .012, seed=21); mound(m, -.05, -.11, -.48, .36, .22, .34, c=(.46, .60, .52), seed=23, n=20, k=6, amp=.28, floats=7, fc=(.80, .62, .40)); fbox_(m, .02, .315, -2.12, .44, .20, .32, .10); coil(m, 0, .295, 1.86, .12, 3, .011, seed=25); rope(m, [(.06, .31, 1.92), (.04, .34, 2.2), (.02, .47, 2.60), (.05, .50, 2.72)], .011)
     with m.at(.26, -.115, -.86): m.ball(0, .07, 0, .11, 10, 7, sc=(1, .72, 1.15), c=(.45, .45, .43), sw='rust'); rope(m, [(-.10, .05, .02), (-.02, .155, .0), (.09, .06, -.03)], .010, k=8)
     Sh = Surf(lambda P: np.maximum(np.maximum(np.abs(P[:, 0]) - np.where(P[:, 1] < ym(P[:, 2]), bb(P[:, 2]) + (bm(P[:, 2]) - bb(P[:, 2])) * (P[:, 1] - yb(P[:, 2])) / np.maximum(ym(P[:, 2]) - yb(P[:, 2]), .01), bm(P[:, 2]) + .008 + (bt(P[:, 2]) - bm(P[:, 2])) * (P[:, 1] - ym(P[:, 2])) / np.maximum(yt(P[:, 2]) - ym(P[:, 2]), .01)) - .011, P[:, 1] - yt(P[:, 2])), np.maximum(-2.62 - P[:, 2], P[:, 2] - 2.5)))
     for s in (1, -1): q = lambda z0, z1, y0, y1: [(s * 1.4, y0, a) for a in ((z1, z0) if s > 0 else (z0, z1))] + [(s * 1.4, y1, a) for a in ((z0, z1) if s > 0 else (z1, z0))]; [decal(m, Sh, 'weed', *q(z, z + 1.3, -.10, .085), (-s, 0, 0), 6, 3, off=.004, flip=i % 2 > 0) for i, z in enumerate((-2.55, -1.25, .05))]
@@ -258,9 +272,25 @@ def small(m):
         m.bx(-.56, .56, -.08, .36, zt - .02, zt + .02, r=.004, c=(.8, .76, .7), sw='plank'); [m.bx(-x, x, y - .02, y + .02, z - .06, z + .06, r=.004, c=WD, sw='plank') for z, y, x in ((1.36, .235, .55), (.18, .185, .69), (-1.12, .205, .67))]; m.bx(-.6, .6, .18, .21, -2.33, -1.87, r=.004, c=WD, sw='plank'); m.tube([(0, .02, 2.32), (0, .54, 2.78)], .05, 4, c=WD, sw='plank'); m.rbox(-.05, 0, -.48, .6, .2, .6, r=.08, c=(.16, .22, .2), sw='net'); m.bx(-.2, .24, .21, .41, -2.28, -1.96, r=.01, c=(.92, .93, .92), sw='gel')
 DEFS = {'boat_fishing': fishing, 'boat_small': small}
 MAP = {'M_plastic': 'M_boat', 'M_lamp': 'M_boat', 'M_tire': 'M_boat', 'M_detail': 'M_boatdecal', 'M_carglass': 'M_boatglass', 'M_glass': 'M_boatglass'}
+def slim(m, cap=5850, w=.004):
+    """部品ごとに間引いて cap 三角形に収める。許す誤差は部品の大きさに比例(大きな船体ほど粗くてよいが 6mm まで)。頂点は減らすだけで動かさない"""
+    K = [g for p in m.parts for g in p.g if len(g[1]) > 12 and ident(g) not in getattr(m, 'keep', ()) and g[4] in ('M_plastic', 'M_tire', 'M_enamel', 'M_paint')]; al = sum(len(g[1]) for p in m.parts for g in p.g); fx = al - sum(len(g[1]) for g in K); sz = [float(np.ptp(g[0], 0).max()) for g in K]
+    def run(e): return carkit.mopt([(g[0], g[2], g[1], float(np.clip(e * z, e * .25, max(.006, e * .35))), w) for g, z in zip(K, sz)])
+    a, b = 0., .08
+    for _ in range(9):
+        c = (a + b) / 2; R = run(c)
+        if fx + sum(map(len, R)) > cap: a = c
+        else: b = c
+    R = run(b); print(f'   slim {m.id} {al} -> {fx + sum(map(len, R))} (固定 {fx}) 誤差率 {b:.4f}', flush=True)
+    for r, g in zip(R, K):
+        if not len(r): g[1] = r.reshape(-1, 3); continue
+        u, inv = np.unique(r, return_inverse=True); g[1] = inv.reshape(-1, 3)
+        for i in (0, 2, 3): g[i] = g[i][u]
+        if g[6] is not None: g[6] = g[6][u]
+    return m
 def geom(id):
     """組んで (Model, [(部品, {材質:(頂点配列, 三角形)})]) を返す。配列は 位置3 法線3 色3(線形) UV2 透け1"""
-    with atlas(): m = Model(id, ('harbor',)); DEFS[id](m); carkit.bake_ao(m); return m, [(p, carkit.finish(m, p)) for p in (*m.parts, m.lod)]
+    with atlas(): m = Model(id, ('harbor',)); DEFS[id](m); slim(m); carkit.bake_ao(m); return m, [(p, carkit.finish(m, p)) for p in (*m.parts, m.lod)]
 def bridge(id):
     """kit.Model(props 群)へ移す"""
     def f(k):
@@ -279,4 +309,4 @@ if __name__ == '__main__':
     D = os.path.join(OUTB, 'b'); os.makedirs(D, exist_ok=True); json.dump({k: v for k, v in carkit.MATS.items()}, open(os.path.join(D, '_mats.json'), 'w'))
     for id in sys.argv[1].split(','):
         t = time.time()
-        with atlas(): m = Model(id, ('harbor',)); DEFS[id](m); g = Glb(); r = dict(carkit.emit(m, g), file='props'); g.save(os.path.join(D, id + '.glb')); json.dump(r, open(os.path.join(D, id + '.json'), 'w')); print(f'   {time.time() - t:.1f}s', r['size'], r['min'], r['max'], flush=True)
+        with atlas(): m = Model(id, ('harbor',)); DEFS[id](m); slim(m); g = Glb(); r = dict(carkit.emit(m, g), file='props'); g.save(os.path.join(D, id + '.glb')); json.dump(r, open(os.path.join(D, id + '.json'), 'w')); print(f'   {time.time() - t:.1f}s', r['size'], r['min'], r['max'], flush=True)

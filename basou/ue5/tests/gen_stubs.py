@@ -8,6 +8,7 @@ OUT = os.path.join(HERE, 'stubs')
 D = json.load(open(sys.argv[1], encoding='utf8'))
 
 BASE = {
+ 'UMaterialParameterCollection': 'UObject', 'UKismetMaterialLibrary': 'UBlueprintFunctionLibrary',
  'AActor': 'UObject', 'APawn': 'AActor', 'AController': 'AActor', 'APlayerController': 'AController', 'ACharacter': 'APawn',
  'AInfo': 'AActor', 'AGameModeBase': 'AActor', 'AHUD': 'AActor', 'UWorld': 'UObject', 'UEngine': 'UObject', 'UGameInstance': 'UObject',
  'UGameInstanceSubsystem': 'USubsystem', 'USaveGame': 'UObject', 'UBlueprintFunctionLibrary': 'UObject',

@@ -12,12 +12,14 @@ public:
 	UCharacterMovementComponent(const FObjectInitializer&);
 	float AirControl;
 	uint8 bOrientRotationToMovement;
+	float BrakingDecelerationFlying;
 	float BrakingDecelerationWalking;
 	uint8 bRunPhysicsWithNoController;
 	uint8 bUseControllerDesiredRotation;
 	float JumpZVelocity;
 	float Mass;
 	float MaxAcceleration;
+	float MaxFlySpeed;
 	float MaxStepHeight;
 	float MaxWalkSpeed;
 	float MaxWalkSpeedCrouched;
@@ -32,7 +34,9 @@ public:
 	virtual void UnCrouch(bool bClientSimulation = bool{});
 	virtual void BeginPlay();
 	virtual bool IsFalling() const;
+	virtual bool IsFlying() const;
 	virtual bool IsMovingOnGround() const;
+	virtual bool IsSwimming() const;
 	UCharacterMovementComponent();
 	static UClass* StaticClass();
 };

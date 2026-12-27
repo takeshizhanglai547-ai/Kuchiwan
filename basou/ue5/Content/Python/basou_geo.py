@@ -12,7 +12,7 @@ from array import array
 import basou_glb as G
 
 HALF = 512.0
-SURF = dict(grass=0, forest=1, rock=2, dirt=3, gravel=4, asphalt=5, paddy=6, field=7, yard=8, water=9, floor=10, track=11, ballast=12, concrete=13, mud=14)
+SURF = dict(grass=0, forest=1, rock=2, dirt=3, gravel=4, asphalt=5, paddy=6, field=7, yard=8, water=9, floor=10, track=11, ballast=12, concrete=13, mud=14, sand=15, wetrock=16, pebble=17)
 
 
 # ── 座標の変換（証明は tests/test_python.py） ──
@@ -96,7 +96,7 @@ def write_png(path, w, h, data, ch=3):
 
 
 class Village:
-    def __init__(self, world, height_bytes, surface_bytes):
+    def __init__(self, world, height_bytes, surface_bytes, outer_bytes=None):
         self.w = world
         hm = world.get('heightmap') or {}
         self.n = int(hm.get('size', 513))
@@ -116,6 +116,16 @@ class Village:
             raise ValueError('surface.bin の大きさが正方形ではありません')
         self.nz = Noise(11)
         self.wire_points = []      # 電柱モデルの、電線を結ぶ点（あれば使う）
+        # 村の外の地形: 頭の4つ = 1辺の点の数・点の間隔(m)・-最低×16・(最高-最低)×16、続けて高さ
+        self.o = None
+        if outer_bytes:
+            o = array('H')
+            o.frombytes(outer_bytes)
+            if struct.pack('=H', 1) != struct.pack('<H', 1):
+                o.byteswap()
+            if len(o) != 4 + o[0] * o[0]:
+                raise ValueError('outer.bin の大きさが合いません')
+            self.o = o
 
     def at(self, x, z):
         n = self.n
@@ -125,7 +135,9 @@ class Village:
         u, v = u - i, v - j
         k = j * n + i
         h = self.h
-        return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + n] * (1 - u) + h[k + n + 1] * u) * v
+        # 地面の升目は u+v=1 の斜めで2枚の三角に割ってある（Web版・C++・見えている地面とも同じ）
+        a, b, c, d = h[k], h[k + 1], h[k + n], h[k + n + 1]
+        return a + (b - a) * u + (c - a) * v if u + v <= 1 else d + (c - d) * (1 - u) + (b - d) * (1 - v)
 
     def normal(self, x, z, e=2.0):
         return G.norm3((self.at(x - e, z) - self.at(x + e, z), 2 * e, self.at(x, z - e) - self.at(x, z + e)))
@@ -137,122 +149,247 @@ class Village:
         return self.surf[j * self.sn + i]
 
     # ── 地面 ──
-    TINT = {8: (1.05, 1.0, .92), 13: (1.62, 1.58, 1.47), 10: (1.62, 1.58, 1.47), 11: (1.18, 1.1, .98), 3: (.95, .92, .86), 14: (.7, .66, .6), 12: (.8, .78, .75)}
+    CELLS = 128
 
-    def ground_color(self, x, z):
-        """地面の色むら。素材の色に掛ける（0.5 = そのまま）。乾き・湿り・草の濃さをゆるやかに変える"""
-        a, b = self.nz.fbm(x / 61.0, z / 61.0, 2), self.nz(x / 337.0 + 3, z / 337.0)
-        c = self.cls(x, z)
-        t = self.TINT.get(c)
-        k = (.72 + .5 * a) * (.86 + .28 * b)
-        if t is None:
-            t = (1.0, 1.0, 1.0)
-            if c == 0:
-                d = smooth(.42, .72, b * .55 + a * .45)
-                t = (.80 + .36 * d, .95 + .12 * d, .56 + .12 * d)
-            elif c == 1:
-                t = (.78, .84, .68)
-        else:
-            k = .85 + .25 * a
-        return (clamp(t[0] * k * .5, 0, 1), clamp(t[1] * k * .5, 0, 1), clamp(t[2] * k * .5, 0, 1), 1.0)
-
-    def terrain_tile(self, tx, tz, cells=64):
-        """地面を64マスごとに切り出した板。原点は板の北西の角。戻り値 (形, 置く場所x, z)"""
+    def terrain_tile(self, tx, tz, cells=CELLS):
+        """地面を cells 升ごとに切り出した板。原点は板の北西の角。戻り値 (形, 置く場所x, z)
+        色や種類は素材が世界の位置から決めるので、形は高さと向きだけを持つ。向きは板をまたいで計算するので継ぎ目が出ない。
+        用水路の通る升だけは、底を見せるために抜ける素材(M_TerrainCut)にする"""
         s = G.Shape()
-        p = s.prim('M_Terrain')
-        n, c = self.n, self.cell
-        x0, z0 = -HALF + tx * cells * c, -HALF + tz * cells * c
-        h = self.h
+        p, q = s.prim('M_Terrain'), s.prim('M_TerrainCut')
+        n, c, h = self.n, self.cell, self.h
+        gi0, gj0 = tx * cells, tz * cells
+        x0, z0 = -HALF + gi0 * c, -HALF + gj0 * c
         w = cells + 1
+        used, at = array('i', [-1]) * (w * w), []
+        white = G.col16((1, 1, 1, 1))
+
+        def add(pr, i, j):
+            gi, gj = gi0 + i, gj0 + j
+            k = gj * n + gi
+            pr.pos.extend((i * c, h[k], j * c))
+            l, r = h[k - 1] if gi else h[k], h[k + 1] if gi < n - 1 else h[k]
+            u, d = h[k - n] if gj else h[k], h[k + n] if gj < n - 1 else h[k]
+            pr.nrm.extend(G.norm3(((l - r) / (1 if 0 < gi < n - 1 else .5), 2 * c, (u - d) / (1 if 0 < gj < n - 1 else .5))))
+            pr.uv.extend(((x0 + i * c + HALF) / 1024.0, (z0 + j * c + HALF) / 1024.0))
+            pr.col.extend(white)
+            return pr.count() - 1
         for j in range(w):
             for i in range(w):
-                gi, gj = tx * cells + i, tz * cells + j
-                k = gj * n + gi
-                x, z = x0 + i * c, z0 + j * c
-                p.pos.extend((i * c, h[k], j * c))
-                l, r = h[k - 1] if gi else h[k], h[k + 1] if gi < n - 1 else h[k]
-                u, d = h[k - n] if gj else h[k], h[k + n] if gj < n - 1 else h[k]
-                p.nrm.extend(G.norm3((l - r, 2 * c, u - d)))
-                p.uv.extend((x / 2.7, z / 2.7))
-                p.col.extend(G.col16(self.ground_color(x, z)))
+                add(p, i, j)
+        cut = self.ditch_cells()
         for j in range(cells):
             for i in range(cells):
-                a = j * w + i
-                p.idx.extend((a, a + w, a + 1, a + 1, a + w, a + w + 1))
+                if (gi0 + i, gj0 + j) in cut:
+                    ids = []
+                    for a, b in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                        k = (j + b) * w + i + a
+                        if used[k] < 0:
+                            used[k] = add(q, i + a, j + b)
+                        ids.append(used[k])
+                    a, b, d, e = ids
+                    q.idx.extend((a, d, b, b, d, e))
+                else:
+                    a = j * w + i
+                    p.idx.extend((a, a + w, a + 1, a + 1, a + w, a + w + 1))
         return s, x0, z0
 
-    CH = {1: (0, 0), 2: (0, 1), 3: (0, 2), 8: (0, 2), 14: (0, 2), 11: (0, 2), 4: (1, 0), 12: (1, 0), 9: (1, 0), 5: (1, 1), 13: (1, 1), 10: (1, 1), 7: (1, 2), 6: (1, 2)}
+    def ditch_near(self, reach):
+        """用水路の中心線からの距離 {(升x,升z): m}（1m升の真ん中で測る。reach m まで）。端の外は少し遠く数える"""
+        out = {}
+        for L in self.w.get('ditches', []):
+            for i in range(len(L) - 1):
+                a, b = L[i], L[i + 1]
+                dx, dz = b[0] - a[0], b[1] - a[1]
+                l2 = dx * dx + dz * dz or 1e-9
+                for z in range(math.floor(min(a[1], b[1]) - reach), math.floor(max(a[1], b[1]) + reach) + 1):
+                    for x in range(math.floor(min(a[0], b[0]) - reach), math.floor(max(a[0], b[0]) + reach) + 1):
+                        px, pz = x + .5 - a[0], z + .5 - a[1]
+                        t0 = (px * dx + pz * dz) / l2
+                        t = clamp(t0, 0, 1)
+                        d = math.hypot(px - dx * t, pz - dz * t) + (.4 if (i == 0 and t0 < 0) or (i == len(L) - 2 and t0 > 1) else 0)
+                        k = (x + int(HALF), z + int(HALF))
+                        if d < reach and d < out.get(k, 1e9):
+                            out[k] = d
+        return out
+
+    def ditch_cells(self):
+        if not hasattr(self, '_cut'):
+            c = self.cell
+            self._cut = {(int((i + .5) / c), int((j + .5) / c)) for i, j in self.ditch_near(1.9)}
+        return self._cut
+
+    # 地表の種類 → 重みの図の (何枚目, 何色目)。並びは basou_hlsl.py の a0 a1 a2（Web版 terrain.js の CH と同じ）
+    CH = {1: 0, 2: 1, 3: 2, 8: 2, 14: 2, 11: 3, 4: 4, 12: 4, 5: 5, 7: 6, 13: 7, 10: 7, 15: 8, 16: 9, 9: 10, 17: 10, 6: 11}
 
     def splat(self):
-        """地面の素材の混ぜ具合の絵2枚。0枚目=林床/岩/土、1枚目=砂利/舗装/畑。どれでもない所が草"""
-        n = self.sn
-        out = (bytearray(n * n * 3), bytearray(n * n * 3))
-        sf = self.surf
-        tab = [self.CH.get(c) for c in range(256)]
+        """地面の種類の重みの図3枚(赤緑青と透明度で4種ずつ)。どれでもない所が草。
+        透明度が0の点は読み込みで色を塗り替えられることがあるので、最低1にする"""
+        n, sf = self.sn, self.surf
+        out = [bytearray(n * n * 4) for _ in range(3)]
+        for o in out:
+            o[3::4] = b'\1' * (n * n)
+        tab = [self.CH.get(c, -1) for c in range(256)]
+        K, OF = (1, 2, 1, 2, 4, 2, 1, 2, 1), (-n - 1, -n, -n + 1, -1, 0, 1, n - 1, n, n + 1)
         for j in range(n):
-            up, dn = max(0, j - 1) * n, min(n - 1, j + 1) * n
-            r = j * n
             for i in range(n):
-                c = sf[r + i]
-                l, q = max(0, i - 1), min(n - 1, i + 1)
-                e, f, g, h = sf[up + i], sf[dn + i], sf[r + l], sf[r + q]
-                k = (r + i) * 3
-                if c == e == f == g == h:
-                    t = tab[c]
-                    if t:
-                        out[t[0]][k + t[1]] = 255
-                else:
-                    for v, wt in ((c, 95), (e, 40), (f, 40), (g, 40), (h, 40)):
-                        t = tab[v]
-                        if t:
-                            out[t[0]][k + t[1]] += wt
+                k = j * n + i
+                c = sf[k]
+                edge = i == 0 or j == 0 or i == n - 1 or j == n - 1
+                if edge or c == sf[k - n - 1] == sf[k + n + 1] == sf[k - n + 1] == sf[k + n - 1]:
+                    q = tab[c]
+                    if q >= 0:
+                        out[q >> 2][k * 4 + (q & 3)] = 255
+                    continue
+                for m in range(9):
+                    q = tab[sf[k + OF[m]]]
+                    if q >= 0:
+                        a, e = out[q >> 2], k * 4 + (q & 3)
+                        a[e] = min(255, int(a[e] + K[m] * 15.94))
         return n, out
 
-    def outer(self):
-        """村の外の山なみ（歩けない）"""
-        nz = Noise(77)
-        S = [1, 1.02, 1.05, 1.09, 1.14, 1.2, 1.28, 1.38, 1.5, 1.65, 1.85, 2.1, 2.4, 2.8, 3.3, 3.9, 4.7, 5.6, 6.6]
-        M = 128
-        ring = []
-        for s in range(4):
-            for i in range(M):
-                t = -HALF + 1024.0 * i / M
-                ring.append(((t, -HALF), (HALF, t), (-t, HALF), (-HALF, -t))[s])
+    def land_map(self):
+        """地面の補助の図: 赤=用水路の中心までの距離(3mで1) 緑=水際の濡れ 青=谷や崖下の陰り"""
+        n, h, N = self.sn, self.h, self.n
+        im = bytearray(n * n * 3)
+        im[0::3] = b'\xff' * (n * n)
+        for (i, j), d in self.ditch_near(3.0).items():
+            if 0 <= i < n and 0 <= j < n:
+                im[(j * n + i) * 3] = int(d / 3 * 255)
 
-        def Y(x, z):
-            d = max(abs(x), abs(z)) - HALF
-            b = self.at(clamp(x, -HALF, HALF), clamp(z, -HALF, HALF))
-            if d <= 0:
-                return b
-            m = 46 + 150 * nz.ridge(x / 760, z / 760) * smooth(0, 700, d) + 250 * smooth(500, 2300, d) * (.35 + .65 * nz.ridge(x / 1500 + 4, z / 1500, 2)) + 9 * nz(x / 60, z / 60)
-            return b + (m - b) * smooth(0, 170, d)
+        def wet(x, z, y, m):
+            i, j = math.floor(x + HALF), math.floor(z + HALF)
+            if 0 <= i < n and 0 <= j < n:
+                k = (j * n + i) * 3 + 1
+                v = int(255 * (1 - smooth(m * .25, m, self.at(i - HALF + .5, j - HALF + .5) - y)))
+                if v > im[k]:
+                    im[k] = v
+        for R in self.w.get('rivers', []):
+            for a, b in zip(R['pts'], R['pts'][1:]):
+                l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+                nx, nz, w = -(b[1] - a[1]) / l, (b[0] - a[0]) / l, a[3] + 4
+                for ti in range(int(l / .8) + 1):
+                    t = ti * .8 / l
+                    for oi in range(int(2 * w / .8) + 1):
+                        o = oi * .8 - w
+                        wet(a[0] + nx * o + (b[0] - a[0]) * t, a[1] + nz * o + (b[1] - a[1]) * t, a[2], .42)
+        S = self.w.get('sea')
+        if S:
+            top = S['level'] + 1.6
+            for j in range(int(n * .74), n):
+                for i in range(n):
+                    c = self.surf[j * n + i]
+                    if c != SURF['concrete'] and h[min(N - 1, int((j + .5) / self.cell)) * N + min(N - 1, int((i + .5) / self.cell))] < top + .5:
+                        wet(i - HALF + .5, j - HALF + .5, S['level'], .85 if c in (SURF['sand'], SURF['water']) else 1.5)
+        ao = self.shade()
+        for j in range(n):
+            gj = min(N - 1, int(j / self.cell)) * N
+            for i in range(n):
+                im[(j * n + i) * 3 + 2] = ao[gj + min(N - 1, int(i / self.cell))]
+        return n, im
+
+    def shade(self):
+        """まわりの平均の高さより低い所ほど暗い。半径3mと14mの2段"""
+        n, h = self.n, self.h
+        acc = array('f', bytes(4 * n * n))
+        for rm, k in ((3, .16), (14, .035)):
+            r = max(1, round(rm / self.cell))
+            w = 1.0 / (2 * r + 1)
+            t = array('f')
+            for j in range(n):
+                row = h[j * n:(j + 1) * n]
+                e = [row[0]] * (r + 1) + list(row) + [row[-1]] * (r + 1)
+                a = sum(e[1:2 * r + 2])
+                o = [a]
+                for i in range(1, n):
+                    a += e[i + 2 * r + 1] - e[i]
+                    o.append(a)
+                t.extend(o)
+            lines = [t[j * n:(j + 1) * n] for j in range(n)]
+            a = [x * (r + 1) for x in lines[0]]
+            for j in range(1, r + 1):
+                a = [x + y for x, y in zip(a, lines[min(n - 1, j)])]
+            for j in range(n):
+                o = j * n
+                for i in range(n):
+                    d = a[i] * w * w - h[o + i]
+                    if d > 0:
+                        acc[o + i] += d * k
+                a = [x + y - z for x, y, z in zip(a, lines[min(n - 1, j + r + 1)], lines[max(0, j - r)])]
+        return bytes(int(255 * max(.35, 1 - v)) for v in acc)
+
+    # ── 村の外 ──
+    def outer_raw(self, x, z):
+        o = self.o
+        n, c = o[0], float(o[1])
+        half = (n - 1) * c / 2
+        a, b = clamp((x + half) / c, 0, n - 1.001), clamp((z + half) / c, 0, n - 1.001)
+        i, j = int(a), int(b)
+        u, v = a - i, b - j
+        k = 4 + j * n + i
+        q = (o[k] * (1 - u) + o[k + 1] * u) * (1 - v) + (o[k + n] * (1 - u) + o[k + n + 1] * u) * v
+        return -o[2] / 16.0 + q * (o[3] / 16.0 / 65535.0)
+
+    def outer_at(self, x, z):
+        """村の外の高さ。縁では村の高さにぴったり合わせ、70mかけて外の地形へ移る。海の下はゆるく深くする"""
+        d = max(abs(x), abs(z)) - HALF
+        if d <= 0 or self.o is None:
+            return self.at(x, z)
+        cx, cz = clamp(x, -HALF, HALF), clamp(z, -HALF, HALF)
+        y = self.outer_raw(x, z)
+        k = 1 - smooth(0, 70, d)
+        r = y + (self.at(cx, cz) - self.outer_raw(cx, cz)) * k
+        # 海の下はゆるく深くする。村のふちが岬のように高い所では、切り立った壁にせず、同じ70mで海へ下ろす
+        return r + (min(r, -3.3 - .05 * d) - r) * (1 - k) if y < -3.2 else r
+
+    def outer(self):
+        """村の外の山と海底（歩けない）。近くは細かく遠くは粗い2つの環。継ぎ目は下向きの板で隠す"""
         s = G.Shape()
         p = s.prim('M_Outer')
-        for k in S:
-            for q in ring:
-                x, z = q[0] * k, q[1] * k
-                y = self.at(*q) - .3 if k == 1 else Y(x, z)
-                e = max(4.0, 9.0 * (k - 1) * 10)
-                if k == 1:
-                    nr = self.normal(*q)
-                else:
-                    nr = G.norm3((Y(x - e, z) - Y(x + e, z), 2 * e, Y(x, z - e) - Y(x, z + e)))
+        white = G.col16((1, 1, 1, 1))
+        H = self.outer_at
+        R = (self.o[0] - 1) * self.o[1] / 2.0 if self.o is not None else 2048.0
+        sea = (self.w.get('sea') or {}).get('level', -3.0) - 6
+
+        def ring(r0, r1, cell):
+            n = int(round(r1 * 2 / cell))
+            ids = {}
+
+            def put(x, y, z):
+                e = 14.0
                 p.pos.extend((x, y, z))
-                p.nrm.extend(nr)
-                p.uv.extend((x / 9.0, z / 9.0))
-                v = .6 + .5 * nz(x / 90, z / 90) + .3 * (nz(x / 23, z / 23) - .5)
-                p.col.extend(G.col16((.034 * v, .062 * v, .024 * v, 1)))
-        n = len(ring)
-        for k in range(len(S) - 1):
-            for i in range(n):
-                a, b = k * n + i, k * n + (i + 1) % n
-                p.idx.extend((a, b, a + n, b, b + n, a + n))
-        fix_up(p)
+                p.nrm.extend(G.norm3((H(x - e, z) - H(x + e, z), 2 * e, H(x, z - e) - H(x, z + e))))
+                p.uv.extend((x / 1024.0, z / 1024.0))
+                p.col.extend(white)
+                return p.count() - 1
+
+            def v(i, j):
+                if (i, j) not in ids:
+                    x, z = -r1 + i * cell, -r1 + j * cell
+                    ids[i, j] = put(x, H(x, z), z)
+                return ids[i, j]
+            hole = lambda i, j: max(abs(-r1 + (i + .5) * cell), abs(-r1 + (j + .5) * cell)) < r0
+            Y = lambda k: p.pos[k * 3 + 1]
+            for j in range(n):
+                for i in range(n):
+                    if hole(i, j):
+                        continue
+                    a, b, c, d = v(i, j), v(i + 1, j), v(i, j + 1), v(i + 1, j + 1)
+                    if r0 > 600 and max(Y(a), Y(b), Y(c), Y(d)) < sea:
+                        continue
+                    p.idx.extend((a, c, b, b, c, d))
+                    for on, e, f in ((j == 0 or hole(i, j - 1), b, a), (j == n - 1 or hole(i, j + 1), c, d), (i == 0 or hole(i - 1, j), a, c), (i == n - 1 or hole(i + 1, j), d, b)):
+                        if on:
+                            k = [put(p.pos[q * 3], Y(q) - cell * .9, p.pos[q * 3 + 2]) for q in (e, f)]
+                            p.idx.extend((e, k[0], f, f, k[0], k[1]))
+        ring(HALF, 1024.0, 16.0)
+        ring(1024.0, R, 32.0)
         return s
 
     # ── 道 ──
     def roads(self):
-        """道ごとに1つの帯。白線は少し上に重ねた細い帯（描画の設定に頼らない）"""
+        """道ごとに1つの帯。1m刻みで地面に沿わせる。白線は少し上に重ねた細い帯（描画の設定に頼らない）。
+        素材へ渡す値は uv に詰める: 横 = 中心からの距離m + 16×(道の半分の幅×4)、縦 = 道のり m"""
         out = []
         bridge = set()
         for b in self.w.get('bridges', []):
@@ -260,88 +397,69 @@ class Village:
                 bridge.add((b.get('road'), round(q[0], 2), round(q[2], 2)))
         roads = sorted(self.w.get('roads', []), key=lambda r: r['width'])
         for oi, r in enumerate(roads):
-            pts = r['pts']
-            if len(pts) < 2:
+            if len(r['pts']) < 2:
                 continue
+            pts, deck, arc = [], [], []
+            d = 0.0
+            on = [(r['id'], round(q[0], 2), round(q[2], 2)) in bridge for q in r['pts']]
+            for i, q in enumerate(r['pts']):
+                if i:
+                    a = r['pts'][i - 1]
+                    l = math.hypot(q[0] - a[0], q[2] - a[2])
+                    m = max(1, math.ceil(l / 1.05))
+                    for k in range(1, m):
+                        t = k / float(m)
+                        pts.append([a[e] + (q[e] - a[e]) * t for e in range(3)])
+                        deck.append(on[i] and on[i - 1])
+                        arc.append(d + l * t)
+                    d += l
+                pts.append(list(q[:3]))
+                deck.append(on[i])
+                arc.append(d)
             hw = r['width'] / 2.0
             lift = .03 + oi * .0015
             s = G.Shape()
-            mat = 'M_Road_' + r.get('surface', 'asphalt')
-            cols = [(-hw - .3, -.02), (-hw, .012), (-hw * .5, .02), (0, .024), (hw * .5, .02), (hw, .012), (hw + .3, -.02)]
-            deck = [(r['id'], round(q[0], 2), round(q[2], 2)) in bridge for q in pts]
+            nc = max(2, math.ceil(hw * 2 / 1.1))
+            cols = [(-hw - .3, -.02)] + [(-hw + 2 * hw * k / nc, .012 + .012 * (1 - abs(2.0 * k / nc - 1))) for k in range(nc + 1)] + [(hw + .3, -.02)]
             N = [side(pts, i) for i in range(len(pts))]
+            others = [q for q in roads if q is not r]
+            cross = [any(near_line(q['pts'], a[0], a[2]) < q['width'] / 2 + .8 for q in others) for a in pts]
+            pack = 16.0 * round(hw * 4)
 
             def Y(i, o, extra):
                 q = pts[i]
-                if deck[i]:
-                    return q[1] + .02 + extra
                 x, z = q[0] + N[i][0] * o, q[2] + N[i][1] * o
-                return self.at(x, z) + lift + extra
+                y = self.at(x, z) + lift + extra
+                return max(y, q[1] + .02 + extra - abs(o) * .012) if deck[i] else y
 
-            def ribbon(mat, cs, dash=None, col=(1, 1, 1, 1), skip=None):
+            def ribbon(mat, cs, dash=None, skip=None):
                 p = s.prim(mat)
-                prev, d = -1, 0.0
-                c16 = G.col16(col)
+                line = mat == 'M_RoadLine'
+                prev = -1
                 for i, q in enumerate(pts):
-                    if i:
-                        d += math.hypot(q[0] - pts[i - 1][0], q[2] - pts[i - 1][2])
-                    on = (dash is None or int(d / dash) % 2 == 0) and not (skip and skip(i))
+                    run = (dash is None or int(arc[i] / dash) % 2 == 0) and not (skip and skip(i))
                     k = p.count()
+                    c16 = G.col16((1, 1 if cross[i] else 0, 1, 1) if not line else (1, 1, 1, 1))
                     for o, e in cs:
                         x, z = q[0] + N[i][0] * o, q[2] + N[i][1] * o
                         p.pos.extend((x, Y(i, o, e), z))
                         p.nrm.extend((0, 1, 0) if deck[i] else self.normal(x, z))
-                        p.uv.extend((x / 2.2, z / 2.2))
+                        p.uv.extend((x / 2.2, z / 2.2) if line else (o + pack, arc[i]))
                         p.col.extend(c16)
-                    if prev >= 0 and on:
+                    if prev >= 0 and run:
                         for c in range(len(cs) - 1):
                             a, b, e2, f = prev + c, prev + c + 1, k + c, k + c + 1
                             p.idx.extend((a, b, e2, b, f, e2))
                     prev = k
                 fix_up(p)
-
-            tint = 1.0 if r.get('surface') != 'concrete' else 1.0
-            ribbon(mat, cols, col=(tint, tint, tint, 1))
+            ribbon('M_Road_' + r.get('surface', 'asphalt'), cols)
             if r.get('surface') == 'asphalt' and r.get('lanes', 1) >= 2:
-                # 交差点の中では白線を引かない
-                others = [q for q in roads if q is not r]
-                cross = [any(near_line(q['pts'], a[0], a[2]) < q['width'] / 2 + .8 for q in others) for a in pts]
-                f = lambda i: cross[i]
+                f = lambda i: cross[i]      # 交差点の中では白線を引かない
                 ribbon('M_RoadLine', [(-hw + .30, .03), (-hw + .45, .03)], skip=f)
                 ribbon('M_RoadLine', [(hw - .45, .03), (hw - .30, .03)], skip=f)
                 ribbon('M_RoadLine', [(-.075, .036), (.075, .036)], dash=5.0, skip=f)
             out.append((r['id'], s))
         return out
-
-    # ── 川・水 ──
-    def river(self):
-        R = self.w.get('river')
-        s = G.Shape()
-        if not R or len(R.get('pts', [])) < 2:
-            return s
-        self._ribbon2(s, 'M_River', R['pts'], R['width'] / 2.0 + 5.0, lambda x, z: R['level'], 6.0)
-        return s
-
-    def _ribbon2(self, s, mat, pts, hw, y, uvs, col=(1, 1, 1, 1)):
-        p = s.prim(mat)
-        prev, d = -1, 0.0
-        for i, q in enumerate(pts):
-            n = side([(a[0], 0, a[1]) for a in (pts[max(0, i - 1)], q, pts[min(len(pts) - 1, i + 1)])], 1)
-            if i:
-                d += math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1])
-            k = p.count()
-            for o in (-hw, 0, hw):
-                x, z = q[0] + n[0] * o, q[1] + n[1] * o
-                p.pos.extend((x, y(x, z), z))
-                p.nrm.extend((0, 1, 0))
-                p.uv.extend((o / uvs, d / uvs))
-                p.col.extend(G.col16(col))
-            if prev >= 0:
-                for c in range(2):
-                    a, b, e, f = prev + c, prev + c + 1, k + c, k + c + 1
-                    p.idx.extend((a, b, e, b, f, e))
-            prev = k
-        fix_up(p)
 
     def fields(self):
         """田の水面、畑のうね、茶の列、あぜ"""
@@ -360,13 +478,13 @@ class Village:
                 z = a[1] + (b[1] - a[1]) * u / U + (d[1] - a[1]) * v / V
                 return (x, h, z)
             if f['type'] == 'paddy':
-                w = [P(.25, .25, y + .06), P(U - .25, .25, y + .06), P(U - .25, V - .25, y + .06), P(.25, V - .25, y + .06)]
-                top_quad(s, 'M_Paddy', w, (1, 1, 1, 1), [(p_[0] / 3.0, p_[2] / 3.0) for p_ in w])
+                self._pond(s, P, U, V, y)
+                self._inside = ((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2)
                 for m0, m1 in ((P(0, 0), P(U, 0)), (P(U, 0), P(U, V)), (P(U, V), P(0, V)), (P(0, V), P(0, 0))):
                     self._bank(s, m0, m1, y, ridge)
                 continue
-            if f['type'] != 'field':
-                continue
+            if f['type'] != 'field' or f.get('wild') or f.get('crop') == 'fallow':
+                continue          # 荒れた畑は地面のまま（草は草むらの並びが生やす）
             sp = 1.85 if f.get('crop') == 'tea' else 1.0
             n = int((U - 1.0) / sp)
             for r in range(n):
@@ -377,12 +495,67 @@ class Village:
                     self._row(s, 'M_Soil', P, u, V, .38, .17, soil, y, False)
         return s
 
+    BURIED = .03          # 地面が水面よりこれだけ高い所は「水の無い所」とみなす(m)
+
+    def _pond(self, s, P, U, V, y):
+        """田の水面。地面が水面より高く盛り上がっている所は、水を張らない"""
+        nu, nv = max(1, round(U)), max(1, round(V))
+        at = lambda i, j: P(clamp(U * i / nu, .05, U - .05), clamp(V * j / nv, .05, V - .05), y)
+        dry = [[self.at(*at(i, j)[::2]) > y + self.BURIED for i in range(nu + 1)] for j in range(nv + 1)]
+
+        def quad(i0, j0, i1, j1):
+            w = [at(i0, j0), at(i1, j0), at(i1, j1), at(i0, j1)]
+            top_quad(s, 'M_Paddy', w, (1, 1, 1, 1), [(p_[0] / 3.0, p_[2] / 3.0) for p_ in w])
+        if not any(map(any, dry)):
+            quad(0, 0, nu, nv)
+            return
+        for j in range(nv):
+            i = 0
+            while i < nu:
+                k = i
+                while k < nu and not (dry[j][k] and dry[j][k + 1] and dry[j + 1][k] and dry[j + 1][k + 1]):
+                    k += 1
+                if k > i:
+                    quad(i, j, k, j + 1)
+                i = k + 1
+
+    BANK = ((-.26, -.16), (-.02, .13), (.30, .17), (.72, -.45))      # 畦の断面（内側→外側, 水面からの高さ）
+
     def _bank(self, s, a, b, y, col):
+        """畦。内側は水へ、外側はすそを隣の地面の下まで引く（隣が低くても、すそが宙に浮かない）"""
         L = math.hypot(b[0] - a[0], b[2] - a[2])
         if L < .5:
             return
         dx, dz = (b[0] - a[0]) / L, (b[2] - a[2]) / L
-        s.box('M_Soil', (a[0] + b[0]) / 2, y + .05, (a[2] + b[2]) / 2, .22, .14, L / 2 + .2, math.atan2(dx, dz), col)
+        p = s.prim('M_Ms_sod')
+        m = max(1, math.ceil(L + .4))
+        nx, nz = dz, -dx           # 田の外向き（角は時計回りに並ぶ。逆なら下で返す）
+        if self._inside:
+            cx, cz = self._inside
+            if (a[0] + b[0]) / 2 * nx + (a[2] + b[2]) / 2 * nz < cx * nx + cz * nz:
+                nx, nz = -nx, -nz
+        prev = -1
+        for i in range(m + 1):
+            t = -.2 + (L + .4) * i / m
+            x, z = a[0] + dx * t, a[2] + dz * t
+            w = (self.nz(x * .9, z * .9) - .5) * .12
+            k = p.count()
+            o = self.BANK[3][0] + w
+            B = self.BANK[:3] + ((self.BANK[3][0], min(self.BANK[3][1], min(self.at(x + dx * g + nx * o, z + dz * g + nz * o) for g in (-.5, 0, .5)) - .15 - y)),)
+            for e, (o, h) in enumerate(B):
+                q, r = B[min(3, e + 1)], B[max(0, e - 1)]
+                vx, vy = -(q[1] - r[1]), q[0] - r[0]
+                l = math.hypot(vx, vy)
+                X, Z = x + nx * (o + w), z + nz * (o + w)
+                p.pos.extend((X, y + h + (w * .3 if 0 < e < 3 else 0), Z))
+                p.nrm.extend((nx * vx / l, vy / l, nz * vx / l))
+                p.uv.extend((t, o))
+                p.col.extend(G.col16((1, 1, 1, 1)))
+            if prev >= 0:
+                for e in range(3):
+                    tri_like(p, prev + e, k + e, prev + e + 1)
+                    tri_like(p, prev + e + 1, k + e, k + e + 1)
+            prev = k
 
     def _row(self, s, mat, P, u, V, hw, h, col, y0, rounded):
         """うね・茶の列。かまぼこ形を、地面に沿わせて伸ばす"""
@@ -437,8 +610,10 @@ class Village:
                     for j in range(nv):
                         su, sv = (U - .9) / nu, (V - .9) / nv
                         x, z = P(.45 + (i + .5) * su, .45 + (j + .5) * sv)
-                        out.setdefault('rice_patch', []).append([x, y + .04, z, ry + (math.pi if rng.random() < .5 else 0), .97 + rng.random() * .1])
-            elif crop in ('cabbage', 'daikon', 'negi'):
+                        q = [x, y - .04, z, ry + (math.pi if rng.random() < .5 else 0), .97 + rng.random() * .1]
+                        if self.at(x, z) < y + .1:       # 地面が盛り上がって水の無い所には植えない
+                            out.setdefault('rice_patch', []).append(q)
+            elif crop in ('cabbage', 'daikon', 'negi') and not f.get('wild'):
                 m, sp = {'cabbage': ('cabbage', .6), 'daikon': ('daikon_plant', .45), 'negi': ('negi', .24)}[crop]
                 n = int(U - 1.0)
                 for r in range(n):
@@ -448,7 +623,7 @@ class Village:
                         out.setdefault(m, []).append([x, self.at(x, z) + .15, z, rng.random() * 6.28, .85 + rng.random() * .3])
         return out
 
-    def grass_instances(self, step=3.2):
+    def grass_instances(self, step=2.3):
         """草むら。草地の升目だけに置く。{(区画x,区画z): [[x,y,z,ry,scale],…]}"""
         rng = random.Random(9)
         out = {}
@@ -463,208 +638,32 @@ class Village:
                 out.setdefault((int((x + HALF) // 128), int((z + HALF) // 128)), []).append([x, self.at(x, z) - .03, z, rng.random() * 6.28, .75 + rng.random() * .6])
         return out
 
-    # ── 橋・線路・石段・坑口・電線・柵・滝 ──
-    def structures(self):
-        """歩いてぶつかれる構造物（当たり判定あり）"""
-        s = G.Shape()
-        C1, C2, ST, DK, GR = lin('#a9a69c'), lin('#8d8a80'), lin('#8fa3a0'), lin('#2a2a28'), lin('#8f8d84')
-        B = lambda *a, **k: s.box('M_Struct', *a, **k)
-        for b in self.w.get('bridges', []):
-            pts, hw = b['pts'], b['width'] / 2.0 + (.4 if b.get('rail') else .75)
-            for i in range(len(pts) - 1):
-                a, c = pts[i], pts[i + 1]
-                l = math.hypot(c[0] - a[0], c[2] - a[2]) or .01
-                ry = math.atan2(c[0] - a[0], c[2] - a[2])
-                x, y, z = (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2
-                nx, nz = math.cos(ry), -math.sin(ry)
-                B(x, y - .36, z, hw, .36, l / 2 + .03, ry, col=C2)
-                if not b.get('rail'):
-                    for k in (-1, 1):
-                        X, Z = x + nx * k * (hw - .17), z + nz * k * (hw - .17)
-                        B(X, y + .1, Z, .17, .12, l / 2 + .03, ry, col=C1)
-                        B(X, y + .68, Z, .055, .46, .055, ry, col=ST)
-                        for h in (.55, .85, 1.14):
-                            B(X, y + h, Z, .04, .035, l / 2 + .02, ry, col=ST)
-                if 1 < i < len(pts) - 3 and i % 5 == 3:
-                    g = self.at(x, z)
-                    if y - .7 > g:
-                        B(x, (g + y - .7) / 2, z, hw * .8, (y - .7 - g) / 2 + .3, .5, ry, col=C2)
-        S = self.w.get('stairs')
-        for S in ([S] if isinstance(S, dict) else S or []):
-            ax, az, bx, bz = S['a'][0], S['a'][1], S['b'][0], S['b'][1]
-            L = math.hypot(bx - ax, bz - az)
-            ux, uz = (bx - ax) / L, (bz - az) / L
-            ry, n = math.atan2(ux, uz), max(1, round(L / .42))
+    def far_trees(self, step=10.5, reach=800.0):
+        """村の外の斜面の木（ぶつからない遠景）。[(x, z, y, モデル, 大きさ)]。村から見える、村の側へ下る斜面だけ"""
+        rng, out = random.Random(23), []
+        lim = HALF + reach
+        n = int(lim * 2 / step)
+        for j in range(n):
             for i in range(n):
-                t = (i + .5) * L / n
-                x, z = ax + ux * t, az + uz * t
-                g = .82 + .3 * ((i * 37 % 11) / 11.0)
-                B(x, self.at(x + ux * .1, z + uz * .1) - .15, z, S['width'] / 2, .22, L / n * .56, ry, col=(GR[0] * g, GR[1] * g, GR[2] * g, 1))
-            for sd in (-1, 1):
-                for i in range(int(L) + 1):
-                    x, z = ax + ux * (i + .5) + uz * sd * (S['width'] / 2 + .2), az + uz * (i + .5) - ux * sd * (S['width'] / 2 + .2)
-                    B(x, self.at(x, z), z, .18, .3, .55, ry, col=C2)
-        for p in self.w.get('portals', []):
-            h, hw = p['heading'], p['width'] / 2.0
-            top, y = (5.4 if p.get('kind') == 'rail' else 5.2), p['y'] - .1
-            fx, fz, rx, rz = math.sin(h), math.cos(h), math.cos(h), -math.sin(h)
-            for k in (-1, 1):
-                B(p['x'] + rx * k * (hw + 2.5) - fx * 3, y + 4.2, p['z'] + rz * k * (hw + 2.5) - fz * 3, 2.5, 5.2, 3.6, h, col=C1)
-            B(p['x'] - fx * 3, y + top + 1.9, p['z'] - fz * 3, hw + .1, 1.9, 3.6, h, col=C1)
-            B(p['x'] + fx * .3, y + top + 3.6, p['z'] + fz * .3, hw + 5.2, .25, .9, h, col=C2)
-            s.box('M_Dark', p['x'] - fx * 6, y + top / 2, p['z'] - fz * 6, hw + .5, top / 2 + .5, .2, h, col=DK)
-        T = self.w.get('racetrack')
-        if T:
-            W = lin('#e9e8e2')
-            per = 2 * math.pi * T['r'] + 4 * T['straight']
-            half = T['width'] / 2.0 + .35
-            for sd in (-1, 1):
-                n = round(per / 2.6)
-                pv = None
-                for i in range(n + 1):
-                    x, z, _ = track_point(T, i / float(n), sd * half)
-                    if sd > 0 and pv and abs(z - T['finish']['z']) < 9 and x > T['cx']:
-                        pv = None      # 観客席側の入口
+                x, z = -lim + (i + rng.random()) * step, -lim + (j + rng.random()) * step
+                d = max(abs(x), abs(z))
+                r = rng.random()
+                if d < HALF - 6 or d > HALF + 260 and r > .62:
+                    continue
+                y = self.outer_at(x, z)
+                if y < 2:
+                    continue
+                if d > HALF + 60:      # 村と反対へ下る斜面は見えないので省く
+                    l = math.hypot(x, z)
+                    if self.outer_at(x + x / l * 14, z + z / l * 14) < y - 2.5:
                         continue
-                    B(x, T['y'] + .5, z, .04, .55, .04, 0, col=W)
-                    if pv:
-                        l = math.hypot(x - pv[0], z - pv[1])
-                        B((x + pv[0]) / 2, T['y'] + 1.05, (z + pv[1]) / 2, .045, .05, l / 2 + .02, math.atan2(x - pv[0], z - pv[1]), col=W)
-                    pv = (x, z)
-            for o in (-half - .5, half + .5):
-                B(T['finish']['x'] + o, T['y'] + 2.2, T['finish']['z'], .08, 2.2, .08, 0, col=lin('#d9d6cc'))
-                B(T['finish']['x'] + o, T['y'] + 4.6, T['finish']['z'], .38, .38, .03, 0, col=lin('#c8392c'))
-        cave = (self.w.get('hidden') or {}).get('cave')
-        if cave:
-            self._cave(s, cave)
-        return s
-
-    def _cave(self, s, C):
-        fs, fc, L = math.sin(C['heading']), math.cos(C['heading']), 15.0
-        nz = Noise(31)
-
-        def at(a, t, r):
-            n = 1 + (nz(a * 1.7 + r, t * 5 + r * 3) - .5) * .5
-            x, y, z = math.cos(a) * r * n * 1.05, math.sin(a) * r * n, 1.5 - t * L
-            return (C['x'] + x * fc + z * fs, C['y'] - .4 + y, C['z'] - x * fs + z * fc)
-        N, M = 14, 12
-        p = s.prim('M_Rock')
-        for inside in (True, False):
-            k0 = p.count()
-            for j in range(M + 1):
-                t = j / float(M)
-                r = (2.9 - t * 1.2) * (1 - (t - .93) * 13 if t > .93 else 1) if inside else (4.7 + math.sin(t * 3.1) * 1.8) * (1 - (t - .85) * 5 if t > .85 else 1)
-                for i in range(N + 1):
-                    a = i / float(N) * math.pi
-                    q = at(a, t, r)
-                    c = at(a, t, 0.0)
-                    d = G.norm3([(q[e] - c[e]) * (-1 if inside else 1) for e in range(3)])
-                    p.pos.extend(q)
-                    p.nrm.extend(d)
-                    p.uv.extend((a * r / 3.0, t * L / 3.0))
-                    v = .5 + .5 * nz(q[0], q[2])
-                    p.col.extend(G.col16((.20 * v, .19 * v, .16 * v, 1)))
-            for j in range(M):
-                for i in range(N):
-                    a, b, c, d = k0 + j * (N + 1) + i, k0 + j * (N + 1) + i + 1, k0 + (j + 1) * (N + 1) + i, k0 + (j + 1) * (N + 1) + i + 1
-                    tri_like(p, a, b, c)
-                    tri_like(p, b, d, c)
-
-    def decor(self):
-        """ぶつからない飾り（線路・電線・用水路・滝・苔石のふち）"""
-        s = G.Shape()
-        RU, SH, WD, C1, BK = lin('#6d4a35'), lin('#b8bcbd'), lin('#5b4a3c'), lin('#a9a69c'), lin('#15171a')
-        B = lambda *a, **k: s.box('M_Struct', *a, **k)
-        R = self.w.get('railway')
-        cr = self.w.get('crossings') or []
-        if R:
-            y, acc = R['y'], 0.0
-            pts = [p for p in R['pts'] if abs(p[0]) <= 474]
-            for a, b in zip(pts, pts[1:]):
-                l = math.hypot(b[0] - a[0], b[1] - a[1]) or .01
-                dx, dz = (b[0] - a[0]) / l, (b[1] - a[1]) / l
-                ry, x, z = math.atan2(dx, dz), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-                for k in (-1, 1):
-                    B(x - dz * k * .535, y + .02, z + dx * k * .535, .034, .085, l / 2 + .01, ry, col=RU)
-                    B(x - dz * k * .535, y + .107, z + dx * k * .535, .03, .006, l / 2 + .01, ry, col=SH)
-                while acc < l:
-                    X, Z = a[0] + dx * acc, a[1] + dz * acc
-                    acc += .68
-                    if not any(math.hypot(c['x'] - X, c['z'] - Z) < 4.6 for c in cr):
-                        B(X, y - .12, Z, 1.05, .07, .1, ry, col=WD)
-                acc -= l
-            for c in cr:
-                for o in (-1.25, 0, 1.25):
-                    B(c['x'], y + .02, c['z'] + o * .73, c['width'] / 2 + .6, .075, .31, 0, col=C1)
-        PH = (self.w.get('sizes') or {}).get('denchu', [2, 10, .4])[1]
-        top = PH - .55
-
-        def wire(A, Bp, sag, seg=8):
-            pv = None
-            for i in range(seg + 1):
-                t = i / float(seg)
-                q = [A[k] + (Bp[k] - A[k]) * t for k in range(3)]
-                q[1] -= 4 * sag * t * (1 - t)
-                if pv:
-                    d = [q[k] - pv[k] for k in range(3)]
-                    l = math.hypot(d[0], d[2]) or .01
-                    nx, nz = -d[2] / l * .011, d[0] / l * .011
-                    for off in ((nx, 0, nz), (0, .011, 0)):
-                        s.quad('M_Wire', [pv[k] - off[k] for k in range(3)], [q[k] - off[k] for k in range(3)], [q[k] + off[k] for k in range(3)], [pv[k] + off[k] for k in range(3)], col=BK)
-                pv = q
-        for l in self.w.get('poles', []):
-            for a, b in zip(l['pts'], l['pts'][1:]):
-                L = math.hypot(b[0] - a[0], b[2] - a[2])
-                if L > 75:
-                    continue
-                ha, hb = (a[3] if len(a) > 3 else 0), (b[3] if len(b) > 3 else 0)
-                for o, y, e in (self.wire_points or ((-.62, top, 0), (0, top + .12, 0), (.62, top, 0), (.1, top - 1.9, 0))):
-                    wire((a[0] + math.cos(ha) * o + math.sin(ha) * e, a[1] + y, a[2] - math.sin(ha) * o + math.cos(ha) * e), (b[0] + math.cos(hb) * o + math.sin(hb) * e, b[1] + y, b[2] - math.sin(hb) * o + math.cos(hb) * e), L * .022)
-        for d in self.w.get('drops', []):
-            wire((d[0], d[1] + PH - 10, d[2]), (d[3], d[4], d[5]), .45, 6)
-        for L in self.w.get('ditches', []):
-            for a, b in zip(L, L[1:]):
-                l = math.hypot(b[0] - a[0], b[1] - a[1])
-                if l < .05:
-                    continue
-                dx, dz = (b[0] - a[0]) / l, (b[1] - a[1]) / l
-                ry, x, z = math.atan2(dx, dz), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-                y = self.at(x, z)
-                for k in (-1, 1):
-                    B(x - dz * k * .4, y + .02, z + dx * k * .4, .1, .07, l / 2 + .04, ry, col=C1)
-                w = []
-                for q in (a, b):
-                    for k in (-1, 1):
-                        w.append((q[0] - dz * k * .31, self.at(q[0], q[1]) + .035, q[1] + dx * k * .31))
-                top_quad(s, 'M_River', [w[0], w[1], w[3], w[2]], (1, 1, 1, 1), [(0, 0), (.3, 0), (.3, l / 3), (0, l / 3)])
-        F = (self.w.get('hidden') or {}).get('waterfall')
-        if F:
-            fs, fc = math.sin(F['heading']), math.cos(F['heading'])
-
-            def W(x, y, z):
-                return (F['x'] + x * fc + z * fs, y, F['z'] - x * fs + z * fc)
-            y0 = F['y'] - .25
-            pr = s.prim('M_River')
-            k0 = pr.count()
-            for i in range(25):
-                a = i / 24.0 * 2 * math.pi
-                r = 0 if i == 24 else 3.6
-                q = W(math.cos(a) * r * 1.25, y0, 3 + math.sin(a) * r)
-                pr.pos.extend(q)
-                pr.nrm.extend((0, 1, 0))
-                pr.uv.extend((q[0] / 3, q[2] / 3))
-                pr.col.extend(G.col16((1, 1, 1, 1)))
-            for i in range(24):
-                tri_like(pr, k0 + 24, k0 + i, k0 + (i + 1) % 24)
-            htop = max(self.at(*(W(0, 0, -z)[::2])) for z in (2, 4, 6, 8))
-            if htop > y0 + 1.5:
-                for z in (.0, .18):
-                    a, b, c, d = W(-1.1, y0, z), W(1.1, y0, z), W(.8, htop + .1, -1.6 + z), W(-.8, htop + .1, -1.6 + z)
-                    s.quad('M_Falls', a, b, c, d, uv=((0, 0), (1, 0), (1, 3), (0, 3)))
-        return s
+                b = self.nz(x / 90, z / 90)
+                k = 'sugi' if b > .52 else 'matsu' if b < .30 and y < 60 else 'broadleaf_a' if r < .3 else 'broadleaf_b'
+                out.append((x, z, y, k, (1.05 if k == 'sugi' else 1.2) * (.78 + .45 * rng.random()) * step / 7.2))
+        return out
 
     # ── 地図の絵 ──
-    MAP = {0: '#7d9a52', 1: '#46693a', 2: '#8b8778', 3: '#b39a6e', 4: '#b8b2a2', 5: '#6f7276', 6: '#8fb35a', 7: '#a98b5c', 8: '#c0ad84', 9: '#4f86a8', 10: '#9c9486', 11: '#c79f69', 12: '#8a8178', 13: '#aeaba2', 14: '#86704e'}
+    MAP = {0: '#7d9a52', 1: '#46693a', 2: '#8b8778', 3: '#b39a6e', 4: '#b8b2a2', 5: '#6f7276', 6: '#8fb35a', 7: '#a98b5c', 8: '#c0ad84', 9: '#4f86a8', 10: '#9c9486', 11: '#c79f69', 12: '#8a8178', 13: '#aeaba2', 14: '#86704e', 15: '#dccfa6', 16: '#77736a', 17: '#a9a598'}
 
     def minimap(self, n=1024):
         im = bytearray(n * n * 3)
@@ -689,8 +688,9 @@ class Village:
                     if ((ii + .5) * st - HALF - x) ** 2 + ((jj + .5) * st - HALF - z) ** 2 <= r * r:
                         q = (jj * n + ii) * 3
                         im[q:q + 3] = bytes(c)
-        for p in (self.w.get('river') or {}).get('pts', []):
-            disc(p[0], p[1], self.w['river']['width'] / 2, (79, 134, 168))
+        for r in self.w.get('rivers', []):
+            for p in r['pts']:
+                disc(p[0], p[1], max(1.0, p[3] / 2), (79, 134, 168))
         for edge, up in ((1.1, (74, 74, 70)), (0, (236, 230, 214))):
             for r in sorted(self.w.get('roads', []), key=lambda r: r['width']):
                 for p in r['pts']:
@@ -824,7 +824,7 @@ def blades(mat, size, clumps, per, h, w, base, tip, seed, jitter=.12):
     return s
 
 
-TREES = ('sugi', 'matsu', 'broadleaf_a', 'broadleaf_b', 'sakura', 'take', 'persimmon')
+TREES = ('sugi', 'sugi_b', 'hinoki', 'matsu', 'kuromatsu', 'broadleaf_a', 'broadleaf_b', 'keyaki', 'momiji', 'sakura', 'take', 'persimmon')
 
 
 def placeholder(mid, size):
@@ -849,4 +849,8 @@ def probe():
     """軸と単位の確かめ用。x方向1m・y方向2m・z方向3m の箱（glTF軸）"""
     s = G.Shape()
     s.box('M_Struct', .5, 1.0, 1.5, .5, 1.0, 1.5)
+    # 絵の番地も確かめる: 横は 40〜40.1、縦は 0〜0.1 だけを使う（縦が上下逆に読まれると 0.9〜1 になる）
+    p = s.prims['M_Struct']
+    for i in range(0, len(p.uv), 2):
+        p.uv[i], p.uv[i + 1] = 40.0 + p.uv[i] * .03, p.uv[i + 1] * .03
     return s

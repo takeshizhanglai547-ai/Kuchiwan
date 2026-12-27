@@ -10,7 +10,7 @@ class UMaterialInterface;
 UENUM(BlueprintType)
 enum class EBasouFx : uint8
 {
-	Dust, Smoke, Fire, Spark, Water, Leaf, Wood, Glass, Star, Sweat, Confetti, Mud, Soup, COUNT UMETA(Hidden)
+	Dust, Smoke, Fire, Spark, Water, Leaf, Wood, Glass, Star, Sweat, Confetti, Mud, Soup, Spray, Mist, Surf, COUNT UMETA(Hidden)
 };
 
 /** 土ぼこり・火花・紙吹雪など。Niagaraの素材に頼らず、小さな部品を大量に動かすだけの軽い仕組み。
@@ -24,7 +24,8 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	void Burst(EBasouFx Kind, const FVector& At, float Scale);
+	/** Push: 粒ぜんぶに足す速さ（cm/s）。流れや進む向きへしぶきを飛ばすとき */
+	void Burst(EBasouFx Kind, const FVector& At, float Scale, const FVector& Push = FVector::ZeroVector);
 	/** 弾の軌跡 */
 	void Tracer(const FVector& From, const FVector& To);
 
@@ -44,7 +45,8 @@ private:
 		bool bAlive = false;
 	};
 	struct FTracer { FVector A; FVector B; float Age; };
-	static constexpr int32 PoolSize = 160;
+	/** 同時に出せる粒の数。滝や磯のしぶきは出続けるので多め */
+	static int32 PoolSizeOf(EBasouFx Kind);
 
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Pools;
 	TArray<TArray<FParticle>> Parts;

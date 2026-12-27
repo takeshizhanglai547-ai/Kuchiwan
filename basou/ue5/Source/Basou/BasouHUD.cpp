@@ -12,6 +12,7 @@
 #include "BasouSky.h"
 #include "BasouVehicle.h"
 #include "CanvasItem.h"
+#include "Containers/ArrayView.h"
 #include "Engine/Canvas.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -24,6 +25,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/Paths.h"
+#include "PixelFormat.h"
 #include "RenderUtils.h"
 #include "Rendering/SlateRenderer.h"
 #include "Styling/CoreStyle.h"
@@ -59,6 +61,7 @@ void ABasouHUD::BeginPlay()
 	if (UBasouData* D = UBasouData::Get(this))
 	{
 		MapTexture = D->LoadUiTexture(TEXT("minimap"));
+		MakeWaterTexture();
 		LogoTexture = D->LoadUiTexture(TEXT("logo"));
 	}
 	// 文字: Content/Fonts に置いた .ttf/.otf → Windows の太いゴシック → エンジン標準 の順
@@ -88,6 +91,68 @@ void ABasouHUD::BeginPlay()
 	FadeTarget = 0.f;
 	FadeSpeed = 0.8f;
 	OpenTitle();
+}
+
+void ABasouHUD::MakeWaterTexture()
+{
+	const UBasouData* D = UBasouData::Get(this);
+	if (!D || !D->GetHydro().IsLoaded()) { return; }
+	constexpr int32 N = 1024;
+	TArray<uint8> Pixels;
+	Pixels.SetNumZeroed(N * N * 4);
+	D->GetHydro().PaintMap(N, Pixels.GetData());
+	WaterTexture = UTexture2D::CreateTransient(N, N, PF_B8G8R8A8, NAME_None, TConstArrayView64<uint8>(Pixels.GetData(), Pixels.Num()));
+	if (WaterTexture)
+	{
+		WaterTexture->SRGB = true;
+		WaterTexture->UpdateResource();
+	}
+}
+
+void ABasouHUD::PoiMark(const FBasouPoi& P, const FVector2D& Q, float Size)
+{
+	const FLinearColor Sea(0.21f, 0.55f, 1.f, 1.f);
+	const FLinearColor Lamp(1.f, 0.81f, 0.39f, 1.f);
+	const double Z = Size;
+	const float Th = Size * 0.24f;
+	if (P.Id == TEXT("harbor"))
+	{
+		Disc(Q.X, Q.Y, Size * 1.5f, Ink);
+		Ring(Q.X, Q.Y - Size * 0.8f, Size * 0.18f, Th * 0.8f, Sea);
+		Line2D(Q + FVector2D(0.0, -Z * 0.6), Q + FVector2D(0.0, Z * 0.95), Th, Sea);
+		Line2D(Q + FVector2D(-Z * 0.45, -Z * 0.25), Q + FVector2D(Z * 0.45, -Z * 0.25), Th, Sea);
+		for (const double S1 : { -1.0, 1.0 })
+		{
+			Line2D(Q + FVector2D(0.0, Z * 0.95), Q + FVector2D(S1 * Z * 0.6, Z * 0.7), Th, Sea);
+			Line2D(Q + FVector2D(S1 * Z * 0.6, Z * 0.7), Q + FVector2D(S1 * Z * 0.85, Z * 0.2), Th, Sea);
+		}
+		return;
+	}
+	if (P.Id == TEXT("cape"))
+	{
+		Disc(Q.X, Q.Y, Size * 1.5f, Ink);
+		Tri(Q + FVector2D(-Z * 0.45, Z), Q + FVector2D(Z * 0.45, Z), Q + FVector2D(0.0, -Z * 0.9), White);
+		Disc(Q.X, Q.Y - Size * 0.55f, Size * 0.32f, Lamp);
+		Line2D(Q + FVector2D(Z * 0.45, -Z * 0.6), Q + FVector2D(Z * 1.1, -Z * 0.85), Th, Lamp);
+		Line2D(Q + FVector2D(-Z * 0.45, -Z * 0.6), Q + FVector2D(-Z * 1.1, -Z * 0.85), Th, Lamp);
+		return;
+	}
+	if (P.Id == TEXT("beach"))
+	{
+		Disc(Q.X, Q.Y, Size * 1.5f, Ink);
+		for (int32 R1 = 0; R1 < 2; ++R1)
+		{
+			for (int32 I = 0; I < 4; ++I)
+			{
+				const double Y = Z * (R1 == 0 ? -0.25 : 0.45);
+				const double A = Z * (-1.0 + 0.5 * I);
+				const double Lift = Z * 0.28;
+				Line2D(Q + FVector2D(A, Y + (I % 2 ? -Lift : 0.0)), Q + FVector2D(A + Z * 0.5, Y + (I % 2 ? 0.0 : -Lift)), Th, Sea);
+			}
+		}
+		return;
+	}
+	Disc(Q.X, Q.Y, Size * 0.62f, White);
 }
 
 // ── 描く道具 ───────────────────────────────────────────
@@ -620,11 +685,13 @@ void ABasouHUD::DrawMinimap()
 		// 地図の絵を、回転した座標で丸く貼る
 		TArray<FCanvasUVTri> T;
 		constexpr int32 N = 48;
+		const UBasouData* Size = UBasouData::Get(this);
+		const double World = Size ? Size->WorldHalf() * 2.0 : 102400.0;
 		auto Uv = [&](const FVector2D& V)
 		{
 			const double Wx = Me.X + (V.X * Cs + V.Y * Sn) * Span;
 			const double Wy = Me.Y + (-V.X * Sn + V.Y * Cs) * Span;
-			return FVector2D(Wx / 102400.0 + 0.5, Wy / 102400.0 + 0.5);
+			return FVector2D(Wx / World + 0.5, Wy / World + 0.5);
 		};
 		for (int32 I = 0; I < N; ++I)
 		{
@@ -641,6 +708,12 @@ void ABasouHUD::DrawMinimap()
 		FCanvasTriangleItem Item(T, MapTexture->GetResource());
 		Item.BlendMode = SE_BLEND_Translucent;
 		Canvas->DrawItem(Item);
+		if (WaterTexture && WaterTexture->GetResource())
+		{
+			FCanvasTriangleItem Water(T, WaterTexture->GetResource());
+			Water.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Water);
+		}
 	}
 	else
 	{
@@ -653,6 +726,14 @@ void ABasouHUD::DrawMinimap()
 				const FVector2D B = ToMap(D->Roads.Nodes[E.B].Pos);
 				if (A.Size() < 0.98 && B.Size() < 0.98) { Line2D(C + A * R, C + B * R, 5.f * S, FLinearColor(0.55f, 0.55f, 0.52f)); }
 			}
+		}
+	}
+	if (const UBasouData* D = UBasouData::Get(this))
+	{
+		for (const FBasouPoi& P : D->Pois)
+		{
+			const FVector2D V = ToMap(P.Pos);
+			if (V.Size() < 0.9 && (P.Id == TEXT("harbor") || P.Id == TEXT("beach") || P.Id == TEXT("cape"))) { PoiMark(P, C + V * R, 8.f * S); }
 		}
 	}
 	// 道案内
@@ -1002,25 +1083,32 @@ void ABasouHUD::DrawBigMap()
 	const ABasouPlayer* U = G ? G->GetUme() : nullptr;
 	if (!U || !D) { return; }
 	const double Sz = FMath::Min(W, H) * 0.88;
-	const double Px = Sz / 102400.0 * MapZoom;               // cm → 画素
+	const double World = D->WorldHalf() * 2.0;
+	const double Px = Sz / World * MapZoom;               // cm → 画素
 	const FVector2D C(W * 0.5, H * 0.5);
 	if (MapZoom <= 1.01f) { MapPan = FVector2D::ZeroVector; }
 	const FVector2D Mid = MapZoom <= 1.01f ? FVector2D::ZeroVector : FVector2D(U->BodyLocation().X, U->BodyLocation().Y) + MapPan;
 	auto At = [&](const FVector& P) { return C + (FVector2D(P.X, P.Y) - Mid) * Px; };
 	if (MapTexture && MapTexture->GetResource())
 	{
-		const FVector2D A = C + (FVector2D(-51200.0, -51200.0) - Mid) * Px;
-		FCanvasTileItem Item(A, MapTexture->GetResource(), FVector2D(102400.0 * Px, 102400.0 * Px), White);
+		const FVector2D A = C + (FVector2D(-World * 0.5, -World * 0.5) - Mid) * Px;
+		FCanvasTileItem Item(A, MapTexture->GetResource(), FVector2D(World * Px, World * Px), White);
 		Item.BlendMode = SE_BLEND_Translucent;
 		Canvas->DrawItem(Item);
+		if (WaterTexture && WaterTexture->GetResource())
+		{
+			FCanvasTileItem Water(A, WaterTexture->GetResource(), FVector2D(World * Px, World * Px), White);
+			Water.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Water);
+		}
 	}
 	else { for (const FBasouRoadGraph::FEdge& E : D->Roads.Edges) { Line2D(At(D->Roads.Nodes[E.A].Pos), At(D->Roads.Nodes[E.B].Pos), 4.f * S, White); } }
 	for (int32 I = 0; I + 1 < Route.Num(); ++I) { Line2D(At(Route[I]), At(Route[I + 1]), 6.f * S, FLinearColor(0.75f, 0.1f, 0.85f, 0.9f)); }
 	for (const FBasouPoi& P : D->Pois)
 	{
 		const FVector2D Q = At(P.Pos);
-		Disc(Q.X, Q.Y, 5.f * S, White);
-		Text(P.Name, Q.X, Q.Y + 6.f * S, 16.f, White, 0.5f, 2.f, 0.95f);
+		PoiMark(P, Q, 8.f * S);
+		Text(P.Name, Q.X, Q.Y + 8.f * S, 16.f, White, 0.5f, 2.f, 0.95f);
 	}
 	for (const TPair<FName, FBasouMarker>& M : Markers)
 	{

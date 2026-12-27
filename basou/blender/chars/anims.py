@@ -24,12 +24,12 @@ def quat(R):
     return n1(A(q))
 SHC = (J['upperarm_l'] + J['upperarm_r']) / 2; HIP = (J['thigh_l'] + J['thigh_r']) / 2; LEG = np.linalg.norm(J['calf_l'] - J['thigh_l']) + np.linalg.norm(J['foot_l'] - J['calf_l']); ARM = np.linalg.norm(J['lowerarm_l'] - J['upperarm_l']) + np.linalg.norm(J['hand_l'] - J['lowerarm_l']); ANK = J['foot_l'][1]
 PALM = {}
-for s in 'lr': a = J['index_01_' + s] - J['pinky_01_' + s]; b = J['middle_01_' + s] - J['hand_' + s]; q = np.cross(a, b) * (1 if s == 'r' else -1); PALM[s] = (n1(b), -n1(q))   # 指方向, 手のひら法線
-SGN = dict(l=1, r=-1)
+for s in 'lr': a = J['index_01_' + s] - J['pinky_01_' + s]; b = J['middle_01_' + s] - J['hand_' + s]; q = np.cross(a, b) * (1 if s == 'r' else -1); PALM[s] = (n1(b), n1(q))   # 指方向, 手のひら法線
+SGN = dict(l=1, r=-1); ADD_ = 1.
 
 BASE = dict(pel=(0, 0, 0), prot=(0, 0, 0), spine=(3, 0, 0), neck=(4, 0, 0), head=(-4, 0, 0), sh_l=(0, 0), sh_r=(0, 0),
     f_l=(.095, 0, .0), f_r=(-.095, 0, .0), fp_l=0, fp_r=0, fy_l=8, fy_r=-8, toe_l=0, toe_r=0, kp_l=(.12, 0, 1), kp_r=(-.12, 0, 1),
-    h_l=(.235, -.42, .06), h_r=(-.235, -.42, .06), ep_l=(.55, -.1, -1), ep_r=(-.55, -.1, -1), hs_l=1., hs_r=1., g_l=.28, g_r=.28, th_l=.3, th_r=.3, hf_l=(0, 0, 0), hf_r=(0, 0, 0), hn_l=(0, 0, 0), hn_r=(0, 0, 0))
+    h_l=(.235, -.42, .06), h_r=(-.235, -.42, .06), ep_l=(.55, -.1, -1), ep_r=(-.55, -.1, -1), hs_l=1., hs_r=1., g_l=.28, g_r=.28, th_l=.3, th_r=.3, hf_l=(0, 0, 0), hf_r=(0, 0, 0), hn_l=(0, 0, 0), hn_r=(0, 0, 0), pt_l=0., pt_r=0.)   # pt: 人差し指だけ伸ばす
 # h_*: 手首の目標。hs=1 胸空間(肩中心) / 0 = 世界(足元原点) の混合。hf: 指方向(0=前腕の向き), hn: 手のひら法線(0=内向き)
 
 def two(a, t, l1, l2, pole):
@@ -58,18 +58,21 @@ def solve(p):
         # 前腕のひねり配分
         rel = f.T @ Rh; ax = n1(r2); q = quat(rel); tw = 2 * np.arctan2(q[:3] @ ax, q[3]); tw = (tw + np.pi) % (2 * np.pi) - np.pi; R[la] = f @ axis(ax, tw * .62); R[ua] = R[ua] @ axis(n1(r1), tw * .34)
         cu, tc = float(P['g_' + s]), float(P['th_' + s])
-        for fi, k in (('index', 1.), ('middle', 1.03), ('ring', 1.06), ('pinky', 1.1)):
-            axf = n1(np.cross(f0, p0)); par_ = ha
-            for j_, amt in (('01', 72), ('02', 95), ('03', 60)): b = f'{fi}_{j_}_{s}'; R[b] = R[par_] @ axis(axf, np.radians(amt * cu * k)); X[b] = X[par_] + R[par_] @ (J[b] - J[par_]); par_ = b
-        par_ = ha; at = n1(np.cross(J[f'thumb_02_{s}'] - J[f'thumb_01_{s}'], (J[f'index_01_{s}'] + J[f'middle_01_{s}']) / 2 - J[f'thumb_01_{s}']))
-        for j_, amt in (('01', 18), ('02', 40), ('03', 45)): b = f'thumb_{j_}_{s}'; R[b] = R[par_] @ axis(at, np.radians(amt * tc)); X[b] = X[par_] + R[par_] @ (J[b] - J[par_]); par_ = b
+        lo = 1 - np.clip(cu, 0, 1); pt = float(P['pt_' + s]); tog = np.clip(.25 + cu * 2.2, 0, 1)
+        for fi, k, rl in (('index', 1., -.30), ('middle', 1.0, .0), ('ring', 1.0, .16), ('pinky', 1.02, .34)):
+            d0 = n1(J[f'{fi}_02_{s}'] - J[f'{fi}_01_{s}']); d1 = n1(d0 - p0 * (d0 @ p0)); ff = n1(f0 - p0 * (f0 @ p0)); off = np.arctan2(np.cross(d1, ff) @ p0, d1 @ ff) + np.radians(dict(index=-3.5, middle=-1, ring=2, pinky=5)[fi]) * (1 if s == 'l' else -1) * ADD_; add_ = axis(p0, off * tog * .92); axf = n1(np.cross(n1(add_ @ d0), p0)); q = np.clip(cu * (k + rl * lo), 0, 1.05) * (1 - pt * (fi == 'index') * .93); par_ = ha
+            for j_, amt in (('01', 74), ('02', 98), ('03', 62)): b = f'{fi}_{j_}_{s}'; r_ = axis(axf, np.radians(amt * q)) if j_ != '01' else axis(axf, np.radians(amt * q)) @ add_; ax_ = axf if j_ == '01' else n1(add_.T @ axf); r_ = axis(ax_, np.radians(amt * q)) if j_ != '01' else r_; R[b] = R[par_] @ r_; X[b] = X[par_] + R[par_] @ (J[b] - J[par_]); par_ = b
+        par_ = ha; tb = J[f'thumb_01_{s}']; tgt = (J[f'index_01_{s}'] * .55 + J[f'middle_01_{s}'] * .45) + p0 * (.020 + .020 * tc); at = n1(np.cross(J[f'thumb_03_{s}'] - tb, tgt - tb)); a2 = n1(np.cross(J[f'thumb_03_{s}'] - J[f'thumb_02_{s}'], (J[f'index_01_{s}'] - J[f'thumb_02_{s}']) + p0 * .02))
+        for j_, amt in (('01', 34), ('02', 30), ('03', 48)): b = f'thumb_{j_}_{s}'; R[b] = R[par_] @ axis(at if j_ == '01' else a2, np.radians(amt * tc)); X[b] = X[par_] + R[par_] @ (J[b] - J[par_]); par_ = b
         # 脚: f_* は接地点（足首直下・床からの高さ）
         th, ca, fo, ba = 'thigh_' + s, 'calf_' + s, 'foot_' + s, 'ball_' + s; X[th] = X['pelvis'] + Rp @ (J[th] - J['pelvis']); fr = Ry(np.radians(P['fy_' + s])) @ Rx(np.radians(P['fp_' + s])); fv = A(P['f_' + s], float); pi = np.radians(P['fp_' + s]); t = A([fv[0], fv[1] + ANK, fv[2]])
         if pi > 0: L = J[ba][2] - J[fo][2]; bh = J[ba][1]; o = fr @ (J[fo] - J[ba]); yw = Ry(np.radians(P['fy_' + s])); t = A([fv[0], fv[1], fv[2]]) + yw @ A([0, bh, L]) + o + yw @ A([0, 0, 0]); 
         elif pi < 0: heel = A([0, -ANK, -.035]); yw = Ry(np.radians(P['fy_' + s])); t = A([fv[0], fv[1], fv[2]]) + yw @ A([0, 0, -.035]) - fr @ heel
-        r1, r2, n0 = REST['leg' + s]; m, e, n = two(X[th], t, np.linalg.norm(r1), np.linalg.norm(r2), Rp @ Ry(np.radians(P['fy_' + s] * .5)) @ A(P['kp_' + s], float)); R[th] = frame(m - X[th], n) @ frame(r1, n0).T; R[ca] = frame(e - m, n) @ frame(r2, n0).T; X[ca] = m; X[fo] = e; R[fo] = fr; X[ba] = e + fr @ (J[ba] - J[fo]); R[ba] = fr @ Rx(-np.radians(max(0, P['fp_' + s]) * .9 + P['toe_' + s])) if pi > 0 or P['toe_' + s] else fr
+        X['_t' + s] = t; r1, r2, n0 = REST['leg' + s]; m, e, n = two(X[th], t, np.linalg.norm(r1), np.linalg.norm(r2), Rp @ Ry(np.radians(P['fy_' + s] * .5)) @ A(P['kp_' + s], float)); R[th] = frame(m - X[th], n) @ frame(r1, n0).T; R[ca] = frame(e - m, n) @ frame(r2, n0).T; X[ca] = m; X[fo] = e; R[fo] = fr; X[ba] = e + fr @ (J[ba] - J[fo]); R[ba] = fr @ Rx(-np.radians(max(0, P['fp_' + s]) * .9 + P['toe_' + s])) if pi > 0 or P['toe_' + s] else fr
     L = {b: (R[BONES[PAR[i]]].T @ R[b] if PAR[i] >= 0 else R[b]) for i, b in enumerate(BONES)}; return R, X, L
 
+# 服を垂らすときの立ち姿（腕は袖のぶんだけ体から離す）
+DRAPE = dict(f_l=(.095, 0, .02), f_r=(-.095, 0, -.0), fy_l=9, fy_r=-10, pel=(0, -.006, 0), h_l=(.275, -.44, .055), h_r=(-.275, -.44, .055), ep_l=(.35, -.1, -1), ep_r=(-.35, -.1, -1))
 # ---------- 補間
 S = lambda x: np.sin(2 * np.pi * x); Cc = lambda x: np.cos(2 * np.pi * x)
 def ease(t, a, b): x = np.clip((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x)
@@ -96,18 +99,24 @@ def add(p, **k):
     return q
 def noise1(t, s, per): return sum(np.sin(2 * np.pi * (t / per * k) + s * k * 1.7) / k for k in (1, 2, 3)) / 1.8
 
-# ---------- 歩行
-def gait(t, stride, duty, lift, width=.075, bob=.018, crouch=.012, sway=.018, lean=4, hip_yaw=6, hip_roll=3, arm=.20, arm_bend=.03, armw=.225, toeoff=32, heel=18, head=0, yaw=6, arm_y=-.40, elbow=(.5, -.1, -1), fist=.3, spine_yaw=None, run=False):
-    """t∈[0,1): 左足の接地が t=0。体は原点で前進しない。速度 = stride/duty（1周期あたり）"""
-    p = {}
-    for s, o in (('l', 0), ('r', .5)):
-        u = (t + o) % 1; g = SGN[s]
-        if u < duty: k = u / duty; z = stride * (.5 - k); y = 0; fp = -heel * (1 - ease(k, 0, .22)) + toeoff * ease(k, .62, 1)
-        else: k = (u - duty) / (1 - duty); z = stride * (-.5 + (k - np.sin(2 * np.pi * k) / (2 * np.pi) * .75) ) ; y = lift * np.sin(np.pi * k ** .85) ** 1.3; fp = toeoff * (1 - ease(k, 0, .55)) * 1.0 - heel * ease(k, .55, 1); y = max(y, 0)
-        p['f_' + s] = (g * width, y, z + .02); p['fp_' + s] = fp; p['fy_' + s] = g * yaw
-    ph = t - duty / 2 if not run else t - duty / 2; b = -Cc(2 * ph) if not run else np.cos(4 * np.pi * (t - duty / 2)) * -1
-    p['pel'] = (sway * Cc(t - duty / 2), -crouch + bob * (Cc(2 * (t - duty / 2)) if not run else -Cc(2 * (t - duty / 2))), 0); p['prot'] = (lean * .45, -hip_yaw * Cc(t), hip_roll * Cc(t - duty / 2) * -1); sy = hip_yaw * 1.9 if spine_yaw is None else spine_yaw; p['spine'] = (lean * .8, sy * Cc(t - .02), hip_roll * 1.3 * Cc(t - duty / 2)); p['neck'] = (2 - lean * .2, -sy * .45 * Cc(t), 0); p['head'] = (-lean * .9 + head, -sy * .35 * Cc(t), 0)
-    for s, o in (('l', .5), ('r', 0)): c = Cc(t + o - .03); g = SGN[s]; z = arm * c; p['h_' + s] = (g * (armw - .02 * max(c, 0)), arm_y + abs(c) * .04 + max(0, c) * arm_bend * 2, .05 + z); p['ep_' + s] = (g * elbow[0], elbow[1], elbow[2]); p['g_' + s] = fist
+# ---------- 歩行。足の軌道 foot() は src/chars/pose.js と同じ式。実行時は速度に合わせて歩幅だけを変えるので、どの速さでも足が滑らない
+# duty 接地の割合, stride 接地中に体が進む距離[m], z0 接地域の前後ずれ, width 足の開き, yaw 爪先の開き, heel/toe 着地と蹴り出しの角度, ho かかとが上がり始める所,
+# lift 運び足の高さ, kick 蹴り上げ(後ろ), drive 膝の引き上げ(前), kp 蹴り上げ時の爪先角, knee 膝の開き
+GP = dict(duty=.62, stride=.8, z0=-.05, width=.07, yaw=6, heel=20, toe=38, ho=.5, lift=.05, kick=0., drive=0., kp=0., knee=.12)
+es = lambda x: (lambda q: q * q * (3 - 2 * q))(min(1., max(0., x)))
+def foot(u, g):
+    """位相 u(0=かかと接地)→ 基準点の前後 z・高さ y・足の角度[度]。接地中は等速、離れる/着く瞬間の速さも地面に合わせる"""
+    D, S_ = g['duty'], g['stride']; u = u % 1.
+    if u < D: k = u / D; return S_ * (.5 - k) + g['z0'], 0., -g['heel'] * (1 - es(k / .22)) + g['toe'] * es((k - g['ho']) / (1 - g['ho']))
+    k = (u - D) / (1 - D); m = -S_ * (1 - D) / D; z = S_ * (es(k) - .5) + m * (2 * k ** 3 - 3 * k * k + k); b = np.sin(np.pi * min(1, k / .66)) ** 2 if k < .66 else 0.; d = np.sin(np.pi * max(0, (k - .30) / .70)) ** 2 if k > .30 else 0.
+    return z + g['z0'], g['lift'] * (1 - abs(2 * k - 1) ** 3) + g['kick'] * b + g['drive'] * d, g['toe'] * (1 - es(k / .5)) - g['heel'] * es((k - .55) / .45) + g['kp'] * b
+def gait(t, G_, bob=.018, crouch=.012, sway=.018, lean=4, hip_yaw=6, hip_roll=3, arm=.20, arm_bend=.03, armw=.225, head=0, arm_y=-.40, elbow=(.5, -.1, -1), fist=.3, spine_yaw=None, run=False, tilt=0., lag=.03, armz=.05):
+    """t∈[0,1): 左足の接地が t=0。体は原点で前進しない。速度 = stride/duty/周期"""
+    g_ = {**GP, **G_}; D = g_['duty']; p = {}
+    for s, o in (('l', 0), ('r', .5)): g = SGN[s]; z, y, fp = foot(t + o, g_); p['f_' + s] = (g * g_['width'], y, z); p['fp_' + s] = fp; p['fy_' + s] = g * g_['yaw']; p['kp_' + s] = (g * g_['knee'], 0, 1)
+    m = t - D / 2; p['pel'] = (sway * Cc(m), -crouch + bob * Cc(2 * m) * (-1 if run else 1), .010 * S(2 * m)); p['prot'] = (lean * .45, -hip_yaw * Cc(t - .02), hip_roll * Cc(m)); sy = hip_yaw * 1.9 if spine_yaw is None else spine_yaw
+    p['spine'] = (lean * .8 + 1.2 * Cc(2 * t), sy * Cc(t - lag), -hip_roll * 1.5 * Cc(m) - tilt * Cc(m)); p['neck'] = (2 - lean * .2, -sy * .45 * Cc(t - lag), tilt * .4 * Cc(m)); p['head'] = (-lean * .9 + head - .8 * Cc(2 * t - .1), -sy * .40 * Cc(t - lag), hip_roll * .5 * Cc(m) + tilt * .4 * Cc(m))
+    for s, o in (('l', .5), ('r', 0)): c = Cc(t + o - lag); g = SGN[s]; f = max(c, 0); r = max(-c, 0); p['h_' + s] = (g * (armw - .035 * f + .012 * r), arm_y + abs(c) * .035 + f * arm_bend * 2, armz + arm * c); p['ep_' + s] = (g * elbow[0], elbow[1], elbow[2]); p['g_' + s] = fist; p['sh_' + s] = (1.5 * f, 5 * c)
     return p
 
 def limp(p): return p
@@ -127,26 +136,45 @@ def _(t):   # 腰に手を当てて腰を伸ばす
 def _(t): k = np.clip(.5 + .6 * S(t) + .2 * S(3 * t), 0, 1); p = {**ST, 'h_r': (-.20 + .02 * S(2 * t), -.25 + .07 * S(3 * t) * k, .24 + .05 * S(2 * t + .2)), 'hf_r': (.15, .35, 1), 'hn_r': (.5, .6, -.2), 'g_r': .2, 'h_l': (.19, -.31 + .03 * S(2 * t + .4), .17), 'hf_l': (-.35, .15, 1), 'hn_l': (-.6, .5, 0), 'ep_r': (-.7, -.6, -.5), 'ep_l': (.7, -.6, -.5)}; return add(p, spine=(1.5 * S(2 * t), 3 * S(t), 0), head=(3.5 * S(3 * t), 4 * S(t + .2), 2 * S(2 * t)), pel=(.008 * S(t), -.008, 0))
 @clip('talk2', 3.6)
 def _(t):   # 指さして説教
-    a = .5 + .5 * S(t * 3); p = {**ST, 'h_r': (-.15, -.10 + .05 * a, .36 + .03 * a), 'hf_r': (.05, .15 + .25 * a, 1), 'hn_r': (.9, -.3, 0), 'g_r': .75, 'th_r': 1., 'h_l': (.21, -.34, -.03), 'ep_l': (1, .1, -.6), 'hf_l': (-.75, -.35, .45), 'hn_l': (-.3, .1, -1), 'ep_r': (-.8, -.7, -.3)}; return add(p, spine=(6 + 2 * a, -4, 0), head=(3 * a - 2, 3 * S(t), 3 * S(2 * t)), pel=(0, -.01, .01 * a))
-WALK = dict(stride=.60, duty=.60, lift=.055)
-@clip('walk', 1.04, speed=lambda: .60 / .60 / 1.04)
-def _(t): return gait(t, **WALK)
-@clip('walk_old', 1.0, speed=lambda: .36 / .66)
+    a = .5 + .5 * S(t * 3); p = {**ST, 'h_r': (-.15, -.10 + .05 * a, .36 + .03 * a), 'hf_r': (.05, .15 + .25 * a, 1), 'hn_r': (.9, -.3, 0), 'g_r': .9, 'th_r': .9, 'pt_r': 1., 'h_l': (.21, -.34, -.03), 'ep_l': (1, .1, -.6), 'hf_l': (-.75, -.35, .45), 'hn_l': (-.3, .1, -1), 'ep_r': (-.8, -.7, -.3)}; return add(p, spine=(6 + 2 * a, -4, 0), head=(3 * a - 2, 3 * S(t), 3 * S(2 * t)), pel=(0, -.01, .01 * a))
+GAITS = dict(
+    walk=dict(dur=1.04, duty=.62, stride=.80, z0=-.055, width=.062, yaw=7, heel=20, toe=42, ho=.50, lift=.045),
+    walk_old=dict(dur=1.0, duty=.68, stride=.40, z0=-.02, width=.085, yaw=14, heel=5, toe=20, ho=.60, lift=.024, knee=.32),
+    walk_old2=dict(dur=.86, duty=.62, stride=.66, z0=-.035, width=.080, yaw=13, heel=13, toe=32, ho=.52, lift=.038, knee=.30),
+    trot_old=dict(dur=.46, duty=.38, stride=.60, z0=-.045, width=.070, yaw=12, heel=6, toe=38, ho=.38, lift=.055, kick=.075, drive=.03, kp=22, knee=.34),
+    run=dict(dur=.66, duty=.33, stride=.80, z0=-.07, width=.050, yaw=5, heel=9, toe=50, ho=.34, lift=.060, kick=.22, drive=.06, kp=42, knee=.10),
+    sprint=dict(dur=.54, duty=.265, stride=.84, z0=-.09, width=.045, yaw=4, heel=2, toe=56, ho=.24, lift=.075, kick=.30, drive=.16, kp=52, knee=.10),
+    run_mad=dict(dur=.37, duty=.25, stride=.86, z0=-.08, width=.052, yaw=9, heel=0, toe=60, ho=.18, lift=.07, kick=.24, drive=.24, kp=56, knee=.34),
+    crouch_walk=dict(dur=.96, duty=.62, stride=.46, z0=-.04, width=.115, yaw=11, heel=4, toe=30, ho=.5, lift=.05, knee=.3),
+    carry_walk=dict(dur=1.0, duty=.64, stride=.58, z0=-.03, width=.085, yaw=9, heel=10, toe=28, ho=.55, lift=.035, knee=.18))
+gv = lambda n: (lambda g: g['stride'] / g['duty'] / g['dur'])(GAITS[n])
+def gclip(n): return clip(n, GAITS[n]['dur'], speed=lambda: gv(n), gait=GAITS[n])
+@gclip('walk')
+def _(t): return gait(t, GAITS['walk'], bob=.017, crouch=.020, sway=.017, lean=3.5, hip_yaw=6, hip_roll=3, arm=.19, arm_bend=.035)
+@gclip('walk_old')
 def _(t):   # 前かがみのすり足。片手は腰の後ろ
-    p = gait(t, .36, .66, .022, width=.085, bob=.008, crouch=.035, sway=.026, lean=17, hip_yaw=4, hip_roll=4, arm=.07, toeoff=14, heel=6, yaw=13, spine_yaw=6, arm_y=-.36); p['h_l'] = (.05, -.33, -.155); p['ep_l'] = (1, -.05, -.45); p['hf_l'] = (-1, .1, -.1); p['hn_l'] = (0, 0, -1); p['h_r'] = (-.20, -.35, .16 + .05 * Cc(t)); p['kp_l'] = (.3, 0, 1); p['kp_r'] = (-.3, 0, 1); return add(p, head=(-9 + 1.5 * S(2 * t), 0, 0), neck=(3, 0, 0))
-@clip('run', .66, speed=lambda: .92 / .36 / .66)
-def _(t): p = gait(t, .92, .36, .17, width=.055, bob=.032, crouch=.045, sway=.008, lean=12, hip_yaw=9, hip_roll=4, arm=.25, arm_bend=.09, armw=.20, toeoff=48, heel=6, yaw=3, arm_y=-.235, elbow=(.45, -.75, -.7), fist=.7, run=True); return kick_up(p, t, .36, .16)
-def kick_up(p, t, duty, k):
-    for s, o in (('l', 0), ('r', .5)):
-        u = (t + o) % 1
-        if u > duty: x = (u - duty) / (1 - duty); f = p['f_' + s]; b = np.sin(np.pi * min(1, x * 1.55)) ** 1.5 if x < .645 else 0; p['f_' + s] = (f[0], f[1] + k * b, f[2] - .10 * b); p['fp_' + s] = p['fp_' + s] + 38 * b * (1 if x < .5 else .6)
+    p = gait(t, GAITS['walk_old'], bob=.007, crouch=.035, sway=.028, lean=17, hip_yaw=4, hip_roll=3, arm=.07, spine_yaw=6, arm_y=-.36, tilt=2.5); p['h_l'] = (.05, -.33, -.155); p['ep_l'] = (1, -.05, -.45); p['hf_l'] = (-1, .1, -.1); p['hn_l'] = (0, 0, -1); p['g_l'] = .45; p['h_r'] = (-.20, -.36, .15 + .055 * Cc(t - .04)); return add(p, head=(-9 + 1.5 * S(2 * t), 0, 0), neck=(3, 0, 0))
+@gclip('walk_old2')
+def _(t):   # 年寄りの普段の歩き: 腰は落とし気味、左右に揺れ、腕は後ろ寄りに小さく振る
+    return add(gait(t, GAITS['walk_old2'], bob=.013, crouch=.030, sway=.027, lean=13, hip_yaw=6, hip_roll=3.5, arm=.15, arm_bend=.05, armw=.24, arm_y=-.37, armz=.02, elbow=(.75, -.2, -.9), fist=.4, spine_yaw=8, tilt=3), head=(-6, 0, 0), neck=(3, 0, 0))
+@gclip('trot_old')
+def _(t):   # せかせか小走り: がに股の小刻み、背は丸く、胸の前で腕を小さく振る
+    p = gait(t, GAITS['trot_old'], bob=.020, crouch=.050, sway=.022, lean=21, hip_yaw=8, hip_roll=5, arm=.13, arm_bend=.05, armw=.215, arm_y=-.235, armz=.13, elbow=(.95, -.55, -.75), fist=.62, spine_yaw=17, run=True, tilt=4)
+    for s in 'lr': g = SGN[s]; p['hn_' + s] = (-g, -.25, 0); p['hf_' + s] = (-g * .25, .25, 1)
+    return add(p, head=(-9 + 3 * S(2 * t + .1), 0, 0), neck=(7, 0, 0), sh_l=(5, 0), sh_r=(5, 0))
+def pump(p, t, up=.75, dn=-.5):
+    """手刀・こぶしの大振り: 前では指先が上、後ろでは下"""
+    for s, o in (('l', .5), ('r', 0)): c = Cc(t + o - .03); g = SGN[s]; k = .5 + .5 * c; p['hn_' + s] = (-g, 0, 0); p['hf_' + s] = (-g * .10 * k, dn + (up - dn) * k, .35 + .45 * k)
     return p
-@clip('run_mad', .44, speed=lambda: 1.06 / .30 / .44)
+@gclip('run')
+def _(t): return pump(gait(t, GAITS['run'], bob=.030, crouch=.050, sway=.008, lean=11, hip_yaw=9, hip_roll=5, arm=.23, arm_bend=.09, armw=.205, arm_y=-.235, elbow=(.45, -.75, -.7), fist=.72, spine_yaw=20, run=True), t, .55, -.15)
+@gclip('sprint')
+def _(t): return add(pump(gait(t, GAITS['sprint'], bob=.034, crouch=.065, sway=.008, lean=17, hip_yaw=12, hip_roll=6, arm=.32, arm_bend=.13, armw=.200, arm_y=-.215, elbow=(.45, -.8, -.6), fist=.55, spine_yaw=26, run=True), t, .8, -.5), head=(-3, 0, 0))
+@gclip('run_mad')
 def _(t):   # 婆の全力疾走: 膝を胸まで、腕は手刀で大振り、顎を突き出す
-    p = gait(t, 1.06, .30, .30, width=.06, bob=.05, crouch=.055, sway=.02, lean=24, hip_yaw=16, hip_roll=8, arm=.38, arm_bend=.16, armw=.21, toeoff=58, heel=0, yaw=10, arm_y=-.20, elbow=(.55, -.8, -.6), fist=.02, run=True, spine_yaw=30); p = kick_up(p, t, .30, .12)
-    for s in 'lr':
-        g = SGN[s]; p['th_' + s] = 0.; p['hn_' + s] = (-g, 0, 0); x, y, z = p['h_' + s]; p['hf_' + s] = (0, .75 if z > .05 else -.5, .8 if z > .05 else .2); p['kp_' + s] = (g * .35, 0, 1)
-    return add(p, neck=(12, 0, 0), head=(-16 + 5 * S(2 * t), 0, 7 * S(t)), sh_l=(9, 0), sh_r=(9, 0))
+    p = pump(gait(t, GAITS['run_mad'], bob=.042, crouch=.070, sway=.016, lean=25, hip_yaw=17, hip_roll=9, arm=.40, arm_bend=.17, armw=.215, arm_y=-.20, elbow=(.60, -.8, -.6), fist=.02, run=True, spine_yaw=33, tilt=5), t, .95, -.75)
+    for s in 'lr': p['th_' + s] = 0.
+    return add(p, neck=(12, 0, 0), head=(-15 + 5 * S(2 * t), 0, 6 * S(t)), sh_l=(9, 0), sh_r=(9, 0))
 AIR = dict(pel=(0, .02, 0), f_l=(.09, .20, .12), f_r=(-.09, .10, -.10), fp_l=25, fp_r=40, h_l=(.42, -.12, .08), h_r=(-.42, -.12, .08), ep_l=(.5, -.8, -.5), ep_r=(-.5, -.8, -.5), spine=(6, 0, 0), g_l=.1, g_r=.1)
 @clip('jump', .55, False)
 def _(t): return keys([(0, dict(pel=(0, -.01, 0), **{k: BASE[k] for k in ('h_l', 'h_r', 'f_l', 'f_r', 'fp_l', 'fp_r')})), (.28, dict(pel=(0, -.17, -.03), spine=(24, 0, 0), h_l=(.24, -.36, -.22), h_r=(-.24, -.36, -.22), fp_l=8, fp_r=8, head=(-18, 0, 0))), (.55, dict(pel=(0, .045, .02), spine=(-3, 0, 0), h_l=(.25, .10, .26), h_r=(-.25, .10, .26), fp_l=42, fp_r=42, head=(-6, 0, 0))), (1, {**AIR, 'head': (0, 0, 0)})], t)
@@ -163,8 +191,8 @@ def _(t):   # 前転
 CR = dict(pel=(0, -.30, -.10), prot=(18, 0, 0), spine=(30, 0, 0), neck=(-4, 0, 0), head=(-26, 0, 0), f_l=(.13, 0, .10), f_r=(-.13, 0, -.12), fp_r=22, h_l=(.17, -.30, .22), h_r=(-.17, -.30, .22), ep_l=(.8, -.6, -.5), ep_r=(-.8, -.6, -.5), kp_l=(.3, 0, 1), kp_r=(-.3, 0, 1), g_l=.5, g_r=.5)
 @clip('crouch_idle', 3.0)
 def _(t): return add(CR, pel=(0, .008 * S(t), 0), head=(0, 9 * S(t), 0), spine=(1.5 * S(t + .1), 0, 0))
-@clip('crouch_walk', 1.0, speed=lambda: .46 / .62)
-def _(t): p = gait(t, .46, .62, .06, width=.12, bob=.014, crouch=.27, sway=.03, lean=40, arm=.06, toeoff=30, heel=4, yaw=10); p['pel'] = tuple(A(p['pel']) + [0, 0, -.09]); p.update(h_l=(.17, -.30 + .02 * S(2 * t), .21), h_r=(-.17, -.30 + .02 * S(2 * t + .5), .21), ep_l=(.8, -.6, -.5), ep_r=(-.8, -.6, -.5), g_l=.5, g_r=.5); return add(p, head=(-6, 0, 0))
+@gclip('crouch_walk')
+def _(t): p = gait(t, GAITS['crouch_walk'], bob=.014, crouch=.27, sway=.03, lean=40, arm=.06); p['pel'] = tuple(A(p['pel']) + [0, 0, -.09]); p.update(h_l=(.17, -.30 + .02 * S(2 * t), .21), h_r=(-.17, -.30 + .02 * S(2 * t + .5), .21), ep_l=(.8, -.6, -.5), ep_r=(-.8, -.6, -.5), g_l=.5, g_r=.5); return add(p, head=(-6, 0, 0))
 GU = dict(f_l=(.10, 0, .16), f_r=(-.12, 0, -.14), fy_l=-6, fy_r=-42, fp_r=10, pel=(0, -.05, .0), prot=(4, -28, 0), spine=(10, 4, 0), neck=(6, 10, 0), head=(-6, 14, 0), h_l=(.09, -.06, .30), h_r=(-.13, -.10, .19), ep_l=(.55, -1, -.2), ep_r=(-.55, -1, -.2), g_l=1, g_r=1, th_l=1, th_r=1, hf_l=(-.1, .7, .7), hf_r=(.1, .7, .6), hn_l=(-1, 0, 0), hn_r=(1, 0, 0))
 @clip('punch1', .46, False)
 def _(t): return keys([(0, GU), (.18, dict(prot=(4, -40, 0), pel=(0, -.06, -.03), h_l=(.15, -.13, .16))), (.40, dict(prot=(8, 6, 0), spine=(10, -18, 0), pel=(0, -.07, .07), h_l=(.03, .02, .47), hf_l=(0, 0, 1), hn_l=(-.2, -1, 0), ep_l=(.9, -.5, -.2), fp_r=34, head=(-6, 4, 0))), (.55, dict(h_l=(.03, .01, .45))), (1, GU)], t)
@@ -228,8 +256,8 @@ def _(t): return keys([(0, ST), (.42, dict(pel=(0, -.33, -.12), prot=(34, 0, 0),
 CA = dict(h_l=(.135, -.24, .30), h_r=(-.135, -.24, .30), hf_l=(-.35, .1, 1), hf_r=(.35, .1, 1), hn_l=(-.5, .85, 0), hn_r=(.5, .85, 0), ep_l=(.7, -1, -.4), ep_r=(-.7, -1, -.4), g_l=.35, g_r=.35, spine=(-5, 0, 0), head=(2, 0, 0))
 @clip('carry_idle', 3.0)
 def _(t): return add({**ST, **CA}, pel=(.010 * S(t), -.015, 0), spine=(.8 * S(2 * t), 0, 0), h_l=(0, .004 * S(2 * t), 0), h_r=(0, .004 * S(2 * t), 0), head=(0, 4 * S(t), 0))
-@clip('carry_walk', 1.06, speed=lambda: .50 / .62 / 1.06)
-def _(t): p = gait(t, .50, .62, .05, crouch=.02, lean=0, spine_yaw=5); p.update({k: v for k, v in CA.items() if k not in ('spine', 'head')}); return add(p, spine=(-5, 0, 0), h_l=(0, .010 * S(2 * t), 0), h_r=(0, .010 * S(2 * t), 0))
+@gclip('carry_walk')
+def _(t): p = gait(t, GAITS['carry_walk'], bob=.012, crouch=.025, lean=0, spine_yaw=5); p.update({k: v for k, v in CA.items() if k not in ('spine', 'head')}); return add(p, spine=(-5, 0, 0), h_l=(0, .010 * S(2 * t), 0), h_r=(0, .010 * S(2 * t), 0))
 @clip('bow', 2.0, False)
 def _(t): d = dict(h_l=(.10, -.44, .12), h_r=(-.10, -.44, .12), hf_l=(-.3, -1, .1), hf_r=(.3, -1, .1), f_l=(.06, 0, 0), f_r=(-.06, 0, 0), g_l=.1, g_r=.1); return keys([(0, d), (.36, dict(prot=(26, 0, 0), pel=(0, -.012, -.09), spine=(26, 0, 0), neck=(8, 0, 0), head=(8, 0, 0), h_l=(.10, -.42, .10), h_r=(-.10, -.42, .10))), (.62, dict(spine=(27, 0, 0))), (1, dict(BASE, **d))], t)
 @clip('wave', 1.6)
@@ -280,10 +308,20 @@ def ground(X, L):   # 体の最下点を床に合わせる量
     if GND is None: GND = rawmesh('oyaji')
     v, _, _ = pose(GND, L, X, 'roll', False); return -v[:, 1].min()
 
+def sink(c, n):
+    """脚が届かない瞬間に合わせて腰を落とす量（周期的になめらか）"""
+    d = np.zeros(n - 1); L = (np.linalg.norm(REST['legl'][0]) + np.linalg.norm(REST['legl'][1])) * .992
+    for i in range(n - 1):
+        _, X, _ = solve(c['fn'](i / (n - 1)))
+        for s in 'lr': q = X['thigh_' + s] - X['_t' + s]; d[i] = max(d[i], q[1] - np.sqrt(max(1e-6, L * L - q[0] ** 2 - q[2] ** 2)))
+    raw = d.max(); w = max(1, (n - 1) // 10); d = np.max([np.roll(d, k) for k in range(-w, w + 1)], 0); return sum(np.roll(d, k) for k in range(-w, w + 1)) / (2 * w + 1), raw
+
 def sample(name, phase=None):
-    c = CL[name]; n = max(2, int(round(c['dur'] * FPS)) + 1); out = []
+    c = CL[name]; n = max(2, int(round(c['dur'] * (60 if c.get('gait') and c['dur'] < .7 else FPS))) + 1); out = []; sk, _ = sink(c, n) if c.get('gait') else (None, 0)
     for i in range(n):
-        t = i / (n - 1); p = c['fn'](t % 1. if c['loop'] else t); a = p.pop('_fr', None); R, X, L = solve(p)
+        t = i / (n - 1); p = c['fn'](t % 1. if c['loop'] else t); a = p.pop('_fr', None)
+        if sk is not None: p['pel'] = tuple(A(p['pel'], float) - [0, sk[i % (n - 1)], 0])
+        R, X, L = solve(p)
         if a is not None:   # 前転: 足の向きも体と回す
             for s in 'lr': R['foot_' + s] = E((a, 0, 0)); L['foot_' + s] = R['calf_' + s].T @ R['foot_' + s]; L['ball_' + s] = np.eye(3)
         if name == 'swim': 
@@ -324,7 +362,7 @@ def export(path):
             sm.append(dict(input=tacc(ix), output=g.acc(Q[ix], 'VEC4', 5126), interpolation='LINEAR')); ch.append(dict(sampler=len(sm) - 1, target=dict(node=nd[BI[b]], path='rotation')))
         X = A([x['pelvis'] for _, x, _ in fr]); ix = list(range(len(X))) if np.ptp(X, axis=0).max() > 1e-4 else [0]; sm.append(dict(input=tacc(ix), output=g.acc(X[ix], 'VEC3', 5126), interpolation='LINEAR')); ch.append(dict(sampler=len(sm) - 1, target=dict(node=nd[BI['pelvis']], path='translation')))
         an.append(dict(name=name, samplers=sm, channels=ch)); m = dict(dur=c['dur'], loop=c['loop'])
-        for k in ('abs', 'seat', 'crank'):
+        for k in ('abs', 'seat', 'crank', 'gait'):
             if c.get(k): m[k] = c[k]
         if c.get('speed'): m['speed'] = round(float(c['speed']()), 4)
         meta[name] = m

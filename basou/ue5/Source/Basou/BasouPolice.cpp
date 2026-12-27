@@ -137,7 +137,7 @@ void ABasouPolice::Dispatch()
 	ABasouPlayer* U = G ? G->GetUme() : nullptr;
 	if (!U || !D) { return; }
 	Cops.RemoveAll([](const TObjectPtr<ABasouNpc>& C) { return !IsValid(C); });
-	Cars.RemoveAll([](const TObjectPtr<ABasouVehicle>& V) { return !IsValid(V) || V->IsWrecked(); });
+	Cars.RemoveAll([](const TObjectPtr<ABasouVehicle>& V) { return !IsValid(V) || V->IsWrecked(); });   // 水没した車も台数に数える（次々に飛び込ませない）
 	const FVector Center = U->BodyLocation();
 
 	if (Cars.Num() < BasouWanted::CarNum[Level])
@@ -232,6 +232,8 @@ void ABasouPolice::Tick(float DeltaSeconds)
 		ABasouVehicle* V = C->GetVehicle();
 		if (V)
 		{
+			// 水没したか、岸で止まって先へ進めないなら、降りて足で追う
+			if (V->IsFlooded() || (V->IsHeldByWater() && !U->GetVehicle() && FVector::Dist2D(V->GetActorLocation(), At) < 4000.0)) { V->Exit(C, true); C->SetMode(EBasouNpcMode::Pursue); continue; }
 			// 近くまで来たら車を降りて追いかける
 			if (FVector::Dist2D(V->GetActorLocation(), At) < 1100.0 && !U->GetVehicle() && FMath::Abs(V->ForwardSpeed()) < 350.f) { V->Exit(C, true); C->SetMode(EBasouNpcMode::Pursue); }
 			continue;

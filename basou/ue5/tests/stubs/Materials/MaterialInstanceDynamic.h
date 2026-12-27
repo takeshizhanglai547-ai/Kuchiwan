@@ -11,6 +11,7 @@ public:
 	using Super = UMaterialInterface;
 public:
 	UMaterialInstanceDynamic(const FObjectInitializer&);
+	void SetScalarParameterValue(FName ParameterName, float Value);
 	void SetVectorParameterValue(FName ParameterName, FLinearColor Value);
 	void SetVectorParameterValue(FName ParameterName, const FVector& Value);
 	void SetVectorParameterValue(FName ParameterName, const FVector4& Value);

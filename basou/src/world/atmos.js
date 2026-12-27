@@ -1,6 +1,6 @@
 // 大気・影・トーンの共通シェーダ。ShaderChunk を差し替え、全担当の標準マテリアルに同じ空気遠近法と3段シャドウを効かせる。
 import * as THREE from 'three';
-/** vec4[6]: [太陽dir, 日差し量] [逆光側の霞色, 高度減衰] [順光側の霞色, 太陽暈の強さ] [消散係数rgb, 基準高] [濡れ, 屋内, 夜, 時間] [雲影 offx, offz, 量, 0] */
+/** vec4[6]: [太陽dir, 日差し量] [逆光側の霞色, 高度減衰] [順光側の霞色, 太陽暈の強さ] [消散係数rgb, 基準高] [濡れ, 屋内, 夜, 時間] [雲影 offx, offz, 量, 朝もや] */
 export const ATMO = new Float32Array(24);
 const pars = /* glsl */`
 #ifdef USE_FOG
@@ -18,9 +18,10 @@ const pars = /* glsl */`
 		float d = length( rel ); vec3 dir = rel / max( d, 1e-3 );
 		float k = uAtmo[1].w, y0 = cameraPosition.y - uAtmo[3].w, dy = rel.y;
 		float od = abs( dy ) > .5 ? ( exp( - k * max( y0, -20. ) ) - exp( - k * max( y0 + dy, -20. ) ) ) / ( k * dy ) : exp( - k * max( y0, -20. ) );
-		vec3 T = exp( - uAtmo[3].rgb * d * clamp( od, 0., 1.5 ) );
+		float mi = uAtmo[5].w; if ( mi > .01 ) { vec2 w = cameraPosition.xz + rel.xz * .8; od *= 1. + mi * ( .55 * sin( w.x * .017 + 1.7 * sin( w.y * .011 ) + uAtmo[4].w * .015 ) * sin( w.y * .021 + 1.3 * sin( w.x * .009 ) ) + .25 * sin( w.x * .045 + w.y * .038 ) ); }
+		vec3 T = exp( - uAtmo[3].rgb * d * clamp( od, 0., 1.6 ) );
 		float c = max( dot( dir, uAtmo[0].xyz ), 0. );
-		vec3 L = mix( uAtmo[1].rgb, uAtmo[2].rgb, .12 + .88 * pow( c, 5. ) * uAtmo[2].w );
+		vec3 L = mix( uAtmo[1].rgb, uAtmo[2].rgb, .12 + .88 * pow( c, 5. ) * uAtmo[2].w ); L *= 1. + .6 * pow( c, 28. ) * uAtmo[2].w * step( .5, uAtmo[0].w );
 		return col * T + L * ( 1. - T );
 	}
 #endif`;
@@ -36,7 +37,9 @@ vec3 bsTone( vec3 c ) {
 export function installChunks() {
   const C = THREE.ShaderChunk; if (C.__bs) return; C.__bs = '';
   C.fog_pars_fragment = pars;
-  C.fog_fragment = `#ifdef USE_FOG\n gl_FragColor.rgb = bsAerial( gl_FragColor.rgb, vFogRel );\n#endif`;
+  // 空気は必ず階調変換より前（明るさが線形のうち）に重ねる。軽い画質は材質の中で階調変換するので、後から重ねると白けて遠近が出ない
+  C.opaque_fragment += `\n#ifdef USE_FOG\n#define BS_FOGGED\n gl_FragColor.rgb = bsAerial( gl_FragColor.rgb, vFogRel );\n#endif\n`;
+  C.fog_fragment = `#if defined( USE_FOG ) && ! defined( BS_FOGGED )\n gl_FragColor.rgb = bsAerial( gl_FragColor.rgb, vFogRel );\n#endif`;
   C.fog_pars_vertex = `#ifdef USE_FOG\n varying float vFogDepth; varying vec3 vFogRel;\n#endif`;
   C.fog_vertex = `#ifdef USE_FOG\n vFogDepth = - mvPosition.z; vFogRel = ( vec4( mvPosition.xyz, 0. ) * viewMatrix ).xyz;\n#endif`;
   // 雨で濡れた面: 粗さを下げ、色を沈める

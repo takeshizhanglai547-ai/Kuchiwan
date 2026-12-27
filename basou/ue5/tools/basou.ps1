@@ -64,16 +64,23 @@ function Get-Result {
     return 'NONE'
 }
 
+# 画面なしの起動では素材を組み立てられなかった、という村づくり側からの合図
+function Test-NeedEditor {
+    $r = Join-Path $Out 'report.txt'
+    return (Test-Path $r) -and [bool](Select-String -Path $r -Pattern '^RETRY=EDITOR' -Encoding UTF8 -Quiet)
+}
+
 function Build-Village($Ue) {
     Head '村づくり（モデル・素材・音・マップを作る）'
     Say '初めてのときは時間がかかります。文字が流れている間は動いています。閉じないでください。'
     Remove-Item (Join-Path $Out 'report.txt') -ErrorAction SilentlyContinue
     $cmd = Join-Path $Ue 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
     $py = (Join-Path $Ue5 'Content\Python\basou_build.py') -replace '\\', '/'
-    Invoke-Logged (Join-Path $Out 'village_log.txt') $cmd @("$Proj", '-run=pythonscript', "-script=`"$py`"", '-unattended', '-nopause', '-nosplash', '-stdout') '婆走|Error:|Fatal'
+    # -AllowCommandletRendering: これが無いと描画の係がいない起動になり、素材（マテリアル）を組み立てられない（5.9 の決まり）
+    Invoke-Logged (Join-Path $Out 'village_log.txt') $cmd @("$Proj", '-run=pythonscript', "-script=`"$py`"", '-AllowCommandletRendering', '-unattended', '-nopause', '-nosplash', '-stdout') '婆走|Error:|Fatal'
     $r = Get-Result
-    if ($r -eq 'NONE' -or $r -eq 'ABORT') {
-        Say '画面なしの方法では終わりませんでした。エディターを開いて同じ作業をします（窓が開きます。終わるまで触らないでください）。' 'Yellow'
+    if ($r -eq 'NONE' -or $r -eq 'ABORT' -or (Test-NeedEditor)) {
+        Say '画面なしの方法では仕上がりませんでした。エディターを開いて同じ作業をします（窓が開きます。終わるまで触らないでください）。' 'Yellow'
         Remove-Item (Join-Path $Out 'report.txt') -ErrorAction SilentlyContinue
         $p = Start-Process -FilePath $cmd -ArgumentList "`"$Proj`"", "-ExecutePythonScript=`"$py`"" -PassThru
         while (-not $p.HasExited) { Start-Sleep -Seconds 3 }   # 終わるとエディターは自分で閉じる
@@ -81,7 +88,14 @@ function Build-Village($Ue) {
     }
     $jp = Join-Path $Out '村づくり報告.txt'
     if ($r -eq 'OK') { Say '○ 村ができました。' 'Green' }
-    elseif ($r -eq 'PARTIAL') { Say '△ 村はできましたが、一部うまくいきませんでした。報告を開きます。このまま遊べます。' 'Yellow'; Start-Process notepad.exe "`"$jp`"" }
+    elseif ($r -eq 'PARTIAL') {
+        Start-Process notepad.exe "`"$jp`""
+        Stop-Here '村に、できていない物が残っています（開いた報告の「失敗」を見てください）。先に直してください。' @(
+            '1. もう一度 SETUP_WINDOWS.bat をダブルクリックする（失敗した物だけを作り直します）',
+            '2. 同じ失敗が残るときは、PROMPTS_JA.md の「3. 村づくりの失敗を直してもらう」を Claude Code に貼る',
+            '直さずに始めると、色や形が抜けていたり、地面をすり抜けて落ちたりすることがあります。',
+            "記録: $Out\village_log.txt")
+    }
     else {
         if (Test-Path $jp) { Start-Process notepad.exe "`"$jp`"" }
         Stop-Here '村づくりが最後まで終わりませんでした。' @('PROMPTS_JA.md の「3. 村づくりの失敗を直してもらう」を Claude Code に貼ってください。', "記録: $Out\village_log.txt")
@@ -104,6 +118,7 @@ $ed = Join-Path $Ue 'Engine\Binaries\Win64\UnrealEditor.exe'
 
 if ($Mode -eq 'Run') {
     if (-not (Test-Path (Join-Path $Ue5 'Content\Basou\Maps\L_Basou.umap'))) { Stop-Here '村がまだ作られていません。' @('先に SETUP_WINDOWS.bat をダブルクリックして、最後まで終わらせてください。') }
+    if ((Get-Result) -ne 'OK') { Say '注意: 前回の村づくりは、全部うまくできたとは確かめられていません。見た目や足場がおかしいときは、先に SETUP_WINDOWS.bat をもう一度動かしてください。' 'Yellow' }
     Say 'ゲームを始めます。最初の1回は、画面が出るまで長く待つことがあります（やめるときは Esc のメニューから、または Alt+F4）。'
     Start-Process -FilePath $ed -ArgumentList "`"$Proj`"", '-game', '-windowed', '-ResX=1920', '-ResY=1080'
     exit 0
