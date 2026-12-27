@@ -32,16 +32,23 @@ BASE = dict(pel=(0, 0, 0), prot=(0, 0, 0), spine=(3, 0, 0), neck=(4, 0, 0), head
     h_l=(.235, -.42, .06), h_r=(-.235, -.42, .06), ep_l=(.55, -.1, -1), ep_r=(-.55, -.1, -1), hs_l=1., hs_r=1., g_l=.28, g_r=.28, th_l=.3, th_r=.3, hf_l=(0, 0, 0), hf_r=(0, 0, 0), hn_l=(0, 0, 0), hn_r=(0, 0, 0), pt_l=0., pt_r=0.)   # pt: 人差し指だけ伸ばす
 # h_*: 手首の目標。hs=1 胸空間(肩中心) / 0 = 世界(足元原点) の混合。hf: 指方向(0=前腕の向き), hn: 手のひら法線(0=内向き)
 
-def two(a, t, l1, l2, pole):
-    d = t - a; D = np.linalg.norm(d); D = np.clip(D, abs(l1 - l2) + .01, (l1 + l2) * .998); u = n1(d); x = (l1 * l1 - l2 * l2 + D * D) / (2 * D); h = np.sqrt(max(0, l1 * l1 - x * x)); p = pole - u * (pole @ u); p = n1(p); m = a + u * x + p * h; return m, a + u * D, n1(np.cross(u, p))
+def two(a, t, l1, l2, pole, soft=0.):
+    d = t - a; D = np.linalg.norm(d); L_ = l1 + l2; e0 = L_ * (.985 - soft)
+    if soft and D > e0: D = e0 + soft * L_ * np.tanh((D - e0) / (soft * L_))   # 伸び切りの手前でやわらかく止める（ひじの固まりを防ぐ）
+    D = np.clip(D, abs(l1 - l2) + .01, (l1 + l2) * .998); u = n1(d); x = (l1 * l1 - l2 * l2 + D * D) / (2 * D); h = np.sqrt(max(0, l1 * l1 - x * x)); p = pole - u * (pole @ u); p = n1(p); m = a + u * x + p * h; return m, a + u * D, n1(np.cross(u, p))
 
 REST = {}
 for s in 'lr':
     for k, (a, b, c, pole) in dict(arm=('upperarm_', 'lowerarm_', 'hand_', None), leg=('thigh_', 'calf_', 'foot_', A([0, 0, 1.]))).items():
         a, b, c = J[a + s], J[b + s], J[c + s]; u = n1(c - a); off = (b - a) - u * ((b - a) @ u); p = n1(off) if pole is None else n1(pole - u * (pole @ u)); REST[k + s] = (b - a, c - b, n1(np.cross(u, p)))
 
-def solve(p):
-    """params → {bone: 世界回転}, 位置, 局所回転"""
+def mixdir(v, dflt, lo=.7):
+    """向きの指定 v。長さ 0=おまかせ(dflt)、lo 以上=指定どおり。その間はなめらかに混ぜる（切り替わりの反転を防ぐ）"""
+    L = np.linalg.norm(v); w = min(1., L / lo); w = w * w * (3 - 2 * w)
+    if L < 1e-6: return dflt
+    q = (v / L) * w + dflt * (1 - w); return n1(q) if np.linalg.norm(q) > .08 else dflt
+def solve(p, tw0=None):
+    """params → {bone: 世界回転}, 位置, 局所回転。tw0: 前のコマの前腕ひねり（±180度の飛びを防ぐ）"""
     P = {**BASE, **p}; R, X = {}, {}; R['Root'] = np.eye(3); X['Root'] = np.zeros(3); Rp = E(P['prot']); R['pelvis'] = Rp
     X['pelvis'] = HIP + A(P['pel'], float) + Rp @ (J['pelvis'] - HIP)
     sp = A(P['spine'], float) / 3; par = 'pelvis'
@@ -50,13 +57,13 @@ def solve(p):
     Rc = R['spine_03']; C0 = X['spine_03'] + Rc @ (SHC - J['spine_03'])
     for s in 'lr':
         g = SGN[s]; up, fw = P['sh_' + s]; cl = 'clavicle_' + s; R[cl] = Rc @ Rz(np.radians(up) * g) @ Ry(-np.radians(fw) * g); X[cl] = X['spine_03'] + Rc @ (J[cl] - J['spine_03']); ua, la, ha = 'upperarm_' + s, 'lowerarm_' + s, 'hand_' + s; X[ua] = X[cl] + R[cl] @ (J[ua] - J[cl])
-        w = float(P['hs_' + s]); v = A(P['h_' + s], float); t = (C0 + Rc @ v) * w + v * (1 - w); Q = Rc if w > .5 else np.eye(3); pole = Q @ A(P['ep_' + s], float)
-        r1, r2, n0 = REST['arm' + s]; m, e, n = two(X[ua], t, np.linalg.norm(r1), np.linalg.norm(r2), pole); R[ua] = frame(m - X[ua], n) @ frame(r1, n0).T; X[la] = m; X[ha] = e; f = frame(e - m, n) @ frame(r2, n0).T
-        hf = A(P['hf_' + s], float); hn = A(P['hn_' + s], float); fd = Q @ hf if np.linalg.norm(hf) > .1 else n1(e - m); pn = Q @ hn if np.linalg.norm(hn) > .1 else Rc @ A([-g, 0, -.55]); pn = pn - fd * (pn @ fd)
+        w = float(P['hs_' + s]); v = A(P['h_' + s], float); t = (C0 + Rc @ v) * w + v * (1 - w) + A(P.get('o_' + s, (0, 0, 0)), float); Q = Rc if w > .5 else np.eye(3); pole = Q @ A(P['ep_' + s], float)
+        r1, r2, n0 = REST['arm' + s]; m, e, n = two(X[ua], t, np.linalg.norm(r1), np.linalg.norm(r2), pole, .07); R[ua] = frame(m - X[ua], n) @ frame(r1, n0).T; X[la] = m; X[ha] = e; f = frame(e - m, n) @ frame(r2, n0).T
+        hf = A(P['hf_' + s], float); hn = A(P['hn_' + s], float); fd = mixdir(Q @ hf, n1(e - m)); pn = mixdir(Q @ hn, Rc @ n1(A([-g, 0, -.55]))); pn = pn - fd * (pn @ fd)
         if np.linalg.norm(pn) < .05: pn = np.cross(fd, [0, 1., 0])
         f0, p0 = PALM[s]; Rh = frame(fd, pn) @ frame(f0, p0).T; R[ha] = Rh
         # 前腕のひねり配分
-        rel = f.T @ Rh; ax = n1(r2); q = quat(rel); tw = 2 * np.arctan2(q[:3] @ ax, q[3]); tw = (tw + np.pi) % (2 * np.pi) - np.pi; R[la] = f @ axis(ax, tw * .62); R[ua] = R[ua] @ axis(n1(r1), tw * .34)
+        rel = f.T @ Rh; ax = n1(r2); q = quat(rel); tw = 2 * np.arctan2(q[:3] @ ax, q[3]); tw = (tw + np.pi) % (2 * np.pi) - np.pi; tw += 0 if tw0 is None else 2 * np.pi * np.round((tw0[s] - tw) / (2 * np.pi)); X['_tw' + s] = tw; R[la] = f @ axis(ax, tw * .62); R[ua] = R[ua] @ axis(n1(r1), tw * .34)
         cu, tc = float(P['g_' + s]), float(P['th_' + s])
         lo = 1 - np.clip(cu, 0, 1); pt = float(P['pt_' + s]); tog = np.clip(.25 + cu * 2.2, 0, 1)
         for fi, k, rl in (('index', 1., -.30), ('middle', 1.0, .0), ('ring', 1.0, .16), ('pinky', 1.02, .34)):
@@ -109,14 +116,14 @@ def foot(u, g):
     D, S_ = g['duty'], g['stride']; u = u % 1.
     if u < D: k = u / D; return S_ * (.5 - k) + g['z0'], 0., -g['heel'] * (1 - es(k / .22)) + g['toe'] * es((k - g['ho']) / (1 - g['ho']))
     k = (u - D) / (1 - D); m = -S_ * (1 - D) / D; z = S_ * (es(k) - .5) + m * (2 * k ** 3 - 3 * k * k + k); b = np.sin(np.pi * min(1, k / .66)) ** 2 if k < .66 else 0.; d = np.sin(np.pi * max(0, (k - .30) / .70)) ** 2 if k > .30 else 0.
-    return z + g['z0'], g['lift'] * (1 - abs(2 * k - 1) ** 3) + g['kick'] * b + g['drive'] * d, g['toe'] * (1 - es(k / .5)) - g['heel'] * es((k - .55) / .45) + g['kp'] * b
+    return z + g['z0'], g['lift'] * (4 * k * (1 - k)) ** 1.2 + g['kick'] * b + g['drive'] * d, g['toe'] * (1 - es(k / .5)) - g['heel'] * es((k - .55) / .45) + g['kp'] * b
 def gait(t, G_, bob=.018, crouch=.012, sway=.018, lean=4, hip_yaw=6, hip_roll=3, arm=.20, arm_bend=.03, armw=.225, head=0, arm_y=-.40, elbow=(.5, -.1, -1), fist=.3, spine_yaw=None, run=False, tilt=0., lag=.03, armz=.05):
     """t∈[0,1): 左足の接地が t=0。体は原点で前進しない。速度 = stride/duty/周期"""
     g_ = {**GP, **G_}; D = g_['duty']; p = {}
     for s, o in (('l', 0), ('r', .5)): g = SGN[s]; z, y, fp = foot(t + o, g_); p['f_' + s] = (g * g_['width'], y, z); p['fp_' + s] = fp; p['fy_' + s] = g * g_['yaw']; p['kp_' + s] = (g * g_['knee'], 0, 1)
     m = t - D / 2; p['pel'] = (sway * Cc(m), -crouch + bob * Cc(2 * m) * (-1 if run else 1), .010 * S(2 * m)); p['prot'] = (lean * .45, -hip_yaw * Cc(t - .02), hip_roll * Cc(m)); sy = hip_yaw * 1.9 if spine_yaw is None else spine_yaw
     p['spine'] = (lean * .8 + 1.2 * Cc(2 * t), sy * Cc(t - lag), -hip_roll * 1.5 * Cc(m) - tilt * Cc(m)); p['neck'] = (2 - lean * .2, -sy * .45 * Cc(t - lag), tilt * .4 * Cc(m)); p['head'] = (-lean * .9 + head - .8 * Cc(2 * t - .1), -sy * .40 * Cc(t - lag), hip_roll * .5 * Cc(m) + tilt * .4 * Cc(m))
-    for s, o in (('l', .5), ('r', 0)): c = Cc(t + o - lag); g = SGN[s]; f = max(c, 0); r = max(-c, 0); p['h_' + s] = (g * (armw - .035 * f + .012 * r), arm_y + abs(c) * .035 + f * arm_bend * 2, armz + arm * c); p['ep_' + s] = (g * elbow[0], elbow[1], elbow[2]); p['g_' + s] = fist; p['sh_' + s] = (1.5 * f, 5 * c)
+    for s, o in (('l', .5), ('r', 0)): c = Cc(t + o - lag); g = SGN[s]; m_ = np.sqrt(c * c + .06) - .06 ** .5 * (1 - c * c); f = (m_ + c) / 2; r = (m_ - c) / 2; p['h_' + s] = (g * (armw - .035 * f + .012 * r), arm_y + m_ * .035 + f * arm_bend * 2, armz + arm * c); p['ep_' + s] = (g * elbow[0], elbow[1], elbow[2]); p['g_' + s] = fist; p['sh_' + s] = (1.5 * f, 5 * c)
     return p
 
 def limp(p): return p
@@ -144,19 +151,19 @@ GAITS = dict(
     trot_old=dict(dur=.46, duty=.38, stride=.60, z0=-.045, width=.070, yaw=12, heel=6, toe=38, ho=.38, lift=.055, kick=.075, drive=.03, kp=22, knee=.34),
     run=dict(dur=.66, duty=.33, stride=.80, z0=-.07, width=.050, yaw=5, heel=9, toe=50, ho=.34, lift=.060, kick=.22, drive=.06, kp=42, knee=.10),
     sprint=dict(dur=.54, duty=.265, stride=.84, z0=-.09, width=.045, yaw=4, heel=2, toe=56, ho=.24, lift=.075, kick=.30, drive=.16, kp=52, knee=.10),
-    run_mad=dict(dur=.37, duty=.25, stride=.86, z0=-.08, width=.052, yaw=9, heel=0, toe=60, ho=.18, lift=.07, kick=.24, drive=.24, kp=56, knee=.34),
+    run_mad=dict(dur=.37, duty=.25, stride=.86, z0=-.08, width=.052, yaw=9, heel=0, toe=52, ho=.16, lift=.07, kick=.22, drive=.24, kp=46, knee=.34),
     crouch_walk=dict(dur=.96, duty=.62, stride=.46, z0=-.04, width=.115, yaw=11, heel=4, toe=30, ho=.5, lift=.05, knee=.3),
     carry_walk=dict(dur=1.0, duty=.64, stride=.58, z0=-.03, width=.085, yaw=9, heel=10, toe=28, ho=.55, lift=.035, knee=.18))
 gv = lambda n: (lambda g: g['stride'] / g['duty'] / g['dur'])(GAITS[n])
 def gclip(n): return clip(n, GAITS[n]['dur'], speed=lambda: gv(n), gait=GAITS[n])
 @gclip('walk')
-def _(t): return gait(t, GAITS['walk'], bob=.017, crouch=.020, sway=.017, lean=3.5, hip_yaw=6, hip_roll=3, arm=.19, arm_bend=.035)
+def _(t): return gait(t, GAITS['walk'], bob=.017, crouch=.020, sway=.017, lean=3.5, hip_yaw=6, hip_roll=3, arm=.19, arm_bend=.035, armw=.255)
 @gclip('walk_old')
 def _(t):   # 前かがみのすり足。片手は腰の後ろ
     p = gait(t, GAITS['walk_old'], bob=.007, crouch=.035, sway=.028, lean=17, hip_yaw=4, hip_roll=3, arm=.07, spine_yaw=6, arm_y=-.36, tilt=2.5); p['h_l'] = (.05, -.33, -.155); p['ep_l'] = (1, -.05, -.45); p['hf_l'] = (-1, .1, -.1); p['hn_l'] = (0, 0, -1); p['g_l'] = .45; p['h_r'] = (-.20, -.36, .15 + .055 * Cc(t - .04)); return add(p, head=(-9 + 1.5 * S(2 * t), 0, 0), neck=(3, 0, 0))
 @gclip('walk_old2')
 def _(t):   # 年寄りの普段の歩き: 腰は落とし気味、左右に揺れ、腕は後ろ寄りに小さく振る
-    return add(gait(t, GAITS['walk_old2'], bob=.013, crouch=.030, sway=.027, lean=13, hip_yaw=6, hip_roll=3.5, arm=.15, arm_bend=.05, armw=.24, arm_y=-.37, armz=.02, elbow=(.75, -.2, -.9), fist=.4, spine_yaw=8, tilt=3), head=(-6, 0, 0), neck=(3, 0, 0))
+    return add(gait(t, GAITS['walk_old2'], bob=.013, crouch=.030, sway=.027, lean=13, hip_yaw=6, hip_roll=3.5, arm=.15, arm_bend=.05, armw=.285, arm_y=-.365, armz=.02, elbow=(.75, -.2, -.9), fist=.4, spine_yaw=8, tilt=3), head=(-6, 0, 0), neck=(3, 0, 0))
 @gclip('trot_old')
 def _(t):   # せかせか小走り: がに股の小刻み、背は丸く、胸の前で腕を小さく振る
     p = gait(t, GAITS['trot_old'], bob=.020, crouch=.050, sway=.022, lean=21, hip_yaw=8, hip_roll=5, arm=.13, arm_bend=.05, armw=.215, arm_y=-.235, armz=.13, elbow=(.95, -.55, -.75), fist=.62, spine_yaw=17, run=True, tilt=4)
@@ -197,7 +204,7 @@ GU = dict(f_l=(.10, 0, .16), f_r=(-.12, 0, -.14), fy_l=-6, fy_r=-42, fp_r=10, pe
 @clip('punch1', .46, False)
 def _(t): return keys([(0, GU), (.18, dict(prot=(4, -40, 0), pel=(0, -.06, -.03), h_l=(.15, -.13, .16))), (.40, dict(prot=(8, 6, 0), spine=(10, -18, 0), pel=(0, -.07, .07), h_l=(.03, .02, .47), hf_l=(0, 0, 1), hn_l=(-.2, -1, 0), ep_l=(.9, -.5, -.2), fp_r=34, head=(-6, 4, 0))), (.55, dict(h_l=(.03, .01, .45))), (1, GU)], t)
 @clip('punch2', .58, False)
-def _(t): return keys([(0, GU), (.24, dict(prot=(6, -52, 0), pel=(0, -.09, -.05), h_r=(-.24, -.16, .02), spine=(8, -10, 0))), (.46, dict(prot=(12, 32, 0), spine=(12, 22, 0), pel=(.02, -.07, .12), h_r=(.02, .05, .47), hf_r=(.1, .05, 1), hn_r=(.2, -1, 0), ep_r=(-1, -.2, -.2), fp_r=48, fy_r=-14, head=(-8, -22, 0), h_l=(.16, -.12, .18))), (.60, dict(h_r=(.03, .04, .45))), (1, GU)], t)
+def _(t): return keys([(0, GU), (.24, dict(prot=(6, -52, 0), pel=(0, -.09, -.05), h_r=(-.24, -.16, .02), spine=(8, -10, 0))), (.46, dict(prot=(12, 32, 0), spine=(12, 22, 0), pel=(.02, -.07, .12), h_r=(.02, .05, .47), hf_r=(.1, .05, 1), hn_r=(.2, -1, 0), ep_r=(-1, -.2, -.2), fp_r=48, head=(-8, -22, 0), h_l=(.16, -.12, .18))), (.60, dict(h_r=(.03, .04, .45))), (1, GU)], t)
 @clip('kick', .72, False)
 def _(t): return keys([(0, GU), (.22, dict(pel=(.05, -.06, -.02), f_r=(-.10, .16, .02), fp_r=30, spine=(4, 0, 0))), (.40, dict(pel=(.07, -.01, -.02), prot=(-14, 6, 0), spine=(4, 0, 4), f_r=(-.03, .62, .56), fp_r=-22, h_l=(.34, -.14, .20), h_r=(-.36, -.20, -.06), fp_l=6)), (.52, dict(f_r=(-.03, .60, .57))), (.74, dict(f_r=(-.10, .10, .06), fp_r=20, prot=(2, -10, 0))), (1, GU)], t)
 WP = dict(f_l=(.11, 0, .10), f_r=(-.12, 0, -.10), fy_l=0, fy_r=-30, pel=(0, -.03, 0), prot=(3, -14, 0), g_r=1, th_r=1, h_r=(-.24, -.20, .22), hf_r=(.1, .6, .8), hn_r=(1, 0, -.1), ep_r=(-.7, -.8, -.3), h_l=(.22, -.32, .14))
@@ -205,9 +212,9 @@ WP = dict(f_l=(.11, 0, .10), f_r=(-.12, 0, -.10), fy_l=0, fy_r=-30, pel=(0, -.03
 def _(t): return keys([(0, WP), (.30, dict(prot=(-4, -40, 0), spine=(-6, -18, 0), pel=(0, -.03, -.04), h_r=(-.26, .20, -.05), hf_r=(-.3, 1, -.6), ep_r=(-1, .1, -.3), head=(0, 34, 0), sh_r=(16, 0), h_l=(.18, -.14, .30))), (.52, dict(prot=(16, 22, 0), spine=(22, 24, 0), pel=(0, -.09, .09), h_r=(.02, -.18, .42), hf_r=(.3, -.35, 1), ep_r=(-1, -.3, -.3), head=(-22, -20, 0), sh_r=(0, 0), h_l=(.26, -.30, -.04), fp_r=26)), (.68, dict(h_r=(.18, -.34, .26), hf_r=(.8, -.8, .3))), (1, {**WP, 'spine': BASE['spine'], 'head': BASE['head'], 'fp_r': 0})], t)
 W2 = dict(f_l=(.14, 0, .12), f_r=(-.14, 0, -.12), fy_l=4, fy_r=-40, pel=(0, -.05, 0), prot=(4, -20, 0), spine=(8, 0, 0), g_l=1, g_r=1, th_l=1, th_r=1, h_r=(-.10, -.26, .26), h_l=(.02, -.18, .34), hf_r=(.7, .3, .5), hf_l=(-.7, .1, .6), hn_r=(.3, .8, -.4), hn_l=(-.3, -.8, .3), ep_r=(-1, -.5, -.3), ep_l=(1, -.6, -.3))
 @clip('swing2h', .85, False)
-def _(t): return keys([(0, W2), (.34, dict(prot=(-6, -30, 0), spine=(-14, -14, 0), pel=(0, -.03, -.06), h_r=(-.15, .24, -.02), h_l=(-.05, .30, .08), hf_r=(.6, .4, -.2), hf_l=(-.6, .4, -.2), head=(8, 26, 0), sh_l=(14, 0), sh_r=(14, 0), fp_l=10)), (.54, dict(prot=(26, 4, 0), spine=(38, 6, 0), pel=(0, -.20, .02), h_r=(-.05, -.22, .40), h_l=(.05, -.14, .46), hf_r=(.6, -.5, .6), hf_l=(-.6, -.6, .6), head=(-28, -6, 0), sh_l=(0, 0), sh_r=(0, 0), fp_l=0, fp_r=24)), (.70, dict(pel=(0, -.21, .02))), (1, {**W2, 'head': BASE['head'], 'fp_r': 0})], t)
+def _(t): return keys([(0, W2), (.31, dict(prot=(-6, -30, 0), spine=(-14, -14, 0), pel=(0, -.03, -.06), h_r=(-.15, .24, -.02), h_l=(-.05, .30, .08), hf_r=(.6, .4, -.2), hf_l=(-.6, .4, -.2), head=(8, 26, 0), sh_l=(14, 0), sh_r=(14, 0), fp_l=10)), (.54, dict(prot=(26, 4, 0), spine=(38, 6, 0), pel=(0, -.20, .02), h_r=(-.05, -.22, .40), h_l=(.05, -.14, .46), hf_r=(.6, -.5, .6), hf_l=(-.6, -.6, .6), head=(-28, -6, 0), sh_l=(0, 0), sh_r=(0, 0), fp_l=0, fp_r=24)), (.70, dict(pel=(0, -.21, .02))), (1, {**W2, 'head': BASE['head'], 'fp_r': 0})], t)
 @clip('throw', .75, False)
-def _(t): return keys([(0, WP), (.34, dict(prot=(-8, -50, 0), spine=(-10, -22, 0), pel=(0, -.05, -.09), h_r=(-.30, .10, -.18), hf_r=(-.1, .8, -.7), hn_r=(.2, .5, 1), h_l=(.10, .02, .42), g_l=.1, head=(2, 46, 0), f_l=(.11, .10, .16), fp_l=-14, ep_r=(-1, -.1, -.2))), (.52, dict(prot=(18, 26, 0), spine=(22, 24, 0), pel=(0, -.08, .10), h_r=(-.03, .12, .46), hf_r=(0, .1, 1), hn_r=(0, -1, .2), g_r=.1, th_r=0, h_l=(.24, -.30, -.10), head=(-22, -26, 0), f_l=(.11, 0, .22), fp_l=0, fp_r=46)), (.70, dict(h_r=(.16, -.30, .28), hf_r=(.4, -.9, .3))), (1, {**WP, 'spine': BASE['spine'], 'head': BASE['head'], 'fp_r': 0, 'g_l': .28})], t)
+def _(t): return keys([(0, WP), (.34, dict(prot=(-8, -50, 0), spine=(-10, -22, 0), pel=(0, -.05, -.09), h_r=(-.30, .10, -.18), hf_r=(-.1, .8, -.7), hn_r=(.2, .5, 1), h_l=(.10, .02, .42), g_l=.1, head=(2, 46, 0), f_l=(.11, .10, .16), fp_l=-14, ep_r=(-.7, -.9, .2))), (.52, dict(prot=(18, 26, 0), spine=(22, 24, 0), pel=(0, -.08, .10), h_r=(-.03, .12, .46), hf_r=(0, .1, 1), hn_r=(0, -1, .2), g_r=.1, th_r=0, h_l=(.24, -.30, -.10), head=(-22, -26, 0), f_l=(.11, 0, .22), fp_l=0, fp_r=46)), (.70, dict(h_r=(.16, -.30, .28), hf_r=(.4, -.9, .3))), (1, {**WP, 'spine': BASE['spine'], 'head': BASE['head'], 'fp_r': 0, 'g_l': .28})], t)
 AP = dict(f_l=(.12, 0, .08), f_r=(-.12, 0, -.10), fy_l=2, fy_r=-26, pel=(0, -.05, 0), prot=(3, -8, 0), spine=(5, 4, 0), h_r=(-.02, -.02, .44), h_l=(.045, -.045, .425), hf_r=(.0, .0, 1), hf_l=(-.55, .1, .85), hn_r=(1, .0, 0), hn_l=(-.8, .5, 0), g_r=.8, g_l=.75, th_r=.6, th_l=.7, ep_r=(-.8, -.9, 0), ep_l=(.8, -.9, 0), head=(-2, 4, 0), neck=(6, 0, 0))
 @clip('aim_pistol', 2.4)
 def _(t): return add(AP, h_l=(0, .004 * S(t), 0), h_r=(0, .004 * S(t), 0), spine=(.6 * S(t), 0, 0))
@@ -222,7 +229,7 @@ def _(t): return keys([(0, AR), (.15, dict(h_r=(-.12, -.20, .22), h_l=(.03, -.16
 def _(t): return keys([(0, ST), (.22, dict(prot=(-10, 8, 0), spine=(-16, 18, 5), head=(12, -20, 8), pel=(0, -.04, -.05), h_l=(.30, -.24, .16), h_r=(-.28, -.22, .20), f_r=(-.12, 0, -.10), g_l=.5, g_r=.5)), (.5, dict(prot=(6, 2, 0), spine=(14, 4, 0), head=(-6, 0, 0))), (1, dict(BASE, **ST))], t)
 LIE = dict(pel=(0, -HIP[1] + .115, -.10), prot=(-88, 0, 0), spine=(6, 0, 0), neck=(4, 0, 0), head=(10, 0, 0), h_l=(.42, -.24, -.06), h_r=(-.40, -.14, -.07), ep_l=(.3, -.2, -1), ep_r=(-.3, -.2, -1), f_l=(.19, .0, .60), f_r=(-.16, .0, .56), fp_l=-62, fp_r=-58, fy_l=32, fy_r=-30, kp_l=(.7, .0, 1), kp_r=(-.6, 0, 1), g_l=.35, g_r=.35, hn_l=(0, 0, 1), hn_r=(0, 0, 1))
 @clip('knockdown', .95, False)
-def _(t): return keys([(0, ST), (.16, dict(prot=(-14, 0, 0), spine=(-18, 0, 0), pel=(0, -.02, -.08), h_l=(.36, .0, .24), h_r=(-.36, .0, .24), f_l=(.10, .10, .12), fp_l=-10, head=(18, 0, 0), ep_l=(.5, -1, 0), ep_r=(-.5, -1, 0))), (.48, dict(prot=(-48, 0, 0), spine=(22, 0, 0), pel=(0, -HIP[1] + .20, -.17), f_l=(.13, .16, .42), f_r=(-.13, .05, .36), fp_l=-34, fp_r=-26, h_l=(.40, -.24, .02), h_r=(-.40, -.24, .02), head=(24, 0, 0))), (.64, dict(LIE, prot=(-82, 0, 0), head=(-2, 0, 0), f_l=(.17, .10, .58))), (.78, dict(LIE, pel=(0, -HIP[1] + .13, -.10))), (1, LIE)], t)
+def _(t): return keys([(0, ST), (.16, dict(prot=(-14, 0, 0), spine=(-18, 0, 0), pel=(0, -.02, -.08), h_l=(.36, .0, .24), h_r=(-.36, .0, .24), f_l=(.10, .10, .12), fp_l=-10, head=(18, 0, 0), ep_l=(.4, -.2, -1), ep_r=(-.4, -.2, -1))), (.48, dict(prot=(-48, 0, 0), spine=(22, 0, 0), pel=(0, -HIP[1] + .20, -.17), f_l=(.13, .16, .42), f_r=(-.13, .05, .36), fp_l=-34, fp_r=-26, h_l=(.40, -.24, .02), h_r=(-.40, -.24, .02), head=(24, 0, 0))), (.64, dict(LIE, prot=(-82, 0, 0), head=(-2, 0, 0), f_l=(.17, .10, .58))), (.78, dict(LIE, pel=(0, -HIP[1] + .13, -.10))), (1, LIE)], t)
 @clip('getup', 1.9, False)
 def _(t): return keys([(0, LIE), (.24, dict(prot=(-34, 10, 0), spine=(34, 6, 0), pel=(0, -HIP[1] + .125, -.08), h_l=(.30, -.36, -.16), h_r=(-.10, -.26, .26), head=(-4, 0, 0), f_l=(.15, 0, .52), f_r=(-.13, 0, .30), fp_l=-30, fp_r=0, kp_r=(-.2, .6, 1), kp_l=(.4, .5, 1), hn_l=(0, 0, 0), hn_r=(0, 0, 0))), (.46, dict(prot=(32, 16, 0), spine=(34, 4, 0), pel=(.02, -.46, -.05), f_l=(.13, 0, .16), fp_l=0, f_r=(-.12, .0, -.10), fp_r=48, h_l=(.24, -.34, .20), h_r=(-.16, -.38, .26), head=(-30, 0, 0), fy_l=8, fy_r=-6)), (.70, dict(prot=(30, 4, 0), spine=(40, 0, 0), pel=(0, -.20, -.10), h_l=(.13, -.36, .22), h_r=(-.13, -.36, .22), f_r=(-.12, 0, -.03), fp_r=0, head=(-32, 0, 0))), (.86, dict(prot=(6, 0, 0), spine=(8, 0, 0), pel=(0, -.03, 0), h_l=(.21, -.36, -.08), h_r=(-.21, -.36, -.08))), (1, dict(BASE, **ST))], t)
 @clip('stunned', 2.4)
@@ -259,11 +266,11 @@ def _(t): return add({**ST, **CA}, pel=(.010 * S(t), -.015, 0), spine=(.8 * S(2 
 @gclip('carry_walk')
 def _(t): p = gait(t, GAITS['carry_walk'], bob=.012, crouch=.025, lean=0, spine_yaw=5); p.update({k: v for k, v in CA.items() if k not in ('spine', 'head')}); return add(p, spine=(-5, 0, 0), h_l=(0, .010 * S(2 * t), 0), h_r=(0, .010 * S(2 * t), 0))
 @clip('bow', 2.0, False)
-def _(t): d = dict(h_l=(.10, -.44, .12), h_r=(-.10, -.44, .12), hf_l=(-.3, -1, .1), hf_r=(.3, -1, .1), f_l=(.06, 0, 0), f_r=(-.06, 0, 0), g_l=.1, g_r=.1); return keys([(0, d), (.36, dict(prot=(26, 0, 0), pel=(0, -.012, -.09), spine=(26, 0, 0), neck=(8, 0, 0), head=(8, 0, 0), h_l=(.10, -.42, .10), h_r=(-.10, -.42, .10))), (.62, dict(spine=(27, 0, 0))), (1, dict(BASE, **d))], t)
+def _(t): d = dict(h_l=(.12, -.40, .19), h_r=(-.12, -.40, .19), hf_l=(-.3, -1, .1), hf_r=(.3, -1, .1), f_l=(.06, 0, 0), f_r=(-.06, 0, 0), g_l=.1, g_r=.1); return keys([(0, d), (.36, dict(prot=(26, 0, 0), pel=(0, -.012, -.09), spine=(26, 0, 0), neck=(8, 0, 0), head=(8, 0, 0), h_l=(.12, -.37, .19), h_r=(-.12, -.37, .19))), (.62, dict(spine=(27, 0, 0))), (1, dict(BASE, **d))], t)
 @clip('wave', 1.6)
 def _(t): a = S(2 * t); return add({**ST, 'h_r': (-.32 - .07 * a, .22, .12), 'ep_r': (-1, -.8, 0), 'hf_r': (-.35 * a, 1, .1), 'hn_r': (0, 0, 1), 'g_r': .05, 'th_r': 0, 'sh_r': (14, 0)}, spine=(0, 0, 2.5 * S(t)), head=(-2, 0, 4 * S(t)), pel=(.01 * S(t), -.008, 0))
 @clip('cheer', 1.0)
-def _(t): a = abs(np.sin(2 * np.pi * t)); p = {**ST, 'h_l': (.24, .18 + .17 * a, .10), 'h_r': (-.24, .18 + .17 * a, .10), 'ep_l': (1, -.5, .2), 'ep_r': (-1, -.5, .2), 'g_l': 1, 'g_r': 1, 'th_l': 1, 'th_r': 1, 'hf_l': (0, 1, .1), 'hf_r': (0, 1, .1), 'hn_l': (0, 0, 1), 'hn_r': (0, 0, 1), 'sh_l': (10 + 10 * a, 0), 'sh_r': (10 + 10 * a, 0), 'pel': (0, -.075 + .085 * a, 0), 'fp_l': 28 * a, 'fp_r': 28 * a}; return add(p, spine=(-6 * a + 4, 0, 0), head=(-10 * a, 0, 0))
+def _(t): a = .5 - .5 * np.cos(4 * np.pi * t); p = {**ST, 'h_l': (.24, .18 + .17 * a, .10), 'h_r': (-.24, .18 + .17 * a, .10), 'ep_l': (1, -.5, .2), 'ep_r': (-1, -.5, .2), 'g_l': 1, 'g_r': 1, 'th_l': 1, 'th_r': 1, 'hf_l': (0, 1, .1), 'hf_r': (0, 1, .1), 'hn_l': (0, 0, 1), 'hn_r': (0, 0, 1), 'sh_l': (10 + 10 * a, 0), 'sh_r': (10 + 10 * a, 0), 'pel': (0, -.075 + .085 * a, 0), 'fp_l': 28 * a, 'fp_r': 28 * a}; return add(p, spine=(-6 * a + 4, 0, 0), head=(-10 * a, 0, 0))
 @clip('dance', 6.4)
 def _(t):   # 盆踊り: 手をかざす→払う→手拍子
     b = dict(ST, pel=(0, -.03, 0)); R_ = lambda **k: k
@@ -274,7 +281,7 @@ def _(t):   # 盆踊り: 手をかざす→払う→手拍子
 @clip('taiso', 6.0)
 def _(t):   # 独自の体操: 腕を大きく回す→横曲げ→屈伸
     up = lambda x, y, z=.05: dict(h_l=(x, y, z), h_r=(-x, y, z), ep_l=(1, -.2, -.3), ep_r=(-1, -.2, -.3), hf_l=(0, 0, 0), hf_r=(0, 0, 0)); b = dict(f_l=(.15, 0, 0), f_r=(-.15, 0, 0), fy_l=8, fy_r=-8, g_l=.1, g_r=.1); s0 = up(.24, -.42)
-    return keys([(0, dict(b, **s0)), (.09, up(.10, -.12, .43)), (.18, dict(up(.13, .43, .02), spine=(-6, 0, 0), head=(-14, 0, 0), pel=(0, .02, 0), fp_l=18, fp_r=18)), (.28, dict(up(.46, .02, -.02), spine=(0, 0, 0), head=(-4, 0, 0), pel=(0, -.03, 0), fp_l=0, fp_r=0)), (.36, up(.24, -.42)), (.47, dict(h_l=(.10, .43, .0), h_r=(-.22, -.38, .02), spine=(0, 0, 24), prot=(0, 0, 4), pel=(.05, -.02, 0), head=(0, 0, 8))), (.56, dict(up(.24, -.40), spine=(0, 0, 0), prot=(0, 0, 0), pel=(0, -.01, 0), head=(-4, 0, 0))), (.67, dict(h_r=(-.10, .43, .0), h_l=(.22, -.38, .02), spine=(0, 0, -24), prot=(0, 0, -4), pel=(-.05, -.02, 0), head=(0, 0, -8))), (.76, dict(up(.24, -.40), spine=(0, 0, 0), prot=(0, 0, 0), pel=(0, -.01, 0), head=(-4, 0, 0))), (.88, dict(h_l=(.16, -.36, .24), h_r=(-.16, -.36, .24), pel=(0, -.28, -.08), prot=(16, 0, 0), spine=(24, 0, 0), head=(-22, 0, 0), kp_l=(.4, 0, 1), kp_r=(-.4, 0, 1))), (1, dict(BASE, **b, **s0))], t)
+    return keys([(0, dict(b, **s0)), (.09, up(.10, -.12, .43)), (.18, dict(up(.13, .43, .02), spine=(-6, 0, 0), head=(-14, 0, 0), pel=(0, .02, 0), fp_l=18, fp_r=18)), (.28, dict(up(.46, .02, -.02), spine=(0, 0, 0), head=(-4, 0, 0), pel=(0, -.03, 0), fp_l=0, fp_r=0)), (.36, up(.24, -.42)), (.415, dict(h_l=(.47, .02, .02), h_r=(-.23, -.40, .02))), (.47, dict(h_l=(.13, .43, .0), h_r=(-.22, -.38, .02), spine=(0, 0, 24), prot=(0, 0, 4), pel=(.05, -.02, 0), head=(0, 0, 8))), (.515, dict(h_l=(.47, .02, .02))), (.56, dict(up(.24, -.40), spine=(0, 0, 0), prot=(0, 0, 0), pel=(0, -.01, 0), head=(-4, 0, 0))), (.615, dict(h_r=(-.47, .02, .02))), (.67, dict(h_r=(-.13, .43, .0), h_l=(.22, -.38, .02), spine=(0, 0, -24), prot=(0, 0, -4), pel=(-.05, -.02, 0), head=(0, 0, -8))), (.715, dict(h_r=(-.47, .02, .02))), (.76, dict(up(.24, -.40), spine=(0, 0, 0), prot=(0, 0, 0), pel=(0, -.01, 0), head=(-4, 0, 0))), (.88, dict(h_l=(.16, -.36, .24), h_r=(-.16, -.36, .24), pel=(0, -.28, -.08), prot=(16, 0, 0), spine=(24, 0, 0), head=(-22, 0, 0), kp_l=(.4, 0, 1), kp_r=(-.4, 0, 1))), (1, dict(BASE, **b, **s0))], t)
 FA = dict(f_l=(.16, 0, .16), f_r=(-.15, 0, -.12), fy_l=6, fy_r=-34, g_l=1, g_r=1, th_l=1, th_r=1, pel=(0, -.08, -.03), hn_l=(-.3, -.8, .3), hn_r=(.3, .8, -.4), ep_r=(-1, -.5, -.3), ep_l=(1, -.6, -.3))
 @clip('farm', 1.9)
 def _(t): return keys([(0, dict(FA, prot=(18, -8, 0), spine=(30, 0, 0), h_r=(-.12, -.34, .22), h_l=(.03, -.26, .36), hf_r=(.7, -.1, .6), hf_l=(-.7, -.3, .7), head=(-14, 0, 0))), (.38, dict(prot=(-2, -10, 0), spine=(-6, -6, 0), pel=(0, -.04, -.05), h_r=(-.16, .10, .14), h_l=(-.02, .20, .22), hf_r=(.6, .5, .1), hf_l=(-.6, .5, .1), head=(4, 10, 0))), (.55, dict(prot=(28, -4, 0), spine=(42, 2, 0), pel=(0, -.17, -.05), h_r=(-.10, -.30, .30), h_l=(.05, -.20, .42), hf_r=(.6, -.4, .6), hf_l=(-.6, -.6, .6), head=(-22, 0, 0))), (.78, dict(pel=(0, -.14, -.09), h_r=(-.12, -.36, .20), h_l=(.03, -.28, .33))), (1, dict(prot=(18, -8, 0), spine=(30, 0, 0), pel=(0, -.08, -.03), h_r=(-.12, -.34, .22), h_l=(.03, -.26, .36), hf_r=(.7, -.1, .6), hf_l=(-.7, -.3, .7), head=(-14, 0, 0)))], t)
@@ -310,18 +317,46 @@ def ground(X, L):   # 体の最下点を床に合わせる量
 
 def sink(c, n):
     """脚が届かない瞬間に合わせて腰を落とす量（周期的になめらか）"""
-    d = np.zeros(n - 1); L = (np.linalg.norm(REST['legl'][0]) + np.linalg.norm(REST['legl'][1])) * .992
+    d = np.zeros(n - 1); L = (np.linalg.norm(REST['legl'][0]) + np.linalg.norm(REST['legl'][1])) * (.955 if c['dur'] < .45 else .972 if c['dur'] < .7 else .985)
     for i in range(n - 1):
         _, X, _ = solve(c['fn'](i / (n - 1)))
         for s in 'lr': q = X['thigh_' + s] - X['_t' + s]; d[i] = max(d[i], q[1] - np.sqrt(max(1e-6, L * L - q[0] ** 2 - q[2] ** 2)))
-    raw = d.max(); w = max(1, (n - 1) // 10); d = np.max([np.roll(d, k) for k in range(-w, w + 1)], 0); return sum(np.roll(d, k) for k in range(-w, w + 1)) / (2 * w + 1), raw
+    raw = d.max(); w = max(1, (n - 1) // 10); d = np.max([np.roll(d, k) for k in range(-w, w + 1)], 0); box = lambda q: sum(np.roll(q, k) for k in range(-w, w + 1)) / (2 * w + 1); return box(box(d)), raw
 
+NOSTEP = ('swim', 'knockdown', 'getup', 'roll', 'sleep', 'drive', 'ride_scooter', 'ride_bike', 'jump', 'fall', 'mantle')
+def steps(P, n):
+    """足を置き直す所は持ち上げて運び、ごく小さなずれは止める（すり足で滑らせない）"""
+    for s in 'lr':
+        F = A([q.get('f_' + s, BASE['f_' + s]) for q in P], float); d = np.linalg.norm(np.diff(F[:, [0, 2]], axis=0), axis=1); i = 0
+        while i < n - 1:
+            if d[i] < 2e-4: i += 1; continue
+            j = i
+            while j < n - 1 and d[j] >= 2e-4: j += 1
+            tr = d[i:j].sum(); u = np.concatenate([[0], np.cumsum(d[i:j])]) / tr; on = F[i:j + 1, 1].max() < .03
+            if on and tr < .012 and j == n - 1 and i == 0: F[i:j + 1, [0, 2]] = F[i, [0, 2]]
+            elif on:   # 動く時間の中で、離す→運ぶ→着く
+                k = np.linspace(0, 1, j - i + 1); q = np.clip((k - .12) / .76, 0, 1); w = q * q * (3 - 2 * q); a, b = F[i].copy(), F[j].copy(); F[i:j + 1, 0] = a[0] + (b[0] - a[0]) * w; F[i:j + 1, 2] = a[2] + (b[2] - a[2]) * w; F[i:j + 1, 1] = np.maximum(F[i:j + 1, 1], min(.06, .022 + .30 * tr) * np.sin(np.pi * np.clip((k - .02) / .96, 0, 1)) ** 2)
+            elif tr > .03: F[i:j + 1, 1] = np.maximum(F[i:j + 1, 1], .032 * np.sin(np.pi * np.linspace(0, 1, j - i + 1)) ** .8)
+            i = j
+        for q, f in zip(P, F): q['f_' + s] = tuple(f)
+FIX = {}
+def fixes():
+    """motion_fix.py が求めた、手を服の外へ出す補正（世界の向き[m]、周期の中の折れ線）"""
+    if not FIX:
+        f = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'clip_fix.json'); FIX.update({'_': 0}); FIX.update(json.load(open(f)) if os.path.exists(f) else {})
+    return FIX
 def sample(name, phase=None):
+    if CL[name].get('fr') is not None: return np.linspace(0, CL[name]['dur'], len(CL[name]['fr'])), CL[name]['fr']   # motion_in から
     c = CL[name]; n = max(2, int(round(c['dur'] * (60 if c.get('gait') and c['dur'] < .7 else FPS))) + 1); out = []; sk, _ = sink(c, n) if c.get('gait') else (None, 0)
+    P_ = [dict(c['fn'](i / (n - 1) % 1. if c['loop'] else i / (n - 1))) for i in range(n)]; tw = None; fx = fixes().get(name)
+    if not c.get('gait') and name not in NOSTEP and not c.get('abs'): steps(P_, n)
     for i in range(n):
-        t = i / (n - 1); p = c['fn'](t % 1. if c['loop'] else t); a = p.pop('_fr', None)
+        p = P_[i]; a = p.pop('_fr', None)
+        if fx:
+            for s in 'lr':
+                if s in fx: V = A(fx[s]); p['o_' + s] = tuple(np.interp(i / (n - 1), np.linspace(0, 1, len(V)), V[:, k]) for k in range(3))
         if sk is not None: p['pel'] = tuple(A(p['pel'], float) - [0, sk[i % (n - 1)], 0])
-        R, X, L = solve(p)
+        R, X, L = solve(p, tw); tw = {s: X['_tw' + s] for s in 'lr'}
         if a is not None:   # 前転: 足の向きも体と回す
             for s in 'lr': R['foot_' + s] = E((a, 0, 0)); L['foot_' + s] = R['calf_' + s].T @ R['foot_' + s]; L['ball_' + s] = np.eye(3)
         if name == 'swim': 
@@ -424,4 +459,5 @@ if __name__ == '__main__':
     elif '--sheet' in a:
         L = a[a.index('--sheet') + 1]; L = list(CL) if L == 'all' else L.split(','); who = a[a.index('--who') + 1] if '--who' in a else 'ume'
         for i in range(0, len(L), 7): contact(L[i:i + 7], geo.TMP + f'/prev/clips{i // 7}.png', who); print(L[i:i + 7])
-    else: export(geo.TMP + '/raw/anims.glb')
+    else:   # motion_in/ に外の動きがあれば置き換えてから書き出す
+        import motion_in; got = motion_in.install(); print('外の動き:', ', '.join(got) or 'なし（全部手作り）'); motion_in.AN.export(geo.TMP + '/raw/anims.glb')

@@ -1,7 +1,7 @@
 """ras.c のPython側。uvラスタと高速プレビュー（Y上・+Z前, m, UVはv下向き）"""
 import ctypes, os, subprocess, numpy as np
 from PIL import Image
-SO = os.environ.get('RAS_SO', '/tmp/claude-0/s/591176821164/scratchpad/H/ras.so')
+SO = os.environ.get('RAS_SO', '/tmp/basou_work/H2/ras.so')
 _src = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ras.c')
 if not os.path.exists(SO) or os.path.getmtime(SO) < os.path.getmtime(_src):
     subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-shared', '-fPIC', '-o', SO, _src, '-lm'])

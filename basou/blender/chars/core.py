@@ -37,13 +37,42 @@ class Part:
         s.W = W[src]; s.at = {k: a[src] for k, a in at.items()}; s.mo = {k: a[src] for k, a in mo.items()}; s.imp = np.ones(len(src)) if imp is None else imp[src]
         s.hV, s.hN = H[mp], s.hnw[mp]; s.huv = M2 @ s.uv; s.hat = {k: np.arctan2(M2 @ np.sin(a), M2 @ np.cos(a)) if k in ('ang', 'th') else M2 @ a for k, a in s.at.items()}; s.M2 = M2; s.t = tri(f2); s.ht = tri(hf2); s.uvm = s.uv.copy(); s.huvm = s.huv.copy()
 
+def occl(parts):
+    """全部品をまとめた遮蔽。p.hao に入れる。noocc の部品（縁取りなど薄い物）は影を落とさない"""
+    oc = [p for p in parts if not p.trans and not getattr(p, 'noocc', False)]; V = np.concatenate([p.hV for p in oc]); N = np.concatenate([p.hN for p in oc]); o = 0; T = []
+    for p in oc: T.append(p.ht + o); o += len(p.hV)
+    ex = [p for p in parts if not p.trans and getattr(p, 'noocc', False)]
+    a = geo.ao(np.concatenate([V] + [p.hV + p.hN * .003 for p in ex]), np.concatenate([N] + [p.hN for p in ex]), np.concatenate(T)); o = 0
+    for p in oc + ex: p.hao = a[o:o + len(p.hV)]; o += len(p.hV)
+    for p in ex: p.hao = .62 + .38 * p.hao
+    for p in parts:
+        if p.trans: p.hao = np.ones(len(p.hV))
+def cull(parts, keep=2, th=.03, only=None):
+    """完全に隠れた面を消し、縁の数列を少しずつ沈めて残す（突き抜けと無駄の防止）"""
+    occl(parts)
+    for p in (only or parts):
+        c = getattr(p, 'cull', None)
+        if not c: continue
+        n = len(p.V); a = p.hao; vis = a > th; q = p.ht[vis[p.ht].any(1)]; hv = np.zeros(len(a), bool); hv[q.ravel()] = True; E = np.zeros(n); E[:] = hv[:n]
+        if hv.any(): E = np.maximum(E, (np.asarray(abs(p.M2[np.where(hv)[0]]).sum(0)).ravel() > 0)[:n])
+        if callable(c): E = np.maximum(E, ~c(p))
+        if hasattr(p, 'hide'): E = np.where(p.hide, 0, 1.)   # いつも外の布に隠れる所は光の当たり方に関係なく消す
+        w = np.unique(p.src, return_inverse=True)[1]; m = np.zeros(w.max() + 1, bool); m[w[E > 0]] = True; ring = np.where(m, 0, 99); wt = w[p.t]
+        keep_ = 1 if hasattr(p, 'hide') else keep
+        for k in range(1, keep_ + 1):   # 見える所からの列数
+            z = (ring[wt] < 99).any(1); v = np.unique(wt[z]); v = v[ring[v] == 99]; ring[v] = k
+        r = ring[w]; g = r <= keep_; t = p.t[g[p.t].all(1)]; u = np.zeros(n); u[t.ravel()] = 1; hu = p.M2 @ u > .999; p.t = t; p.ht = p.ht[hu[p.ht].all(1)]; p.used = u > 0
+        s_ = getattr(p, 'sink', .004) * np.clip((r - .5) / max(1, keep_ - .5), 0, 1) ** 1.2; p.V = p.V - p.N * s_[:, None]; p.hV = p.hV - p.hN * (p.M2 @ s_)[:, None]
+def lods(p):
+    """段ごとの三角形数。(n0,n1) だけなら遠景 LOD2 は n1 の約1/5（小物は消す）"""
+    l = tuple(p.lod); n = l[2] if len(l) > 2 else (int(l[1] * .2) if l[1] >= 60 else 0); return (l[0],) if p.lod0only else (l[0], l[1], n)
 def lodgen(parts):
     ms = []
     for p in parts:
         md = np.stack([np.linalg.norm(d, axis=1) for d in p.mo.values()], 1) if p.mo else np.zeros((len(p.V), 1))
         at = np.concatenate([p.N * p.imp[:, None], p.uv / (np.ptp(p.uv) + 1e-9), md * 40], 1); aw = [.6 * p.wnrm] * 3 + [.4, .4] + [.5] * md.shape[1]
-        ms.append(dict(v=p.V, t=p.t, attr=at, aw=aw, lock=getattr(p, 'lock', np.zeros(len(p.V))), targets=p.lod if not p.lod0only else (p.lod[0],)))
-    for p, r in zip(parts, geo.simplify(ms)): p.lt = [r[0], r[1] if len(r) > 1 else np.zeros((0, 3), int)]
+        ms.append(dict(v=p.V, t=p.t, attr=at, aw=aw, lock=getattr(p, 'lock', np.zeros(len(p.V))), targets=lods(p)))
+    for p, r in zip(parts, geo.simplify(ms)): p.lt = [r[i] if i < len(r) and lods(p)[i] > 0 else np.zeros((0, 3), int) for i in range(3)]
 
 def layout(parts, res):
     isl = []
@@ -71,21 +100,18 @@ class Tex:
 def bake(parts, res, variants, aoV=None, ss=2):
     """parts を ss 倍で描いて縮小。variants: 各パーツの paint(tx, var) に渡す設定の列。戻り dict(col=[..], nrm, orm)"""
     R = res * ss; off = 0; tu, pid, tr0 = [], [], []
-    for i, p in enumerate(parts): tu.append(p.hauv[p.ht].reshape(-1, 6)); pid.append(np.full(len(p.ht), i)); tr0.append(off); off += len(p.ht)
+    for i, p in enumerate(parts):
+        p.hb = p.ht[~(p.hat['lip'][p.ht] > .02).any(1)] if 'lip' in p.hat else p.ht; tu.append(p.hauv[p.hb].reshape(-1, 6)); pid.append(np.full(len(p.hb), i)); tr0.append(off); off += len(p.hb)
     tid, bc = uvras(R, R, np.concatenate(tu)); pid = np.concatenate(pid)
     lt, lp = [], []
-    for i, p in enumerate(parts): lt.append(p.auv[p.lt[0]].reshape(-1, 6)); lp.append(np.full(len(p.lt[0]), i))
-    ltid, lbc = uvras(R, R, np.concatenate(lt)); lp = np.concatenate(lp); loff = np.cumsum([0] + [len(p.lt[0]) for p in parts])
-    allV = np.concatenate([p.hV for p in parts if not p.trans]); allN = np.concatenate([p.hN for p in parts if not p.trans]); o = 0; at = []
-    for p in parts:
-        if not p.trans: at.append(p.ht + o); o += len(p.hV)
-    aov = geo.ao(allV, allN, np.concatenate(at)); o = 0
-    for p in parts:
-        p.hao = np.ones(len(p.hV)) if p.trans else aov[o:o + len(p.hV)]; o += 0 if p.trans else len(p.hV)
+    for i, p in enumerate(parts):
+        p.lb0 = p.lt[0][~(p.at['lip'][p.lt[0]] > .5).any(1)] if 'lip' in p.at else p.lt[0]; lt.append(p.auv[p.lb0].reshape(-1, 6)); lp.append(np.full(len(p.lb0), i))
+    ltid, lbc = uvras(R, R, np.concatenate(lt)); lp = np.concatenate(lp); loff = np.cumsum([0] + [len(p.lb0) for p in parts])
+    occl(parts)
     nv = len(variants); col = [np.zeros((R, R, 4), np.float32) for _ in range(nv)]; nrm = np.zeros((R, R, 3), np.float32); nrm[..., 2] = 1; orm = np.zeros((R, R, 3), np.float32); orm[..., 1] = .8; cov = np.zeros((R, R), bool)
     ex = {}
     for i, p in enumerate(parts):
-        m = (tid >= 0) & (pid[np.maximum(tid, 0)] == i); yx = np.nonzero(m); t = p.ht[tid[m] - tr0[i]]; b = bc[m][:, :, None]
+        m = (tid >= 0) & (pid[np.maximum(tid, 0)] == i); yx = np.nonzero(m); t = p.hb[tid[m] - tr0[i]]; b = bc[m][:, :, None]
         I = lambda a: (a[t] * (b if a.ndim > 1 else b[:, :, 0])).sum(1)
         def Ia(a): q = a[t]; q = q - 2 * np.pi * np.round((q - q[:, :1]) / (2 * np.pi)); r = (q * b[:, :, 0]).sum(1); return (r + np.pi) % (2 * np.pi) - np.pi   # 角度は±πをまたいで補間しない
         x = Tex(); x.P = I(p.hV); n = I(p.hN); x.N = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9); x.uv = I(p.huvm); x.ao = I(p.hao); x.a = {k: Ia(a) if k in ('ang', 'th') else I(a) for k, a in p.hat.items()}; x.part = p; x.lab = p.lab[p.f[0, 0]] * 0 + np.rint(I((p.M2 @ p.lab))).astype(int); x.n = len(t); x.yx = yx; x.shape = (R, R)
@@ -107,7 +133,7 @@ def bake(parts, res, variants, aoV=None, ss=2):
                     a, b_ = np.roll(g, -1, ax), np.roll(g, 1, ax); ma, mb = np.roll(ms, -1, ax), np.roll(ms, 1, ax); a = np.where(ma, a, g); b_ = np.where(mb, b_, g); return ((a - b_) / np.maximum(ma.astype(int) + mb, 1))[yx]
                 hu, hv = diff(1), diff(0); G = np.cross(x.Tu, x.Tv); G2 = (G * G).sum(1, keepdims=True) + 1e-20; du = np.cross(x.Tv, G) / G2; dv = np.cross(G, x.Tu) / G2; gr = du * hu[:, None] + dv * hv[:, None]; l = np.linalg.norm(gr, axis=1, keepdims=True); gr *= np.minimum(1, 1.6 / (l + 1e-9)); N = N - gr; N /= np.linalg.norm(N, axis=1, keepdims=True)
             # LOD0 の接空間へ
-            q = ltid[yx] - loff[i]; ok = (q >= 0) & (q < len(p.lt[0])); q = np.where(ok, q, 0); lt_ = p.lt[0][q]; lb = np.where(ok[:, None], lbc[yx], 1 / 3)[:, :, None]; ln = (p.N[lt_] * lb).sum(1); ln /= np.linalg.norm(ln, axis=1, keepdims=True) + 1e-9
+            q = ltid[yx] - loff[i]; ok = (q >= 0) & (q < len(p.lb0)); q = np.where(ok, q, 0); lt_ = p.lb0[q]; lb = np.where(ok[:, None], lbc[yx], 1 / 3)[:, :, None]; ln = (p.N[lt_] * lb).sum(1); ln /= np.linalg.norm(ln, axis=1, keepdims=True) + 1e-9
             T = p.V[lt_]; U = p.auv[lt_]; e1, e2 = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]; d1, d2 = U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]; det = np.sign(d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1])[:, None]; tu = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) * det
             tu -= ln * (tu * ln).sum(1, keepdims=True); tu /= np.linalg.norm(tu, axis=1, keepdims=True) + 1e-12; tv = (e2 * d1[:, :1] - e1 * d2[:, :1]) * det; bt = np.cross(ln, tu); bt *= np.where((bt * tv).sum(1) > 0, -1., 1.)[:, None]
             o = np.stack([(N * tu).sum(1), (N * bt).sum(1), (N * ln).sum(1)], 1); o[~ok] = [0, 0, 1]; o[:, 2] = np.maximum(o[:, 2], .15); o /= np.linalg.norm(o, axis=1, keepdims=True); nrm[yx] = o

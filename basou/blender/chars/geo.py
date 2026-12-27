@@ -2,7 +2,7 @@
 import json, os, subprocess, tempfile, numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sla
 from scipy.spatial import cKDTree
 from prev import L, ptr, tri, normals
-TMP = '/tmp/claude-0/s/591176821164/scratchpad/H'
+TMP = os.environ.get('CHAR_TMP', '/tmp/basou_work/H2')
 
 def edges(f):
     e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 3]], f[:, [3, 0]]]); e = e[e[:, 0] != e[:, 1]]
@@ -85,6 +85,22 @@ def lscm(v, f, up=None):
         uv[vi] = q - q.min(0)
     return uv, lab
 
+def arap(X, f, uv, it=14):
+    """実寸（縦横の伸び）を保つ平面化。X: 元の形, uv: 初期値"""
+    import scipy.sparse.linalg as sl
+    t = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]]); a, b, c = X[t[:, 0]], X[t[:, 1]], X[t[:, 2]]; ar = np.linalg.norm(np.cross(b - a, c - a), axis=1); k = (ar > 1e-10) & (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2]); t, a, b, c = t[k], a[k], b[k], c[k]
+    e = b - a; l = np.linalg.norm(e, axis=1); x = ((c - a) * e).sum(1) / l; y = np.linalg.norm(c - a - e * (x / l)[:, None], axis=1); P = np.stack([np.zeros((len(t), 2)), np.stack([l, 0 * l], 1), np.stack([x, y], 1)], 1)
+    cot = []
+    for i in range(3): u, v = P[:, (i + 1) % 3] - P[:, i], P[:, (i + 2) % 3] - P[:, i]; cot.append((u * v).sum(1) / (np.abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]) + 1e-14))
+    n = len(uv); I, J, Wt, D = [], [], [], []
+    for i in range(3): j, h = (i + 1) % 3, (i + 2) % 3; I.append(t[:, i]); J.append(t[:, j]); Wt.append(np.clip(cot[h], .05, 8)); D.append(P[:, i] - P[:, j])
+    sg = np.sign((uv[t[:, 1], 0] - uv[t[:, 0], 0]) * (uv[t[:, 2], 1] - uv[t[:, 0], 1]) - (uv[t[:, 2], 0] - uv[t[:, 0], 0]) * (uv[t[:, 1], 1] - uv[t[:, 0], 1])); s0 = 1 if sg.sum() > 0 else -1; D = [d * [1, s0] for d in D]
+    ii, jj, ww = map(np.concatenate, (I, J, Wt)); L = sp.coo_matrix((np.r_[-ww, -ww, ww, ww], (np.r_[ii, jj, ii, jj], np.r_[jj, ii, ii, jj])), (n, n)).tocsc(); dg = L.diagonal(); lu = sl.splu(L + sp.diags(1e-6 * dg.mean() + (dg == 0) * 1.)); q = uv.copy()
+    for _ in range(it):
+        S = sum((w[:, None, None] * d[:, :, None] * (q[i] - q[j])[:, None, :]) for i, j, w, d in zip(I, J, Wt, D)); th = np.arctan2(S[:, 0, 1] - S[:, 1, 0], S[:, 0, 0] + S[:, 1, 1]); cs, sn = np.cos(th), np.sin(th); B = np.zeros((n, 2))
+        for i, j, w, d in zip(I, J, Wt, D): r = np.stack([d[:, 0] * cs - d[:, 1] * sn, d[:, 0] * sn + d[:, 1] * cs], 1) * w[:, None]; np.add.at(B, i, r); np.add.at(B, j, -r)
+        q = lu.solve(B + 1e-6 * dg.mean() * q)
+    return q
 def unfold(uv, f, it=300, fix=None):
     """裏返った三角形の周囲だけUVを緩めて折れを消す"""
     t = tri(f); n = len(uv); A = lap(n, f); uv = uv.copy(); m0 = np.zeros(n, bool)

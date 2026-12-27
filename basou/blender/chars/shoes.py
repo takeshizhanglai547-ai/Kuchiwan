@@ -7,7 +7,7 @@ from core import Part
 from human import BI
 from prev import normals, tri
 import paint as PT
-CC0 = os.environ.get('CC0_DIR', '/tmp/claude-0/s/591176821164/scratchpad/cc0')
+CC0 = os.environ.get('CC0_DIR', '/tmp/basou_work/cc0')
 ss = PT.ss; nz = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-12)
 
 @lru_cache(None)
@@ -75,6 +75,10 @@ def boots(H, paint, lod=(2400, 260), up=.32, slim=.0, wide=1.04, name='boots', d
         u = np.unique(H.group('helper-tights')); b = H.V[u]; b = b[(b[:, 0] * (1 if sd == 'l' else -1) > 0) & (b[:, 1] < up + .06)]; th = np.arctan2(P[:, 0] - ax[:, 0], P[:, 2] - ax[:, 2] + .008); r = np.hypot(P[:, 0] - ax[:, 0], P[:, 2] - ax[:, 2] + .008); axb = A + (K - A) * ((b[:, 1] - A[1]) / (K[1] - A[1]))[:, None]; tb = np.arctan2(b[:, 0] - axb[:, 0], b[:, 2] - axb[:, 2] + .008); rb = np.hypot(b[:, 0] - axb[:, 0], b[:, 2] - axb[:, 2] + .008); T = cKDTree(np.stack([np.sin(tb), np.cos(tb), b[:, 1] * 12], 1)); d, i = T.query(np.stack([np.sin(th), np.cos(th), P[:, 1] * 12], 1), k=4); need = rb[i].max(1) + .010 + slim; r2 = np.maximum(r, need); r2 = r * (1 - s) + r2 * s; g = r2 / (r + 1e-9); inside = np.zeros(len(P)); P[:, 0] = ax[:, 0] + (P[:, 0] - ax[:, 0]) * np.where(s > 0, g, 1); P[:, 2] = ax[:, 2] - .008 + (P[:, 2] - ax[:, 2] + .008) * np.where(s > 0, g, 1)
         Vs.append(P); Ts.append(t2 + o); Us.append(cu * [1, 1] + [0, 0] if sd == 'l' else cu + [1.2, 0]); Ws.append(bodyw(H, P)); Zs.append(np.stack([P[:, 1] - base, q[:, 2] / L, q[:, 0] / np.ptp(lo[:, 0])], 1)); o += len(P)
     V, t, cu, W, Z = map(np.concatenate, (Vs, Ts, Us, Ws, Zs)); cu0 = cu.copy(); cu0[..., 0] -= np.where(cu[..., :1].max(1) > 1.1, 1.2, 0) if cu0.ndim == 3 else 0
+    # 筒の内張りは口元だけ残す（すねに合わせて広げると外皮と重なってちらつく）
+    ct = V[t].mean(1); fn = np.cross(V[t[:, 1]] - V[t[:, 0]], V[t[:, 2]] - V[t[:, 0]]); hy_ = Z[:, 0][t].mean(1); inn = np.zeros(len(t), bool)
+    for sd in 'lr': A, K = H.J['foot_' + sd], H.J['calf_' + sd]; m = (ct[:, 0] > 0) == (A[0] > 0); q = A + (K - A) * ((ct[:, 1] - A[1]) / (K[1] - A[1]))[:, None]; inn |= m & (((ct - q) * [1, 0, 1] * fn).sum(1) < 0) & (np.abs(fn[:, 1]) < .7 * np.linalg.norm(fn, axis=1))
+    kp = ~(inn & (hy_ > .15) & (hy_ < Z[:, 0].max() - .022)); t, cu, cu0 = t[kp], cu[kp], cu0[kp]
     e = np.linalg.norm(V[t[:, 1]] - V[t[:, 0]], axis=1).sum() / np.linalg.norm(cu[:, 1] - cu[:, 0], axis=1).sum()   # UV→実寸
     p = cornered(name, V, t, W, cu * e, paint, lod, attr=dict(hy=Z[:, 0], hz=Z[:, 1], hx=Z[:, 2]), density=density)
     a = np.zeros((len(p.V), 2)); f3 = p.f[:, :3]; a[f3.ravel()] = cu0.reshape(-1, 2); p.at['pu'], p.at['pv'] = a[:, 0], a[:, 1]; p.hat['pu'], p.hat['pv'] = a[:, 0], a[:, 1]; p.edge = False; return p
@@ -91,7 +95,9 @@ def P_boot(col='#20242b', sole='#8b8570', mud=.5, gloss=.30, key='shoe', tex_='r
 def shoe(H, kind, paint, lod=(1500, 200), sock=True, name='shoes', density=1., wide=1.0, wtop=None):
     """MakeHuman システム素材の靴 shoes0x（CC0）。靴下の筒つき"""
     V, f, cu = fit('sys/clothes/shoes0%d' % kind, H); 
-    k = np.round(cu.reshape(-1, 2), 6); _, k = np.unique(k, axis=0, return_inverse=True); k = k.reshape(-1, 4); lb = np.where(V[f].mean(1)[:, 0] > 0, 0, 1); k = k * 2 + lb[:, None]; nc, l = geo.components(len(V), f); hi = np.zeros(nc); np.maximum.at(hi, l, V[:, 1]); lo = np.full(nc, 9.); np.minimum.at(lo, l, V[:, 1]); issock = (lo[l] > V[:, 1].min() + .03).astype(float)
+    k = np.round(cu.reshape(-1, 2), 6); _, k = np.unique(k, axis=0, return_inverse=True); k = k.reshape(-1, 4); lb = np.where(V[f].mean(1)[:, 0] > 0, 0, 1); k = k * 2 + lb[:, None]; nc, l = geo.components(len(V), f); hi = np.zeros(nc); np.maximum.at(hi, l, V[:, 1]); lo = np.full(nc, 9.); np.minimum.at(lo, l, V[:, 1]); issock = (lo[l] > V[:, 1].min() + .03).astype(float); V = V.copy()
+    for sd in (-1, 1):   # 靴の中に隠れる靴下は細くする（土踏まずから白く突き出すのを防ぐ）
+        m = (issock > 0) & (V[:, 0] * sd > 0); y = V[m, 1] - V[:, 1].min(); w = ss(.098, .075, y)[:, None]; ce = V[m].mean(0) * [1, 0, 1]; q = V[m]; V[m] = q + ((ce - q * [1, 0, 1]) * [.45, 0, .22]) * w
     e = np.linalg.norm(V[f[:, 1]] - V[f[:, 0]], axis=1).sum() / np.linalg.norm(cu[:, 1] - cu[:, 0], axis=1).sum()
     def uvf(f2, src, V_, at): o = np.zeros((len(src), 2)); o[f2.ravel()] = (cu * e + np.where(lb[:, None, None] > 0, [1.5, 0.], [0., 0.])).reshape(-1, 2); return o, np.zeros(len(src), int)
     p = Part(name, V, f, bodyw(H, V), paint, lod, key=k, uv=uvf, cc=True, attr=dict(sock=issock, hy=V[:, 1] - V[:, 1].min()), density=density); a = np.zeros((len(p.V), 2)); a[p.f.ravel()] = cu.reshape(-1, 2)
