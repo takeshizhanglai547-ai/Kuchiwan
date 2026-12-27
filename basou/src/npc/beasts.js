@@ -65,7 +65,7 @@ class SpeciesSet {
       const s = W[i * 4] + W[i * 4 + 1] + W[i * 4 + 2] || 1; for (let k = 0; k < 3; k++) W[i * 4 + k] /= s;
     }
     // 接地点: 足先と腰の最下点（座り姿勢を地面に合わせる）
-    this.touch = []; const low = {}; for (let i = 0; i < n; i++) { let k = 0; for (let q = 1; q < 3; q++) if (W[i * 4 + q] > W[i * 4 + k]) k = q; const b = I[i * 4 + k], nmB = order[b]; if (!/^[FH]3|^hips|^H1|^chest/.test(nmB)) continue; const hz = /^hips|^H1/.test(nmB) ? P[i * 3 + 1] + P[i * 3 + 2] * 0.8 : P[i * 3 + 1]; if (!(low[b]?.h <= hz)) low[b] = { h: hz, i }; } for (const b in low) this.touch.push([+b, P[low[b].i * 3], P[low[b].i * 3 + 1], P[low[b].i * 3 + 2]]);
+    this.touch = []; const low = {}; for (let i = 0; i < n; i++) { let k = 0; for (let q = 1; q < 3; q++) if (W[i * 4 + q] > W[i * 4 + k]) k = q; const b = I[i * 4 + k], nmB = order[b]; if (!/^[FH]3|^L2|^hips|^H1|^chest/.test(nmB)) continue; const hz = /^hips|^H1/.test(nmB) ? P[i * 3 + 1] + P[i * 3 + 2] * 0.8 : P[i * 3 + 1]; if (!(low[b]?.h <= hz)) low[b] = { h: hz, i }; } for (const b in low) this.touch.push([+b, P[low[b].i * 3], P[low[b].i * 3 + 1], P[low[b].i * 3 + 2]]);
     this.height = my; const idx = g.index.array;
     const mk = (S) => {   // S 枚重ね
       const G = new THREE.InstancedBufferGeometry(), m = S.length, rep = (A) => { if (m === 1) return A; const o = new Float32Array(A.length * m); for (let i = 0; i < m; i++) o.set(A, i * A.length); return o; }, sh = new Float32Array(n * m), ix = new Uint32Array(idx.length * m);
@@ -98,41 +98,31 @@ export class BeastRenderer {
     return true;
   }
   alloc(sp) { return this.sets[sp]?.alloc() || null; }
+  /** 画面に入る個体(と影が見える近い個体)だけを前から詰めて描く。骨の行=詰めた番号 slot */
   update(dt, cam) {
-    if (this.game.settings.quality === 'low') return this._updateLow(dt, cam);
+    const c = this.game.camera, q = this.game.settings.quality, low = q === 'low', nearR = q === 'high' ? 12 : 7; _fr.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     for (const k in this.sets) {
-      const S = this.sets[k], L = S.list; let n = 0, f = 0, hi = -1;
+      const S = this.sets[k], L = S.list, col = S.mesh.instanceColor, W = S.B * 12, src = S.tex.image.data, R = low ? (S.cfg.bird ? 42 : 70) : 170, keep = low ? 10 : 30; let n = 0, f = 0;
       for (let i = 0; i < L.length; i++) {
-        const b = L[i]; if (!b.used || !b.visible) { _m.makeScale(0, 0, 0); S.mesh.setMatrixAt(i, _m); continue; }
-        hi = i; n++; const d2 = b.pos.distanceToSquared(cam); b.near = d2 < 15 * 15;
-        b.slot = i; if (d2 < 170 * 170) { this.pose(b, S, dt); this.write(b, S, S.tex.image.data, i); }
-        _m.compose(_s.copy(b.pos), _q.setFromEuler(_e.set(0, b.heading, 0)), _v3.setScalar(b.size)); S.mesh.setMatrixAt(i, _m);
-        if (S.fur && b.near && f < 3) { const W = S.B * 12, src = S.tex.image.data; S.ftex.image.data.set(src.subarray(i * W, (i + 1) * W), f * W); S.fur.setMatrixAt(f, _m); S.colors && S.fur.instanceColor.setXYZ(f, S.colors.getX(i), S.colors.getY(i), S.colors.getZ(i)); f++; }
-      }
-      S.mesh.count = hi + 1; S.mesh.visible = n > 0; if (n) { S.mesh.instanceMatrix.needsUpdate = true; S.tex.needsUpdate = true; }
-      if (S.fur) { S.fur.count = f; S.fur.visible = f > 0; if (f) { S.fur.instanceMatrix.needsUpdate = true; S.fur.instanceColor.needsUpdate = true; S.ftex.needsUpdate = true; } }
-    }
-  }
-  /** 低画質: 画面に入る近い個体だけを前から詰めて描く(骨の行=詰めた番号) */
-  _updateLow(dt, cam) {
-    const c = this.game.camera; _fr.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
-    for (const k in this.sets) {
-      const S = this.sets[k], L = S.list, col = S.mesh.instanceColor; let n = 0; if (S.fur) S.fur.visible = false;
-      for (let i = 0; i < L.length; i++) {
-        const b = L[i]; if (!b.used || !b.visible) continue; const d2 = b.pos.distanceToSquared(cam); b.near = false; if (d2 > 90 * 90) continue; _sp.center.copy(b.pos); _sp.radius = 3; if (d2 > 12 * 12 && !_fr.intersectsSphere(_sp)) continue;
-        this.pose(b, S, dt); this.write(b, S, S.tex.image.data, n); b.slot = n; _m.compose(_s.copy(b.pos), _q.setFromEuler(_e.set(0, b.heading, 0)), _v3.setScalar(b.size)); S.mesh.setMatrixAt(n, _m); if (b.col) col.setXYZ(n, b.col.r, b.col.g, b.col.b); n++;
+        const b = L[i]; if (!b.used || !b.visible) continue; const d2 = b.pos.distanceToSquared(cam); b.near = !low && d2 < nearR * nearR; if (d2 > R * R) continue; _sp.center.copy(b.pos); _sp.radius = 3; if (d2 > keep * keep && !_fr.intersectsSphere(_sp)) continue;
+        this.pose(b, S, dt); this.write(b, S, src, n); b.slot = n; _m.compose(_s.copy(b.pos), _q.setFromEuler(_e.set(0, b.heading, 0)), _v3.setScalar(b.size)); S.mesh.setMatrixAt(n, _m); if (b.col) col.setXYZ(n, b.col.r, b.col.g, b.col.b); else col.setXYZ(n, 1, 1, 1);
+        if (S.fur && b.near && f < 3) { S.ftex.image.data.set(src.subarray(n * W, (n + 1) * W), f * W); S.fur.setMatrixAt(f, _m); S.fur.instanceColor.setXYZ(f, col.getX(n), col.getY(n), col.getZ(n)); f++; }
+        n++;
       }
       S.mesh.count = n; S.mesh.visible = n > 0; if (n) { S.mesh.instanceMatrix.needsUpdate = col.needsUpdate = S.tex.needsUpdate = true; }
+      if (S.fur) { S.fur.count = f; S.fur.visible = f > 0; if (f) { S.fur.instanceMatrix.needsUpdate = S.fur.instanceColor.needsUpdate = S.ftex.needsUpdate = true; } }
     }
   }
   pose(b, S, dt) {
     b.t += dt; const g = b.goal, id = S.id; g.fill(0); b.gY = 0; b.gP = 0; let gr = 0;
     const set = (n, x, y = 0, z = 0) => { const i = id[n] * 3; g[i] = x; g[i + 1] = y; g[i + 2] = z; };
     if (S.cfg.bird) this._bird(b, S, dt, set); else this._quad(b, S, dt, set);
-    const k = 1 - Math.exp(-dt * (b.speed > 2 || S.cfg.bird ? 22 : 11)); for (let i = 0; i < S.B * 3; i++) b.rot[i] += (g[i] - b.rot[i]) * k; b.rootY += (b.gY - b.rootY) * k; b.pitch += (b.gP - b.pitch) * k; b.roll += ((b.gR || gr) - b.roll) * k;
+    const k = 1 - Math.exp(-dt * (b.speed > 2 || S.cfg.bird ? 32 : 14)); for (let i = 0; i < S.B * 3; i++) b.rot[i] += (g[i] - b.rot[i]) * k; b.rootY += (b.gY - b.rootY) * k; b.pitch += (b.gP - b.pitch) * k; b.roll += ((b.gR || gr) - b.roll) * k;
   }
   _quad(b, S, dt, set) {
-    const v = b.speed, st = S.cfg.stride * b.size * (1 + v * 0.05), t = b.t, gal = clamp((v - (b.sp === 'horse' ? 6.5 : 3.2)) / 2, 0, 1); b.phase = (b.phase + v / st * dt * (0.8)) % 1; const p = b.phase, A = v > 0.05 ? clamp(0.2 + v * 0.09, 0, b.sp === 'horse' ? 0.62 : 0.8) : 0; b.amp = A;
+    const id = S.id, v = b.speed, t = b.t, gal = clamp((v - (b.sp === 'horse' ? 6.5 : 3.2)) / 2, 0, 1); const A = v > 0.05 ? clamp(0.24 + v * 0.09, 0, b.sp === 'horse' ? 0.62 : 0.8) : 0; b.amp = A; b.gal = gal;
+    // 歩調: 着地中の足が地面を滑らない速さ(振り幅×脚の長さ)。駆け足は宙に浮く分だけ遅い
+    b.rate = A ? v / (TAU * A * (S.head[id.F1L].y + S.head[id.H1L].y) * 0.5 * b.size) * (1 - gal * (b.sp === 'horse' ? 0.05 : 0.32)) : 0; b.phase = (b.phase + b.rate * dt) % 1; const p = b.phase;
     const trot = clamp((v - 1.2) / 1.2, 0, 1) * (1 - gal);
     const leg = (F, side, ph) => { const w = p * TAU + ph * TAU, s = Math.sin(w) * A, l = Math.max(0, Math.cos(w)) * A; if (F) { set('F1' + side, -s - l * 0.25); set('F2' + side, -l * 0.35); set('F3' + side, l * 1.9); } else { set('H1' + side, -s - l * 0.3); set('H2' + side, l * 1.1 + 0.0); set('H3' + side, -l * 1.0); } };
     const L = (w, t2, g2) => w * (1 - trot) * (1 - gal) + t2 * trot + g2 * gal;
@@ -157,7 +147,7 @@ export class BeastRenderer {
     const hz = b.sp === 'egret' ? 2.6 : b.sp === 'crow' ? 3.8 : 9, a = (b.pose === 'glide' ? 0.06 : b.sp === 'chicken' ? 0.9 : 0.62), f = t * TAU * hz;
     if (fly || b.flap > 0.1) { const u = Math.sin(f) * a + 0.12, d = Math.sin(f - 0.9) * a * 0.7; set('W1L', 0, 0, u); set('W1R', 0, 0, -u); set('W2L', 0, 0, d); set('W2R', 0, 0, -d); b.gY = -Math.sin(f) * 0.03 * k; }
     if (fly) { b.gP = 0; if (b.sp === 'egret') { set('neck', -0.55); set('neck2', 2.05); set('head', -1.45); set('L1L', 1.75); set('L1R', 1.75); set('L2L', 0.1); set('L2R', 0.1); } else { set('neck', 0.35); set('head', -0.3); set('L1L', 1.3); set('L1R', 1.3); } return; }
-    const v = b.speed; if (v > 0.05) { b.phase = (b.phase + v / (S.height * 0.9) * dt) % 1; const w = b.phase * TAU, A = 0.55; set('L1L', -Math.sin(w) * A); set('L1R', Math.sin(w) * A); set('L2L', Math.max(0, Math.cos(w)) * 0.9); set('L2R', Math.max(0, -Math.cos(w)) * 0.9); const bob = Math.sin(w * 2) * 0.12; set('neck', bob); set('neck2', -bob * 0.5); set('head', -bob * 0.5, b.look); }
+    const v = b.speed; if (v > 0.05) { const A = clamp(0.42 + v * 0.13, 0, 0.85); b.rate = v / (TAU * A * S.head[W.L1L].y * b.size); b.phase = (b.phase + b.rate * dt) % 1; const w = b.phase * TAU; set('L1L', -Math.sin(w) * A); set('L1R', Math.sin(w) * A); set('L2L', Math.max(0, Math.cos(w)) * 0.9); set('L2R', Math.max(0, -Math.cos(w)) * 0.9); const bob = Math.sin(w * 2) * 0.12; set('neck', bob); set('neck2', -bob * 0.5); set('head', -bob * 0.5, b.look); }
     else if (b.pose === 'peck') { const q = Math.max(0, Math.sin(t * 5 + b.i)); b.gP = 0.25 + q * 0.25; set('neck', 0.4 + q * 0.5); set('neck2', 0.2 + q * 0.3); set('head', 0.2); set('L1L', -b.gP); set('L1R', -b.gP); }
     else { set('neck', Math.sin(t * 0.6 + b.i) * 0.06); set('head', 0, Math.sin(Math.floor(t * 1.3 + b.i) * 2.4) * 0.6); }
   }
@@ -177,7 +167,7 @@ export class BeastRenderer {
       for (let c = 0; c < 12; c++) out[base + g + c] = _G[g + c];
     }
     // 静止姿勢は最下点を地面へ（次フレームで補正）
-    if (!S.cfg.bird) { if (b.speed < 0.1 && b.pose !== 'down' && b.pose !== 'air') { let m = 9; for (const t of S.touch) { const g = t[0] * 12 + 4, y = _G[g] * t[1] + _G[g + 1] * t[2] + _G[g + 2] * t[3] + _G[g + 3]; if (y < m) m = y; } b.adj = (b.adj || 0) - m * 0.35; } else b.adj = (b.adj || 0) * 0.8; }
+    { if ((S.cfg.bird ? b.pose !== 'fly' && b.pose !== 'glide' : b.speed < 0.1 || b.gal < 0.3) && b.pose !== 'down' && b.pose !== 'air') { let m = 9; for (const t of S.touch) { const g = t[0] * 12 + 4, y = _G[g] * t[1] + _G[g + 1] * t[2] + _G[g + 2] * t[3] + _G[g + 3]; if (y < m) m = y; } b.adj = (b.adj || 0) - m * 0.35; } else b.adj = (b.adj || 0) * 0.8; }
   }
   /** 骨の世界位置（咥え物など） */
   bonePos(b, bone, out, dx = 0, dy = 0, dz = 0) { const S = b.set, i = S.id[bone], h = S.head[i], o = ((b.slot ?? b.i) * S.B + i) * 12, d = S.tex.image.data, x = h.x + dx, y = h.y + dy, z = h.z + dz; const X = (d[o] * x + d[o + 1] * y + d[o + 2] * z + d[o + 3]) * b.size, Y = (d[o + 4] * x + d[o + 5] * y + d[o + 6] * z + d[o + 7]) * b.size, Z = (d[o + 8] * x + d[o + 9] * y + d[o + 10] * z + d[o + 11]) * b.size, c = Math.cos(b.heading), s = Math.sin(b.heading); return out.set(b.pos.x + X * c + Z * s, b.pos.y + Y, b.pos.z - X * s + Z * c); }

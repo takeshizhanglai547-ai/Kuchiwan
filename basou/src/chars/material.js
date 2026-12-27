@@ -23,7 +23,7 @@ void RE_Direct_Human( const in IncidentLight directLight, const in vec3 geometry
 /** 夜だけ人物に足す弱い光(render.js が毎フレーム入れる)。月明かりと町の灯りの回り込み=顔の表情が読める程度。景色の暗さは変えない */
 export const NIGHT = { value: 0 };
 const FILL_P = '\nuniform float uNightF;\n', FILL = (skin) => `
-        { float nv = saturate( dot( normal, geometryViewDir ) ), upv = 0.5 + 0.5 * dot( normal, normalize( vec3( 0.25, 0.75, 0.6 ) ) ), rim = pow( 1.0 - nv, 3.5 ); reflectedLight.indirectDiffuse += uNightF * diffuseColor.rgb * ( vec3( 0.050, 0.058, 0.078 ) * ( 0.25 + 0.75 * upv ) * ( 0.35 + 0.65 * nv ) * mix( 0.35, 1.0, ${skin} ) + vec3( 0.050, 0.066, 0.105 ) * rim * upv ); }`;
+        { float nv = saturate( dot( normal, geometryViewDir ) ), upv = 0.5 + 0.5 * dot( normal, normalize( vec3( 0.25, 0.75, 0.6 ) ) ), rim = pow( 1.0 - nv, 3.5 ); reflectedLight.indirectDiffuse += uNightF * diffuseColor.rgb * ( vec3( 0.040, 0.046, 0.062 ) * ( 0.25 + 0.75 * upv ) * ( 0.35 + 0.65 * nv ) * mix( 0.35, 1.0, ${skin} ) + vec3( 0.045, 0.060, 0.095 ) * rim * upv ); }`;
 const NFB = THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0');
 const share = (m) => { m.userData.shared = true; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (m[k]) { m[k].userData.shared = true; m[k].anisotropy = 4; } };
 const LOW = { BS_LOW: 1 }, low = (g) => (g?.settings?.quality ?? g) === 'low';

@@ -34,7 +34,7 @@ def bez(p, n):
 
 class Part:
     """1ノード分の面集合"""
-    def __init__(s, name, pivot=(0, 0, 0), extras=None, ao=True): s.name = name; s.pivot = V(pivot); s.faces = []; s.extras = extras or {}; s.ao = ao; s.kids = []; s.gid = 0; s.inst = {}
+    def __init__(s, name, pivot=(0, 0, 0), extras=None, ao=True): s.name = name; s.pivot = V(pivot); s.faces = []; s.extras = extras or {}; s.ao = ao; s.kids = []; s.gid = 0; s.inst = {}; s.ns = None
 
 class Model:
     def __init__(s, id, tags=()):
@@ -55,6 +55,12 @@ class Model:
         if not raw and np.linalg.det(s.M[-1][:3, :3]) < 0: P = P[::-1]; uvs = uvs[::-1]; normals = normals[::-1] if normals is not None else None
         s.cur.faces.append((P, [tuple(u) for u in uvs], mat, smooth, tuple(s.tint) if c is None else (tuple(c) if np.ndim(c) == 1 else [tuple(q) for q in c]), normals))
     def gid(s): s.cur.gid += 1; return s.cur.gid
+    def noshadow(s, on=True):
+        """この中で描いた面は子ノード 'n' へ分ける(ゲーム側で影を落とさない印。下に影を落とす板があるときだけ使う)"""
+        p = s.cur
+        if not on or not any(p is q for q in s.parts): return _Ctx(s, p)
+        if p.ns is None: p.ns = Part(p.name + '_n', p.pivot, ao=p.ao)
+        p.ns.gid = max(p.ns.gid, p.gid); return _Ctx(s, p.ns)
     def stamp(s, key, draw, x=0, y=0, z=0, ry=0, rx=0, rz=0, sc=1, mat=None, ao=True):
         """draw(m) を原点で1回だけ描き、同じ key は写しを置く。明るさは置き場所の隠れ具合で3段階(LOD1の中では普通に描く)"""
         with (_Mat(s, mat) if mat is not None else s.at(x, y, z, ry, rx, rz, sc)):
@@ -375,16 +381,17 @@ def emit(M, colln):
             if p.extras.get('empty'): add(p.name, None, p.pivot, ex=p.extras)
             continue
         n = p.name; pa = objs.get(p.extras.get('parent')); ob = add(n, me, (p.pivot - pa[1]) if pa else p.pivot, parent=pa[0] if pa else root, ex=p.extras); objs[n] = (ob, p.pivot); tris += sum(len(q.vertices) - 2 for q in me.polygons)
-        gr = []
-        for ky, (F_, Ms) in p.inst.items():
-            if ky[0] != 'ao' or tree is None or not p.ao: gr.append((F_, Ms)); continue
+        gr = []; NS = p.ns
+        if NS is not None and NS.faces: ie = mesh_from(M, NS, f'{M.id}_{n}_n', tree if p.ao else None, M.aomin); add('n', ie, parent=ob); tris += sum(len(q.vertices) - 2 for q in ie.polygons)
+        for ky, (F_, Ms), nn in [(*q, 'k') for q in p.inst.items()] + ([(*q, 'n') for q in NS.inst.items()] if NS is not None else []):
+            if ky[0] != 'ao' or tree is None or not p.ao: gr.append((F_, Ms, nn)); continue
             lv_ = {}; hh = np.mean([q[1] for f in F_ for q in f[0]])
             for w_ in Ms: o_ = w_[:3, 3] + w_[:3, 1] * hh * 1.6; a_ = np.mean([ao_at(tree, o_, V(*n_), M.aodist, {}) for n_ in ((0, 1, 0), (.7, .7, 0), (-.7, .7, 0), (0, .7, .7), (0, .7, -.7))]); lv_.setdefault(round(min(1, a_) * 3) / 3, []).append(w_)
-            for l_, W_ in lv_.items(): k_ = M.aomin + (1 - M.aomin) * l_; gr.append(([(P_, U_, m_, g_, [tuple(v * k_ ** .45 for v in q) for q in c_] if isinstance(c_, list) else tuple(v * k_ ** .45 for v in c_), N_) for P_, U_, m_, g_, c_, N_ in F_], W_))
-        for j, (F_, Ms) in enumerate(gr):
+            for l_, W_ in lv_.items(): k_ = M.aomin + (1 - M.aomin) * l_; gr.append(([(P_, U_, m_, g_, [tuple(v * k_ ** .45 for v in q) for q in c_] if isinstance(c_, list) else tuple(v * k_ ** .45 for v in c_), N_) for P_, U_, m_, g_, c_, N_ in F_], W_, nn))
+        for j, (F_, Ms, nn) in enumerate(gr):
             t_ = Part('i'); t_.faces = F_; ie = mesh_from(M, t_, f'{M.id}_{n}_i{j}', None, 1)
-            for w_ in Ms: w_ = w_.copy(); w_[:3, 3] -= p.pivot; o = add('k', ie, parent=ob); o.matrix_local = Matrix((_C @ w_ @ _C.T).tolist()); tris += sum(len(q.vertices) - 2 for q in ie.polygons)
-        for f in p.faces:
+            for w_ in Ms: w_ = w_.copy(); w_[:3, 3] -= p.pivot; o = add(nn, ie, parent=ob); o.matrix_local = Matrix((_C @ w_ @ _C.T).tolist()); tris += sum(len(q.vertices) - 2 for q in ie.polygons)
+        for f in p.faces + (NS.faces if NS is not None else []):
             for q in f[0]: lo = np.minimum(lo, q); hi = np.maximum(hi, q)
     if M.lod:
         me = mesh_from(M, M.lod, f'{M.id}_LOD1', tree, M.aomin); add('LOD1', me, ex={'lod': 1}); ltris = sum(len(q.vertices) - 2 for q in me.polygons)

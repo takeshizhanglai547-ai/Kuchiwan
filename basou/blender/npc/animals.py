@@ -14,7 +14,7 @@ def rcone(P, a, b, ra, rb, sx):
     return d * min(1, sx)
 
 class Animal:
-    def __init__(s, name, vox, tris): s.name, s.vox, s.tris = name, vox, tris; s.bones = []; s.prims = []; s.extra = []; s.eyes = []; s.color = None
+    def __init__(s, name, vox, tris): s.name, s.vox, s.tris = name, vox, tris; s.bones = []; s.prims = []; s.extra = []; s.eyes = []; s.color = None; s.snap = {}
     def bone(s, n, head, parent=None): s.bones.append((n, V(*head), parent)); return n
     def p(s, bone, a, b, ra, rb, sx=1., k=None): s.prims.append((bone, V(*a), V(*b), ra, rb, sx, k))
     def pair(s, bone, a, b, ra, rb, sx=1., k=None):
@@ -23,6 +23,9 @@ class Animal:
         for t, m in (('L', 1), ('R', -1)): s.bone(n.replace('#', t), (h[0] * m, h[1], h[2]), parent.replace('#', t))
     # 追加メッシュ（耳・目・牙・翼など） verts, faces, bone(or list), rgba
     def add(s, v, f, bone, col): s.extra.append((np.array(v, float), f, bone, col))
+    def hug(s, n, off, lim):
+        """直前に足した n 個の追加メッシュを、体の表面から off(頂点ごと可)の高さへ寄せる。動かすのは lim まで"""
+        for i in range(n): s.snap[len(s.extra) - n + i] = (off[i] if isinstance(off, (list, tuple)) else off, lim)
     def ball(s, bone, c, r, col, seg=8, sc=(1, 1, 1)):
         v, f = [], []; n = seg // 2 + 1
         if bone == 'head' and col[3] == 0 and r < .025: s.eyes.append((V(*c), r))
@@ -121,7 +124,10 @@ class Animal:
         for r in (.03, .08, .16): h = r * np.ptp(P[:, 1]) * 1.2; ao -= .33 * np.clip(1 - np.maximum(field(P + nv * h), 0) / h, 0, 1) * .75
         C = np.array([s.color(p, nn_, names[int(np.argmax(w))]) for p, nn_, w in zip(P, nv, W)]); C[:, :3] *= (ao[:, None] * .75 + .25)
         for ec, er in s.eyes: d = np.linalg.norm(P - ec, axis=1) / er; e = np.clip((d - 1.1) / 1.3, 0, 1); C[:, 3] *= e; C[:, :3] *= (.45 + .55 * np.clip((d - .9) / .9, 0, 1))[:, None]     # 目のまわりは毛を寝かせ、縁を暗く
-        for (ev, ef, bn, col) in s.extra:
+        for xi, (ev, ef, bn, col) in enumerate(s.extra):
+            if xi in s.snap:
+                off, lim = s.snap[xi]
+                for _ in range(3): d = field(ev); to = np.maximum(off, d - lim); lim = np.maximum(0, lim - np.maximum(0, d - to)); ev = ev - grad(ev) * (d - to)[:, None]
             o = len(P); P = np.vstack([P, ev]); F += [tuple(int(x) + o for x in t) for t in ef]; w = np.zeros((len(ev), len(names)))
             if isinstance(bn, tuple): bw = np.array(bn[2]); w[:, names.index(bn[0])] = 1 - bw; w[:, names.index(bn[1])] = bw
             else: w[:, names.index(bn)] = 1
@@ -229,6 +235,9 @@ def monkey():
         if b in ('hips', 'tail') and p[2] < -.255 and p[1] < .37 and abs(p[0]) < .05: c = rgb('#b06a5e', .05)
         return c
     s.color = col
+    for m in (1, -1):   # 口の線と鼻の穴
+        s.strand('head', [(0, .4465, .335), (m * .013, .445, .33), (m * .026, .449, .305), (m * .036, .458, .28)], .0026, rgb('#2c1411', .02), 0, 6); s.hug(1, .0006, .06)
+        s.ball('head', (.0062 * m, .487, .312), .0030, rgb('#3a1a16', .02), 6); s.hug(1, .0005, .02)
     for m in (1, -1): s.ball('head', (.0245 * m, .511, .3), .0098, rgb('#7a4a18', 0.)); s.ball('head', (.0245 * m, .511, .3062), .0058, EYE, 8); s.leaf('head', (.072 * m, .485, .215), (.1 * m, .53, .2), .022, (.5 * m, 0, 1), rgb('#a5685a', .1))
     return s
 
@@ -303,12 +312,12 @@ def horse():
         g = 1 - .75 * st(.62, .4, p[1]) + .0; g *= 1 + .08 * noise(p, 9)
         if b in ('tail', 'tail2') and p[2] < -.82: g = .12
         if b == 'head': g *= 1 - .7 * st(1.32, 1.42, p[2])
-        c = V(g, g, g, .45)
+        c = V(g * .40, g * .235, g * .15, .45)   # 茶の下地。instanceColor を掛けて個体差にする
         if p[1] < .085: c = rgb('#1a1512', 0.)
-        elif p[1] < .3 and p[0] > 0 and p[2] < 0: c = V(1.6, 1.6, 1.6, .45)
+        elif p[1] < .3 and p[0] > 0 and p[2] < 0: c = V(.62, .57, .50, .45)
         return c
     s.color = col
-    for m in (1, -1): s.leaf('head', (.055 * m, 2.02, .98), (.075 * m, 2.17, 1.0), .034, (.35 * m, 0, 1), V(.8, .8, .8, .45), V(.25, .22, .2, .4)); s.ball('head', (.076 * m, 1.885, 1.105), .021, EYE); s.ball('head', (.038 * m, 1.605, 1.462), .013, EYE, 6, (.7, 1.2, .6))
+    for m in (1, -1): s.leaf('head', (.055 * m, 2.02, .98), (.075 * m, 2.17, 1.0), .034, (.35 * m, 0, 1), V(.34, .20, .13, .45), V(.10, .07, .055, .4)); s.ball('head', (.076 * m, 1.885, 1.105), .021, EYE); s.ball('head', (.038 * m, 1.605, 1.462), .013, EYE, 6, (.7, 1.2, .6))
     return s
 
 def bird(name, vox, tris, o):
@@ -331,7 +340,7 @@ def plumage(s, x0, y0, z0, x1, y1, z1, rows, L, w, col):
         for r in range(rows):
             u = r / max(1, rows - 1); k = 4 + r
             for i in range(k):
-                t = i / k + .1; b = V((x0 + (x1 - x0) * t + .004 * (1 - u)) * m, y0 + (y1 - y0) * t + L * (.34 - .72 * u) * (1 - .35 * t), z0 + (z1 - z0) * t * .62); ln = L * (.55 + .85 * u) * (.8 + .5 * t); c = col * V(*[.80 + .32 * ((i + r) % 3) / 2] * 3, 1); s.leaf('fold', b, b + V(-m * .010 * t, -ln * (.22 + .10 * u), -ln), w * (.75 + .4 * u), (m, .25, 0), c, c * V(.6, .6, .6, 1), .30, 4)
+                t = i / k + .1; b = V((x0 + (x1 - x0) * t + .004 * (1 - u)) * m, y0 + (y1 - y0) * t + L * (.34 - .72 * u) * (1 - .35 * t), z0 + (z1 - z0) * t * .62); ln = L * (.55 + .85 * u) * (.8 + .5 * t); c = col * V(*[.80 + .32 * ((i + r) % 3) / 2] * 3, 1); s.leaf('fold', b, b + V(-m * .010 * t, -ln * (.22 + .10 * u), -ln), w * (.75 + .4 * u), (m, .25, 0), c, c * V(.6, .6, .6, 1), .30, 4); h = .0022 + (rows - 1 - r) * .0011 + (k - i) * .0003; s.hug(2, [h, h - .0007], L * .36)
 def fan(s, y, z, n, L, w, spread, drop, col, bone='tail'):
     for i in range(n): a = (i - (n - 1) / 2) / n * spread; s.leaf(bone, (math.sin(a) * .01, y - abs(a) * .006, z), (math.sin(a) * L, y - drop - abs(a) * .012, z - math.cos(a) * L), w, (0, 1, .1), col * V(*[.85 + .3 * (i % 2)] * 3, 1), None, .15, 4)
 def toes(s, y0, x, z, r, L, col):

@@ -63,8 +63,8 @@ def wall(m, p0, p1, y0, y1, ext='plaster', inn=None, th=.12, opens=(), koshi=Non
             if col and o.get('solid', not inn or c > y0 + .3): m.COL(a, b, c, e, -th, -th * .3)
         if lod and m.lod is not None:
             with m.lod1():
-                if koshi: grid(m, 0, L, y0, koshi[0], .018, koshi[1], kcolor, off=(of[0], -y0), ys=(y0 + .5,), dx=3); grid(m, 0, L, koshi[0], y1, 0, ext, tint, off=of, ys=(y1 - .5,), dx=3)
-                else: grid(m, 0, L, y0, y1, 0, ext, tint, off=of, ys=(y0 + .5, y1 - .5), dx=3)
+                if koshi: grid(m, 0, L, y0, koshi[0], .018, koshi[1], kcolor, off=(of[0], -y0), ys=(y0 + .5,), dx=4.5); grid(m, 0, L, koshi[0], y1, 0, ext, tint, off=of, ys=(y1 - .5,), dx=4.5)
+                else: grid(m, 0, L, y0, y1, 0, ext, tint, off=of, ys=(y0 + .5, y1 - .5), dx=4.5)
                 for o in ops:
                     q = [(o['x0'], o['y0'], .03), (o['x1'], o['y0'], .03), (o['x1'], o['y1'], .03), (o['x0'], o['y1'], .03)]; kd = o.get('kind', 'alu')
                     if kd == 'none': m.plain(q, 'M_plastic', (.06, .055, .05)); continue
@@ -213,12 +213,13 @@ def slope(m, O, u, up, L, xl, xr, band='kawara', c=None, over=.7, eave=True, raf
         rows = max(2, round(L / m.__dict__.get('kstep', .30)))
         for i in range(1):
             m.poly([P(xl(0), 0, -.03), P(xr(0), 0, -.03)] + [P(xr(a), a, -.03) for a in brk[1:]] + [P(xl(a), a, -.03) for a in brk[:0:-1]], 'rubber', u=u, c=(.5, .5, .5))
-        kawara_field(m, P, xl, xr, L, s0, u, c, rows, eave=eave)
+        with m.noshadow(soffit): kawara_field(m, P, xl, xr, L, s0, u, c, rows, eave=eave)
         if eave:       # 軒瓦の万十
             k0, k1 = math.ceil((s0 + w0) / TWK), math.floor((s0 + w1) / TWK); bk = TL['kawara_g']; VV = lambda t: 1 - (bk['y'] + bk['h'] * t) / bk['W']
-            for k in range(k0, k1):      # 丸い瓦当(縁→くぼみ)。頂点は輪の間で共有
-                xc = (k + .85) * TWK - s0; cv = tuple(v * (.9 + .2 * _h(k, 5)) for v in c); g = m.gid(); TH = [PI * 2 * j / 10 for j in range(10)]; R_ = lambda r, a: [P(xc + r * math.cos(t), a, .005 + r * math.sin(t)) for t in TH]; A, B_ = R_(.047, -.03), R_(.047, -.053); ct = P(xc, -.044, .005); dk = tuple(v * .42 for v in cv); u0 = _h(k, 3) * .95; nr = [unit(u * math.cos(t) + n * math.sin(t)) for t in TH]; fn = -up
-                for j in range(10): j2 = (j + 1) % 10; U2 = [(u0 + .004 * w, VV(.3)) for w in (j2, j)]; m.face([A[j], A[j2], B_[j2], B_[j]], [U2[1], U2[0], (U2[0][0], VV(.33)), (U2[1][0], VV(.33))], 'M_arch2!', 1, cv, normals=[nr[j], nr[j2], nr[j2], nr[j]]); m.face([B_[j], B_[j2], ct], [(U2[1][0], VV(.36)), (U2[0][0], VV(.36)), (u0 + .02, VV(.40))], 'M_arch2!', 1, [cv, cv, dk], normals=[fn, fn, fn])
+            with m.noshadow(soffit):
+                for k in range(k0, k1):      # 丸い瓦当(縁→くぼみ)。頂点は輪の間で共有
+                    xc = (k + .85) * TWK - s0; cv = tuple(v * (.9 + .2 * _h(k, 5)) for v in c); g = m.gid(); TH = [PI * 2 * j / 10 for j in range(10)]; R_ = lambda r, a: [P(xc + r * math.cos(t), a, .005 + r * math.sin(t)) for t in TH]; A, B_ = R_(.047, -.03), R_(.047, -.053); ct = P(xc, -.044, .005); dk = tuple(v * .42 for v in cv); u0 = _h(k, 3) * .95; nr = [unit(u * math.cos(t) + n * math.sin(t)) for t in TH]; fn = -up
+                    for j in range(10): j2 = (j + 1) % 10; U2 = [(u0 + .004 * w, VV(.3)) for w in (j2, j)]; m.face([A[j], A[j2], B_[j2], B_[j]], [U2[1], U2[0], (U2[0][0], VV(.33)), (U2[1][0], VV(.33))], 'M_arch2!', 1, cv, normals=[nr[j], nr[j2], nr[j2], nr[j]]); m.face([B_[j], B_[j2], ct], [(U2[1][0], VV(.36)), (U2[0][0], VV(.36)), (u0 + .02, VV(.40))], 'M_arch2!', 1, [cv, cv, dk], normals=[fn, fn, fn])
     elif band == 'slate':
         rh = .228; N = max(1, round(L / rh))
         for i in range(N):
@@ -235,16 +236,17 @@ def slope(m, O, u, up, L, xl, xr, band='kawara', c=None, over=.7, eave=True, raf
                 if xl(md) <= x <= xr(md): lo = md
                 else: hi = md
             return lo
-        for r in range(nr):
-            a0, a1 = L * r / nr - (.03 if r == 0 else .08), L * (r + 1) / nr; lv = (a0, a1); zf = lambda a: .012 * (1 - (a - a0) / (a1 - a0)) + r * 0; tc = tuple(v * (.93 + .14 * _h(r, 7)) for v in c); cv_ = _tinblocks(m, P, xl(L), xr(L), pt_, s0, a0, a1, c, tc, hv, zf, b, r) if not narrow else ()
-            for la, lb in zip(lv[:-1], lv[1:]):
-                for k in range(k0, k1):
-                    if k in cv_: continue
-                    for q in range(4):
-                        x0, x1 = (k + q / 4) * pt_ - s0, (k + (q + 1) / 4) * pt_ - s0; e = lambda x, a: min(max(x, xl(min(max(a, 0), L))), xr(min(max(a, 0), L))); xa, xb = e(x0, la), e(x1, la); xc, xd, lc, ld = e(x1, lb), e(x0, lb), lb, lb
-                        if narrow and (xc < xb - 1e-6 or xd > xa + 1e-6 or xb < x1 - 1e-6 or xa > x0 + 1e-6): xc, xd = xb, xa; lc, ld = min(lb, max(la, amx(xb))), min(lb, max(la, amx(xa)))      # 隅は流れ方向に切る(波が寄らない)
-                        if (xb - xa < 1e-4 and xc - xd < 1e-4) or (lc - la < 1e-4 and ld - la < 1e-4): continue
-                        h0, h1 = hv[q], hv[(q + 1) % 4]; uu = lambda f: ((k + of) % 105 + f) / 105; vv = lambda a: 1 - (b['y'] + b['h'] * (1 - ((a - a0) / (a1 - a0)) * .995)) / b['W']; pts = [P(xa, la, h0 + zf(la)), P(xb, la, h1 + zf(la)), P(xc, lc, h1 + zf(lc)), P(xd, ld, h0 + zf(ld))]; sd = [roofc(m, tc, m.X(p), .5) for p in pts]; m.face(pts, [(uu(q / 4), vv(la)), (uu((q + 1) / 4), vv(la)), (uu((q + 1) / 4), vv(lc)), (uu(q / 4), vv(ld))], 'M_arch!', g + r * 10000, sd)
+        with m.noshadow(soffit):
+            for r in range(nr):
+                a0, a1 = L * r / nr - (.03 if r == 0 else .08), L * (r + 1) / nr; lv = (a0, a1); zf = lambda a: .012 * (1 - (a - a0) / (a1 - a0)) + r * 0; tc = tuple(v * (.93 + .14 * _h(r, 7)) for v in c); cv_ = _tinblocks(m, P, xl(L), xr(L), pt_, s0, a0, a1, c, tc, hv, zf, b, r) if not narrow else ()
+                for la, lb in zip(lv[:-1], lv[1:]):
+                    for k in range(k0, k1):
+                        if k in cv_: continue
+                        for q in range(4):
+                            x0, x1 = (k + q / 4) * pt_ - s0, (k + (q + 1) / 4) * pt_ - s0; e = lambda x, a: min(max(x, xl(min(max(a, 0), L))), xr(min(max(a, 0), L))); xa, xb = e(x0, la), e(x1, la); xc, xd, lc, ld = e(x1, lb), e(x0, lb), lb, lb
+                            if narrow and (xc < xb - 1e-6 or xd > xa + 1e-6 or xb < x1 - 1e-6 or xa > x0 + 1e-6): xc, xd = xb, xa; lc, ld = min(lb, max(la, amx(xb))), min(lb, max(la, amx(xa)))      # 隅は流れ方向に切る(波が寄らない)
+                            if (xb - xa < 1e-4 and xc - xd < 1e-4) or (lc - la < 1e-4 and ld - la < 1e-4): continue
+                            h0, h1 = hv[q], hv[(q + 1) % 4]; uu = lambda f: ((k + of) % 105 + f) / 105; vv = lambda a: 1 - (b['y'] + b['h'] * (1 - ((a - a0) / (a1 - a0)) * .995)) / b['W']; pts = [P(xa, la, h0 + zf(la)), P(xb, la, h1 + zf(la)), P(xc, lc, h1 + zf(lc)), P(xd, ld, h0 + zf(ld))]; sd = [roofc(m, tc, m.X(p), .5) for p in pts]; m.face(pts, [(uu(q / 4), vv(la)), (uu((q + 1) / 4), vv(la)), (uu((q + 1) / 4), vv(lc)), (uu(q / 4), vv(ld))], 'M_arch!', g + r * 10000, sd)
     elif band == 'metal':     # 瓦棒葺き
         for a0, a1 in zip(brk[:-1], brk[1:]):
             ns = max(1, int((a1 - a0) / 1.2)); nx = max(1, int((w1 - w0) / 1.6))

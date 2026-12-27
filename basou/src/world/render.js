@@ -36,7 +36,7 @@ void main(){
     vec2 az = rd.xz - uUWu.xz * up; float an = atan( az.x, - az.y ) * 9., sh = sin( an + uT * .31 ) * sin( an * 1.7 - uT * .23 + 1.3 ) * sin( an * .6 + uT * .11 ); vec3 w = uUWc * mix( vec3( .20, .30, .42 ), vec3( 1.5, 1.35, 1.2 ), smoothstep( -.75, .95, up ) ) * ( 1. + .55 * sh * smoothstep( -.4, .5, up ) * smoothstep( 2., 14., l ) ); c = c * T + w * ( 1. - T ); }
   if ( uLi > .5 ) { float d = texture2D( tD, V ).r, z = uNF.x * uNF.y / ( uNF.y - d * ( uNF.y - uNF.x ) ); vec2 q = V * uLR - .5, f = fract( q ), o = ( floor( q ) + .5 ) / uLR; vec3 E = vec3( 0. ); float w = 1e-4; for ( int i = 0; i < 4; i ++ ) { vec2 a = vec2( float( i & 1 ), float( i >> 1 ) ); vec4 t = texture2D( tL0, o + a / uLR ); float k = mix( 1. - f.x, f.x, a.x ) * mix( 1. - f.y, f.y, a.y ) / ( .02 + abs( t.a - z ) / ( .02 * z + .05 ) ); E += t.rgb * k; w += k; }
     vec3 A = vec3( 0. ); for ( int i = 0; i < 8; i ++ ) { float an = float( i ) * 2.39996, r = sqrt( ( float( i ) + .5 ) / 8. ) * 4.5; A += texture2D( tL1, V + vec2( cos( an ), sin( an ) ) * r / uLR ).rgb; }
-    c += min( c / uAmb, vec3( .85 ) ) * E / w * .318 + A * .125; }
+    c += min( c / uAmb, vec3( .44 ) ) * E / w * .318 + A * .125; }
   c *= uEx; if ( uAO > 0. ) { float a = texture2D( tAO, vUv ).r; float l = dot( c, vec3( .3, .6, .1 ) ); a = mix( a, 1., smoothstep( .8, 3., l ) ); c *= mix( vec3( 1. ), mix( vec3( .05, .055, .06 ), vec3( 1. ), a ), uAO ); }
   c += texture2D( tB, vUv ).rgb * uBloom; c = bsTone( c );
   vec3 g = pow( c, vec3( 1. / 2.2 ) ); g = mix( g, g * g * ( 3. - 2. * g ), .12 ); float l = dot( g, vec3( .3, .59, .11 ) ); g = mix( vec3( l ), g, uSat ); g += mix( vec3( -.004, .002, .010 ), vec3( .010, .004, -.006 ), l ) ;
@@ -53,7 +53,7 @@ export default (game) => {
   const put = (o, v) => { if (o && o.visible !== v) { o.userData.lowV = o.visible; S._sw.push(o); o.visible = v; } };
   const person = (c) => { const m = c?.meshes; if (!m?.LOD1 || !m.LOD0?.visible) return; for (const k of CH_HI) put(m[k], false); m.LOD1.userData.lowCh = true; put(m.LOD1, true); };
   const S = {
-    name: 'render', order: 900, draws: true, tier: 'high', reflMat, get reflTex() { return refl?.texture || null; }, reflLevel: 0, stats: {}, midShadow: false, _sw: [], _ground: null,
+    name: 'render', order: 900, draws: true, tier: 'high', reflMat, get reflTex() { return refl?.texture || null; }, reflLevel: 0, stats: {}, midShadow: false, _sw: [], _ground: null, _small: null,
     init() {
       game.renderSys = S; R.shadowMap.type = THREE.PCFShadowMap; R.shadowMap.autoUpdate = true; R.toneMapping = THREE.CustomToneMapping; game.camera.far = 4200; game.camera.updateProjectionMatrix();
       for (let i = 0; i < 3; i++) { const l = new THREE.DirectionalLight(0xffffff, i ? 0 : 1); l.castShadow = true; l.shadow.autoUpdate = false; l.shadow.bias = [-0.00012, -0.0003, -0.0008][i]; l.shadow.normalBias = [0.018, 0.06, 0.35][i]; l.shadow.radius = [2.2, 1.6, 1.3][i]; l.shadow.camera.near = 1; l.shadow.camera.far = 900; game.scene.add(l, l.target); lights.push(l); const sh = l.shadow, um = sh.updateMatrices; sh.updateMatrices = function (a, b) { um.call(sh, a, b); S._casters(i); }; } { const sm = R.shadowMap, rn = sm.render; sm.render = function (a, b, c) { rn.call(sm, a, b, c); if (S._sw.length) S._castersEnd(); }; } S.lights = lights;
@@ -89,7 +89,7 @@ export default (game) => {
     },
     /** 影の描画の直前(本描画の一覧は作成済み)に、人・車・動物を粗い形へ差し替える。i=影の段。建物と小物は inst.js の束が自分で替える。影の描画が終わると _castersEnd で戻す */
     _casters(i) {
-      const sw = S._sw, low = tier === 'low'; if (!S._ground) { S._ground = game.scene.children.filter((o) => /^terrain\d+$/.test(o.name)); } for (const m of S._ground) m.castShadow = i > 0; // 最も近い段(12〜15m)では地面の影を省く
+      const sw = S._sw, low = tier === 'low'; if (!S._ground) { S._ground = game.scene.children.filter((o) => /^terrain\d+$/.test(o.name)); S._small = []; game.scene.traverse((o) => { if (o.castShadow && /^(structures|race_rails|batch props)/.test(o.name)) S._small.push(o); }); } for (const m of S._ground) m.castShadow = i === 1 ? !/^terrain(8|16)$/.test(m.name) : i === 2 && m.name !== 'terrain1'; if (low) for (const m of S._small) m.castShadow = i < 2; /* 低画質の遠い段(170m)は小物・構造物の影を描かない */ // 最も近い段(12〜15m)では地面の影を省く
       if (i < 1 && !low) return;
       for (const k in game.animals?.renderer?.sets || NONE) { const b = game.animals.renderer.sets[k], bird = b.cfg.bird; if (i === 2 || (bird && i > 0)) put(b.mesh, false); }
       person(game.player?.character); for (const n of game.npcs?.list || NONE) person(n.character);
@@ -99,7 +99,7 @@ export default (game) => {
     _castersEnd() { for (const o of S._sw) o.visible = o.userData.lowV; S._sw.length = 0; },
     _under(c) { const p = c.position, w = game.world, y = w?.waterHeightAt?.(p.x, p.z); if (y == null || p.y > y - 0.03) return null; const k = w.waterKindAt?.(p.x, p.z); return k === 'river' || k === 'sea' || k === 'pool' ? (k === 'sea' ? 'sea' : 'river') : null; },
     _reflect() {
-      S.reflOK = false; const lv = game.world?.reflectLevel?.(game.camera.position) ?? S.wg?.level(game.camera); if (lv == null || !refl) return; S.reflOK = true; if ((fn % (T.reflEvery || 1) || (fn % 2 && S.reflLevel === lv && reflDist() > 25)) && S.reflLevel === lv) return; /* 水が遠い時は、中段の影を描かないフレームにだけ描く */ S.reflLevel = lv; const c = game.camera, y = c.position.y; if (y < lv + 0.05) { S.reflOK = false; return; }
+      S.reflOK = false; const lv = game.world?.reflectLevel?.(game.camera.position) ?? S.wg?.level(game.camera); if (lv == null || !refl) return; S.reflOK = true; if ((fn % (T.reflEvery || 1) || ((fn % 2 || S.fullShadow) && reflDist() > (S.fullShadow ? 8 : 25))) && S.reflLevel === lv) return; /* 水が遠い時は、中段の影を描かないフレームにだけ描く */ S.reflLevel = lv; const c = game.camera, y = c.position.y; if (y < lv + 0.05) { S.reflOK = false; return; }
       rcam.fov = c.fov; rcam.aspect = c.aspect; rcam.near = c.near; rcam.far = c.far; rcam.updateProjectionMatrix(); c.updateMatrixWorld();
       // 水平面での鏡映: カメラ行列をYだけ反転
       const e = c.matrixWorld.elements, k = rcam.matrixWorld.elements; for (let i = 0; i < 16; i++) k[i] = e[i]; k[1] = -e[1]; k[5] = -e[5]; k[9] = -e[9]; k[13] = 2 * lv - e[13]; for (const i of [4, 5, 6]) k[i] = -k[i]; // 右手系に戻す(上下反転)

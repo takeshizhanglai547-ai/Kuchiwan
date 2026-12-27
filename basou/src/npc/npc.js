@@ -149,7 +149,7 @@ export class NPC {
       const mv = this.speed > 0.12; if (mv) { if (this.clip !== '~loco') { this.clip = '~loco'; } LOCO.speed = this.speed; LOCO.strafe = 0; LOCO.turn = 0; LOCO.crouch = false; ch.setLocomotion?.(LOCO); } else { const c = this.stunT > 0 ? 'stunned' : this.poseClip || 'idle'; if (this.clip !== c) { this.clip = c; ch.play?.(c, { fade: 0.25, loop: true, speed: this.poseSpeed || 1 }); } }
     } else if (this.report.active && this.speed < 0.2 && this.clip !== 'phone') { this.clip = 'phone'; ch.play?.('phone', { fade: 0.2 }); }
     // LOD: 遠い・画面外は更新を間引く
-    const d2 = this.d2 ?? 0, vis = this.vis !== false, step = d2 < 625 && vis ? 1 : d2 < 2500 && vis ? 2 : vis ? 4 : 8; this.animAcc += dt; const lod = d2 < 400 ? 0 : d2 < 2500 ? 1 : 2; if (lod !== this.lod) { this.lod = lod; ch.setLOD?.(lod); }
+    const d2 = this.d2 ?? 0, vis = this.vis !== false, step = d2 < 625 && vis ? 1 : d2 < 2500 && vis ? 2 : vis ? 4 : 8; this.animAcc += dt; const lod = d2 < (this.sys.game?.settings.quality === 'low' ? 100 : 400) ? 0 : d2 < 2500 ? 1 : 2; if (lod !== this.lod) { this.lod = lod; ch.setLOD?.(lod); }
     if (this.mode === 'ragdoll' || (this.game.time.frame + this.uid) % step === 0) { ch.update?.(this.animAcc); this.animAcc = 0; if (this.mode === 'bed') this._bedFit(); }
     void a;
   }

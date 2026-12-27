@@ -10,6 +10,8 @@ export function bake(list) {
     const ix = g.index, m = ix ? ix.count : p.count; for (let i = 0; i < m; i += 3) { const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i + 1) : i + 1, d = ix ? ix.getX(i + 2) : i + 2; I[k++] = v + a; I[k++] = v + (flip ? d : b); I[k++] = v + (flip ? b : d); } v += p.count; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
+/** 影を落とさない面(GLBの子ノード名 'n': 瓦・波板の表)を後ろへ並べ、影に使う索引の数を userData.cast に残す */
+const bakeNs = (l) => { const a = l.filter((q) => !q.ns); if (a.length === l.length) return bake(l); const g = bake([...a, ...l.filter((q) => q.ns)]); let n = 0; for (const { mesh } of a) n += (mesh.geometry.index || mesh.geometry.attributes.position).count; g.userData.cast = n; return g; };
 const nameOf = (o) => o.userData?.name || o.name;
 /** モデル: {id, group, parts:[{name,kind,geos:[{mat,geo}],pivot,hinge,slide,box}], cols:[], colm:[], lights:[], spawns:[], box} */
 export function parseGroup(gltf, group, out = new Map()) {
@@ -25,8 +27,8 @@ export function parseGroup(gltf, group, out = new Map()) {
       const kind = /^LOD1/.test(n) ? 'lod' : /^DOOR_/.test(n) ? 'door' : /^BRK_/.test(n) ? 'brk' : /^INT_/.test(n) ? 'int' : 'main', by = new Map(), ud = node.userData || {}; const rot = new THREE.Quaternion(); rel.decompose(_p, rot, _s); const piv = new THREE.Vector3();
       if (kind === 'door') { // 量子化で失われた蝶番を、扉の回転系での端から復元
         const ri = new THREE.Matrix4().makeRotationFromQuaternion(rot).invert(), b = new THREE.Box3(); node.traverse((o) => { if (o.isMesh) { const mm = _m.multiplyMatrices(inv, o.matrixWorld).premultiply(ri), g = o.geometry.attributes.position; for (let i = 0; i < g.count; i++) b.expandByPoint(_v.fromBufferAttribute(g, i).applyMatrix4(mm)); } }); piv.set(ud.hingeX === 1 ? b.max.x : b.min.x, b.min.y, (b.min.z + b.max.z) / 2).applyQuaternion(rot); }
-      const back = new THREE.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z); node.traverse((o) => { if (!o.isMesh) return; const k = o.material.name || 'M_none'; if (!by.has(k)) by.set(k, { mat: o.material, list: [] }); by.get(k).list.push({ mesh: o, matrix: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld).premultiply(back) }); });
-      const geos = [...by].map(([k, b]) => ({ mat: k, src: b.mat, geo: bake(b.list) })); if (!geos.length) return; const box = new THREE.Box3(); for (const g of geos) box.union(g.geo.boundingBox); if (kind !== 'lod') M.box.union(box.clone().translate(piv)); M.parts.push({ name: n, kind, geos, pivot: piv, hinge: ud.hinge, slide: ud.slide, brk: ud.brk || (kind === 'brk' ? n.split('_')[1] : null), box });
+      const back = new THREE.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z); node.traverse((o) => { if (!o.isMesh) return; const k = o.material.name || 'M_none'; if (!by.has(k)) by.set(k, { mat: o.material, list: [] }); by.get(k).list.push({ ns: nameOf(o) === 'n' || nameOf(o.parent) === 'n', mesh: o, matrix: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld).premultiply(back) }); });
+      const geos = [...by].map(([k, b]) => ({ mat: k, src: b.mat, geo: bakeNs(b.list) })); if (!geos.length) return; const box = new THREE.Box3(); for (const g of geos) box.union(g.geo.boundingBox); if (kind !== 'lod') M.box.union(box.clone().translate(piv)); M.parts.push({ name: n, kind, geos, pivot: piv, hinge: ud.hinge, slide: ud.slide, brk: ud.brk || (kind === 'brk' ? n.split('_')[1] : null), box });
     };
     if (root.isMesh && !root.children.length) visit(root); else for (const c of root.children) visit(c); M.size = M.box.getSize(new THREE.Vector3()); out.set(id, M);
   }

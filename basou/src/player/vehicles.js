@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { Rig } from './rig.js';
 import { loadGroup, findModel, cloneModel, placeholderVehicle } from './models.js';
 import { streamStatics } from './statics.js';
+import { createCarBatches } from './carbatch.js';
 import { clamp, damp, heightAt, surfaceAt, waterAt, headingOf, turnToward, wrap, fwdOf, approach } from './util.js';
 const V = THREE.Vector3, Q = THREE.Quaternion; const _a = new V(), _b = new V(), _c = new V(), _d = new V(), _q = new Q(), _q2 = new Q(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _n = new V(), _out = [];
 const NEUTRAL = { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false, hold: false };
@@ -25,7 +26,7 @@ class Vehicle {
     this.actor = { kind: 'vehicle', pos: new V(x, y, z), vel: new V(), heading: h, radius: Math.hypot(d.dims[0], d.dims[2]) * 0.42, height: d.dims[1], hp: d.hp, maxHp: d.hp, alive: true, down: false, faction: 'vehicle', name: d.name, owner: this, takeHit: (hit) => this.takeHit(hit) };
     // --- 見た目
     this.object = new THREE.Group(); this.object.name = 'veh_' + type; this.tilt = new THREE.Group(); this.object.add(this.tilt);
-    const src = findModel('vehicles', d.model) || findModel('vehicles', type); this.model = src ? cloneModel(src, true) : placeholderVehicle(type, d); this.lodN = null; this.fullN = []; if (src) { for (const c of this.model.children) if (/^LOD1/.test(c.name)) { this.lodN = c; c.visible = false; } else this.fullN.push(c); if (this.lodN) this.model.traverse((n) => { if (n.isMesh && /detail|lamp|glass/i.test(n.material?.name || '')) n.castShadow = false; }); } this.tilt.add(this.model); this._scan(o.color || sys.rng.pick(d.colors || ['#ffffff']), !!src);
+    const src = findModel('vehicles', d.model) || findModel('vehicles', type); this.model = src ? cloneModel(src, true) : placeholderVehicle(type, d); this.lodN = null; this.fullN = []; if (src) { for (const c of this.model.children) if (/^LOD1/.test(c.name)) { this.lodN = c; c.visible = false; } else this.fullN.push(c); if (this.lodN) this.model.traverse((n) => { if (n.isMesh && /detail|lamp|glass/i.test(n.material?.name || '')) n.castShadow = false; }); } this.tilt.add(this.model); this._scan(o.color || sys.rng.pick(d.colors || ['#ffffff']), !!src); this.parts = this.lodN && sys.batch ? sys.batch.add(this.model) : [];
     this.object.position.copy(this.cur.p); this.object.quaternion.copy(this.cur.q); game.scene.add(this.object);
     this._body(y); game.actors?.add(this.actor);
   }
@@ -130,7 +131,7 @@ class Vehicle {
     for (const s of this.seats) if (s) { const dir = this.sys.rng; this.exit(s.actor, { force: new V(dir.sym(4), 9 + dir.next() * 3, dir.sym(4)).add(this.actor.vel) }); }
     this.actor.alive = false; const m = this.def.mass, sc = clamp(m / 1200, 0.45, 1.7), r = this.sys.rng; this.body.applyImpulse({ x: r.sym(1.5) * m, y: m * (this.def.mass > 3000 ? 3 : 6.5), z: r.sym(1.5) * m }, true); const I = this.rig.I; this.body.applyTorqueImpulse({ x: r.sym(2.6) * I.x, y: r.sym(1.5) * I.y, z: r.sym(2.6) * I.z }, true);
     if (this.game.combat?.explode) this.game.combat.explode(p, 5.5 * Math.sqrt(sc), 60, 13, this.lastHitter, { source: this.actor, scale: sc }); else this.game.fx?.burst?.('explosion', p, { scale: sc });
-    const char = (mm) => { const c = mm.clone(); c.color.multiplyScalar(0.07); c.roughness = 0.95; c.metalness = 0; if (c.emissive) c.emissive.setRGB(0, 0, 0); return c; }; const cache = new Map(); this.model.traverse((n) => { if (n.isMesh) { const one = (mm) => { if (!cache.has(mm)) cache.set(mm, char(mm)); return cache.get(mm); }; n.material = Array.isArray(n.material) ? n.material.map(one) : one(n.material); } });
+    this.sys.batch?.release(this.parts); const char = (mm) => { const c = mm.clone(); c.color.multiplyScalar(0.07); c.roughness = 0.95; c.metalness = 0; if (c.emissive) c.emissive.setRGB(0, 0, 0); return c; }; const cache = new Map(); this.model.traverse((n) => { if (n.isMesh) { const one = (mm) => { if (!cache.has(mm)) cache.set(mm, char(mm)); return cache.get(mm); }; n.material = Array.isArray(n.material) ? n.material.map(one) : one(n.material); } });
     this.wreckT = 45; this.game.events.emit('vehicle:destroyed', { v: this, by: this.lastHitter });
   }
   /** 馬の跳躍・婆疾風の小ジャンプ */
@@ -247,7 +248,7 @@ class Vehicle {
     if (this.dents >= 4 || this.def.style === 'horse' || this.game.settings.quality === 'low') return; this.dents++; const r = 0.75, r2 = r * r, rng = this.sys.rng, inv = new THREE.Matrix4(), M = new THREE.Matrix4(), p = new V(), n = new V(); this.model.updateWorldMatrix(true, true); const base = this.model.matrixWorld.clone().invert();
     this.model.traverse((o) => {
       if (!o.isMesh || !o.geometry?.attributes?.position) return; for (let q = o; q && q !== this.model; q = q.parent) if (/^(WHEEL|SEAT|STEER)/.test(q.name)) return; M.multiplyMatrices(base, o.matrixWorld); inv.copy(M).invert(); let at = o.geometry.attributes.position; const src = at; let ch = false;
-      for (let i = 0; i < src.count; i++) { p.fromBufferAttribute(at, i).applyMatrix4(M); const d2 = (p.x - loc.x) ** 2 + ((p.y - loc.y) * 0.6) ** 2 + (p.z - loc.z) ** 2; if (d2 > r2) continue; if (!ch) { ch = true; if (!o.userData.dented) { o.geometry = o.geometry.clone(); const f = new Float32Array(src.count * 3); for (let j = 0; j < src.count; j++) { n.fromBufferAttribute(src, j); f[j * 3] = n.x; f[j * 3 + 1] = n.y; f[j * 3 + 2] = n.z; } o.geometry.setAttribute('position', at = new THREE.BufferAttribute(f, 3)); o.userData.dented = true; } } const k = (1 - d2 / r2) * amt * (0.7 + 0.6 * rng.next()); p.addScaledVector(dir, -k).applyMatrix4(inv); at.setXYZ(i, p.x, p.y, p.z); }
+      for (let i = 0; i < src.count; i++) { p.fromBufferAttribute(at, i).applyMatrix4(M); const d2 = (p.x - loc.x) ** 2 + ((p.y - loc.y) * 0.6) ** 2 + (p.z - loc.z) ** 2; if (d2 > r2) continue; if (!ch) { ch = true; if (!o.userData.dented) { this.sys.batch?.release(this.parts, o); o.geometry = o.geometry.clone(); const f = new Float32Array(src.count * 3); for (let j = 0; j < src.count; j++) { n.fromBufferAttribute(src, j); f[j * 3] = n.x; f[j * 3 + 1] = n.y; f[j * 3 + 2] = n.z; } o.geometry.setAttribute('position', at = new THREE.BufferAttribute(f, 3)); o.userData.dented = true; } } const k = (1 - d2 / r2) * amt * (0.7 + 0.6 * rng.next()); p.addScaledVector(dir, -k).applyMatrix4(inv); at.setXYZ(i, p.x, p.y, p.z); }
       if (ch) { at.needsUpdate = true; o.geometry.boundingSphere = null; o.geometry.computeBoundingSphere(); }
     });
   }
@@ -274,11 +275,11 @@ class Vehicle {
   }
   _lamps() {
     const g = this.game, night = (g.sky?.daylight ?? 1) < 0.35 || g.sky?.weather === 'fog'; this.lights = !!this.driver && night && !this.wreck; const fx = g.fx; if (!fx?.glow) return; const br = this.driver && (this.controls.brake > 0.1 || this.controls.handbrake || (this.controls.throttle < 0 && this.speed > 0.5));
-    if ((this.lights || br) && this.near !== false && !this.wreck) { _b.copy(g.camera.position).sub(this.object.position).normalize(); fwdOf(this.heading, _c); const fc = _b.x * _c.x + _b.z * _c.z; for (const l of this.lampN) { if (l.head ? !this.lights || fc < -0.1 : fc > 0.2) continue; _a.copy(l.p).applyQuaternion(this.tilt.quaternion).applyQuaternion(this.object.quaternion).add(this.object.position); if (l.head) fx.glow(_a, 0.55 + fc * 0.9, 1, 0.93, 0.78, 0.5 + 0.5 * Math.max(0, fc)); else fx.glow(_a, br ? 0.5 : 0.3, 1, 0.08, 0.04, br ? 0.8 : 0.45); } }
-    if (this.sirenOn) { const h = this.def.dims[1] + 0.1, k = Math.sin(this.t * 11), w = 0.42; for (const s of [-1, 1]) { const on = Math.max(0, k * s); if (on < 0.05) continue; _a.set(s * w, h, -0.05).applyQuaternion(this.object.quaternion).add(this.object.position); fx.glow(_a, 0.5 + on * 1.5, 1, 0.06, 0.04, on); } }
+    if ((this.lights || br) && this.near !== false && !this.wreck) { _b.copy(g.camera.position).sub(this.object.position).normalize(); fwdOf(this.heading, _c); const fc = _b.x * _c.x + _b.z * _c.z; for (const l of this.lampN) { if (l.head ? !this.lights || fc < -0.1 : fc > 0.2) continue; _a.copy(l.p).applyQuaternion(this.tilt.quaternion).applyQuaternion(this.object.quaternion).add(this.object.position); const f = Math.max(0, fc); if (l.head) { fx.glow(_a, 0.20 + f * 0.10, 1, 0.93, 0.78, 0.55 + 0.35 * f); } else { fx.glow(_a, br ? 0.26 : 0.18, 1, 0.08, 0.04, br ? 0.8 : 0.4); } } }
+    if (this.sirenOn) { const h = this.def.dims[1] + 0.1, k = Math.sin(this.t * 11), w = 0.42; for (const s of [-1, 1]) { const on = Math.max(0, k * s); if (on < 0.05) continue; _a.set(s * w, h, -0.05).applyQuaternion(this.object.quaternion).add(this.object.position); fx.glow(_a, 0.22 + on * 0.16, 1, 0.06, 0.04, on * 0.8); } }
   }
   dispose() {
-    for (const s of this.seats) if (s) this.exit(s.actor, { silent: true }); this.horn(false); this.siren(false); for (let i = 0; i < 4; i++) this.game.fx?.skidEnd?.(this.id, i); PH.removeBody(this.body); this.object.removeFromParent(); for (const m of this.paints) m.dispose(); this.game.actors?.remove(this.actor); this.dead = true; this.actor.alive = false;
+    for (const s of this.seats) if (s) this.exit(s.actor, { silent: true }); this.horn(false); this.siren(false); for (let i = 0; i < 4; i++) this.game.fx?.skidEnd?.(this.id, i); PH.removeBody(this.body); this.sys.batch?.release(this.parts); this.object.removeFromParent(); for (const m of this.paints) m.dispose(); this.game.actors?.remove(this.actor); this.dead = true; this.actor.alive = false;
   }
 }
 
@@ -289,9 +290,9 @@ export default (game) => {
   const api = {
     name: 'vehicles', order: 100, list, staticTick, defs: {}, seq: 0, Vehicle,
     async init() {
-      PH = game.physics; api.game = game; api.rng = game.rng.stream('vehicles'); api.defs = game.data.vehicles || {}; game.vehicles = api; await loadGroup(game, 'vehicles'); await loadGroup(game, 'props'); api.statics = streamStatics(PH); staticTick(true);
+      PH = game.physics; api.game = game; api.rng = game.rng.stream('vehicles'); api.defs = game.data.vehicles || {}; game.vehicles = api; const G = await loadGroup(game, 'vehicles'); if (G?.scene && game.scene) { api.batch = createCarBatches(game); api.batch.init(G.scene); } await loadGroup(game, 'props'); api.statics = streamStatics(PH); staticTick(true);
       PH.onContactForce(({ a, b }) => { if (a?.vehicle) a.vehicle.hitWith = b; if (b?.vehicle) b.vehicle.hitWith = a; });
-      const L = api.beam = new THREE.SpotLight(0xfff0d2, 0, 60, 0.5, 0.6, 1.1); L.castShadow = false; game.scene.add(L, L.target);
+      const L = api.beam = new THREE.SpotLight(0xfff0d2, 0, 55, 0.46, 0.95, 1.25); L.castShadow = false; game.scene.add(L, L.target);
       if (!game.world?.heightAt && !game.world?.ground) { PH.addStaticBox({ x: 0, y: -0.5, z: 0, hx: 600, hy: 0.5, hz: 600 }, 'ground'); const g = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: '#7d8a5e', roughness: 1 })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; const gr = new THREE.GridHelper(400, 100, '#55603f', '#69764c'); gr.position.y = 0.01; const hl = new THREE.HemisphereLight(0xcfe4ff, 0x77806a, 1.6), sun = new THREE.DirectionalLight(0xfff2dd, 2.6); sun.position.set(40, 80, 30); game.scene.add(g, gr, hl, sun); game.scene.background ||= new THREE.Color('#a9c8e6'); }
     },
     reset() { for (const v of list.slice()) api.despawn(v); },
@@ -303,7 +304,7 @@ export default (game) => {
     update(dt) { staticTick(); for (let i = list.length - 1; i >= 0; i--) { const v = list[i]; v.update(dt); if (v.wreck && v.wreckT < 0 && !v.persistent && v.actor.pos.distanceToSquared(game.camera.position) > 60 * 60) api.despawn(v); } },
     lateUpdate(dt) { for (const v of list) v.lateUpdate(dt); },
     frame(al, dt) {
-      for (const v of list) v.frame(al, dt); const v = game.player?.vehicle, L = api.beam; const on = v?.lights && v.def.style !== 'horse'; L.intensity = damp(L.intensity, on ? 900 : 0, 8, dt); if (on) { fwdOf(v.heading, _a); L.position.copy(v.object.position).addScaledVector(_a, v.def.dims[2] / 2 + 0.1); L.position.y += (v.def.light?.y || 0.7) + 0.15; L.target.position.copy(L.position).addScaledVector(_a, 12); L.target.position.y -= 1.5; }
+      for (const v of list) v.frame(al, dt); if (api.batch) { for (const v of list) { if (!v.parts.length) continue; const on = v.object.visible && !v.lodN.visible; if (on) v.object.updateMatrixWorld(true); api.batch.sync(v.parts, on); } api.batch.frame(); } const v = game.player?.vehicle, L = api.beam; const on = v?.lights && v.def.style !== 'horse'; L.intensity = damp(L.intensity, on ? 420 : 0, 8, dt); if (on) { fwdOf(v.heading, _a); L.position.copy(v.object.position).addScaledVector(_a, v.def.dims[2] / 2 + 0.1); L.position.y += (v.def.light?.y || 0.7) + 0.15; L.target.position.copy(L.position).addScaledVector(_a, 12); L.target.position.y -= 1.9; }
     },
     dispose() { for (const v of list.slice()) api.despawn(v); },
   };
