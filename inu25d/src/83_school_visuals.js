@@ -46,7 +46,7 @@ const guides=`
 ふ入りの葉→光→ヨウ素液
 おしべを取る→袋をかぶせる
 心臓→肺→心臓
-日没・南→西へ90度
+午後6時・南→西へ約90度
 午後8時→1か月後
 急流→ゆるやかな流れ
 乾球25℃→湿球23℃と19℃
@@ -142,12 +142,14 @@ function drawing(q,done){
   }
   case 'diamond':art=shape('62,34 150,5 238,34 150,63')+line(62,34,238,34)+line(150,5,150,63,hot)+text(102,26,q.fig[1])+text(177,54,q.fig[0]);break;
   case 'triangle':art=shape('92,9 92,57 210,57')+line(92,9,210,9,'#afbcba')+line(210,9,210,57,'#afbcba')+text(58,36,q.fig[0])+text(155,50,q.fig[1]);break;
-  case 'semi':art='<path d="M97 58 A53 53 0 0 1 203 58Z" stroke="#24736a" fill="#cfeddf" stroke-width="2"/>'+line(150,58,203,58,hot)+text(150,39,q.fig[0]);break;
+  case 'semi':art='<path d="M97 58 A53 53 0 0 1 203 58Z" stroke="#24736a" fill="#cfeddf" stroke-width="2"/>'+line(150,58,150,5,hot)+text(239,39,q.fig[0]);break;
   case 'mirror':{
    const a=Number.parseInt(q.fig[1])*Math.PI/180,x=Math.cos(a)*62,y=Math.sin(a)*62;
    art=line(42,56,258,56)+line(150,56,150,3,'#7e9d9c')+line(150-x,56-y,150,56,hot)+line(150,56,150+x,56-y,hot)+text(60,45,q.fig[1])+text(251,46,'鏡');break;
   }
-  case 'lever':art=shape('166,28 151,57 181,57')+line(28,28,258,28)+line(28,28,28,44)+rect(16,43,24,16,hot)+rect(246,29,24,16,hot)+text(82,18,q.fig[0])+text(230,18,q.fig[2]);break;
+  case 'lever':if(String(q.fig[2]).includes('30g')){
+   art=shape('160,21 148,46 172,46')+line(40,21,240,21)+text(48,14,'左12cm')+text(238,14,'右8cm')+text(158,14,'支点')+line(40,21,40,42)+line(220,21,220,50,hot)+line(240,21,240,31)+text(40,56,'50g')+text(196,64,'右6cm・？')+text(252,44,'30g');break;
+  }art=shape('166,28 151,57 181,57')+line(28,28,258,28)+line(28,28,28,44)+rect(16,43,24,16,hot)+rect(246,29,24,16,hot)+text(82,18,q.fig[0])+text(230,18,q.fig[2]);break;
   case 'sound':case 'chase':art=line(38,21,242,21)+line(38,47,242,47,hot)+shape('240,16 250,21 240,26')+shape(q.kind==='sound'?'47,42 37,47 47,52':'240,42 250,47 240,52')+rect(253,7,10,53,'#956548');break;
   case 'shade':art=shape('35,57 35,37 75,57')+shape('118,57 118,7 218,57')+text(18,40,'1m')+text(190,28,'？');break;
   case 'fraction':for(let i=0;i<v[0];i++)art+=rect(35+i*230/v[0],14,230/v[0]-3,34,i<v[1]?hot:stroke);break;
