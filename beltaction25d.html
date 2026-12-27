@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_z_prison,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,62_magic_layers,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,83_school_japanese,83_school_math,83_school_science,83_school_society,83_school_visuals,83_travel_book,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,86_treasure,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,88_weapon_handles,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,94_impact_ink,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zy_encounter_arts,99_zz_adventure_paths,99_zz_landmarks,99_zzz_encounter_access,99_zzzz_skyway,99_zzzzz_security -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_z_prison,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,62_magic_layers,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,78_play_feedback,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,83_school_japanese,83_school_math,83_school_science,83_school_society,83_school_visuals,83_travel_book,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,86_treasure,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,88_weapon_handles,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,94_impact_ink,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zy_encounter_arts,99_zz_adventure_paths,99_zz_landmarks,99_zzz_encounter_access,99_zzzz_skyway,99_zzzzz_security -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap">
@@ -2285,7 +2285,7 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
   // ---- body
   n.act.position.set(P.fx, COM + P.y, 0);
   n.act.rotation.set(0, 0, P.roll);
-  const s = Math.max(0.4, 1 + P.sq), ss = 1/Math.sqrt(s);
+  const s = Math.max(0.4, 1 + P.sq + (G.feedback?.squash(e)||0)), ss = 1/Math.sqrt(s);
   n.sq.scale.set(ss, s, ss);
   n.hips.rotation.set(P.side, P.twist + P.spin, -P.lean);
   n.neck.rotation.set(P.tilt, P.hy - (HEADTURN + 0.28*st.aim)*aw, P.nod);
@@ -2361,8 +2361,8 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
   if(n.gem){ st.gemSpin += (0.035 + (st.tpl==='cast'||st.tpl==='bigcast'||anim==='ult' ? 0.2 : 0))*dt*60; n.gem.rotation.set(0, st.gemSpin, 0); }
   // ---- hit flash + charge glow (per-rig material only)
   const ud = rig.mat.userData;
-  ud.uFlash.value = (e.flashT||0) > 0 ? 0.85 : 0;
-  const g = glow > 0 ? glow : 0;
+  ud.uFlash.value = (e.flashT||0) > 0 ? 0.85 : G.feedback?.pulse(e)||0;
+  const g = Math.max(glow||0,e.charge||0);
   ud.uTint.value.setRGB(1 + 0.32*g, 1 + 0.26*g, 1 + 0.1*g);
   rig.outfit?.pose();
 }
@@ -15270,7 +15270,12 @@ G.combat = {
     if(t.hp>0&&t.def?.onHurt)t.def.onHurt(t,d);
     // The reference can intentionally replace hitStop later in the same action.
     // Commit its final value once at the end of published.tick, not a transient hit-hook value.
-    if(!src?.companion)G.cam?.shake?.(Math.min(6,1+amount*.1),10);
+    if(!src?.companion){
+      const strong=d.power>=2||d.launch,finish=t.hp<=0;
+      if(!G.feedback?.reduced)G.cam?.shake?.(finish?5:d.ranged?1.15:strong?3.9:1.8,finish?12:strong?8:5);
+      if(!d.ranged&&!d.grab&&!d.armored&&!t.def?.boss&&strong)
+        G.hitStop=Math.max(G.hitStop,finish?5:3);
+    }
     if(t.hp<=0&&!t.dead)ko(t,info.dir,d);
   },
   absorbStagger(t,power,grab,info){
@@ -15432,7 +15437,7 @@ function damage(t, amount, info){
   const armored=t.hp>0&&!shifted&&t.team===1&&t.def?.boss&&G.combat.absorbStagger(t,info.power||1,info.grab,info);
   if(t.hp<=0||!(armored&&t.def?.boss)&&!G.bossDefense?.ranged(t,info))G.hitStop = Math.max(G.hitStop, stop + (t.hp<=0 ? 3 : 0));
   const power = info.power || 1;
-  if(G.cam){ G.cam.shake(Math.min(6, 0.8 + dmg*0.12 + (power-1)*1.2), 8 + power*3); if(dmg>=22 || power>=3) G.cam.kick(0.6, 10); }
+  if(G.cam&&!G.feedback?.reduced){ G.cam.shake(Math.min(6, 0.8 + dmg*0.12 + (power-1)*1.2), 8 + power*3); if(dmg>=22 || power>=3) G.cam.kick(0.6, 10); }
   G.bus.emit('hit', { src, target:t, x, y, z, dmg, kind:info.kind||'blunt', power, dir, crit:!!info.crit,grab:!!info.grab,ranged:!!(info.ranged||info.projectile),armored:!!armored,launch:launchReq });
   if(t.team===0){G.ailments?.hit(t,info.status,src);G.bus.emit('hurt', { ent:t, dmg });}
   if(src && src.team===0 && t.team===1 && G.game && G.game.onHeroHit) G.game.onHeroHit(src, t, dmg, info);
@@ -15501,8 +15506,8 @@ function ko(t, dir, info){
     G.enemyArrivals?.end(t);t.intangible=false;t.burrowed=false;t.shadowAlpha=null;
     t.rig?.setAlpha?.(1);if(t.rig?.root)t.rig.root.visible=true;
     G.bus.emit('ko', { ent:t, x:t.x, y:t.y+t.height*0.5, z:t.z });
-    if(def.boss){ G.bus.emit('bossDown', { boss:t }); G.slowmo(50, 0.3); if(G.cam) G.cam.kick(1.2, 30); }
-    else if(G.foesAlive()===0){ G.slowmo(24, 0.4); }
+    if(def.boss){ G.bus.emit('bossDown', { boss:t }); G.slowmo(40, 0.38); if(G.cam&&!G.feedback?.reduced) G.cam.kick(1.2, 30); }
+    else if(G.foesAlive()===0){ G.slowmo(17, 0.52); }
   } else if(t.team===0){
     G.bus.emit('heroKO', { ent:t });
   }
@@ -15635,7 +15640,7 @@ G.pickups = {
     const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
     const won = G.scenes && G.scenes.play && G.scenes.play.cleared;
     const magnet = won ? 1e9 : (e.type==='coin' || e.type==='gem' || e.type==='star' ? 2.2 : 1.2);
-    if(d>1e-5 && d < magnet && (e.onGround || won)){ const sp = won ? 0.3 : 0.12; e.x += dx/d*Math.min(d, sp); e.z += dz/d*Math.min(d, sp); }
+    if(d>1e-5 && d < magnet && (e.onGround || won)){ const sp = won ? 0.3 : e.type==='coin' ? .11+.16*(1-d/magnet) : 0.12; e.x += dx/d*Math.min(d, sp); e.z += dz/d*Math.min(d, sp); }
     if(d < 0.55 && Math.abs(p.y - e.y) < 1.2) collect(e, p);
   },
 };
@@ -44325,7 +44330,10 @@ if(G.publishedFactory){
       if(a&&a.t>=a.def.act[0]&&!ctx.swung.has(a)){ctx.swung.add(a);if(!a.def.genghis){G.heroCombatFx?.swing(p,a);G.bus.emit('swing',{ent:p,def:a.def,kind:a.def.fist?'blunt':'slash',power:a.def.finisher?3:2});G.fx?.trail?.(p);}}
       if(!a)G.fx?.trailStop?.(p);
       // Up/down also move the belt lane while ordinary locomotion is allowed.
-      syncHero(p,ctx);G.fx?.commandCue?.(p,p.type==='genghis'||p.publishedMotion?.def?.kuroVault?null:p.publishedMotion);props(p,ctx,a);for(const [t,e]of ctx.foes){
+      syncHero(p,ctx);
+      if(!surfacePrev.onGround&&p.onGround&&!p.dead&&!p.companion&&p._landingTick!==G.game?.stageTime&&!ctx.referenceMovement)
+        G.bus.emit('land',{ent:p,hard:surfacePrev.y-p.y>.22});
+      G.fx?.commandCue?.(p,p.type==='genghis'||p.publishedMotion?.def?.kuroVault?null:p.publishedMotion);props(p,ctx,a);for(const [t,e]of ctx.foes){
         if(!e.protected&&e.grabbedBy>0)e.controlled=true;
         if(!ctx.ref.enemies.includes(e)){if(!t.dead)G.combat.publishedDefeat(t,{src:p,dir:Math.sign(e.vx)||p.face});ctx.foes.delete(t);continue;}
         syncFoe(p,e);}
@@ -45359,20 +45367,30 @@ function step(ctx){const p=ctx.p;if(p.kind!=='genghis')return false;runtime(p);
   else if((d.hover||d.bomb&&a.air)&&t<=34){p.z=Math.max(a.startZ,p.z);p.vz=0;}
  else if(d.air||p.z>0||d.spiral&&t>=d.act[0]){p.z+=p.vz;p.vz-=.62;if(p.z<0)p.z=p.vz=0;}
  if(d.rain&&t===d.act[0])rain(ctx,a);
- if(d.shots?.includes(t))shoot(ctx,a);
+ if(d.high)a.preview=t<d.act[0]?arcPath(p,aimTarget(ctx)):null;
+  if(d.shots?.includes(t))shoot(ctx,a);
  if(a.def.lance&&a.t>=a.def.act[0]&&a.t<=a.def.act[1]){for(const e of ctx.enemies){if(e.dead||e.protected||e.grabbedBy||a.hitSet.has(e)||Math.abs(e.y-p.y)>84||Math.abs(e.z-p.z)>120)continue;const dx=(e.x-p.x)*p.facing;if(a.type==='gwLance'?Math.abs(dx)>170:dx<0||dx>188)continue;a.hitSet.add(e);ctx.damage(e,Math.round(a.def.damage*a.scale),p.facing*8,!!a.def.finisher);}if(a.t===a.def.act[0])G.bus.emit('horseLance',{ent:ctx.actor});}
  if(t>=d.dur){p.comboTimer=34;p.comboStep=d.combo||0;p.atk=null;p.state=p.z>0?'jump':'idle';p.atkHeld=true;}return true;
 }
 function strike(ctx,a,r,damage,gap,ranged=false){const p=ctx.p;a.gwHits||=new Map();for(const e of ctx.enemies){if(e.dead||e.protected||e.grabbedBy||Math.abs(e.y-p.y)>65||Math.abs(e.z-p.z)>105)continue;const dx=(e.x-p.x)*p.facing;if(ranged?Math.abs(dx)>r:dx< -24||dx>r)continue;if(ctx.clock-(a.gwHits.get(e)||-999)<gap)continue;a.gwHits.set(e,ctx.clock);const hit=ranged?ctx.ranged:ctx.damage;hit(e,Math.round(damage*a.scale),p.facing*5,false,{hero:'genghis',move:a.type,air:!!a.air});}}
 function origin(a){return {hero:'genghis',state:'attack',move:a.type,air:!!a.air,down:!!a.def.gwDownward};}
 function spawn(ctx,x,y,vx,vy,options,kind,from){if(ctx.projectiles.length>=64)return null;const q=ctx.shoot(x,y,vx,vy,{owner:'player',r:7,life:115,noLaunch:true,nostop:true,...options});if(q){q.gwKind=kind;q._pubOrigin=from||q._pubOrigin;q.gwBorn=ctx.clock;q.gwHits=new Set();}return q;}
-function shoot(ctx,a){const p=ctx.p,d=a.def,mounted=riding(p),originZ=p.z+(mounted?88:d.low?21:55),target=ctx.enemies.filter(e=>!e.dead&&!e.protected&&(e.x-p.x)*p.facing>20&&Math.abs(e.y-p.y)<90).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
+function aimTarget(ctx){
+ const p=ctx.p;
+ return ctx.enemies.filter(e=>!e.dead&&!e.protected&&(e.x-p.x)*p.facing>20&&Math.abs(e.y-p.y)<90).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
+}
+function arcPath(p,target){
+ const ticks=28,g=.82,x=p.x+p.facing*26,zz=p.z+55;
+ const dx=target?clamp((target.x-x)*p.facing,0,470):336;
+ return {x,y:p.y,zz,vx:p.facing*dx/ticks,vy:target?(target.y-p.y)/ticks:0,
+  vzz:g*(ticks+1)/2+((target?.z||0)-zz)/ticks,grav:g,ticks};
+}
+function shoot(ctx,a){const p=ctx.p,d=a.def,mounted=riding(p),originZ=p.z+(mounted?88:d.low?21:55),target=aimTarget(ctx);
  if(d.high){
   // Integrate gravity before each step, reaching the chosen lane on descent.
-  const ticks=28,g=.82,x=p.x+p.facing*26;
-  const dx=target?clamp((target.x-x)*p.facing,0,470):336;
-  spawn(ctx,x,p.y,p.facing*dx/ticks,target?(target.y-p.y)/ticks:0,
-   {zz:originZ,vzz:g*(ticks+1)/2+((target?.z||0)-originZ)/ticks,grav:g,dmg:Math.round(d.damage*a.scale),color:C,r:10},'arc',origin(a));
+  const q=arcPath(p,target);
+  spawn(ctx,q.x,q.y,q.vx,q.vy,
+   {zz:q.zz,vzz:q.vzz,grav:q.grav,dmg:Math.round(d.damage*a.scale),color:C,r:10},'arc',origin(a));
   G.bus.emit('bowRelease',{ent:ctx.actor,mounted});return;
  }
  const velocity=d.low?17:d.handling?.speed||(d.element==='thunder'?24:12.2),frames=target?Math.max(6,Math.abs(target.x-p.x)/velocity):20,vy=target?clamp((target.y-p.y)/frames,-2.6,2.6):0,vertical=d.downArrow?-15:d.fire?-6.8:d.air?-4.5:target?clamp((target.z+(target.target?.height*S||target.h)*.48-originZ)/frames,-3.4,3.4):0,fan=d.fan||1;
@@ -46733,14 +46751,16 @@ function popNew(str, x, y, z, style, opts){
   return p;
 }
 function text(str, x, y, z, style, opts){ return !!popNew(str, x, y, z, style, opts); }
-// damage numbers of one frame on targets standing together become one number (a sweep over 3 foes used to
-// stack "4 4 4" on top of each other). Only popups born this frame (t==0) take part.
-function dmgNumber(dmg, x, y, z){
+// Combine simultaneous hits on the same target only. Nearby enemies have separate totals.
+// Offset nearby totals so a sweep remains readable.
+function dmgNumber(dmg, x, y, z, target){
+  let neighbors=0;
   for(const q of pops){
     if(!q.on || q.style!=='dmg' || q.t > 0 || Math.abs(q.x - x) > 1.3 || Math.abs(q.z - z) > 1.1) continue;
+    if(q.damageTarget!==target){neighbors++;continue;}
     q.val += dmg; q.el.textContent = String(q.val); q.w = 0; q.y = Math.max(q.y, y); return;
   }
-  const p = popNew(String(dmg), x, y, z, 'dmg'); if(p) p.val = dmg;
+  const p = popNew(String(dmg), x, y+.36*Math.min(neighbors,3), z, 'dmg'); if(p){p.val=dmg;p.damageTarget=target;}
 }
 function updatePops(k){
   const W = G.view.w, H = G.view.h, K = vs();
@@ -47060,7 +47080,7 @@ function onHit(d){
   if(d.dmg > 0){
     const hx = tg ? tg.x : x, hz = tg ? tg.z : z, hy = tg ? headY(tg) + 0.15 : y + 0.6, n = Math.max(1, Math.round(d.dmg));
     if(onPlayer || d.crit) text(String(n), hx + R(-0.2,0.2), hy, hz, onPlayer ? 'hurt' : 'crit');
-    else dmgNumber(n, hx + R(-0.2,0.2), hy, hz);
+    else dmgNumber(n, hx + R(-0.2,0.2), hy, hz,tg?.id);
   }
   if(!reduced){
     const K = KIND[kind];
@@ -47109,10 +47129,17 @@ function onPickup(d){
 function entPos(d){ const e = d && d.ent; return e && e.x!=null ? e : null; }
 const HANDLERS = {
   hit: onHit, ko: onKO, poof: onPoof, pickup: onPickup,
-  levelUp(d){ const e = entPos(d); if(!e) return; levelup(e.x, e.y||0, e.z+0.1, {}); text('レベルアップ！', e.x, headY(e) + 0.45, e.z, 'lvup'); },
-  land(d){ const e = entPos(d); if(!e || !d.hard) return;
-    if((e.weight||1) >= 2.5 || e.kind==='boss') shock(e.x, 0.02, e.z, { scale: clamp((e.radius||1)*0.9, 0.8, 2) });
-    else dustRing(e.x, 0.02, e.z, { scale:0.8 }); },
+  levelUp(d){ const e = entPos(d); if(!e) return; levelup(e.x, e.y||0, e.z+0.1, {}); text(d.level?'Lv.'+d.level+' にアップ！':'レベルアップ！', e.x, headY(e) + 0.45, e.z, 'lvup'); },
+  land(d){ const e = entPos(d); if(!e)return;
+    if(e.kind==='hero'&&!e.companion){
+      const floor=(d.floor??e.y??0)+.035;
+      for(const dir of [-1,1])dust(e.x+dir*.16,floor,e.z,{dir,count:d.hard?5:3,scale:d.hard?1:.68});
+      if(d.hard)dustRing(e.x,floor,e.z,{scale:1.05});
+      return;
+    }
+    if(!d.hard)return;
+    if((e.weight||1) >= 2.5 || e.kind==='boss') shock(e.x, (e.y||0)+0.02, e.z, { scale: clamp((e.radius||1)*0.9, 0.8, 2) });
+    else dustRing(e.x, (e.y||0)+0.02, e.z, { scale:0.8 }); },
   jump(d){ const e = entPos(d); if(!e || !d.double) return; jumpPuff(e.x, e.y||0, e.z, {}); },
   dodge(d){ const e = entPos(d); if(!e || !d.just) return; kira(e.x, (e.y||0)+0.7, e.z+0.3, {}); sparkle(e.x, (e.y||0)+0.6, e.z+0.2, { count:8, color:'#bff0ff' });
     text('ナイス！', e.x, headY(e) + 0.35, e.z, 'pow', { color:'#2ab8ff', rank:3 }); },
@@ -49310,6 +49337,152 @@ window.G.mapArt = [
 ];
 
 
+// ===== 78_play_feedback.js =====
+// Visual cues only. Never alter input, projectile simulation, damage or the wallet.
+(function(){
+'use strict';
+const G=window.G,T=window.THREE,reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const flights=new Set(),echoes=[],players=new WeakMap(),TAU=2*Math.PI;
+let wallet,dots,count=0,lastShot=-10;
+const active=p=>p?.kind==='hero'&&!p.companion&&!p.dead&&!p.removed;
+function fly(d){
+ if(d.kind!=='coin'||!wallet?.isConnected||reduce?.matches||flights.size>=7||
+    G.time.tick-lastShot<3||!wallet.animate)return;
+ const from=G.toScreen(d.x,d.y,d.z);if(!from.visible)return;
+ const box=wallet.getBoundingClientRect();if(!box.width)return;
+ lastShot=G.time.tick;
+ const x=box.left+box.height*.51,y=box.top+box.height*.5;
+ const el=document.createElement('div');
+ el.textContent='★';el.setAttribute('aria-hidden','true');
+ el.style.cssText='pointer-events:none;position:fixed;left:-10px;top:-10px;z-index:90;width:20px;height:20px;border-radius:50%;font:bold 13px/20px sans-serif;text-align:center;color:#a45312;box-shadow:0 0 0 2px #ce801e,inset 0 0 0 2px #fff2a3,0 0 12px #ffdb65;background:linear-gradient(#fffaac,#ffb626)';
+ document.body.appendChild(el);
+ const frames=[];
+ for(let i=0;i<=12;i++){
+  const t=i/12,u=t*t,arc=4*t*(1-t);
+  const px=from.x+(x-from.x)*u+(from.x<x?-1:1)*arc*Math.min(36,from.x*.35,(G.view.w-from.x)*.35);
+  const py=from.y+(y-from.y)*u-arc*Math.min(65,from.y*.18);
+  frames.push({transform:'translate('+px+'px,'+py+'px) scale('+(1+arc*.23-u*.35)+') rotate('+360*t+'deg)'});
+ }
+ const a=el.animate(frames,{duration:410,fill:'forwards'});
+ flights.add(a);
+ a.oncancel=a.onfinish=()=>{el.remove();flights.delete(a);};
+}
+function squash(p){
+ if(!active(p)||reduce?.matches||!p.onGround)return 0;
+ const age=G.game.stageTime-(p._landingTick??-100);
+ return age<0||age>=11?0:age<4?-.115*(1-age/4):.046*Math.sin((age-4)*Math.PI/7);
+}
+G.bus.on('land',({ent})=>{if(active(ent))ent._landingTick=G.game.stageTime;});
+G.bus.on('pickup',fly);
+G.bus.on('hurt',({ent:p,dmg})=>{
+ if(!p?.published||p.companion||!(dmg>0))return;
+ p._hurtGlow=true;p._flashAt=G.game.stageTime;
+ G.fx.text(String(Math.round(dmg)),p.x,p.y+p.height+.16,p.z,'hurt');
+ G.fx.burst('sparkle',p.x,p.y+p.height*.55,p.z+.3,{color:'#ff966f',count:6});
+});
+G.bus.on('hit',d=>{
+ if(d.dmg>0&&active(d.target))d.target._hurtGlow=true;
+});
+G.bus.on('revive',({ent})=>{if(active(ent))ent._hurtGlow=true;});
+function pulse(p){
+ if(!active(p)||!p._hurtGlow||!(p.inv>0))return 0;
+ if(G.game.stageTime-p._flashAt<3&&!reduce?.matches)return .64;
+ return reduce?.matches ? .1 : .14+.13*Math.cos(G.game.stageTime*TAU/22);
+}
+// Borrow the real posed meshes. Pool three translucent silhouettes, without
+// cloning the rig, its animation controller, materials or texture resources.
+function echo(p){
+ const n=p.rig?.n;if(!n?.head?.geometry)return;
+ let slot=echoes.find(s=>!s.root.visible);
+ if(!slot){
+  if(echoes.length>=3)return;
+  const root=new T.Group(),mat=new T.MeshBasicMaterial({transparent:true,depthWrite:false});
+  root.name='dash-echo';G.scene.add(root);slot={root,mat};echoes.push(slot);
+ }
+ p.rig.root.updateMatrixWorld(true);
+ const {root,mat}=slot;root.visible=true;slot.born=G.game.stageTime;mat.opacity=.27;mat.color.set(p.trailColor||'#9ffaff');
+ const parts=[n.head,n.body,...[n.armL,n.armR,n.legL,n.legR].map(node=>node?.children[0])];
+ for(let i=0;i<parts.length;i++){
+  let copy=root.children[i];const src=parts[i];
+  if(!src?.geometry){if(copy)copy.visible=false;continue;}
+  if(!copy){copy=new T.Mesh(src.geometry,mat);copy.matrixAutoUpdate=false;root.add(copy);}
+  copy.visible=true;copy.geometry=src.geometry;copy.matrix.copy(src.matrixWorld);copy.matrixWorldNeedsUpdate=true;
+ }
+}
+const transform=new T.Matrix4(),tint=new T.Color();
+function point(x,y,z,r,color){
+ if(count>=112)return;
+ if(!dots){
+  dots=new T.InstancedMesh(new T.SphereGeometry(1,8,5),new T.MeshBasicMaterial({transparent:true,opacity:.86,depthWrite:false}),112);
+  dots.name='trajectory-and-charge';dots.frustumCulled=false;G.scene.add(dots);
+ }
+ transform.makeScale(r,r,r).setPosition(x,y,z);dots.setMatrixAt(count,transform);
+ dots.setColorAt(count++,tint.set(color));
+}
+function hero(p,t){
+ if(!active(p))return;
+ const before=players.get(p),c=p.charge||0;
+ if(!p.inv)p._hurtGlow=false;
+ if(!before||before.t!==t){
+  if(before&&t>before.t&&t-before.t<=3){
+   const speed=Math.hypot(p.x-before.x,p.z-before.z)/(t-before.t);
+   if(!reduce?.matches&&speed>.145&&speed<.95&&t%3===0&&!p.skyClimb)echo(p);
+  }
+  if(c>=.45&&!(before?.c>=.45)){
+   G.fx.burst('ring',p.x,p.y+.66,p.z+.22,{color:'#ffde65',scale:1.1,life:13});
+   G.fx.burst('sparkle',p.x,p.y+.82,p.z+.2,{color:'#fff1a6',count:7});
+  }
+  players.set(p,{x:p.x,z:p.z,t,c});
+ }
+ if(c>.015){
+  const ready=c>=.45;
+  for(let i=0;i<18;i++){
+   const a=i*TAU/18;
+   point(p.x+.65*Math.sin(a),p.y+.12,p.z+.58*Math.cos(a),
+    i<Math.ceil(c*18/.45) ? .066 : .032,ready?'#ffce41':i<c*40?'#52ecff':'#556580');
+  }
+ }
+ const q=p.refAttack?.preview;
+ if(q){
+  const floor=p._publishedCtx?.floor||0;
+  for(let i=2;i<=q.ticks;i+=2){
+   point((q.x+q.vx*i)/60,floor+(q.zz+q.vzz*i-q.grav*i*(i+1)/2)/60+.05,p.z+q.vy*i/60,i===q.ticks ? .115 : .048,i===q.ticks?'#ffbb41':'#fff8bf');
+  }
+ }
+}
+function frame(){
+ if(G.paused||G.story?.blocked||G.fx.worldFrozen)return;
+ const t=G.game.stageTime;count=0;
+ for(const s of echoes)if(s.root.visible){
+  const age=t-s.born;s.root.visible=age<9;s.mat.opacity=.27*Math.max(0,1-age/9);
+ }
+ if(G.coop?.enabled){for(const p of G.coop.players)hero(p,t);}else hero(G.player,t);
+ // Only ballistic threats. Stop before a bounce, reversal or impact.
+ for(const b of G.combat.projectiles){
+  if(count>=104)break;
+  if(b.dead||b.team!==1||!b.grav||b.homing||b.age>24)continue;
+  let {x,y,z,vx,vy,vz}=b;
+  for(let i=1;i<=30&&i+b.age<b.life;i++){
+   if(i+b.age===b.returnAt)break;
+   vy+=b.grav;vx*=b.drag;vz*=b.drag;x+=vx;y+=vy;z+=vz;
+   if(y<=0)break;
+   if(i%4===0)point(x,y,z,.052,'#ff8451');
+  }
+ }
+ if(dots){
+  dots.count=count;dots.visible=count>0;
+  if(count){dots.instanceMatrix.needsUpdate=true;dots.instanceColor.needsUpdate=true;}
+ }
+}
+function clear(){
+ for(const a of flights)a.cancel();flights.clear();lastShot=-10;
+ for(const s of echoes.splice(0)){s.root.removeFromParent();s.mat.dispose();}
+ if(dots){dots.removeFromParent();dots.geometry.dispose();dots.material.dispose();dots.dispose();dots=null;}
+}
+G.bus.on('scene',clear);
+G.feedback={frame,squash,pulse,wallet:node=>{wallet=node;},get reduced(){return !!reduce?.matches;}};
+})();
+
 // ===== 79_story_comic.js =====
 // Resolution-independent comic art, shared by all chapter intros and endings.
 (function(){'use strict';
@@ -50535,6 +50708,7 @@ function buildHUD(){
   const hr = el('div', 'hr', e);
   hud.wisdom=el('span','wisdom',hr);
   const coins = hud.coinsEl = el('div', 'coins', hr);
+  G.feedback?.wallet(coins);
   el('div', 'coin', coins, SVG.paw); hud.coinN = el('span', '', coins);
   const pz = hud.pz = button(hr, 'pz k-sky', '<span class="ic">'+SVG.pause+'</span>', null, false);
   pz.addEventListener('pointerdown', (ev)=>{ ev.preventDefault(); if(G.input && G.input.latch) G.input.latch('pause'); });
@@ -50554,7 +50728,7 @@ function hudFrame(dt){
     const maxHp = Math.max(1, p.maxHp||1), f = U.clamp((p.hp||0)/maxHp, 0, 1);
     if(hud.hpF<0){ hud.hpF = f; hud.chip = f; clipR(hud.hpf, f); clipR(hud.hpc, f); }
     else if(f!==hud.hpF){
-      if(f < hud.hpF){ hud.chipWait = 0.42; hud.hurtT = 0.4; } else { hud.chip = Math.max(hud.chip, f); hud.healT = 0.6; clipR(hud.hpc, hud.chip); }
+      if(f < hud.hpF){ hud.chipWait = 0.28; hud.hurtT = 0.4; } else { hud.chip = Math.max(hud.chip, f); hud.healT = 0.6; clipR(hud.hpc, hud.chip); }
       hud.hpF = f; clipR(hud.hpf, f);
     }
     if(hud.chipWait > 0) hud.chipWait -= dt;
@@ -50619,7 +50793,7 @@ function hudFrame(dt){
   }
   if(hud.comboT < 0.6 && hud.comboA>0){
     hud.comboT += dt; const t = hud.comboT;
-    const k = reduced ? 0 : Math.exp(-t*8), s = 1 + 0.5*k*Math.cos(t*28), r = -3 + 6*k*Math.sin(t*28);
+    const k = reduced ? 0 : Math.exp(-t*8), s = 1 + (reduced?0:Math.min(.19,hud.comboShown*.008)) + (hud.comboShown%10===0?.66:.38)*k*Math.cos(t*28), r = -3 + 6*k*Math.sin(t*28);
     hud.comboEl.style.transform = 'scale('+s.toFixed(3)+') rotate('+r.toFixed(2)+'deg)';
   }
 }
@@ -50677,7 +50851,7 @@ function bossFrame(dt){
   const f = U.clamp((e.hp||0)/Math.max(1, e.maxHp||1), 0, 1);
   txt(boss.value, Math.max(0,Math.ceil(e.hp||0))+' / '+Math.ceil(e.maxHp||1));
   if(boss.f<0){ boss.f = f; boss.chip = f; clipR(boss.f_, f); clipR(boss.c, f); }
-  else if(f!==boss.f){ if(f<boss.f) boss.wait = 0.45; else { boss.chip = Math.max(boss.chip, f); clipR(boss.c, boss.chip); } boss.f = f; clipR(boss.f_, f); }
+  else if(f!==boss.f){ if(f<boss.f) boss.wait = 0.32; else { boss.chip = Math.max(boss.chip, f); clipR(boss.c, boss.chip); } boss.f = f; clipR(boss.f_, f); }
   if(boss.wait>0) boss.wait -= dt;
   else if(boss.chip > boss.f){ boss.chip = Math.max(boss.f, boss.chip - dt*(0.25 + (boss.chip-boss.f)*1.2)); clipR(boss.c, boss.chip); }
 }
@@ -54482,6 +54656,7 @@ function stepRigs(){
   }
 }
 function frameCommon(dt){
+  if(G.sceneName==='play')G.feedback?.frame(dt);
   if(G.fx && G.fx.frame) try { G.fx.frame(dt); } catch(err){ G.logError('fx.frame', err); }
   if(G.stage && G.stage.frame) try { G.stage.frame(dt); } catch(err){ G.logError('stage.frame', err); }
   if(G.ui && G.ui.frame) try { G.ui.frame(dt); } catch(err){ G.logError('ui.frame', err); }
@@ -56522,7 +56697,7 @@ function native(p,ctx,old){if(!current||ctx.referenceMovement)return;const r=ctx
   const touchdown=!old.onGround||old.y-floor>.08;
   if(r.atk?.def.kuroVault){r._kuroVaultLanded=true;}
   else if(touchdown&&['jump','idle','walk','land'].includes(r.state)&&!r.grabEnemy&&!r._kuroCarry&&!r._kuroThrow){r.state='land';r.landT=r.landMax=9;r.atk=null;r.djUsed=false;r.jAtk=0;r.jDown=false;r.jDrop=false;r.jHammer=false;r.tumble=false;}
-  if(touchdown)G.bus.emit('land',{ent:p,hard:old.y-floor>.8});}
+  if(touchdown)G.bus.emit('land',{ent:p,floor,hard:old.y-floor>.22});}
  else if(was&&Math.abs(ctx.floor-floor)<=.12)r.z=(floor-ctx.floor)*60;
  else if(was&&ctx.floor>floor+.12){r.state='jump';r.atk=null;r.vz=0;r.djUsed=false;}
  ctx.surfaceFloor=floor;ctx.surfaceAdjusted=true;p.supportSurface=landing?.id||null;

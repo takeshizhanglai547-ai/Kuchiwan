@@ -40,7 +40,7 @@ function native(p,ctx,old){if(!current||ctx.referenceMovement)return;const r=ctx
   const touchdown=!old.onGround||old.y-floor>.08;
   if(r.atk?.def.kuroVault){r._kuroVaultLanded=true;}
   else if(touchdown&&['jump','idle','walk','land'].includes(r.state)&&!r.grabEnemy&&!r._kuroCarry&&!r._kuroThrow){r.state='land';r.landT=r.landMax=9;r.atk=null;r.djUsed=false;r.jAtk=0;r.jDown=false;r.jDrop=false;r.jHammer=false;r.tumble=false;}
-  if(touchdown)G.bus.emit('land',{ent:p,hard:old.y-floor>.8});}
+  if(touchdown)G.bus.emit('land',{ent:p,floor,hard:old.y-floor>.22});}
  else if(was&&Math.abs(ctx.floor-floor)<=.12)r.z=(floor-ctx.floor)*60;
  else if(was&&ctx.floor>floor+.12){r.state='jump';r.atk=null;r.vz=0;r.djUsed=false;}
  ctx.surfaceFloor=floor;ctx.surfaceAdjusted=true;p.supportSurface=landing?.id||null;

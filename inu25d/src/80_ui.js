@@ -996,6 +996,7 @@ function buildHUD(){
   const hr = el('div', 'hr', e);
   hud.wisdom=el('span','wisdom',hr);
   const coins = hud.coinsEl = el('div', 'coins', hr);
+  G.feedback?.wallet(coins);
   el('div', 'coin', coins, SVG.paw); hud.coinN = el('span', '', coins);
   const pz = hud.pz = button(hr, 'pz k-sky', '<span class="ic">'+SVG.pause+'</span>', null, false);
   pz.addEventListener('pointerdown', (ev)=>{ ev.preventDefault(); if(G.input && G.input.latch) G.input.latch('pause'); });
@@ -1015,7 +1016,7 @@ function hudFrame(dt){
     const maxHp = Math.max(1, p.maxHp||1), f = U.clamp((p.hp||0)/maxHp, 0, 1);
     if(hud.hpF<0){ hud.hpF = f; hud.chip = f; clipR(hud.hpf, f); clipR(hud.hpc, f); }
     else if(f!==hud.hpF){
-      if(f < hud.hpF){ hud.chipWait = 0.42; hud.hurtT = 0.4; } else { hud.chip = Math.max(hud.chip, f); hud.healT = 0.6; clipR(hud.hpc, hud.chip); }
+      if(f < hud.hpF){ hud.chipWait = 0.28; hud.hurtT = 0.4; } else { hud.chip = Math.max(hud.chip, f); hud.healT = 0.6; clipR(hud.hpc, hud.chip); }
       hud.hpF = f; clipR(hud.hpf, f);
     }
     if(hud.chipWait > 0) hud.chipWait -= dt;
@@ -1080,7 +1081,7 @@ function hudFrame(dt){
   }
   if(hud.comboT < 0.6 && hud.comboA>0){
     hud.comboT += dt; const t = hud.comboT;
-    const k = reduced ? 0 : Math.exp(-t*8), s = 1 + 0.5*k*Math.cos(t*28), r = -3 + 6*k*Math.sin(t*28);
+    const k = reduced ? 0 : Math.exp(-t*8), s = 1 + (reduced?0:Math.min(.19,hud.comboShown*.008)) + (hud.comboShown%10===0?.66:.38)*k*Math.cos(t*28), r = -3 + 6*k*Math.sin(t*28);
     hud.comboEl.style.transform = 'scale('+s.toFixed(3)+') rotate('+r.toFixed(2)+'deg)';
   }
 }
@@ -1138,7 +1139,7 @@ function bossFrame(dt){
   const f = U.clamp((e.hp||0)/Math.max(1, e.maxHp||1), 0, 1);
   txt(boss.value, Math.max(0,Math.ceil(e.hp||0))+' / '+Math.ceil(e.maxHp||1));
   if(boss.f<0){ boss.f = f; boss.chip = f; clipR(boss.f_, f); clipR(boss.c, f); }
-  else if(f!==boss.f){ if(f<boss.f) boss.wait = 0.45; else { boss.chip = Math.max(boss.chip, f); clipR(boss.c, boss.chip); } boss.f = f; clipR(boss.f_, f); }
+  else if(f!==boss.f){ if(f<boss.f) boss.wait = 0.32; else { boss.chip = Math.max(boss.chip, f); clipR(boss.c, boss.chip); } boss.f = f; clipR(boss.f_, f); }
   if(boss.wait>0) boss.wait -= dt;
   else if(boss.chip > boss.f){ boss.chip = Math.max(boss.f, boss.chip - dt*(0.25 + (boss.chip-boss.f)*1.2)); clipR(boss.c, boss.chip); }
 }

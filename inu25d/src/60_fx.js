@@ -1212,14 +1212,16 @@ function popNew(str, x, y, z, style, opts){
   return p;
 }
 function text(str, x, y, z, style, opts){ return !!popNew(str, x, y, z, style, opts); }
-// damage numbers of one frame on targets standing together become one number (a sweep over 3 foes used to
-// stack "4 4 4" on top of each other). Only popups born this frame (t==0) take part.
-function dmgNumber(dmg, x, y, z){
+// Combine simultaneous hits on the same target only. Nearby enemies have separate totals.
+// Offset nearby totals so a sweep remains readable.
+function dmgNumber(dmg, x, y, z, target){
+  let neighbors=0;
   for(const q of pops){
     if(!q.on || q.style!=='dmg' || q.t > 0 || Math.abs(q.x - x) > 1.3 || Math.abs(q.z - z) > 1.1) continue;
+    if(q.damageTarget!==target){neighbors++;continue;}
     q.val += dmg; q.el.textContent = String(q.val); q.w = 0; q.y = Math.max(q.y, y); return;
   }
-  const p = popNew(String(dmg), x, y, z, 'dmg'); if(p) p.val = dmg;
+  const p = popNew(String(dmg), x, y+.36*Math.min(neighbors,3), z, 'dmg'); if(p){p.val=dmg;p.damageTarget=target;}
 }
 function updatePops(k){
   const W = G.view.w, H = G.view.h, K = vs();
@@ -1539,7 +1541,7 @@ function onHit(d){
   if(d.dmg > 0){
     const hx = tg ? tg.x : x, hz = tg ? tg.z : z, hy = tg ? headY(tg) + 0.15 : y + 0.6, n = Math.max(1, Math.round(d.dmg));
     if(onPlayer || d.crit) text(String(n), hx + R(-0.2,0.2), hy, hz, onPlayer ? 'hurt' : 'crit');
-    else dmgNumber(n, hx + R(-0.2,0.2), hy, hz);
+    else dmgNumber(n, hx + R(-0.2,0.2), hy, hz,tg?.id);
   }
   if(!reduced){
     const K = KIND[kind];
@@ -1588,10 +1590,17 @@ function onPickup(d){
 function entPos(d){ const e = d && d.ent; return e && e.x!=null ? e : null; }
 const HANDLERS = {
   hit: onHit, ko: onKO, poof: onPoof, pickup: onPickup,
-  levelUp(d){ const e = entPos(d); if(!e) return; levelup(e.x, e.y||0, e.z+0.1, {}); text('レベルアップ！', e.x, headY(e) + 0.45, e.z, 'lvup'); },
-  land(d){ const e = entPos(d); if(!e || !d.hard) return;
-    if((e.weight||1) >= 2.5 || e.kind==='boss') shock(e.x, 0.02, e.z, { scale: clamp((e.radius||1)*0.9, 0.8, 2) });
-    else dustRing(e.x, 0.02, e.z, { scale:0.8 }); },
+  levelUp(d){ const e = entPos(d); if(!e) return; levelup(e.x, e.y||0, e.z+0.1, {}); text(d.level?'Lv.'+d.level+' にアップ！':'レベルアップ！', e.x, headY(e) + 0.45, e.z, 'lvup'); },
+  land(d){ const e = entPos(d); if(!e)return;
+    if(e.kind==='hero'&&!e.companion){
+      const floor=(d.floor??e.y??0)+.035;
+      for(const dir of [-1,1])dust(e.x+dir*.16,floor,e.z,{dir,count:d.hard?5:3,scale:d.hard?1:.68});
+      if(d.hard)dustRing(e.x,floor,e.z,{scale:1.05});
+      return;
+    }
+    if(!d.hard)return;
+    if((e.weight||1) >= 2.5 || e.kind==='boss') shock(e.x, (e.y||0)+0.02, e.z, { scale: clamp((e.radius||1)*0.9, 0.8, 2) });
+    else dustRing(e.x, (e.y||0)+0.02, e.z, { scale:0.8 }); },
   jump(d){ const e = entPos(d); if(!e || !d.double) return; jumpPuff(e.x, e.y||0, e.z, {}); },
   dodge(d){ const e = entPos(d); if(!e || !d.just) return; kira(e.x, (e.y||0)+0.7, e.z+0.3, {}); sparkle(e.x, (e.y||0)+0.6, e.z+0.2, { count:8, color:'#bff0ff' });
     text('ナイス！', e.x, headY(e) + 0.35, e.z, 'pow', { color:'#2ab8ff', rank:3 }); },

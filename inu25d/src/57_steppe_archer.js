@@ -69,20 +69,30 @@ function step(ctx){const p=ctx.p;if(p.kind!=='genghis')return false;runtime(p);
   else if((d.hover||d.bomb&&a.air)&&t<=34){p.z=Math.max(a.startZ,p.z);p.vz=0;}
  else if(d.air||p.z>0||d.spiral&&t>=d.act[0]){p.z+=p.vz;p.vz-=.62;if(p.z<0)p.z=p.vz=0;}
  if(d.rain&&t===d.act[0])rain(ctx,a);
- if(d.shots?.includes(t))shoot(ctx,a);
+ if(d.high)a.preview=t<d.act[0]?arcPath(p,aimTarget(ctx)):null;
+  if(d.shots?.includes(t))shoot(ctx,a);
  if(a.def.lance&&a.t>=a.def.act[0]&&a.t<=a.def.act[1]){for(const e of ctx.enemies){if(e.dead||e.protected||e.grabbedBy||a.hitSet.has(e)||Math.abs(e.y-p.y)>84||Math.abs(e.z-p.z)>120)continue;const dx=(e.x-p.x)*p.facing;if(a.type==='gwLance'?Math.abs(dx)>170:dx<0||dx>188)continue;a.hitSet.add(e);ctx.damage(e,Math.round(a.def.damage*a.scale),p.facing*8,!!a.def.finisher);}if(a.t===a.def.act[0])G.bus.emit('horseLance',{ent:ctx.actor});}
  if(t>=d.dur){p.comboTimer=34;p.comboStep=d.combo||0;p.atk=null;p.state=p.z>0?'jump':'idle';p.atkHeld=true;}return true;
 }
 function strike(ctx,a,r,damage,gap,ranged=false){const p=ctx.p;a.gwHits||=new Map();for(const e of ctx.enemies){if(e.dead||e.protected||e.grabbedBy||Math.abs(e.y-p.y)>65||Math.abs(e.z-p.z)>105)continue;const dx=(e.x-p.x)*p.facing;if(ranged?Math.abs(dx)>r:dx< -24||dx>r)continue;if(ctx.clock-(a.gwHits.get(e)||-999)<gap)continue;a.gwHits.set(e,ctx.clock);const hit=ranged?ctx.ranged:ctx.damage;hit(e,Math.round(damage*a.scale),p.facing*5,false,{hero:'genghis',move:a.type,air:!!a.air});}}
 function origin(a){return {hero:'genghis',state:'attack',move:a.type,air:!!a.air,down:!!a.def.gwDownward};}
 function spawn(ctx,x,y,vx,vy,options,kind,from){if(ctx.projectiles.length>=64)return null;const q=ctx.shoot(x,y,vx,vy,{owner:'player',r:7,life:115,noLaunch:true,nostop:true,...options});if(q){q.gwKind=kind;q._pubOrigin=from||q._pubOrigin;q.gwBorn=ctx.clock;q.gwHits=new Set();}return q;}
-function shoot(ctx,a){const p=ctx.p,d=a.def,mounted=riding(p),originZ=p.z+(mounted?88:d.low?21:55),target=ctx.enemies.filter(e=>!e.dead&&!e.protected&&(e.x-p.x)*p.facing>20&&Math.abs(e.y-p.y)<90).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
+function aimTarget(ctx){
+ const p=ctx.p;
+ return ctx.enemies.filter(e=>!e.dead&&!e.protected&&(e.x-p.x)*p.facing>20&&Math.abs(e.y-p.y)<90).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
+}
+function arcPath(p,target){
+ const ticks=28,g=.82,x=p.x+p.facing*26,zz=p.z+55;
+ const dx=target?clamp((target.x-x)*p.facing,0,470):336;
+ return {x,y:p.y,zz,vx:p.facing*dx/ticks,vy:target?(target.y-p.y)/ticks:0,
+  vzz:g*(ticks+1)/2+((target?.z||0)-zz)/ticks,grav:g,ticks};
+}
+function shoot(ctx,a){const p=ctx.p,d=a.def,mounted=riding(p),originZ=p.z+(mounted?88:d.low?21:55),target=aimTarget(ctx);
  if(d.high){
   // Integrate gravity before each step, reaching the chosen lane on descent.
-  const ticks=28,g=.82,x=p.x+p.facing*26;
-  const dx=target?clamp((target.x-x)*p.facing,0,470):336;
-  spawn(ctx,x,p.y,p.facing*dx/ticks,target?(target.y-p.y)/ticks:0,
-   {zz:originZ,vzz:g*(ticks+1)/2+((target?.z||0)-originZ)/ticks,grav:g,dmg:Math.round(d.damage*a.scale),color:C,r:10},'arc',origin(a));
+  const q=arcPath(p,target);
+  spawn(ctx,q.x,q.y,q.vx,q.vy,
+   {zz:q.zz,vzz:q.vzz,grav:q.grav,dmg:Math.round(d.damage*a.scale),color:C,r:10},'arc',origin(a));
   G.bus.emit('bowRelease',{ent:ctx.actor,mounted});return;
  }
  const velocity=d.low?17:d.handling?.speed||(d.element==='thunder'?24:12.2),frames=target?Math.max(6,Math.abs(target.x-p.x)/velocity):20,vy=target?clamp((target.y-p.y)/frames,-2.6,2.6):0,vertical=d.downArrow?-15:d.fire?-6.8:d.air?-4.5:target?clamp((target.z+(target.target?.height*S||target.h)*.48-originZ)/frames,-3.4,3.4):0,fan=d.fan||1;

@@ -84,7 +84,12 @@ G.combat = {
     if(t.hp>0&&t.def?.onHurt)t.def.onHurt(t,d);
     // The reference can intentionally replace hitStop later in the same action.
     // Commit its final value once at the end of published.tick, not a transient hit-hook value.
-    if(!src?.companion)G.cam?.shake?.(Math.min(6,1+amount*.1),10);
+    if(!src?.companion){
+      const strong=d.power>=2||d.launch,finish=t.hp<=0;
+      if(!G.feedback?.reduced)G.cam?.shake?.(finish?5:d.ranged?1.15:strong?3.9:1.8,finish?12:strong?8:5);
+      if(!d.ranged&&!d.grab&&!d.armored&&!t.def?.boss&&strong)
+        G.hitStop=Math.max(G.hitStop,finish?5:3);
+    }
     if(t.hp<=0&&!t.dead)ko(t,info.dir,d);
   },
   absorbStagger(t,power,grab,info){
@@ -246,7 +251,7 @@ function damage(t, amount, info){
   const armored=t.hp>0&&!shifted&&t.team===1&&t.def?.boss&&G.combat.absorbStagger(t,info.power||1,info.grab,info);
   if(t.hp<=0||!(armored&&t.def?.boss)&&!G.bossDefense?.ranged(t,info))G.hitStop = Math.max(G.hitStop, stop + (t.hp<=0 ? 3 : 0));
   const power = info.power || 1;
-  if(G.cam){ G.cam.shake(Math.min(6, 0.8 + dmg*0.12 + (power-1)*1.2), 8 + power*3); if(dmg>=22 || power>=3) G.cam.kick(0.6, 10); }
+  if(G.cam&&!G.feedback?.reduced){ G.cam.shake(Math.min(6, 0.8 + dmg*0.12 + (power-1)*1.2), 8 + power*3); if(dmg>=22 || power>=3) G.cam.kick(0.6, 10); }
   G.bus.emit('hit', { src, target:t, x, y, z, dmg, kind:info.kind||'blunt', power, dir, crit:!!info.crit,grab:!!info.grab,ranged:!!(info.ranged||info.projectile),armored:!!armored,launch:launchReq });
   if(t.team===0){G.ailments?.hit(t,info.status,src);G.bus.emit('hurt', { ent:t, dmg });}
   if(src && src.team===0 && t.team===1 && G.game && G.game.onHeroHit) G.game.onHeroHit(src, t, dmg, info);
@@ -315,8 +320,8 @@ function ko(t, dir, info){
     G.enemyArrivals?.end(t);t.intangible=false;t.burrowed=false;t.shadowAlpha=null;
     t.rig?.setAlpha?.(1);if(t.rig?.root)t.rig.root.visible=true;
     G.bus.emit('ko', { ent:t, x:t.x, y:t.y+t.height*0.5, z:t.z });
-    if(def.boss){ G.bus.emit('bossDown', { boss:t }); G.slowmo(50, 0.3); if(G.cam) G.cam.kick(1.2, 30); }
-    else if(G.foesAlive()===0){ G.slowmo(24, 0.4); }
+    if(def.boss){ G.bus.emit('bossDown', { boss:t }); G.slowmo(40, 0.38); if(G.cam&&!G.feedback?.reduced) G.cam.kick(1.2, 30); }
+    else if(G.foesAlive()===0){ G.slowmo(17, 0.52); }
   } else if(t.team===0){
     G.bus.emit('heroKO', { ent:t });
   }
@@ -449,7 +454,7 @@ G.pickups = {
     const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
     const won = G.scenes && G.scenes.play && G.scenes.play.cleared;
     const magnet = won ? 1e9 : (e.type==='coin' || e.type==='gem' || e.type==='star' ? 2.2 : 1.2);
-    if(d>1e-5 && d < magnet && (e.onGround || won)){ const sp = won ? 0.3 : 0.12; e.x += dx/d*Math.min(d, sp); e.z += dz/d*Math.min(d, sp); }
+    if(d>1e-5 && d < magnet && (e.onGround || won)){ const sp = won ? 0.3 : e.type==='coin' ? .11+.16*(1-d/magnet) : 0.12; e.x += dx/d*Math.min(d, sp); e.z += dz/d*Math.min(d, sp); }
     if(d < 0.55 && Math.abs(p.y - e.y) < 1.2) collect(e, p);
   },
 };

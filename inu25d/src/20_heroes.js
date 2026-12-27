@@ -1096,7 +1096,7 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
   // ---- body
   n.act.position.set(P.fx, COM + P.y, 0);
   n.act.rotation.set(0, 0, P.roll);
-  const s = Math.max(0.4, 1 + P.sq), ss = 1/Math.sqrt(s);
+  const s = Math.max(0.4, 1 + P.sq + (G.feedback?.squash(e)||0)), ss = 1/Math.sqrt(s);
   n.sq.scale.set(ss, s, ss);
   n.hips.rotation.set(P.side, P.twist + P.spin, -P.lean);
   n.neck.rotation.set(P.tilt, P.hy - (HEADTURN + 0.28*st.aim)*aw, P.nod);
@@ -1172,8 +1172,8 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
   if(n.gem){ st.gemSpin += (0.035 + (st.tpl==='cast'||st.tpl==='bigcast'||anim==='ult' ? 0.2 : 0))*dt*60; n.gem.rotation.set(0, st.gemSpin, 0); }
   // ---- hit flash + charge glow (per-rig material only)
   const ud = rig.mat.userData;
-  ud.uFlash.value = (e.flashT||0) > 0 ? 0.85 : 0;
-  const g = glow > 0 ? glow : 0;
+  ud.uFlash.value = (e.flashT||0) > 0 ? 0.85 : G.feedback?.pulse(e)||0;
+  const g = Math.max(glow||0,e.charge||0);
   ud.uTint.value.setRGB(1 + 0.32*g, 1 + 0.26*g, 1 + 0.1*g);
   rig.outfit?.pose();
 }

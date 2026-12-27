@@ -87,6 +87,7 @@ function stepRigs(){
   }
 }
 function frameCommon(dt){
+  if(G.sceneName==='play')G.feedback?.frame(dt);
   if(G.fx && G.fx.frame) try { G.fx.frame(dt); } catch(err){ G.logError('fx.frame', err); }
   if(G.stage && G.stage.frame) try { G.stage.frame(dt); } catch(err){ G.logError('stage.frame', err); }
   if(G.ui && G.ui.frame) try { G.ui.frame(dt); } catch(err){ G.logError('ui.frame', err); }
