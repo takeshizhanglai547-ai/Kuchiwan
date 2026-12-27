@@ -127,7 +127,7 @@ def _(m):
             for i in range(5):
                 x = -.74
                 while x < .62:
-                    w = m.rng.uniform(.022, .055); hh = m.rng.uniform(.22, .32)
+                    w = m.rng.uniform(.022, .055) * (2.6 if LITE else 1); hh = m.rng.uniform(.22, .32)
                     if m.rng.random() < .88: m.box(x + w / 2, .09 + i * .42 + hh / 2, .02, w - .002, hh, .20, mat='M_paint', c=[(.34, .08, .07), (.09, .16, .27), (.12, .24, .16), (.52, .40, .22), (.62, .58, .48), (.18, .12, .10)][int(m.rng.integers(0, 6))], skip='-y-z')
                     x += w
         m.COLc(-3.35, F + 1.1, zb + .2, 1.64, 2.2, .36)

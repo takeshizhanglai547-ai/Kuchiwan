@@ -25,7 +25,7 @@ def bag(m, x, y, z, w=.17, h=.23, d=.07, i=0, ry=0, rx=-.12):
         for u0, u1 in zip(U[:-1], U[1:]):
             for v0, v1 in zip(T[:-1], T[1:]): P = lambda u, v: ((u - .5) * w, v * h, f(u, v)); m.cellq(P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1), cel, sub=(u0, v0, u1, v1), smooth=g)
         P = lambda u, v: ((u - .5) * w, v * h, -f(u, v) * .7); m.cellq(P(1, 0), P(0, 0), P(0, 1), P(1, 1), cel, c=(.6, .6, .6))
-def carton(m, x, y, z, w=.12, h=.16, d=.07, i=0, ry=0, cell=None, c=(.92, .9, .84)): m.box(x, y + h / 2, z, w, h, d, 'paint', c=c, ry=ry, cells={'+z': cell or f'lab_box{i % 6}', '-z': cell or f'lab_box{i % 6}'})
+def carton(m, x, y, z, w=.12, h=.16, d=.07, i=0, ry=0, cell=None, c=(.92, .9, .84)): m.box(x, y + h / 2, z, w, h, d, 'paint', c=c, ry=ry, skip='-z' if LITE else '', cells={'+z': cell or f'lab_box{i % 6}', '-z': cell or f'lab_box{i % 6}'})
 def cardboard(m, x, y, z, w=.42, h=.30, d=.32, ry=0, open_=False, c=(.80, .62, .42)):
     with m.at(x, y, z, ry):
         m.box(0, h / 2, 0, w, h, d, 'rubber', mat='M_plastic', c=_j(m, c, .1), skip='-y' + ('+y' if open_ else ''), bev=.004 if not open_ else 0); m.box(0, h * .5, d / 2 + .001, w * .5, h * .4, .001, cells={'+z': f'lab_box{int(m.rng.integers(0, 6))}'}, skip='-z+x-x+y-y')
@@ -106,7 +106,7 @@ def zabuton(m, cell='fab_navy', c=None):
         with m.at(0, 0, 0, a * PI / 2): [m.cellq((G[i] * s, .0, s * .97), (G[i + 1] * s, .0, s * .97), P(G[i + 1], 1), P(G[i], 1), cell, sub=(i / n, 0, (i + 1) / n, .06)) for i in range(n)]
     m.tube([(0, .055, 0), (0, .066, 0), (.02, .070, .01)], .006, 5, mat='M_plastic', c=(.9, .85, .7))
 def kotatsu(m, cell='fab_futon'):
-    n = 14; r = np.random.default_rng(7); W_, T_ = .98, .56
+    n = 6 if LITE else 14; r = np.random.default_rng(7); W_, T_ = .98, .56
     for k in range(4):
         with m.at(0, 0, 0, k * PI / 2):
             L = [(.0, 1.0), (.22, .82), (.55, .40), (.85, .10), (1.0, 0)]; R = []; ph = r.uniform(0, 6)
@@ -141,8 +141,8 @@ def chadansu(m):
         x = -.46
         while x < .45:
             t = r.integers(0, 6); z = r.uniform(-.09, -.02)
-            if t == 0: [dish(m, x, y + i * .012, z, .075, .02, _j(m, (.9, .93, .98)), 9) for i in range(3)]
-            elif t == 1: [bowl(m, x, y + i * .022, z, .055, .05, (.40, .08, .06), 9) for i in range(2)]
+            if t == 0: [dish(m, x, y + i * .012, z, .075, .02, _j(m, (.9, .93, .98)), 9) for i in range(1 if LITE else 3)]
+            elif t == 1: [bowl(m, x, y + i * .022, z, .055, .05, (.40, .08, .06), 9) for i in range(1 if LITE else 2)]
             elif t == 2: [yunomi(m, x + q * .08, y, z + .03 * q, _j(m, [(.55, .62, .6), (.8, .78, .7), (.35, .4, .55)][q % 3])) for q in range(2)]; x += .05
             elif t == 3: m.lathe([(.04, 0), (.045, .01), (.045, .13), (.036, .145), (.036, .16), (0, .165)], x, y, z, 10, 'galva', mat='M_paint', c=_j(m, (.25, .42, .30)))
             elif t == 4: can(m, x, y, z, .04, .11, int(r.integers(0, 6)))
@@ -165,21 +165,22 @@ def butsudan(m):
             with m.at(s * (w / 2 - .005), 0, d / 2 + .005, s * (-1.35 if a == 0 else -1.15)): wb(m, min(s * a, s * b), max(s * a, s * b), .56, h - .02, -.012, .012, B); m.plain([(p[0], p[1], .0125 if False else -.0125) for p in ([(s * b - s * .02, .62), (s * a + s * .02, .62), (s * a + s * .02, h - .08), (s * b - s * .02, h - .08)] if s > 0 else [(s * a + s * .02, .62), (s * b - s * .02, .62), (s * b - s * .02, h - .08), (s * a + s * .02, h - .08)])], 'M_metal', (.60, .42, .16)) if False else None
 def tea_set(m):
     m.lathe([(0, 0), (.2, 0), (.22, .025), (.205, .025), (.19, .012), (0, .012)], n=20, band='beam', c=LQ); m.lathe([(.04, 0), (.075, .035), (.077, .065), (.05, .095), (.045, .097), (.012, .11), (.015, .125), (0, .13)], -.06, .012, -.03, 14, mat='M_paint', c=(.38, .24, .17)); m.tube([(-.0, .06, -.02), (.05, .075, -.01), (.065, .1, -.008)], [.014, .01, .007], 7, mat='M_paint', c=(.38, .24, .17)); m.tube([(-.1, .1, -.05), (-.1, .15, -.05), (-.02, .15, -.02), (-.02, .1, -.02)], .006, 5, 'straw'); [yunomi(m, x, .012, z, (.72, .78, .74)) for x, z in ((.1, .06), (.02, .11), (.12, -.06))]
+KW = 1.55 if LITE else 1      # 軽い画質は品を少し大きく、数を少なく
 def goods(m, x0, x1, y, z0, z1, hh, kind=None, dens=.92):
     """棚1段に商品を立体で並べる(正面=+Z側 z1)。隙間・傾き・売れた跡あり"""
     r = m.rng; x = x0 + .01; kinds = ['bag', 'can', 'bot', 'box']
     while x < x1 - .05:
         k = kind if kind and r.random() < .8 else kinds[int(r.integers(0, 4))]; i = int(r.integers(0, 6)); n = int(r.integers(2, 5)); k = 'can' if hh < .24 and k in ('bot', 'bag') else k
         for _ in range(n):
-            w = {'bag': .165, 'can': .078, 'bot': .088, 'box': .125}[k]
+            w = {'bag': .165, 'can': .078, 'bot': .088, 'box': .125}[k] * KW
             if x + w > x1: x = x1; break
             if r.random() < dens:
                 z = z1 - r.uniform(.01, .035); a = r.uniform(-.12, .12)
-                if k == 'bag': bag(m, x + w / 2, y, z - .06, .16, min(.23, hh * .85), .07, i, a)
+                if k == 'bag': bag(m, x + w / 2, y, z - .06, .16 * KW, min(.23, hh * .85), .07, i, a)
                 elif k == 'can':
-                    for t in range(int(min(3, max(1, (hh - .02) / .105)) if r.random() < .8 else 1)): can(m, x + w / 2 + r.uniform(-.003, .003), y + t * .101, z - .04, .036, .10, i, 7, r.uniform(-.5, .5))
-                elif k == 'bot': bottle(m, x + w / 2, y, z - .045, .038, min(.30, hh * .88), i, n=6, a=a)
-                else: carton(m, x + w / 2, y, z - .04, .115, min(.17, hh * .8), .06, i, a)
+                    for t in range(int(min(3, max(1, (hh - .02) / .105)) if r.random() < .8 else 1)): can(m, x + w / 2 + r.uniform(-.003, .003), y + t * .101, z - .04, .036 * KW, .10, i, 7, r.uniform(-.5, .5))
+                elif k == 'bot': bottle(m, x + w / 2, y, z - .045, .038 * KW, min(.30, hh * .88), i, n=6, a=a)
+                else: carton(m, x + w / 2, y, z - .04, .115 * KW, min(.17, hh * .8), .06, i, a)
             x += w + .006
         x += .015
 def shelf(m, w=1.8, h=1.5, d=.45, kinds=(0, 1, 2, 3), back=True, two=True):
@@ -304,7 +305,7 @@ def jar(m, x, y, z, r=.28, h=.60, c=(.30, .17, .11), lid=True):
     else: m.plain([(x + r * .74 * math.sin(a), y + h * .9, z + r * .74 * math.cos(a)) for a in np.arange(14) * PI / 7], 'M_plastic', (.05, .04, .035))
 def barrel(m, x, y, z, r=.21, h=.42, c=(1.0, .84, .64), stone=True):
     """漬物樽と重石"""
-    n = 16
+    n = 7 if LITE else 16
     for k in range(n): a, b = 2 * PI * k / n, 2 * PI * (k + 1) / n; cc = _j(m, c, .14); f = lambda t, q, yy: (x + q * math.sin(t), y + yy, z + q * math.cos(t)); m.poly([f(a, r * .88, 0), f(b, r * .88, 0), f(b, r, h), f(a, r, h)], 'whitewood', u=(0, 1, 0), c=lambda p: tuple(v * (.62 + .38 * min(1, (p[1]) / .4 + .2)) for v in cc)); m.poly([f(b, r * .92, h), f(a, r * .92, h), f(a, r, h), f(b, r, h)][::-1], 'whitewood', c=cc)
     for yy in (h * .18, h * .74): q = r * (.88 + .12 * yy / h) + .006; m.tube([(x + q * math.sin(t), y + yy, z + q * math.cos(t)) for t in np.arange(16) * PI / 8], .011, 5, 'straw', c=(.8, .74, .55), closed=True)
     m.lathe([(r * .86, h * .86), (0, h * .86)], x, y, z, 14, 'whitewood', c=(.8, .68, .52))
@@ -378,7 +379,7 @@ def fishbox(m, x, y, z, c=(.10, .28, .55), ry=0, n=7, fc=(.40, .48, .55), L=.33,
     torobako(m, x, y, z, c, ry)
     with m.at(x, y, z, ry):
         if ice:
-            k = 6; g = 0; r = m.rng; H = [[.085 + r.uniform(-.018, .02) for _ in range(5)] for _ in range(k + 1)]; X = np.linspace(-.27, .27, k + 1); Z = np.linspace(-.16, .16, 5)
+            k = 3 if LITE else 6; g = 0; r = m.rng; H = [[.085 + r.uniform(-.018, .02) for _ in range(5)] for _ in range(k + 1)]; X = np.linspace(-.27, .27, k + 1); Z = np.linspace(-.16, .16, 5)
             for i in range(k):
                 for j in range(4): m.plain([(X[i], H[i][j + 1], Z[j + 1]), (X[i + 1], H[i + 1][j + 1], Z[j + 1]), (X[i + 1], H[i + 1][j], Z[j]), (X[i], H[i][j], Z[j])], 'M_paint', _j(m, (.86, .92, .96), .07))
         for i in range(n): fish1(m, m.rng.uniform(-.05, .05), .10 + .006 * (i % 2), -.135 + .27 * i / max(1, n - 1), L * m.rng.uniform(.9, 1.1), (PI if m.rng.random() < .3 else 0) + m.rng.uniform(-.14, .14), _j(m, fc, .12))
@@ -405,7 +406,7 @@ def netdrape(m, x0, x1, y0, y1, z, c=(.16, .36, .34), n=14, k=6, sag=.10, seed=0
         m.tube([(p[0], p[1], p[2]) for p in R_[-1]], .012, 5, 'straw', c=(.8, .74, .5), caps=False); [m.sphere(R_[-1][i][0], R_[-1][i][1] - .02, R_[-1][i][2], .035, 7, 4, sc=(1.4, 1, 1), mat='M_plastic', c=(.92, .72, .15)) for i in range(1, n, 3)] if s > 0 else None
 def netheap(m, x, y, z, w=1.2, d=.9, h=.45, c=(.15, .34, .33), seed=0):
     """畳んで積んだ網の山"""
-    nx, nz = 10, 8; g = m.gid(); r = np.random.default_rng(seed); a = r.uniform(0, 6, 4); f = lambda u, v: max(0, 1 - (abs(u) ** 2.6 + abs(v) ** 2.6)) ** .55 * h * (.82 + .16 * math.sin(u * 7 + a[0]) + .13 * math.sin(v * 9 + a[1]) + .10 * math.sin((u + v) * 13 + a[2])); P = lambda i, j: (x + (2 * i / nx - 1) * w / 2, y + f(2 * i / nx - 1, 2 * j / nz - 1), z + (2 * j / nz - 1) * d / 2)
+    nx, nz = (5, 4) if LITE else (10, 8); g = m.gid(); r = np.random.default_rng(seed); a = r.uniform(0, 6, 4); f = lambda u, v: max(0, 1 - (abs(u) ** 2.6 + abs(v) ** 2.6)) ** .55 * h * (.82 + .16 * math.sin(u * 7 + a[0]) + .13 * math.sin(v * 9 + a[1]) + .10 * math.sin((u + v) * 13 + a[2])); P = lambda i, j: (x + (2 * i / nx - 1) * w / 2, y + f(2 * i / nx - 1, 2 * j / nz - 1), z + (2 * j / nz - 1) * d / 2)
     for i in range(nx):
         for j in range(nz): q = [P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j)]; m.poly(q, 'straw', u=(1, 0, .6 * math.sin(i + j)), c=tuple(v * (.7 + .5 * _h(i, j, seed)) for v in c), smooth=g)
     for k in range(3): m.tube([(x + w * (.45 * math.sin(q * 1.1 + k * 2)), y + f(.9 * math.sin(q * 1.1 + k * 2), .85 * math.cos(q * .9 + k)) + .012, z + d * .425 * math.cos(q * .9 + k)) for q in np.linspace(0, 3, 10)], .011, 5, 'straw', c=(.85, .80, .6), caps=False)
@@ -416,6 +417,44 @@ def drumstove(m, x, y, z):
 def hose(m, pts, c=(.16, .42, .55), r=.012): m.tube(pts, r, 5, mat='M_plastic', c=c)
 def pallet(m, x, y, z, ry=0, n=1):
     for k in range(n):
-        with m.at(x + m.rng.uniform(-.02, .02), y + k * .13, z + m.rng.uniform(-.02, .02), ry + m.rng.uniform(-.04, .04)): [m.box(0, .115, -.48 + i * .16, 1.1, .02, .11, 'whitewood', c=_j(m, (.78, .70, .60), .16)) for i in range(7)]; [m.box(a, .055, 0, .09, .10, 1.06, 'whitewood', c=(.66, .58, .50)) for a in (-.48, 0, .48)]
+        with m.at(x + m.rng.uniform(-.02, .02), y + k * .13, z + m.rng.uniform(-.02, .02), ry + m.rng.uniform(-.04, .04)): [m.box(0, .115, -.48 + i * .16, 1.1, .02, .11, 'whitewood', c=_j(m, (.78, .70, .60), .16)) for i in range(0, 7, 2 if LITE else 1)]; [m.box(a, .055, 0, .09, .10, 1.06, 'whitewood', c=(.66, .58, .50)) for a in (-.48, 0, .48)]
 def fluoro(m, x, y, z, L=1.2, ry=0):
     with m.at(x, y, z, ry): m.box(0, .03, 0, L, .05, .15, 'paint', c=(.9, .9, .88)); m.cellq((-L / 2 + .03, -.02, -.02 if False else .045), (-L / 2 + .03, -.02, -.045), (L / 2 - .03, -.02, -.045), (L / 2 - .03, -.02, .045), 'white', mat='M_window') if False else [m.cellq((-L / 2 + .03, -.012, s * .035 - .016), (L / 2 - .03, -.012, s * .035 - .016), (L / 2 - .03, -.012, s * .035 + .016), (-L / 2 + .03, -.012, s * .035 + .016), 'white', mat='M_window') for s in (1, -1)]; [m.tube([(s * L * .4, .05, 0), (s * L * .4, .4, 0)], .004, 3, 'galva') for s in (1, -1)]
+if LITE:      # 軽い画質用の商品・野菜・道具
+    _can, _tsubo, _coil = can, tsubo, coil
+    def can(m, x, y, z, r=.036, h=.10, i=0, n=9, a=0): _can(m, x, y, z, r * 1.12, h, i, 3, a + PI / 3)
+    def bottle(m, x, y, z, r=.04, h=.30, i=0, c=None, n=8, a=0):
+        def B(q):
+            g = q.gid(); C_ = c or GL[i % 6]; R = lambda k, y: [(k * math.sin(t), y, k * math.cos(t)) for t in (PI / 3, PI, -PI / 3)]; P = R(r * 1.15, 0), R(r * 1.15, h * .58), R(r * .42, h)
+            q.ring(P[0], P[1], mat='M_paint', c=C_, smooth=g); q.ring(P[1], P[2], mat='M_paint', c=C_, smooth=g); w = r * .8; q.cellq((-w, h * .14, r * .6), (w, h * .14, r * .6), (w, h * .54, r * .6), (-w, h * .54, r * .6), f'lab_bot{i % 6}', sub=(0, 0, .5, 1))
+        m.stamp(('btl', round(r, 3), round(h, 2), i % 6, str(c)), B, x, y, z)
+    A4 = [PI / 4 + PI / 2 * j for j in range(4)]
+    def bag(m, x, y, z, w=.17, h=.23, d=.07, i=0, ry=0, rx=-.12):
+        with m.at(x, y, z, ry, rx): cel = f'lab_bag{i % 6}'; g = m.gid(); m.cellq((-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, h * .5, d * .5), (-w / 2, h * .5, d * .5), cel, sub=(0, 0, 1, .5), smooth=g); m.cellq((-w / 2, h * .5, d * .5), (w / 2, h * .5, d * .5), (w / 2, h, 0), (-w / 2, h, 0), cel, sub=(0, .5, 1, 1), smooth=g)
+    def dome(m, x, y, z, r, sc=(1, 1, 1), n=7, c=None):
+        g = m.gid(); P = [(x + r * sc[0] * 1.05 * math.sin(t), y, z + r * sc[2] * 1.05 * math.cos(t)) for t in A4]; t = (x, y + r * sc[1], z); [m.plain([P[i], P[(i + 1) % 4], t], 'M_plastic', c, g) for i in range(4)]
+    def zabuton(m, cell='fab_navy', c=None):
+        P = [(-.28, 0, .28), (.28, 0, .28), (.28, 0, -.28), (-.28, 0, -.28)]; Q = [(a * .82, .07, b * .82) for a, _, b in P]; g = m.gid(); m.cellq(*Q, cell); [m.cellq(P[i], P[(i + 1) % 4], Q[(i + 1) % 4], Q[i], cell, sub=(0, 0, 1, .1)) for i in range(4)]
+    def tsubo(m, x, y, z, r=.11, h=.24, lie=False, ry=0):
+        with m.at(x, y + (r if lie else 0), z, ry, PI / 2 if lie else 0): c = _j(m, (.50, .27, .17), .2); R = lambda q, hh: [(q * math.sin(a), hh, q * math.cos(a)) for a in np.arange(6) * PI / 3]; m.ring(R(r * .6, 0), R(r, h * .5), 'mortar', c=c); m.ring(R(r, h * .5), R(r * .78, h), 'mortar', c=c); m.plain(R(r * .78, h), 'M_plastic', (.06, .04, .03))
+    def coil(m, x, y, z, r=.22, n=4, c=(.75, .68, .50), t=.016): _coil(m, x, y, z, r, 2, c, t * 1.8)
+    def fish1(m, x, y, z, L=.32, ry=0, c=(.42, .50, .56), rx=0):
+        with m.at(x, y, z, ry, rx):
+            y0 = .045 * L / .32; A = [(-L / 2, y0, 0)] * 4; R = lambda t, a, b: [(-L / 2 + L * t, y0 + a, 0), (-L / 2 + L * t, y0, -b), (-L / 2 + L * t, y0 - a, 0), (-L / 2 + L * t, y0, b)]; g = m.gid(); lo = (.80, .83, .85); cs = [c, lo, lo, lo]
+            for P, Q in ((R(0, .002, .002), R(.35, L * .07, L * .10)), (R(.35, L * .07, L * .10), R(.85, L * .012, L * .02))): [m.plain([P[i], P[(i + 1) % 4], Q[(i + 1) % 4], Q[i]], 'M_paint', [cs[i], cs[(i + 1) % 4], cs[(i + 1) % 4], cs[i]], g) for i in range(4)]
+            m.plain([(L * .35, y0, 0), (L * .5, y0 + .004, L * .09), (L * .5, y0 + .004, -L * .09)], 'M_paint', c); m.plain([(L * .35, y0, 0), (L * .5, y0 + .004, -L * .09), (L * .5, y0 + .004, L * .09)], 'M_paint', c)
+    def can(m, x, y, z, r=.036, h=.10, i=0, n=9, a=0):
+        if n != 7: return _can(m, x, y, z, r * 1.12, h, i, 3, a + PI / 3)
+        g = m.gid(); r *= 1.12; P = [(x + r * math.sin(a + t), z + r * math.cos(a + t)) for t in (-1.9, 0, 1.9)]; m.poly([(p[0], y + h, p[1]) for p in P], 'galva', c=(1.1, 1.1, 1.1))      # 棚の奥を向く面は描かない
+        for j in (0, 1): p, q = P[j], P[j + 1]; m.cellq((p[0], y, p[1]), (q[0], y, q[1]), (q[0], y + h, q[1]), (p[0], y + h, p[1]), f'lab_can{i % 6}', sub=(j / 2, 0, j / 2 + .5, 1), smooth=g)
+    def _veg(m, cell, x, y, z, w, d, h, tilt, c):
+        r = m.rng; K_ = cell.split('_')[-1]; C = dict(tomato=(.80, .12, .06), imo=(.62, .46, .28), potato=(.62, .46, .28), kyuri=(.12, .28, .08), nasu=(.10, .05, .16), negi=(.80, .86, .70), daikon=(.93, .93, .86)).get(K_, (.2, .4, .12))
+        with m.at(x, y, z, 0, tilt):
+            m.bx(-w / 2, w / 2, 0, h, -d / 2, d / 2, 'whitewood', c=_j(m, c), skip='+y-y'); q = h * .80; m.cellq((-w / 2 + .012, q, d / 2 - .012), (w / 2 - .012, q, d / 2 - .012), (w / 2 - .012, q, -d / 2 + .012), (-w / 2 + .012, q, -d / 2 + .012), cell, c=(.9, .9, .9))
+            if K_ in ('tomato', 'imo', 'potato'):
+                a = .052 if w < .8 else .075; nx, nz = int(w / a / 2.2), int(d / a / 2.2)
+                for i in range(nx):
+                    for j in range(nz): dome(m, -w / 2 + (i + .5) * w / nx, q - .01 + r.uniform(0, .015), -d / 2 + (j + .5) * d / nz, a * r.uniform(.8, 1), (1, .85, 1), 7, _j(m, C, .15))
+            else:
+                n = int(w / (.075 if w < .8 else .11))
+                for i in range(n): xx = -w / 2 + (i + .5) * w / n + r.uniform(-.01, .01); u = w / n * .42; L_ = d * r.uniform(.40, .47); cc = _j(m, C, .2); lo_ = tuple(v * .7 for v in cc); hi_ = tuple(min(.95, v * 1.5 + .05) for v in cc); HL = [lo_, lo_, hi_, hi_]; T = [(xx, q + u * 1.1, -L_), (xx, q + u * 1.3, L_)]; m.plain([(xx - u, q, -L_), (xx - u, q, L_), T[1], T[0]], 'M_plastic', HL); m.plain([(xx + u, q, L_), (xx + u, q, -L_), T[0], T[1]], 'M_plastic', HL)

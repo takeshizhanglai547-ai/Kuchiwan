@@ -253,6 +253,41 @@ class Model:
     def COLM(s, tris): s.colm.append([s.X(p) for p in tris])
     def EMP(s, name, x, y, z, ry=0, **ex): s.empties.append((name, s.X((x, y, z)), ry, ex))
 
+# -- 軽い画質用(BASOU_LITE=1): 基本の立体を粗くし、画面で点になる部品は描かない。高・中の版には影響しない
+def _rdp(P, tol):
+    """折れ線の間引き(端は残す)"""
+    P = [np.asarray(p, float) for p in P]
+    if len(P) < 3: return list(range(len(P)))
+    a, b = P[0], P[-1]; d = b - a; L = np.linalg.norm(d); D = [np.linalg.norm(p - a - d * (np.clip(np.dot(p - a, d) / L ** 2, 0, 1) if L > 1e-9 else 0)) for p in P]; i = int(np.argmax(D))
+    if D[i] <= tol: return [0, len(P) - 1]
+    return _rdp(P[:i + 1], tol)[:-1] + [i + k for k in _rdp(P[i:], tol)]
+if os.environ.get('BASOU_LITE'):
+    _box, _tube, _lathe = Model.box, Model.tube, Model.lathe
+    def _lbox(s, cx, cy, cz, w, h, d, band='beam', c=None, skip='', bev=0, **k):
+        q = sorted((w, h, d)); lit = k.get('mat') == 'M_window'
+        if s.cur is not s.lod and not lit and (q[2] < .075 or (q[1] < .022 and q[2] < .6) or (q[1] < .04 and q[2] < .2)): return
+        if q[2] < .7 and '-y' not in skip and not k.get('rx') and not k.get('rz'): skip += '-y'
+        if q[1] < .07 and q[2] > .3: a = 'xyz'[int(np.argmax((w, h, d)))]; skip += '+' + a + '-' + a     # 細い棒の小口は描かない
+        if q[1] < .06 and q[0] < .04 and '-z' in skip and d == q[0]: skip += '+x-x+y-y'
+        _box(s, cx, cy, cz, w, h, d, band, c, skip, **k)
+    def _ltube(s, path, r, n=8, band='galva', mat=None, c=None, caps=True, closed=False, **k):
+        R = np.asarray(r, float); rm = float(R.max()); P = np.array([V(p) for p in path]); ln = float(np.linalg.norm(np.diff(P, axis=0), axis=1).sum())
+        if ln < .15 or rm * ln < .006: return
+        if not closed and len(P) > 2: i = _rdp(P, max(.02, rm * .7)); P = P[i]; r = R[i] if R.ndim else r
+        if closed and len(P) > 8 and not R.ndim: P = P[::2]
+        _tube(s, P, r, min(n, 3 if rm < .035 else 4 if rm < .07 else 6 if rm < .2 else 9), band, mat, c, caps and rm > .05, closed, **k)
+    def _llathe(s, prof, x=0, y=0, z=0, n=12, band='paint', mat=None, c=None, a0=0, cell=None, axis='y', cs=None):
+        rm = max(p[0] for p in prof); hs = [p[1] for p in prof]; e = max(rm * 2, max(hs) - min(hs))
+        if e < .08 and mat != 'M_window': return
+        i = _rdp([(p[0], p[1], 0) for p in prof], max(.008, min(.05, e * .09)))
+        if len(i) == 2 and len(prof) > 2: j = max(range(len(prof)), key=lambda q: prof[q][0]); i = sorted({0, j, len(prof) - 1})
+        if cs is not None: cs = [cs[min(q, len(cs) - 1)] for q in i]
+        _lathe(s, [prof[q] for q in i], x, y, z, min(n, 4 if e < .14 else 5 if e < .3 else 6 if e < .7 else 9), band, mat, c, a0, cell, axis, cs)
+    Model.box, Model.tube, Model.lathe = _lbox, _ltube, _llathe
+    Model.sphere = lambda s, x, y, z, r, n=10, m=6, sc=(1, 1, 1), **k: None if r < .02 else _sph(s, x, y, z, r, sc, k) if r < .08 else Model.lathe(s, [(0, -r * sc[1]), (r * .86, -r * .5 * sc[1]), (r * .86, r * .5 * sc[1]), (0, r * sc[1])], x, y, z, 5, **k) if max(sc) == min(sc) else _sph(s, x, y, z, r, sc, k)
+    def _sph(s, x, y, z, r, sc, k):
+        if r * max(sc) < .08: return _lathe(s, [(0, -r * sc[1]), (r * max(sc[0], sc[2]) * 1.05, 0), (0, r * sc[1])], x, y, z, 4, **k)
+        with s.at(x, y, z, sc=sc): _lathe(s, [(0, -r), (r * .86, -r * .5), (r * .86, r * .5), (0, r)], n=6, **k)
 class _Ctx:
     def __init__(s, m, p): s.m = m; s.p = p
     def __enter__(s): s.o = s.m.cur; s.m.cur = s.p; return s.p

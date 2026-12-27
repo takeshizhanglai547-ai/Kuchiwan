@@ -92,7 +92,7 @@ def fish_market(m):
     # 床: 濡れた洗い出しコンクリ、排水溝
     wet = lambda p: .62 + .38 * min(1, abs(vn(p[0] * .5, 3, p[2] * .5) - .35) * 3.2); zg = 2.2
     floor(m, x0 - .4, x1 + .4, z0 - .4, zg - .13, f, 'concrete', (.80, .80, .78), 1.0, wet); floor(m, x0 - .4, x1 + .4, zg + .13, z1 + .4, f, 'concrete', (.80, .80, .78), 1.0, wet); m.poly([(x0 - .4, f - .10, zg + .13), (x1 + .4, f - .10, zg + .13), (x1 + .4, f - .10, zg - .13), (x0 - .4, f - .10, zg - .13)], 'concrete', c=(.28, .28, .27)); n = 44
-    for i in range(n): x = lerp(x0 - .38, x1 + .38, (i + .5) / n); m.bx(x - .13, x + .13, f - .018, f - .002, zg - .12, zg + .12, 'galva', c=(.42, .42, .41), skip='-y-x+x-z+z') if i % 2 == 0 else [m.bx(x - .13 + j * .052, x - .13 + j * .052 + .022, f - .02, f - .003, zg - .12, zg + .12, 'galva', c=(.55, .54, .52), skip='-y-z+z') for j in range(5)]
+    for i in range(n): x = lerp(x0 - .38, x1 + .38, (i + .5) / n); m.bx(x - .13, x + .13, f - .018, f - .002, zg - .12, zg + .12, 'galva', c=(.42, .42, .41), skip='-y-x+x-z+z') if i % 2 == 0 or LITE else [m.bx(x - .13 + j * .052, x - .13 + j * .052 + .022, f - .02, f - .003, zg - .12, zg + .12, 'galva', c=(.55, .54, .52), skip='-y-z+z') for j in range(5)]
     m.bx(x0 - .4, x1 + .4, -.5, f, z0 - .4, z1 + .4, 'concrete', c=(.72, .71, .68), skip='+y-y'); m.COL(x0 - .4, x1 + .4, -.6, f, z0 - .4, z1 + .4)
     # 鉄骨: H形の柱・梁・筋交い(塗装の剥げと錆は根元ほど濃い)
     def rust(c): 
@@ -100,7 +100,7 @@ def fish_market(m):
         return g
     SC = rust(ST)
     def hbeam(L, H=.20, W2=.12, t=.012):      # +X方向、原点=中央下端
-        k = max(1, int(L / 1.6))
+        k = 1 if LITE else max(1, int(L / 1.6))
         for i in range(k): a, b = -L / 2 + L * i / k, -L / 2 + L * (i + 1) / k; [m.bx(a, b, y0, y1, -W2 / 2, W2 / 2, 'paint', c=SC, skip='-x+x') for y0, y1 in ((0, t), (H - t, H))]; m.bx(a, b, t, H - t, -.005, .005, 'paint', c=SC, skip='-x+x-y+y')
     PX = [x0 + .25 + (W - .5) * i / 4 for i in range(5)]; zc = z1 - .30; ye = h
     for x in PX:
@@ -108,7 +108,7 @@ def fish_market(m):
             m.box(x, f + .11, s * zc, .42, .22, .42, 'concrete', c=(.84, .83, .80), bev=.03, skip='-y'); m.box(x, f + .228, s * zc, .30, .016, .30, 'galva', c=(.5, .42, .36))
             with m.at(x, f + .235, s * zc, PI / 2, 0, PI / 2): hbeam(ye - f - .235, .20, .14) if False else None
             for a, b, c_, d in ((-.07, .07, -.10, -.088), (-.07, .07, .088, .10), (-.005, .005, -.088, .088)):
-                k = 4
+                k = 1 if LITE else 4
                 for i in range(k): ya, yb = f + .235 + (ye - f - .235) * i / k, f + .235 + (ye - f - .235) * (i + 1) / k; m.bx(x + a, x + b, ya, yb, s * zc + c_, s * zc + d, 'paint', c=SC, skip='-y+y')
             m.COL(x - .16, x + .16, 0, ye, s * zc - .16, s * zc + .16)
         # 合掌梁と陸梁
