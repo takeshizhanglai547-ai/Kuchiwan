@@ -117,10 +117,10 @@ class Model:
                 if callable(c): cc = [c(q[0]) for q in f]
                 s.face([q[0] for q in f], uv, mat, smooth, cc)
     def quad(s, a, b, c_, d, band, **k): s.poly([a, b, c_, d], band, **k)
-    def cellq(s, a, b, c_, d, cell, mat='M_detail', c=None, sub=(0, 0, 1, 1), smooth=0):
-        """アトラスのセルを四角に貼る a=左下 b=右下 c=右上 d=左上。sub=セル内(u0,v0,u1,v1;v下0)"""
+    def cellq(s, a, b, c_, d, cell, mat='M_detail', c=None, sub=(0, 0, 1, 1), smooth=0, out=False):
+        """out=True: 法線をすべて壁の外向き(+Z)にする(窓の奥の部屋とカーテン。夜の点灯は面の向きで決まるため)。アトラスのセルを四角に貼る a=左下 b=右下 c=右上 d=左上。sub=セル内(u0,v0,u1,v1;v下0)"""
         x, y, w, h = DL[cell]; u0, v0, u1, v1 = sub; X = lambda u: (x + .5 + (w - 1) * u) / CELLW[0]; Y = lambda v: 1 - (y + .5 + (h - 1) * (1 - v)) / CELLW[1]
-        s.face([a, b, c_, d], [(X(u0), Y(v0)), (X(u1), Y(v0)), (X(u1), Y(v1)), (X(u0), Y(v1))], mat, smooth, c)
+        s.face([a, b, c_, d], [(X(u0), Y(v0)), (X(u1), Y(v0)), (X(u1), Y(v1)), (X(u0), Y(v1))], mat, smooth, c, normals=[unit(s.M[-1][:3, :3] @ V(0, 0, 1))] * 4 if out else None)
     def cellpoly(s, pts, cell, uvs, mat='M_detail', c=None, smooth=0):
         x, y, w, h = DL[cell]; s.face(pts, [((x + .5 + (w - 1) * u) / CELLW[0], 1 - (y + .5 + (h - 1) * (1 - v)) / CELLW[1]) for u, v in uvs], mat, smooth, c)
     def plain(s, pts, mat, c=None, smooth=0): s.face(pts, [(0, 0)] * len(pts), mat, smooth, c)

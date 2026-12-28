@@ -8,6 +8,10 @@ export const rs = (n) => new RandomStream(hashString('basou:' + n));
 /** 第1期で確定した集落の測量図（建物・田畑・道路・住民の立ち位置と、その地面の高さ） */
 export const V1 = JSON.parse(gz('village_v1.json.gz')); export const SF1 = new Uint8Array(gz('surface_v1.bin.gz'));
 { const b = gz('height_v1.bin.gz'); V1.H = HeightGrid.fromU16(new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), V1.heightmap.min, V1.heightmap.max, 513, 2); }
+// ウメの庭の菜園（ねぎとキャベツ）
+for (const [crop, z0, z1] of [['negi', 53.7, 57.0], ['cabbage', 49.4, 52.7]]) V1.fields.push({ type: 'field', grow: 1, crop, poly: [[-52.4, z1], [-52.4, z0], [-44.6, z0], [-44.6, z1]], level: 1.95, angle: 1.5708 });
+/** 四つ角の小さな広場 */
+export const PLAZA = { x0: 29.6, z0: -36.2, x1: 39.6, z1: -27.4 };
 export const nz = makeNoise('height'), nz2 = makeNoise('detail'), nzf = makeNoise('forest'), nzc = makeNoise('coast'), nzr = makeNoise('rock');
 export const near2 = (pts, x, z) => { let bd = 1e18, bi = 0, bt = 0; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-9, t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1), ex = a[0] + dx * t - x, ez = a[1] + dz * t - z, d = ex * ex + ez * ez; if (d < bd) { bd = d; bi = i; bt = t; } } return { d: Math.sqrt(bd), i: bi, t: bt }; };
 export function basin(x, z) { const bump = 120 * Math.exp(-(((x - 285) / 120) ** 2 + ((z - 150) / 125) ** 2)) + 60 * Math.exp(-(((x + 62) / 70) ** 2 + ((z + 335) / 50) ** 2)); return Math.hypot(x, z * 1.02) - bump + nz.fbm(x / 130, z / 130, 3) * 46; }

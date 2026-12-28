@@ -30,7 +30,7 @@ export async function createInstances(game, D, W, matHook) {
   const material = (group, name, src) => {
     const key = name === 'M_fallback' ? name : group + '|' + name; if (mats.has(key)) return mats.get(key); const m = src ? src.clone() : new THREE.MeshStandardMaterial({ roughness: 0.85 }); m.name = name; m.vertexColors = true; m.envMapIntensity = 1; const leaf = /leaf|bill/.test(name), bark = /bark/.test(name), win = /window/.test(name), lamp = /lamp/.test(name), glass = /glass/.test(name);
     if (glass) { m.transparent = true; m.depthWrite = false; m.roughness = 0.05; m.metalness = 0; } if (win) m.roughness = 0.14; if (leaf) { m.alphaTest = 0.42; m.transparent = false; m.depthWrite = true; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; m.roughness = 0.8; m.alphaToCoverage = game.settings.quality !== 'low'; }
-    patch(m, (s) => { Object.assign(s.uniforms, U); s.vertexShader = (leaf ? 'varying float vLy;\n' : '') + (leaf || bark ? 'uniform float uTm; uniform sampler2D tNz;\n' + WIND : '') + (win ? 'varying vec3 vWp;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    patch(m, (s) => { Object.assign(s.uniforms, U); s.vertexShader = (leaf ? 'varying float vLy;\n' : '') + (leaf || bark ? 'uniform float uTm; uniform sampler2D tNz;\n' + WIND : '') + (win ? 'varying float vWh;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         ${leaf ? 'vLy = transformed.y;' : ''} ${leaf || bark ? `mat3 oM = mat3( 1. ); vec3 oo = vec3( 0. );
         #ifdef USE_BATCHING
         oo = batchingMatrix[ 3 ].xyz; oM = mat3( batchingMatrix );
@@ -41,11 +41,12 @@ export async function createInstances(game, D, W, matHook) {
         vec3 wp = oo + oM * transformed; float br = length( transformed.xz ), hy = max( transformed.y, 0. ); vec2 w0 = bsWind( oo.xz, uTm ), w1 = bsWind( wp.xz * 1.7 + wp.y, uTm * 1.3 );
         vec3 wv = vec3( w0.x, 0., w0.y ) * min( hy * hy * .0022 + hy * .010, .34 ) + vec3( w1.x - .5, ( w1.y - .2 ) * .8, w1.y - .25 ) * min( br * .030, .11 ) * min( 1., hy );
         ${leaf ? 'wv += vec3( sin( uTm * 5.3 + wp.x * 5.1 + wp.y * 3.3 ), sin( uTm * 6.1 + wp.z * 4.7 + wp.x * 2.1 ), sin( uTm * 4.7 + wp.y * 5.7 + wp.z ) ) * ( .006 + .020 * w1.x ) * min( 1., hy * 2.5 );' : ''} transformed += wv * oM / max( dot( oM[ 0 ], oM[ 0 ] ), 1e-4 );` : ''}`).replace('#include <project_vertex>', `#include <project_vertex>
-        ${win ? `vWp = transformed;
+        ${win ? `vec3 wq = vec3( step( 3.2, transformed.y ), floor( normal.xz * 1.4 + .5 ) );
         #ifdef USE_BATCHING
-        vWp += batchingMatrix[ 3 ].xyz;
-        #endif` : ''}`);
-      if (win) s.fragmentShader = 'uniform float uNight, uLamp; varying vec3 vWp;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'vec3 cw = floor( vWp / vec3( 1.9, 2.6, 1.9 ) ); float hw = fract( sin( dot( cw, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ); totalEmissiveRadiance += diffuseColor.rgb * mix( vec3( 1., .62, .28 ), vec3( .85, .95, 1. ), step( .72, hw ) ) * uLamp * step( hw, .62 ) * 1.35 + vec3( .05, .033, .016 ) * uLamp * step( hw, .62 ); diffuseColor.rgb *= .62;');
+        wq += floor( batchingMatrix[ 3 ].xzy * vec3( 1.7, 1.3, 0. ) );
+        #endif
+        vWh = abs( normal.y ) > .7 ? 0. : fract( sin( dot( wq, vec3( 12.9898, 78.233, 37.719 ) ) ) * 4375.8545 );` : ''}`);
+      if (win) s.fragmentShader = 'uniform float uNight, uLamp; varying float vWh;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'float hw = vWh; totalEmissiveRadiance += diffuseColor.rgb * mix( vec3( 1., .62, .28 ), vec3( .85, .95, 1. ), step( .72, hw ) ) * uLamp * step( hw, .62 ) * 1.35 + vec3( .05, .033, .016 ) * uLamp * step( hw, .62 ); diffuseColor.rgb *= .62;');
       if (lamp) s.fragmentShader = 'uniform float uLamp;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * ( .02 + uLamp * 5. );');
       if (leaf) s.fragmentShader = LEAF_FS(s.fragmentShader, m.alphaToCoverage);
       matHook?.(s, name); }, 'bs_i_' + (leaf ? 'leaf' : bark ? 'bark' : win ? 'win' : lamp ? 'lamp' : 'std')); mats.set(key, m); return m; };

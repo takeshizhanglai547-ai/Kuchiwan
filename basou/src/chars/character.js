@@ -9,7 +9,7 @@ export const ARCHETYPES = ['ume', 'kiyo', 'jiji', 'baba', 'oyaji', 'okami', 'wak
 const ALIAS = { head: 'head', handR: 'hand_r', handL: 'hand_l', hips: 'pelvis', chest: 'spine_03', footL: 'foot_l', footR: 'foot_r' };
 const OLD_ = ['walk_old', 'walk_old2', 'trot_old', 'run_mad'], STYLE = { ume: OLD_, jiji: OLD_.slice(0, 3), baba: OLD_, kiyo: ['walk_old2', 'trot_old', 'run_mad'] }, NORMAL = ['walk', 'run', 'sprint'], CROUCH = ['crouch_walk'];
 // 腰の曲がりを動きごとにどれだけ残すか
-const STOOP = { walk_old: 0.35, walk_old2: 0.45, trot_old: 0.3, run: 0.55, sprint: 0.3, run_mad: 0.25, sit: 0.5, drive: 0.4, ride_scooter: 0.4, ride_bike: 0.3, eat: 0.5, sleep: 0, knockdown: 0, getup: 0.2, swim: 0, roll: 0, jump: 0.3, fall: 0.3, idle2: 0.35, taiso: 0.15, pull: 0.2, cower: 0, stunned: 0.4, crouch_idle: 0, crouch_walk: 0, farm: 0.2, handsup: 0.3 };
+const STOOP = { walk_old: 0.35, walk_old2: 0.45, trot_old: 0.3, run: 0.55, sprint: 0.3, run_mad: 0.25, sit: 0.5, drive: 0.4, ride_scooter: 0.4, ride_bike: 0.3, ride_horse: 0.1, eat: 0.5, sleep: 0, knockdown: 0, getup: 0.2, swim: 0, roll: 0, jump: 0.3, fall: 0.3, idle2: 0.35, taiso: 0.15, pull: 0.2, cower: 0, stunned: 0.4, crouch_idle: 0, crouch_walk: 0, farm: 0.2, handsup: 0.3 };
 const V = THREE.Vector3, Q = THREE.Quaternion, _v = new V(), _w = new V(), _u = new V(), _q = new Q(), _r = new Q(), _s = new Q(), _m = new THREE.Matrix4(), G = { a: 0, b: 0, w: 0, idle: 1, rate: 0, g: null }, LG = { w: 1, walk: 0, g: null, S: 0, u: 0, dir: 0, face: 0, back: false, pos: null, q: null, s: 1, gx: 0, gz: 0 };
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = THREE.MathUtils.clamp, LIBS = new WeakMap(), hash = (n) => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 
@@ -72,7 +72,7 @@ export class Character {
 
   /** 繰り返しの動き。upper:true で上半身だけ重ねる */
   play(clip, { fade = 0.18, loop = true, speed = 1, upper = false } = {}) {
-    if (!this.loaded) { if (!upper) this.base.want = [clip, { fade, loop, speed }]; return; } const c = this.clips.get(clip); if (upper) { if (!c) this.stopUpper(); else if (this.up?.c !== c || this.up.out) this.up = { c, t: 0, speed, loop, w: this.up ? this.up.w : 0, fade: Math.max(0.03, fade), out: false, end: null }; else this.up.speed = speed; return; }
+    if (!this.loaded) { if (!upper) this.base.want = [clip, { fade, loop, speed }]; return; } if (clip === 'ride_scooter' && this.clips.has('ride_horse') && this.root.parent?.children.some((n) => /^horse/.test(n.userData?.name || n.name))) clip = 'ride_horse'; const c = this.clips.get(clip); if (upper) { if (!c) this.stopUpper(); else if (this.up?.c !== c || this.up.out) this.up = { c, t: 0, speed, loop, w: this.up ? this.up.w : 0, fade: Math.max(0.03, fade), out: false, end: null }; else this.up.speed = speed; return; }
     if (!c) { if (!this.base.loco) { this._snap(fade); this.base.loco = true; this.base.clip = null; } return; }
     if (this.base.clip === c && !this.base.loco) { this.base.speed = speed; return; } if (!this.shot) this._snap(fade); this.base.clip = c; this.base.t = c.loop && c.name !== 'getup' ? this.ph * (/^idle|^talk|^sit|^phone/.test(c.name) ? c.dur : 0) : 0; this.base.speed = speed; this.base.loop = loop; this.base.loco = false;
   }

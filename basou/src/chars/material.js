@@ -106,7 +106,8 @@ function hairMaterial(src, k, lo) {
       // 縁は MSAA の被覆率でぼかす（網目ノイズを少し混ぜて段を消す）。MSAA が無い low では切り抜き
       .replace('#include <alphatest_fragment>', `
 #ifdef BS_LOW
-        if ( diffuseColor.a < 0.40 ) discard;
+        // 毛先の1画素だけの粒を消す: ぼかした覆いでも十分に濃い所だけ残す
+        if ( diffuseColor.a < 0.40 || texture2D( map, vMapUv, 2.4 ).a < 0.42 ) discard;
 #else
         diffuseColor.a += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) * 0.22 * step( diffuseColor.a, 0.92 ); if ( diffuseColor.a < 0.10 ) discard; diffuseColor.a = min( diffuseColor.a, 1.0 );
 #endif`);

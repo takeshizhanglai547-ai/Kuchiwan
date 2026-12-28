@@ -80,21 +80,22 @@ def bar(m, x0, x1, y0, y1, z0, z1, band, c, skip='-z', bev=0):
     if LITE and skip.startswith('-z') and z1 - z0 < .08 and min(x1 - x0, y1 - y0) < .2: skip = '-z+x-x+y-y'      # 桟は正面だけ
     m.bx(x0, x1, y0, y1, z0, z1, band, c=c, skip=skip, bev=bev)
 CUR = dict(win_curtain='cloth_beige', win_curtain2='cloth_green', win_lace='cloth_lace')
-def curtain(m, x0, x1, y0, y1, z, cell, c=(.95, .95, .95), amp=.028, pitch=.12, seed=0, back=False):
-    """ひだのある布。上は揃い、下ほど乱れる"""
-    n = max(3, int((x1 - x0) / pitch * (.8 if LITE else 2))); r = np.random.default_rng(int(abs(x0 * 97 + y0 * 31 + z * 53) * 10) + seed); T = []; B = []; g = m.gid(); jx = r.uniform(-.25, .25, n + 1) * (x1 - x0) / n; jz = r.uniform(.6, 1.4, n + 1)
+def curtain(m, x0, x1, y0, y1, z, cell, c=(.95, .95, .95), amp=.014, pitch=.12, seed=0, back=False):
+    """ひだのある布。上は揃い、下ほど乱れる。波は浅く(斜めから見ても裏返る面を作らない)、後ろに平らな布を1枚置いて隙間を塞ぐ"""
+    n = max(3, int((x1 - x0) / pitch * (.8 if LITE else 2))); r = np.random.default_rng(int(abs(x0 * 97 + y0 * 31 + z * 53) * 10) + seed); T = []; B = []; g = m.gid(); jx = r.uniform(-.25, .25, n + 1) * (x1 - x0) / n; jx[0] = jx[-1] = 0; jz = r.uniform(.6, 1.2, n + 1)
     for i in range(n + 1): x = x0 + (x1 - x0) * i / n; s = (amp if i % 2 else -amp); T.append((x, y1, z + s * .6)); B.append((x + jx[i], y0 + r.uniform(0, .015), z + s * jz[i]))
-    tw = (x1 - x0) / .9
+    tw = (x1 - x0) / .9; v1 = min(1, (y1 - y0) / 1.5)
     for i in range(n):
-        u0, u1 = (i / n * tw) % 1, ((i + 1) / n * tw) % 1; u1 = u1 if u1 > u0 else 1; sh = [tuple(v * (.82 if j % 2 == 0 else 1.06) for v in c) for j in (i, i + 1)]; cc = [sh[0], sh[1], sh[1], sh[0]]; v1 = min(1, (y1 - y0) / 1.5); m.cellq(B[i], B[i + 1], T[i + 1], T[i], cell, mat='M_window', c=cc, sub=(u0, 1 - v1, u1, 1), smooth=g)
-        if back: m.cellq(B[i + 1], B[i], T[i], T[i + 1], cell, mat='M_window', c=cc[::-1], sub=(u0, 1 - v1, u1, 1), smooth=g + 5000)
+        u0, u1 = (i / n * tw) % 1, ((i + 1) / n * tw) % 1; u1 = u1 if u1 > u0 else 1; sh = [tuple(v * (.72 if j % 2 == 0 else 1.08) for v in c) for j in (i, i + 1)]; m.cellq(B[i], B[i + 1], T[i + 1], T[i], cell, mat='M_window', c=[sh[0], sh[1], sh[1], sh[0]], sub=(u0, 1 - v1, u1, 1), smooth=g, out=True)
+        if back: m.cellq(B[i + 1], B[i], T[i], T[i + 1], cell, mat='M_window', c=[sh[1], sh[0], sh[0], sh[1]], sub=(u0, 1 - v1, u1, 1), smooth=g + 5000)
+    zz = z - amp * 1.2 - .003; m.cellq((x0, y0 + .01, zz), (x1, y0 + .01, zz), (x1, y1, zz), (x0, y1, zz), cell, mat='M_window', c=tuple(v * .72 for v in c), sub=(0, 1 - v1, min(1, tw), 1), out=True)
 _rn = [0]
 def room(m, w, h, sy, D_=1.25, k=None, dx=.3, z0=-.1):
     """窓の奥の小部屋(5面)。奥の壁に室内の絵"""
     _rn[0] += 1; k = k if k is not None else int(m.rng.integers(0, 4)); y0 = -min(sy, 1.3); y1 = max(h + .12, y0 + 2.35); a, b = -dx, w + dx; z1 = z0 - D_; W_m = 3.1; n = max(1, int(math.ceil((b - a) / W_m))); s = (b - a) / n; u0 = m.rng.uniform(0, 1 - min(1, s / W_m)) if s < W_m else 0
     P = lambda x0, x1, ya, yb: [(x0, ya, z1), (x1, ya, z1), (x1, yb, z1), (x0, yb, z1)]
-    for i in range(n): m.cellq(*P(a + s * i, a + s * (i + 1), y0, y1), f'room{(k + i) % 4}', mat='M_window', sub=(u0, 0, min(1, u0 + s / W_m), 1))
-    m.cellq((a, y0, z0), (b, y0, z0), (b, y0, z1), (a, y0, z1), 'rm_floor'); m.cellq((a, y1, z1), (b, y1, z1), (b, y1, z0), (a, y1, z0), 'rm_board'); m.cellq((a, y0, z0), (a, y0, z1), (a, y1, z1), (a, y1, z0), 'rm_wall'); m.cellq((b, y0, z1), (b, y0, z0), (b, y1, z0), (b, y1, z1), 'rm_wall')
+    for i in range(n): m.cellq(*P(a + s * i, a + s * (i + 1), y0, y1), f'room{(k + i) % 4}', mat='M_window', sub=(u0, 0, min(1, u0 + s / W_m), 1), out=True)
+    m.cellq((a, y0, z0), (b, y0, z0), (b, y0, z1), (a, y0, z1), 'rm_floor', out=True); m.cellq((a, y1, z1), (b, y1, z1), (b, y1, z0), (a, y1, z0), 'rm_board', out=True); m.cellq((a, y0, z0), (a, y0, z1), (a, y1, z1), (a, y1, z0), 'rm_wall', out=True); m.cellq((b, y0, z1), (b, y0, z0), (b, y1, z0), (b, y1, z1), 'rm_wall', out=True)
 def pane(m, x0, x1, y0, y1, z, seed=0):
     """1枚ごとに僅かに傾いたガラス(反射がずれる)"""
     r = np.random.default_rng(int(abs(x0 * 1000 + y0 * 100 + z * 10)) + seed); t = r.uniform(-.014, .014, 2); n = m.M[-1][:3, :3] @ unit((t[0], t[1], 1)); q = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]; m.face(q, [(0, 0)] * 4, 'M_glass', 0, (1, 1, 1), normals=[n] * 4)
