@@ -50,7 +50,7 @@ export function shapeCoast(L, coast) {
 /** 渓流の水面を実際の谷底に合わせる（計画の縦断が地面より高い所は谷底まで下げ、下流へ単調に。合流点・平野の水位より下へは行かない） */
 export function settleRivers(L, rivers) {
   for (const R of rivers) { const P = R.pts, n = P.length, big = R.id === 'yae', end = big ? P.findIndex((p) => p.z > -250) : n - 1, floor = P[end].y, lip = R.falls.find((f) => f.k === 'fall')?.i ?? -99; let prev = 1e9, moved = 0;
-    for (let i = 0; i <= end; i++) { const p = P[i]; let T = 1e9; for (let o = -p.w - 0.6; o <= p.w + 0.6; o += 0.6) T = Math.min(T, L.G.at(p.x - p.tz * (p.off + o), p.z + p.tx * (p.off + o))); let y = p.y; if (i < lip - 14 || i > lip + 6) y = Math.min(y, T - (big ? 0.5 : 0.28)); y = Math.max(Math.min(y, prev - 0.0004), floor + (end - i) * 0.0004); if (p.y - y > 0.3) moved++; p.y = y; prev = y; }
+    for (let i = 0; i <= end; i++) { const p = P[i]; let T = 1e9; const rw = R.id === 'hora' && p.x > -352 && p.x < -314 ? Math.max(p.w + 0.6, 7) : p.w + 0.6; /* 洞の沢は尾根の脇腹を通るので、岸の外まで見て地面より低く流す */ for (let o = -rw; o <= rw; o += 0.6) T = Math.min(T, L.G.at(p.x - p.tz * (p.off + o), p.z + p.tx * (p.off + o))); let y = p.y; if (i < lip - 14 || i > lip + 6) y = Math.min(y, T - (big ? 0.5 : 0.28)); y = Math.max(Math.min(y, prev - 0.0004), floor + (end - i) * 0.0004); if (p.y - y > 0.3) moved++; p.y = y; prev = y; }
     if (moved) { flowSpeed(P); console.log(`  ${R.id}: 谷底に合わせた点 ${moved}`); } R.falls = R.falls.filter((f) => f.k !== 'step' || P[Math.max(0, f.i - 3)].y - P[Math.min(n - 1, f.i + 3)].y > 0.45); }
 }
 /** 道・線路・敷地の造成の後で、橋の下や合流点に残った土を低水路の形に掘り直す。急な岸は橋台・護岸が受ける */

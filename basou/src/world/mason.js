@@ -10,7 +10,7 @@ export function masonMaterial(D, quality) {
   const lite = quality === 'low';
   const m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, side: THREE.DoubleSide }), (s) => {
     Object.assign(s.uniforms, D.uni); s.vertexShader = 'varying vec3 vW, vNw; varying vec2 vSu;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position; vNw = normal; vSu = uv;');
-    s.fragmentShader = (lite ? '#define BS_LITE\n' : '') + s.fragmentShader.replace('#include <common>', '#include <common>\n varying vec3 vW, vNw; varying vec2 vSu;' + GND + /* glsl */`
+    s.fragmentShader = (lite ? '#define BS_LITE\n uniform sampler2D tLL; uniform float uLL;\n' : '') + s.fragmentShader.replace('#include <common>', '#include <common>\n varying vec3 vW, vNw; varying vec2 vSu;' + GND + /* glsl */`
       float mh( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
       // 間知ブロックの谷積み: 45度に傾けた長方形を互い違いに。x=目地までの距離 yz=縁の向き w=ブロックごとの乱数
       vec4 bsKenchi( vec2 p ) { vec2 sz = vec2( .42, .30 ), q = vec2( p.x + p.y, p.y - p.x ) * .70711 / sz; float rw = floor( q.y ); q.x += .5 * rw; vec2 id = vec2( floor( q.x ), rw ), f = fract( q ) - .5, e = ( .5 - abs( f ) ) * sz; vec2 d = e.x < e.y ? vec2( sign( f.x ), 0. ) : vec2( 0., sign( f.y ) ); return vec4( min( e.x, e.y ), vec2( d.x - d.y, d.x + d.y ) * .70711, mh( id ) ); }`)
@@ -48,7 +48,7 @@ export function masonMaterial(D, quality) {
         if ( kd == 5. ) c *= mix( .45, 1., smoothstep( -.34, .0, vSu.x ) ); vec2 e = b.rg * 2. - 1.; nW = normalize( N0 + ( an.y > .6 ? vec3( e.x, 0., e.y ) : an.x > an.z ? vec3( 0., e.y, e.x ) : vec3( e.x, e.y, 0. ) ) * .35 * near );
       }
       { float wet = uAtmo[4].x; c *= 1. - .34 * wet; ro = mix( ro, ro * .5, wet * ( .4 + .6 * up ) ); } diffuseColor.rgb = c;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = ro;').replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( nW, 0. ) ).xyz );');
+      .replace('#include <emissivemap_fragment>', lite ? 'totalEmissiveRadiance += diffuseColor.rgb * texture2D( tLL, ( vW.xz + 512. ) / 1024. ).rgb * uLL * .7;' : '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = ro;').replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( nW, 0. ) ).xyz );');
   }, 'bs_mason'); m.name = 'mason'; return m;
 }
 

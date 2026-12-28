@@ -10,13 +10,13 @@ export function createRoads(game, D) {
   const W = game.data.world, H = D.H, scene = game.scene, P = game.physics, out = { bridges: [] }; if (!W) return out;
   const nrm = (pts, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[2] - a[2]) / l]; };
   const deck = (r, i) => W.bridges.some((b) => b.road === r.id && b.pts.some((q) => q[0] === r.pts[i][0] && q[2] === r.pts[i][2]));
-  const LITE = game.settings.quality === 'low' ? '#define BS_LITE\n' : ''; const TYPE = { asphalt: 0, concrete: 1, dirt: 2, gravel: 3 }, g = new GeoB({ aR: 4, aE: 2 }); const order = [...W.roads].sort((a, b) => a.width - b.width);
+  const LITE = game.settings.quality === 'low' ? '#define BS_LITE\n uniform sampler2D tLL; uniform float uLL;\n' : ''; const TYPE = { asphalt: 0, concrete: 1, dirt: 2, gravel: 3 }, g = new GeoB({ aR: 4, aE: 2 }); const order = [...W.roads].sort((a, b) => a.width - b.width);
   order.forEach((r, oi) => {
     const lift = 0.018 + oi * 0.0012; let s = 0; const hw = r.width / 2, cols = [-hw - 0.45, -hw * 0.5, 0, hw * 0.5, hw + 0.45]; let prev = -1;
     r.pts.forEach((p, i) => {
       if (i) s += Math.hypot(p[0] - r.pts[i - 1][0], p[2] - r.pts[i - 1][2]); const t = nrm(r.pts, i), dk = deck(r, i), open = [0, 0]; for (const k of [0, 1]) { const o = (k ? 1 : -1) * hw, x = p[0] - t[1] * o, z = p[2] + t[0] * o; for (const q of W.roads) if (q !== r && nearestOnLine(q.pts, x, z).d < q.width / 2 + 0.4) open[k] = 1; }
       let ctr = 0; for (const q of W.roads) if (q !== r && q.width >= r.width - 1.5 && nearestOnLine(q.pts, p[0], p[2]).d < q.width / 2 + 0.3) ctr = 1;
-      const k = g.count; for (const o of cols) { const x = p[0] - t[1] * o, z = p[2] + t[0] * o; const y = dk ? p[1] + 0.02 - Math.abs(o) * 0.012 : H.at(x, z) + lift + (Math.abs(o) < hw ? 0.012 : 0); g.v(x, y, z, 0, 1, 0, o, s, null, { aR: [hw, TYPE[r.surface] ?? 0, r.lanes, ctr], aE: open }); }
+      const k = g.count; for (const o of cols) { const x = p[0] - t[1] * o, z = p[2] + t[0] * o; const y = dk ? p[1] + 0.02 - Math.abs(o) * 0.012 : H.at(x, z) + lift + (Math.abs(o) < hw ? 0.012 : 0) - (W.roads.some((q) => q !== r && q.width > r.width + 0.5 && q.surface !== r.surface && nearestOnLine(q.pts, x, z).d < q.width / 2 - 0.7) ? 0.07 : 0); /* 種類の違う広い道に入り込む所は沈め、継ぎ目が三角に交互に出ないようにする */ g.v(x, y, z, 0, 1, 0, o, s, null, { aR: [hw, TYPE[r.surface] ?? 0, r.lanes, ctr], aE: open }); }
       if (prev >= 0) for (let c = 0; c < cols.length - 1; c++) g.quad(prev + c, k + c, k + c + 1, prev + c + 1); prev = k;
     });
   });
@@ -53,7 +53,7 @@ export function createRoads(game, D) {
         }
         float dryp = pud * ( ty > 1.5 ? .0 : 0. ); pud *= smoothstep( .1, .6, wet ); c *= mix( 1., .60, wet * .85 ); ro = mix( ro, ro * .42, wet ); ro = mix( ro, .035, pud ); nn *= 1. - pud; c *= 1. - pud * .45; nn *= smoothstep( 160., 30., gd );
         diffuseColor.rgb = c;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = ro;').replace('#include <normal_fragment_maps>', 'vec3 gW = normalize( normalize( vGN ) + vec3( nn.x, 0., nn.y ) * .7 ); normal = normalize( ( viewMatrix * vec4( gW, 0. ) ).xyz );');
+      .replace('#include <emissivemap_fragment>', LITE ? 'totalEmissiveRadiance += diffuseColor.rgb * texture2D( tLL, ( vW.xz + 512. ) / 1024. ).rgb * uLL;' : '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = ro;').replace('#include <normal_fragment_maps>', 'vec3 gW = normalize( normalize( vGN ) + vec3( nn.x, 0., nn.y ) * .7 ); normal = normalize( ( viewMatrix * vec4( gW, 0. ) ).xyz );');
   }, 'bs_road');
   const rm = new THREE.Mesh(g.geo(), mat); rm.receiveShadow = true; rm.name = 'roads'; rm.layers.enable(2); rm.renderOrder = 1; scene.add(splitB(rm, 64));
 
