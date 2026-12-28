@@ -127,7 +127,7 @@ export class NPC {
     } else if (tgt > 0.3) this.stuck += dt;
     if (this.stuck > 1.6) this._unstick();
     // 床の高さ
-    if (this.moved && ((this.game.time.frame + this.uid) & 3) === 0) { this.moved = false; this.gy = this.d2 < 3000 ? floorAt(this.game, p.x, this.gy, p.z, 0.9, 5) : heightAt(this.game, p.x, p.z); if (this.gy < heightAt(this.game, p.x, p.z) - 0.4) this.gy = heightAt(this.game, p.x, p.z); }
+    if (this.moved && ((this.game.time.frame + this.uid) & 3) === 0) { this.moved = false; const fy = this.d2 < 3000 ? floorAt(this.game, p.x, this.gy, p.z, 0.9, 5) : heightAt(this.game, p.x, p.z); if (this.d2 >= 3000 || fy < this.gy + 0.6) this.gy = fy; /* 当たりの中から測ると始点がそのまま返り、壁を登ってしまう。1段で0.6mを超える上りは床と見なさない */ if (this.gy < heightAt(this.game, p.x, p.z) - 0.4) this.gy = heightAt(this.game, p.x, p.z); }
     p.y += (this.gy - p.y) * (1 - Math.exp(-14 * dt)); a.vel.set((p.x - this.cur.x) / dt, 0, (p.z - this.cur.z) / dt); this.cur.copy(p);
   }
   _unstick() {
