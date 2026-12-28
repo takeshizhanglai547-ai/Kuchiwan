@@ -23,7 +23,7 @@ test('立っている人どうしは0.8m以上離れ、ゲートボール場に�
   const S = [...W.npcSpots.map((s) => [s.x, s.z, 'spot ' + s.kind]), ...N.ambient.scenes.flatMap((s) => s.cast.map((c) => [s.at[0] + c[2], s.at[1] + c[3], 'scene ' + s.id, s.h?.join()]))], bad = []; S.forEach((p, i) => { for (let j = 0; j < i; j++) { const q = S[j]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.8) bad.push([p, q]); } }); assert.deepEqual(bad, []);
   const g = J('activities.json').gateball, near = W.works.beams.filter((b) => Math.hypot(b[0] - g.x, b[2] - g.z) < 9); assert.ok(near.length >= 10); assert.ok(W.works.boxes.filter((b) => Math.abs(b[0] - g.x) < 9 && Math.abs(b[2] - g.z) < 8).length > 30);
 });
-test('跳び台(学校橋・見晴らし坂)と m11 の重機の置き場は、道や三角の置物をふさがない', () => {
-  for (const j of J('activities.json').stunts.filter((q) => q.id === 'j1' || q.id === 'j5')) for (const r of W.roads) for (const p of r.pts) for (const v of [0, -2.3, -4.6]) assert.ok(Math.hypot(p[0] - j.x - Math.sin(j.h) * v, p[2] - j.z - Math.cos(j.h) * v) > r.width / 2 + 1.25, `${j.id} ${r.id}`);
+test('跳び台8つと m11 の重機の置き場は、道や三角の置物をふさがない', () => {
+  for (const j of J('activities.json').stunts) for (const r of W.roads) for (const p of r.pts) for (const v of [0, -2.3, -4.6]) assert.ok(Math.hypot(p[0] - j.x - Math.sin(j.h) * v, p[2] - j.z - Math.cos(j.h) * v) > r.width / 2 + 1.25, `${j.id} ${r.id}`);
   const c = P.find((p) => p.id === 'construction'), d = V.bulldozer.dims; for (const [dx, dz, h] of [[14, -14, 0.4], [-12, -18, 1.2], [-16, 14, 2.4], [12, 18, -1]]) for (const id of ['cone', 'barricade', 'drum', 'tire', 'crate']) for (const a of W.instances[id] || []) assert.ok(!inBox(a[0], a[2], [c.x + dx, c.z + dz], h, d[0] / 2 + 0.2, d[2] / 2 + 0.2), `${id} ${a}`);
 });
