@@ -131,7 +131,10 @@ def hand_uv(H):
         k = V[src]; out = np.zeros((len(src), 2)); lab = np.zeros(len(src), int); lab[f2.ravel()] = np.repeat(H._hk, 4)
         for i, s in enumerate('lr'):
             a_ = H.J[f'index_01_{s}'] - H.J[f'pinky_01_{s}']; b_ = H.J[f'middle_02_{s}'] - H.J[f'hand_{s}']; b_ /= np.linalg.norm(b_); a_ -= b_ * (a_ @ b_); a_ /= np.linalg.norm(a_); q = k - H.J[f'hand_{s}']
-            for back in (0, 1): m = lab == i * 2 + back; out[m] = np.stack([q @ a_ * (1 if back else -1), q @ b_], 1)[m]
+            u0 = np.stack([q @ a_, q @ b_], 1); u1 = u0.copy()   # 指どうしが重なって写らないよう、指ごとに付け根で扇に開く
+            for g, dg in (('index', -13), ('middle', -3), ('ring', 6), ('pinky', 16)):
+                w = PT.ss(.30, .85, H.W[src][:, [BI[f'{g}_0{j}_{s}'] for j in (1, 2, 3)]].sum(1))[:, None]; c = H.J[f'{g}_01_{s}'] - H.J[f'hand_{s}']; c = np.array([c @ a_, c @ b_]); r = np.radians(dg); d = u0 - c; u1 = u1 + w * (c + np.stack([d[:, 0] * np.cos(r) - d[:, 1] * np.sin(r), d[:, 0] * np.sin(r) + d[:, 1] * np.cos(r)], 1) - u0)
+            for back in (0, 1): m = lab == i * 2 + back; out[m] = (u1 * [(1 if back else -1) * (1 if s == 'l' else -1), 1])[m]   # 左右とも同じ巻き方向にそろえる（arap は全体で向きを1つに決めるため）
         return out, lab
     return uv
 

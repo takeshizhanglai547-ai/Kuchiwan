@@ -157,6 +157,7 @@ def skin(x, S):
     if 'nail' in x.a: k = ss(.3, .6, x.a['nail']); c = mix(c, C('#cf9f8c') * (1 - .1 * A) * (1 + .05 * noise(P * [1, .2, 1], 600, 2))[:, None], k * .85); ro = ro - .18 * k; h = h * (1 - .8 * k)
     ao = np.clip(x.ao, 0, 1)
     if isface: ao = np.maximum(ao, .80 * ss(.0, .05, lid))   # 開いた目では隠れるまぶたの面。閉じたとき黒くならないように
+    if isface: ao = 1 - (1 - ao) * (1 - .72 * ss(6.45, 6.05, b[:, 1] - .30 * ss(.2, .8, b[:, 2])))   # 首・胸元: 影は実時間の光が付けるので、絵には焼き込みすぎない（顔と別人の色になるのを防ぐ）
     o = ao ** .7; hk = (k_scalp(S, b) if isface else 0) * np.ones(n); c = c * mix((o[:, None] ** np.array([.66, 1.0, 1.09])) ** .85, np.tile((.45 + .55 * o)[:, None], (1, 3)), hk)
     sk = np.ones(n); oc = (1 - ao) if isface and getattr(x.part, 'grp', '') == 'head' else 0.
     if isface: sk = 1 - .85 * np.clip(bk, 0, 1); sk = sk * (1 - .9 * k_scalp(S, b)); sk = np.where(lid > .6, .4, sk); sk = sk * (.80 + .20 * np.clip(ss(.78, .85, np.abs(b[:, 0])) * ss(6.45, 6.75, b[:, 1]) * ss(7.75, 7.6, b[:, 1]), 0, 1))   # .8=ふつうの肌, 1=光が透ける薄い所(耳)

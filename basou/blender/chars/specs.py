@@ -162,7 +162,7 @@ def belt(H, s, y, w=.02, off=.024, name='belt', paint=None, lod=(150, 30), extra
 
 def police():
     H, S = officer(); s, wr = WR.police(H, S)
-    cap_ = PR.lathe(H, [(1.10, 7.72), (1.115, 7.95), (1.14, 8.03), (1.42, 8.30), (1.40, 8.38), (.9, 8.47), (.05, 8.50)], paint=P_polcap, name='cap', lod=(400, 50), density=1.0, tilt=0, mod=lambda j, th, p, k: p + np.stack([0 * th, (.10 * k * (1 - np.cos(th + np.pi)) / 2 * (j >= 3)) + .06 * k * (np.cos(th) > .5) * (j >= 3), 0 * th], 1)); br = PR.brim(H, y=7.74, out=.42, drop=.26, width=66, paint=flat('vis', '#0e0f12', .22), r0=1.09, lod=(80, 20)); hr = []
+    cap_ = PR.lathe(H, [(1.105, 7.68), (1.110, 7.92), (1.13, 8.01), (1.29, 8.21), (1.29, 8.29), (.89, 8.41), (.05, 8.45)], paint=P_polcap, name='cap', lod=(400, 50), density=1.0, tilt=0, mod=lambda j, th, p, k: p + np.stack([0 * th, (.10 * k * (1 - np.cos(th + np.pi)) / 2 * (j >= 3)) + .06 * k * (np.cos(th) > .5) * (j >= 3) - .11 * k * (1 - np.cos(th)) / 2 * (j == 0), 0 * th + .050 * k], 1)); br = PR.brim(H, y=7.73, out=.42, drop=.25, width=66, paint=flat('vis', '#0e0f12', .22), r0=1.145, lod=(80, 20)); hr = []
     vs = [dict(), dict(top='#b9c6d2', collar='#aebccb', tone='#bb875f', hair='#4a4642', hair2='#827d77')]
     return dict(H=H, S=S, parts=flesh(H, S) + wr + [cap_, br], variants=vs, stoop=0, blink=.8, alt=FC.alt('police'))
 def P_polcap(x, V):

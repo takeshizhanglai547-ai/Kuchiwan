@@ -63,9 +63,11 @@ def cull(parts, keep=2, th=.03, only=None):
             z = (ring[wt] < 99).any(1); v = np.unique(wt[z]); v = v[ring[v] == 99]; ring[v] = k
         r = ring[w]; g = r <= keep_; t = p.t[g[p.t].all(1)]; u = np.zeros(n); u[t.ravel()] = 1; hu = p.M2 @ u > .999; p.t = t; p.ht = p.ht[hu[p.ht].all(1)]; p.used = u > 0
         s_ = getattr(p, 'sink', .004) * np.clip((r - .5) / max(1, keep_ - .5), 0, 1) ** 1.2; p.V = p.V - p.N * s_[:, None]; p.hV = p.hV - p.hN * (p.M2 @ s_)[:, None]
+ONTOP = ('pocket', 'mic', 'badge', 'btn', 'epau', 'belt', 'sash', 'bow', 'gear', 'pouch', 'cuff', 'rib', 'pad')
+KEEP2 = ('cap', 'helm', 'hardhat', 'hat', 'brim', 'neckguard', 'visor', 'collar', 'towel', 'shoes', 'boots', 'inner', 'hood', 'ascot', 'shawl', 'socks', 'gear', 'belt', 'sash', 'pocket')   # 遠景でも消さない（消すと別人に見える・穴があく）
 def lods(p):
     """段ごとの三角形数。(n0,n1) だけなら遠景 LOD2 は n1 の約1/5（小物は消す）"""
-    l = tuple(p.lod); n = l[2] if len(l) > 2 else (int(l[1] * .2) if l[1] >= 60 else 0); return (l[0],) if p.lod0only else (l[0], l[1], n)
+    l = tuple(p.lod); n = l[2] if len(l) > 2 else (int(l[1] * .2) if l[1] >= 60 else 0); n = max(n, int(l[1] * .34)) if p.name.startswith(KEEP2) and l[1] >= 14 else n; return (l[0],) if p.lod0only else (l[0], l[1], n)
 def lodgen(parts):
     ms = []
     for p in parts:
@@ -107,7 +109,14 @@ def bake(parts, res, variants, aoV=None, ss=2):
     for i, p in enumerate(parts):
         p.lb0 = p.lt[0][~(p.at['lip'][p.lt[0]] > .5).any(1)] if 'lip' in p.at else p.lt[0]; lt.append(p.auv[p.lb0].reshape(-1, 6)); lp.append(np.full(len(p.lb0), i))
     ltid, lbc = uvras(R, R, np.concatenate(lt)); lp = np.concatenate(lp); loff = np.cumsum([0] + [len(p.lb0) for p in parts])
+    # 布の上に載る小物は、遠景では消えたり輪郭がずれたりする。下の布に黒い影を焼き付けないよう、影を落とさない扱いにする
+    sm = [p for p in parts if p.name.startswith(ONTOP) and not getattr(p, 'noocc', False)]
+    for p in sm: p.noocc = True
     occl(parts)
+    for p in sm: p.noocc = False
+    for p in parts:
+        if getattr(p, 'far', False): p.hao = .74 + .26 * p.hao   # 遠景の顔・首・髪がすすけないように
+        elif p.name in ('top', 'vest', 'gown', 'pants', 'inner', 'collar', 'towel', 'apron'): p.hao = .32 + .68 * p.hao   # 布の下に隠れた布を真っ黒に焼かない（わずかに覗いた時に黒い穴に見えないように）
     nv = len(variants); col = [np.zeros((R, R, 4), np.float32) for _ in range(nv)]; nrm = np.zeros((R, R, 3), np.float32); nrm[..., 2] = 1; orm = np.zeros((R, R, 3), np.float32); orm[..., 1] = .8; cov = np.zeros((R, R), bool)
     ex = {}
     for i, p in enumerate(parts):
@@ -145,15 +154,19 @@ def bake(parts, res, variants, aoV=None, ss=2):
         c = c.copy(); a = np.where(cov, c[..., 3], 1.); c = c[far]; k = ds(c[..., :3]); out['col'].append((np.dstack([k, ds(a[..., None])]) * 255 + .5).astype(np.uint8))
     n = ds(nrm[far]); n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9; out['nrm'] = ((n * .5 + .5) * 255 + .5).astype(np.uint8); out['orm'] = (np.clip(ds(orm[far]), 0, 1) * 255 + .5).astype(np.uint8); return out
 
+def ss_(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def mesh(parts, lod, morphnames):
     """LODの結合メッシュ（頂点は使う分だけ）"""
-    V, N, U, J, W, T, MO, off = [], [], [], [], [], [], {m: [] for m in morphnames}, 0
-    for p in parts:
+    V, N, U, J, W, T, MO, off = [], [], [], [], [], [], {m: [] for m in morphnames}, 0; PI = []
+    for pi, p in enumerate(parts):
         t = p.lt[lod]
         if len(t) == 0: continue
-        u, inv = np.unique(t, return_inverse=True); T.append(inv.reshape(-1, 3) + off); off += len(u); V.append(p.V[u] - (p.N[u] * p.inset[u][:, None] * (1 if lod or getattr(p, 'full', False) else .55) if hasattr(p, 'inset') else 0)); N.append(p.N[u]); U.append(p.auv[u]); w = p.W[u]; o = np.argsort(-w, 1)[:, :4]; w4 = np.take_along_axis(w, o, 1); w4[w4 < .02] = 0; w4 /= w4.sum(1, keepdims=True); o[w4 == 0] = 0; J.append(o); W.append(w4)
+        u, inv = np.unique(t, return_inverse=True); PI.append(np.full(len(u), pi) + 100 * (p.at['lip'][u] > .02 if 'lip' in p.at else 0)); T.append(inv.reshape(-1, 3) + off); off += len(u); V.append(p.V[u] - (p.N[u] * p.inset[u][:, None] * (1 if lod or getattr(p, 'full', False) else .55) if hasattr(p, 'inset') else 0)); N.append(p.N[u]); U.append(p.auv[u]); w = p.W[u]; o = np.argsort(-w, 1)[:, :4]; w4 = np.take_along_axis(w, o, 1); w4[w4 < .02] = 0; w4 /= w4.sum(1, keepdims=True); o[w4 == 0] = 0; J.append(o); W.append(w4)
         for m in morphnames: MO[m].append(p.mo[m][u] if m in p.mo else np.zeros((len(u), 3)))
-    c = np.concatenate; return dict(v=c(V), n=c(N), uv=c(U), j=c(J), w=c(W), t=c(T), mo={m: c(a) for m, a in MO.items()})
+        if lod:   # 遠景は形が粗く、重なりの順が崩れて裂けて見える。内側の層は体へ引っ込め、上に載る物は少し浮かせる
+            k = -(.007, .014)[lod - 1] if (hasattr(p, 'hide') and 'head' not in p.name) or p.name in ('arms', 'inner') else (.004, .006)[lod - 1] if p.name.startswith(ONTOP + ('collar', 'towel', 'shawl', 'hood')) else 0
+            if k: V[-1] = V[-1] + p.N[u] * k * (1 if k > 0 else ss_(0, .05, p.V[u][:, 1] - .10)[:, None])
+    c = np.concatenate; return dict(v=c(V), n=c(N), uv=c(U), j=c(J), w=c(W), t=c(T), pi=c(PI), mo={m: c(a) for m, a in MO.items()})
 
 class Glb:
     def __init__(s): s.j = dict(asset=dict(version='2.0', generator='basou'), scene=0, scenes=[dict(nodes=[])], nodes=[], bufferViews=[], accessors=[], buffers=[{}]); s.b = bytearray()

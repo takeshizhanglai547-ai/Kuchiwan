@@ -73,7 +73,7 @@ def hairset(H, S, hero=False):
     elif n == 'kiyo': c, far = HR.perm(H, S, .029, True, n=510, rho=.0077, top=.15, w=.0098)
     elif n == 'baba': c, far = HR.perm(H, S, .018, False, n=480, rho=.0076, w=.0122)
     elif n == 'okami': c, far, tie = HR.updo(H, S, (0, 7.42, -.62), .030, False, squash=.8, nbun=26, wisps=45, side=0)
-    elif n == 'musume': c, far = HR.longbob(H, S, n=235, bangs=64)
+    elif n == 'musume': c, far = HR.longbob(H, S, n=265, bangs=96)
     elif n == 'jiji': c, far = HR.crop(H, S, n=430, L=(.020, .034), w=.0125, far=.004)
     elif n == 'oyaji': c, far = HR.crop(H, S, n=820, L=(.012, .018), sideL=(.012, .017), stand=.75, w=.0080, h=(.001, .0035), lift=.30, far=.005, messy=.16)
     elif n == 'wakamono': c, far = HR.crop(H, S, n=430, L=(.042, .064), sideL=(.030, .046), lift=.42, fwd=.5, w=.0145, h=(.003, .012), fringe_=52, messy=.30, far=.012)

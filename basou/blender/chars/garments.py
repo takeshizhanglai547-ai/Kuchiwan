@@ -492,7 +492,7 @@ def buttons(C, pts, r=.0058, th=.0028, paint=None, name='btn', seg=8, lod=None, 
 def _out(V, F, c):
     fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); m = (fn * (V[F].mean(1) - c[:len(F)])).sum(1) < 0; F = F.copy(); F[m] = F[m][:, [1, 0, 3, 2]] if False else F[m][:, ::-1]; t = F[:, 0] == F[:, 1]; F[t] = F[t][:, [2, 3, 0, 1]]; F[t] = F[t]; return F
 
-def collar(C, stand=.026, fall=.042, point=.030, gap=.010, open_=.0, spread=.35, paint=None, name='collar', lod=(420, 50), density=1., nseg=40, lean=.10, fab=0, roll=.006, back=1.):
+def collar(C, stand=.026, fall=.042, point=.030, gap=.010, open_=.0, spread=.35, paint=None, name='collar', lod=(420, 50), density=1., nseg=40, lean=.10, fab=0, roll=.006, back=1., over=()):
     """台衿つきシャツカラー。首ぐりの縁から立ち上がって外へ折れる。front が開く。閉じた断面で厚みを出す"""
     l = C.neckloop(); P = C.X[l]; W = C.hW[l]; i0 = np.argmax(P[:, 2] - np.abs(P[:, 0]) * 1.5); P = np.roll(P, -i0, 0); W = np.roll(W, -i0, 0); 
     if P[len(P) // 4, 0] < 0: P = P[::-1]; W = W[::-1]; P = np.roll(P, 1, 0); W = np.roll(W, 1, 0)
@@ -501,6 +501,9 @@ def collar(C, stand=.026, fall=.042, point=.030, gap=.010, open_=.0, spread=.35,
     st = stand * (1 + .25 * bk - .30 * fr); fl = fall * (1 + .10 * bk) + point * fr; top_ = q + np.outer(st, up) - o * (lean * st)[:, None]; dn = nz(-np.outer(np.ones(nseg), up) * (1 - spread * .4) + o * spread + T * (sgn * fr * -.10)[:, None]); tip = top_ + o * roll * 1.6 + dn * fl[:, None]
     # 外襟は身頃の外側に乗せる
     tp, tn, _, _ = C.proj(tip); d = ((tip - tp) * tn).sum(1); tip = np.where((d < .004)[:, None], tp + tn * .004, tip); md = (top_ + o * roll * 1.7) * .5 + tip * .5 + o * .003; mp, mn, _, _ = C.proj(md); d = ((md - mp) * mn).sum(1); near = np.linalg.norm(md - mp, axis=1) < .03; md = np.where(((d < .005) & near)[:, None], mp + mn * .005, md)
+    for D in over:   # ベストなど、襟の下に来る布より外へ
+        for a in (tip, md): bp, bn, _, _ = D.proj(a); d = ((a - bp) * bn).sum(1); k = (np.linalg.norm(a - bp, axis=1) < .035) & (d < .0075); a[k] = (bp + bn * .0075)[k]
+        md = np.where((np.linalg.norm(md - tip, axis=1) < .004)[:, None], (tip + top_) / 2 + o * .004, md); tip = csmooth(tip, 2, False)
     rows = [q + o * .0012 - up * .004, q + np.outer(st * .55, up) - o * (lean * st * .5)[:, None], top_ - o * .0005, top_ + up * .0028 + o * roll * .8, top_ + o * roll * 1.8 - up * .0015, md, tip, tip - o * .0018 - tn_(tip, C) * .0, md - o * .0024, top_ + o * roll * 1.0 - up * .006]
     X = np.concatenate(rows); K = len(rows); m = nseg; f = np.concatenate([np.stack([j * m + np.arange(m - 1), j * m + np.arange(1, m), (j + 1) * m + np.arange(1, m), (j + 1) * m + np.arange(m - 1)], 1) for j in range(K - 1)]); capf = []
     for e in (0, m - 1): r = [j * m + e for j in range(K)]; capf += [[r[2], r[3], r[4], r[9]], [r[4], r[5], r[8], r[9]], [r[5], r[6], r[7], r[8]]]
