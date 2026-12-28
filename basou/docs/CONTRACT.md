@@ -10,7 +10,7 @@
 暴力はコミカル: 誰も死なない。倒れた人は「気絶」して星を回し、しばらくすると起きる。流血なし。子どもは登場させない。
 
 ## 1. 配信形態
-- Web版 `basou/`: Three.js r188 (WebGL2) + Rapier 0.21 (wasm)。`dist/basou.html` 単一ファイル ≤ 48MB（gzip+base64）。公開は複数ファイル版 `dist/web`（1ファイル<32MiB、全体<60MB、<240ファイル）。PCとスマホ（タッチ）両対応。CDN不使用。
+- Web版 `basou/`: Three.js r188 (WebGL2) + Rapier 0.21 (wasm)。`dist/basou.html` 単一ファイル ≤ 60MB(12/28統括: 48から変更)（gzip+base64）。公開は複数ファイル版 `dist/web`（1ファイル<32MiB、全体<100MB(遊ぶ人は画質別に約半分だけ読む)、<240ファイル）。PCとスマホ（タッチ）両対応。CDN不使用。
 - UE5.9版 `basou/ue5/`: 同じ `data/*.json` と `assets/` のGLBを読む C++ プロジェクト。
 - 素材は全て `blender/` のPython（bpy）で生成。人体は MPFB2 の CC0 データ（/home/user/makehumancommunity/mpfb2/src/mpfb/data、LICENSE.ASSETS.md=CC0。コードはGPLなので流用禁止、データだけ自作ローダで読む）。
 

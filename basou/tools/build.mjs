@@ -17,7 +17,7 @@
 //            module script. A browser without DecompressionStream (pre-2020 Chrome/Edge, pre-2023
 //            Firefox, pre-16.4 Safari) gets a clear JP/EN "please use the latest Chrome or Edge".
 // The build verifies the pack round-trip (gunzip + byte compare) before writing.
-// Budget: warns above 40 MB, FAILS (exit 1) above 48 MB (decimal MB; for local play and sharing as a file.
+// Budget: warns above 52 MB, FAILS (exit 1) above 60 MB (decimal MB; for local play and sharing as a file.
 // The hosted version is the multi-file dist/web built by build_web.mjs). Sizes are printed in decimal MB (1 MB = 1,000,000 bytes).
 // --no-compress writes the old uncompressed layout (one big data: URI JSON); debugging only,
 // it is over budget (~16+ MB).
@@ -32,8 +32,8 @@ const OUT_DIR = path.join(ROOT, 'dist');
 const OUT = path.join(OUT_DIR, 'basou.html');
 const MINIFY = !process.argv.includes('--no-minify');
 const COMPRESS = !process.argv.includes('--no-compress');
-const WARN_BYTES = 40e6;     // target
-const LIMIT_BYTES = 48e6;  // hard limit
+const WARN_BYTES = 52e6;     // target
+const LIMIT_BYTES = 60e6;  // hard limit
 const INLINE_CSS = new Set(['css/main.css']);   // stays plain text (styles the boot screen)
 
 const MIME = {
