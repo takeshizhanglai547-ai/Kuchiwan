@@ -145,6 +145,17 @@ def _():     # 荷さばき所の黒板: 本日の相場(魚名と値は架空�
     c.t('本日の相場', 8, 4, 92, 20, W_, 'yj'); c.t('朝四時半 開始', 104, 8, 170, 19, (236, 206, 120), 'yj'); c.l([(8, 22), (168, 22)], W_, .8)
     for i, (n, v) in enumerate((('あじ', '八百'), ('さば', '六百'), ('真鯛', '三千'), ('いか', '千二百'), ('たこ', '二千'), ('かれい', '休み'))): x, y = 8 + (i % 2) * 84, 27 + (i // 2) * 16; c.t(n, x, y, x + 32, y + 13, W_, 'yj'); c.t(v, x + 40, y, x + 76, y + 13, (244, 170, 150) if v == '休み' else W_, 'yj')
     c.l([(8, 77), (168, 77)], W_, .6); c.t('沖は波高し 無理をせず帰れ', 8, 80, 150, 92, (236, 206, 120), 'yj'); return c
+@cell('poster_kenko', 192, 256)
+def _():     # 診療所の貼り紙(架空)
+    c = K(96, 128, (236, 244, 236)); c.r(0, 0, 96, 26, (40, 128, 104)); c.t('けんこう相談', 5, 5, 91, 22, (248, 250, 244), 'mg'); c.e(48, 58, 23, 23, (250, 214, 130)); c.e(40, 54, 2.4, 3, (60, 50, 40)); c.e(56, 54, 2.4, 3, (60, 50, 40)); c.p([(38, 64), (58, 64), (53, 71), (43, 71)], (200, 70, 60)); c.t('手洗い うがい', 8, 86, 88, 101, (36, 84, 76), 'mg'); c.t('毎朝 血圧をはかろう', 6, 106, 90, 119, (90, 90, 88), 'nb'); return c
+@cell('painting2', 192, 272)
+def _():     # 玄関広間の縦長の絵: 壺の椿
+    c = K(96, 136, (186, 168, 128)); r = np.random.default_rng(21); [c.e(r.uniform(0, 96), r.uniform(0, 96), r.uniform(14, 30), r.uniform(8, 18), tuple(int(v + r.uniform(-9, 9)) for v in (180, 160, 118))) for _ in range(26)]; c.r(0, 104, 96, 136, (112, 74, 48)); c.r(0, 103, 96, 105, (142, 98, 64))
+    c.e(48, 110, 22, 4, (74, 48, 34)); c.p([(38, 66), (58, 66), (56, 74), (68, 88), (64, 106), (54, 112), (42, 112), (32, 106), (28, 88), (40, 74)], (54, 84, 112)); c.p([(41, 78), (46, 76), (40, 100), (35, 92)], (116, 146, 168))
+    for x, y in ((22, 26), (74, 22), (48, 14), (14, 48), (82, 46)): c.l([(48, 68), ((48 + x) / 2 + 3, (68 + y) / 2), (x, y)], (70, 58, 36), 1.6)
+    for i in range(34): a = r.uniform(0, 6.28); d = r.uniform(8, 38); x, y = 48 + d * np.cos(a) * 1.05, 38 + d * np.sin(a) * .72; t = r.uniform(0, 3.1); dx, dy = 7 * np.cos(t), 7 * np.sin(t); g = r.uniform(.7, 1.25); c.p([(x - dx, y - dy), (x + dy * .42, y - dx * .42), (x + dx, y + dy), (x - dy * .42, y + dx * .42)], tuple(int(v * g) for v in (52, 82, 46)))
+    for x, y, q in ((22, 26, 9), (74, 23, 10), (47, 32, 12), (14, 49, 7), (80, 47, 8), (50, 13, 7)): c.e(x, y, q, q * .9, (150, 34, 34)); c.e(x - q * .2, y - q * .2, q * .7, q * .6, (196, 56, 50)); c.e(x, y, q * .28, q * .28, (236, 200, 96))
+    return c
 SKIP = set('plate0 plate1 plate2 plate3 lamp_round lamp_rect lamp_led lamp_tail lamp_tail_h lamp_amber grille mesh tread tyre_side hub alloy sg_police sg_police_w sg_garbage sg_bus sg_bus_led sg_van sg_busstop jihanki post_face kairanban melon melon_net soup rocket_lab henohe crossing_x hazard hazard_red sg_welcome sg_site sg_race_gate sg_gomi odds fab_towel fab_stripe fab_white banner_red'.split())
 def pack():
     names = {c[0] for c in CELLS} | SKIP; it = CELLS + [(n, w * 2, h * 2, 'D', (n, w, h, f)) for n, w, h, f in D.CELLS if n not in names]; it = sorted(it, key=lambda c: (-c[2], -c[1], c[0])); L = {}; g = 8; y = 0; free = []; x = rowh = 0
@@ -171,5 +182,5 @@ def build():
     for n, w, h, p in [(k, *L[k][2:], os.path.join(OUT, 'rooms', k + '.png')) for k in L]:     # Cyclesで焼いた室内写真などの上書き
         if os.path.exists(p): x, y = L[n][:2]; S[y - 4:y + h + 4, x - 4:x + w + 4] = np.pad(np.asarray(Image.open(p).convert('RGB').resize((w, h), Image.LANCZOS), float) / 255, ((4, 4), (4, 4), (0, 0)), 'edge')
     Image.fromarray((np.clip(S, 0, 1) * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, 'bdet_base.png'), compress_level=1)
-for i in range(4): add(f'room{i}', 512, 384, lambda: tn(ph('clay_plaster', 512, 384, 2.0, 7, 200), col(110, 96, 76), 1.2))
+for i in range(5): add(f'room{i}', 512, 384, lambda: tn(ph('clay_plaster', 512, 384, 2.0, 7, 200), col(110, 96, 76), 1.2))
 if __name__ == '__main__': build()

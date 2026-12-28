@@ -1,5 +1,5 @@
-"""窓の奥に貼る室内の絵を、自前の家具から焼く。 python rooms.py [番号...] → OUT/rooms/room{0..3}.png (次に bdet.py)
-0=茶の間 1=台所 2=事務所(駐在所・診療所) 3=洋間。1枚は幅3.1m×高さ2.35m、正面からの遠近つき"""
+"""窓の奥に貼る室内の絵を、自前の家具から焼く。 python rooms.py [番号...] → OUT/rooms/room{0..4}.png (次に bdet.py)
+0=茶の間 1=台所 2=事務所(駐在所) 3=洋間 4=診療所の待合。1枚は幅3.1m×高さ2.35m、正面からの遠近つき"""
 import sys, os, math
 from bfurn import *
 from bfurn import _j
@@ -50,8 +50,26 @@ def r3(m):
     frame(m, -.80, 1.62, .04, .58, .42, 'poster_race'); frame(m, -.10, 1.66, .04, .32, .40, 'calendar')
     m.lathe([(.13, 0), (.14, .015), (.02, .03), (.015, 1.30)], .55, 0, .30, 16, 'galva', c=(.7, .6, .4)); m.lathe([(.20, 0), (.12, .24)], .55, 1.28, .30, 18, 'paint', c=(.95, .86, .66))
     with m.at(-.45, 0, 1.45): m.box(0, .36, 0, 1.0, .04, .46, 'beam', c=(.85, .62, .48), bev=.006); [m.box(sx * .44, .17, sz * .18, .05, .34, .05, 'beam') for sx in (1, -1) for sz in (1, -1)]; mikan(m, .1, .38, 0); newspaper(m, -.28, .385, .02)
+def r4(m):
+    shell(m, 'paint', 'tile', (.93, .94, .90), (.80, .84, .80)); m.bx(-3, 3, 0, .95, 0, .012, 'tile', c=(.74, .90, .86)); m.bx(-3, 3, .95, .985, 0, .03, 'wplank', c=(.9, .75, .6)); G = (.90, .92, .90)
+    # 受付の窓口: 台と小窓、札
+    m.box(-.98, .50, .30, 1.10, 1.0, .46, 'whitewood', c=(.95, .84, .70), bev=.008); m.box(-.98, 1.02, .32, 1.18, .045, .54, 'beam', c=(1.0, .8, .62), bev=.008); m.box(-.98, 1.44, .035, 1.0, .72, .03, mat='M_plastic', c=(.10, .13, .13)); [m.box(x, 1.44, .064, .035, .78, .03, 'galva') for x in (-1.50, -.98, -.46)]; [m.box(-.98, y, .06, 1.08, .035, .03, 'galva') for y in (1.06, 1.82)]; m.box(-.98, 1.98, .05, .62, .18, .02, 'paint', c=(.16, .42, .36)); m.box(-1.14, 1.98, .064, .18, .05, .004, 'paint', c=(.95, .96, .92)); m.box(-.88, 1.98, .064, .24, .05, .004, 'paint', c=(.95, .96, .92))
+    q = m.at(-1.32, 1.045, .36); q.__enter__(); phone(m); q.__exit__(); m.box(-.72, 1.08, .40, .24, .07, .18, 'paint', c=(.80, .86, .88)); m.lathe([(.035, 0), (.045, .10), (.03, .11)], -.98, 1.045, .44, 12, mat='M_paint', c=(.9, .92, .95))
+    # 薬棚: 硝子戸と瓶
+    m.box(.06, .94, .20, .78, 1.88, .36, 'paint', c=G, bev=.01); m.box(.06, 1.30, .385, .68, 1.02, .004, mat='M_plastic', c=(.55, .62, .60)); r = np.random.default_rng(6)
+    for j in range(4):
+        y = .82 + j * .25; m.box(.06, y, .40, .68, .018, .05, 'galva'); x = -.24
+        while x < .34: w = r.uniform(.045, .075); h = r.uniform(.10, .18); m.box(x + w / 2, y + .01 + h / 2, .405, w * .86, h, .04, mat='M_plastic', c=((.42, .20, .06), (.88, .90, .90), (.12, .34, .30), (.80, .82, .70), (.16, .26, .46))[int(r.integers(0, 5))]); x += w + .008
+    [m.box(.06 + s * .345, 1.30, .434, .03, 1.06, .02, 'paint', c=G) for s in (1, 0, -1)]; [m.box(.06, y, .43, .72, .03, .02, 'paint', c=G) for y in (.78, 1.82)]; [m.box(.06 + s * .17, .40, .39, .32, .62, .015, 'paint', c=(.84, .87, .85), bev=.004) for s in (1, -1)]
+    # 身長計と体重計
+    m.box(.74, .035, .36, .36, .07, .40, 'paint', c=(.86, .90, .88), bev=.01); m.box(.74, 1.02, .20, .07, 2.0, .04, 'whitewood', c=(1.05, .95, .78)); [m.box(.74, .30 + i * .10, .222, .05 if i % 5 == 0 else .028, .007, .003, mat='M_plastic', c=(.1, .1, .1)) for i in range(17)]; m.box(.74, 1.66, .32, .10, .025, .26, 'beam', c=(.8, .6, .45))
+    m.cellq((.92, 1.14, .012), (1.30, 1.14, .012), (1.30, 1.66, .012), (.92, 1.66, .012), 'poster_kenko'); m.cellq((1.36, 1.20, .012), (1.54, 1.20, .012), (1.54, 1.50, .012), (1.36, 1.50, .012), 'calendar')
+    with m.at(1.22, 2.02, .03): kabeclock(m)
+    # 待合の長椅子(緑のビニール張り)
+    m.box(1.34, .42, .62, 1.5, .12, .44, mat='M_plastic', c=(.10, .30, .25), bev=.04); m.box(1.34, .70, .40, 1.5, .40, .09, mat='M_plastic', c=(.12, .34, .28), bev=.035); [m.box(1.34 + a, .18, .62 + b, .035, .36, .035, 'galva') for a in (-.66, .66) for b in (-.17, .17)]
+    [m.box(.42 + i * .16, .035, 1.15, .10, .05, .25, mat='M_plastic', c=(.42, .22, .12), bev=.015) for i in range(4)]
 def render(i):
-    kit.reset(); m = Model(f'room{i}', ()); m.rng = np.random.default_rng(40 + i); m.lod = None; (r0, r1, r2, r3)[i](m); sc = bpy.context.scene; r = emit(m, sc.collection)
+    kit.reset(); m = Model(f'room{i}', ()); m.rng = np.random.default_rng(40 + i); m.lod = None; (r0, r1, r2, r3, r4)[i](m); sc = bpy.context.scene; r = emit(m, sc.collection)
     for o in sc.objects:
         n = o.get('node', '') or o.name
         if n.startswith(('COL', 'LOD')): o.hide_render = True
@@ -61,4 +79,4 @@ def render(i):
     c = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', c); sc.collection.objects.link(co); sc.camera = co; D_ = 4.6; co.location = bl((0, 1.25, D_)); co.rotation_euler = (math.pi / 2, 0, 0); c.sensor_width = 36; c.lens = 36 * D_ / 3.1; c.shift_y = (1.175 - 1.25) / 3.1
     sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 5; sc.render.resolution_x = 1024; sc.render.resolution_y = 776; sc.render.threads_mode = 'FIXED'; sc.render.threads = 3; sc.view_settings.view_transform = 'Standard'; sc.view_settings.exposure = float(os.environ.get('EV', '0')); sc.render.image_settings.file_format = 'PNG'
     d = os.path.join(OUT, 'rooms'); os.makedirs(d, exist_ok=True); sc.render.filepath = os.path.join(d, f'room{i}.png'); bpy.ops.render.render(write_still=True); print('room', i, r['tris'])
-if __name__ == '__main__': [render(int(a)) for a in (sys.argv[1:] or '0123')]
+if __name__ == '__main__': [render(int(a)) for a in (sys.argv[1:] or '01234')]

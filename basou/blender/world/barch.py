@@ -94,11 +94,15 @@ def curtain(m, x0, x1, y0, y1, z, cell, c=(.95, .95, .95), amp=.014, pitch=.12, 
 _rn = [0]
 def room(m, w, h, sy, D_=1.25, k=None, dx=.002, z0=-.1, office=False):
     """窓の奥の小部屋(5面)。奥の壁に室内の絵"""
-    _rn[0] += 1; q_ = int(m.rng.integers(0, 4)); office = office or k == 2; k = 2 if office else k if k is not None else (0, 1, 3, 0)[q_]; KS = (2, 2) if office else (0, 1, 3); y0 = -min(sy, 1.3); y1 = max(h + .12, y0 + 2.35); a, b = -dx, w + dx; z1 = z0 - D_; W_m = 3.1; n = max(1, int(math.ceil((b - a) / W_m))); s = (b - a) / n; u0 = m.rng.uniform(0, 1 - min(1, s / W_m)) if s < W_m else 0
+    _rn[0] += 1; q_ = int(m.rng.integers(0, 4)); clin = k == 4 or office == 'clinic'; office = bool(office) or k in (2, 4); k = 4 if clin else 2 if office else k if k is not None else (0, 1, 3, 0)[q_]; KS = (4, 4) if clin else (2, 2) if office else (0, 1, 3); y0 = -min(sy, 1.3); y1 = max(h + .12, y0 + 2.35); a, b = -dx, w + dx; z1 = z0 - D_; W_m = 3.1; n = max(1, int(math.ceil((b - a) / W_m))); s = (b - a) / n; u0 = m.rng.uniform(0, 1 - min(1, s / W_m)) if s < W_m else 0
+    if clin and h > 1.7: u0 = min(u0, .21) if s >= W_m else min(.21, 1 - s / W_m)      # 受付・薬棚・身長計・貼り紙が入る位置
     P = lambda x0, x1, ya, yb: [(x0, ya, z1), (x1, ya, z1), (x1, yb, z1), (x0, yb, z1)]
     for i in range(n): m.cellq(*P(a + s * i, a + s * (i + 1), y0, y1), f'room{KS[(KS.index(k) + i) % len(KS)]}', mat='M_window', sub=(u0, 0, min(1, u0 + s / W_m), 1), out=True)
     m.cellq((a, y0, z0), (b, y0, z0), (b, y0, z1), (a, y0, z1), 'rm_wall' if office else 'rm_floor', mat='M_window', c=(.62, .66, .66) if office else None, out=True); m.cellq((a, y1, z1), (b, y1, z1), (b, y1, z0), (a, y1, z0), 'rm_wall' if office else 'rm_board', mat='M_window', c=(1.4, 1.5, 1.6) if office else None, out=True); m.cellq((a, y0, z0), (a, y0, z1), (a, y1, z1), (a, y1, z0), 'rm_wall', mat='M_window', c=(1.3, 1.36, 1.5) if office else None, out=True); m.cellq((b, y0, z1), (b, y0, z0), (b, y1, z0), (b, y1, z1), 'rm_wall', mat='M_window', c=(1.3, 1.36, 1.5) if office else None, out=True)
-    if office:     # 受付の台と、その上の物・椅子の背・観葉植物
+    if clin and h > 1.7:     # 手前の長椅子(緑のビニール張り)とスリッパ
+        f = y0; bx = lambda x, y, z, w_, h_, d_, cc: [m.box(x, y, z, w_, h_, d_, mat='M_window', cells={k_: 'white' for k_ in ks}, c=tuple(v * q for v in cc), skip=sk) for ks, q, sk in ((('+z',), 1, '-x+x-y+y-z'), (('+y',), 1.35, '-x+x-y-z+z'), (('+x', '-x'), .68, '-y+y-z+z'))]
+        L_ = min(1.25, w * .6); x = w - L_ / 2 - .04; bx(x, f + .40, z0 - .78, L_, .10, .40, (.10, .32, .26)); bx(x, f + .68, z0 - .95, L_, .34, .07, (.12, .36, .30)); [bx(x + a, f + .17, z0 - .70, .035, .35, .035, (.42, .44, .44)) for a in (-L_ * .43, L_ * .43)]; [bx(.24 + i * .15, f + .03, z0 - .42, .09, .05, .22, (.34, .17, .10)) for i in range(4)]; bx(.30, f + .24, z0 - .88, .30, .48, .24, (.62, .50, .36)); [bx(.22 + i * .08, f + .50, z0 - .88, .05, .02, .18, ((.66, .24, .18), (.20, .36, .52), (.74, .66, .40))[i]) for i in range(3)]
+    elif office and not clin:     # 受付の台と、その上の物・椅子の背・観葉植物
         f = y0; W4 = lambda c: {'+z': c, '+y': c, '+x': c, '-x': c}; bx = lambda x, y, z, w_, h_, d_, cc: m.box(x, y, z, w_, h_, d_, mat='M_window', cells={'+z': 'white'}, c=cc, skip='-x+x-y+y-z') or m.box(x, y, z, w_, h_, d_, mat='M_window', cells={'+y': 'white'}, c=tuple(v * 1.25 for v in cc), skip='-x+x-y-z+z') or m.box(x, y, z, w_, h_, d_, mat='M_window', cells={'+x': 'white', '-x': 'white'}, c=tuple(v * .68 for v in cc), skip='-y+y-z+z')
         cw = min(1.5, w * .62); cx = w * .30 if w > 1.6 else w * .5; bx(cx, f + .44, z0 - .82, cw, .88, .36, (.40, .33, .24)); bx(cx, f + .895, z0 - .82, cw + .06, .03, .42, (.56, .50, .40)); bx(cx - cw * .28, f + 1.02, z0 - .84, .26, .20, .05, (.10, .11, .12)); bx(cx + cw * .10, f + .95, z0 - .80, .20, .07, .17, (.12, .20, .16)); bx(cx + cw * .34, f + .97, z0 - .80, .10, .12, .10, (.55, .16, .12)); bx(w - .26, f + .16, z0 - .7, .26, .30, .26, (.42, .22, .15)); [bx(w - .26 + dx_, f + .42 + dy_, z0 - .7 + dz_, .17, .20, .10, (.08, .20, .07)) for dx_, dy_, dz_ in ((-.07, .0, .02), (.06, .12, -.02), (-.02, .26, .03))]
     a -= .06; b += .06; y1 += .03
@@ -144,8 +148,8 @@ def opening(m, w, h, kind='alu', n=2, back='win_curtain', c=None, brk=True, z=-.
         else: [pane(m, *q) for q in G]
     if lattice:     # 面格子
         [m.bx(x - .009, x + .009, -.02, h + .02, .07, .088, 'galva', c=c) for x in np.linspace(.06, w - .06, max(3, int(w / .11)))]; [m.bx(-.02, w + .02, y - .012, y + .012, .06, .072, 'galva', c=c) for y in (.12, h - .12)]
-    if back == 'office' and solid_:
-        room(m, w, h, sy, office=True)
+    if back in ('office', 'clinic') and solid_:
+        room(m, w, h, sy, office=back)
         if h < 1.7:     # 巻き上げ途中のブラインド
             yb = h * .74; k = 5 if LITE else 9; [m.cellq((.0, yb + (h - yb) * i / k, -.135), (w, yb + (h - yb) * i / k, -.135), (w, yb + (h - yb) * (i + .82) / k, -.125), (.0, yb + (h - yb) * (i + .82) / k, -.125), 'white', mat='M_window', c=[(.40, .42, .40)] * 2 + [(.66, .67, .64)] * 2, out=True) for i in range(k)]
         return
