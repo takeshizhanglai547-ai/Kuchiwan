@@ -19,7 +19,7 @@ from basou_ue import MATS, R, ROOT, TEX, UI, Mat, batches, lib, load, mask, put,
 MPC = ROOT + '/MPC_Water'
 WALLS = tuple(H.WALL_KIND)
 ORIGINAL = {'M_Terrain', 'M_TerrainCut', 'M_Outer', 'M_Road_asphalt', 'M_Road_concrete', 'M_Road_dirt', 'M_Road_gravel', 'M_RoadLine', 'M_River', 'M_Sea', 'M_Falls', 'M_Paddy', 'M_Ditch', 'M_Struct',
-            'M_Rock', 'M_Dark', 'M_Wire', 'M_Soil', 'M_Hedge', 'M_Rice', 'M_Grass'} | {'M_Ms_' + k for k in WALLS}
+            'M_Rock', 'M_Dark', 'M_Wire', 'M_Soil', 'M_Hedge', 'M_Rice', 'M_Grass', 'M_Signs'} | {'M_Ms_' + k for k in WALLS}
 
 
 class Pics(dict):
@@ -63,6 +63,7 @@ def make_textures(P, S):
         want(os.path.join(tx, 'gnd_nrm_%02d.jpg' % i), 'T_gnd_n%d' % i, 'linear')
     for n in ('noise', 'wave', 'foam'):
         want(os.path.join(tx, n + '.png'), 'T_' + n, 'linear')
+    want(os.path.join(tx, 'signs.jpg'), 'T_signs', 'color')
     want(P.st('T_minimap.png'), 'T_minimap', 'ui', UI)
     want(os.path.join(P.imp, 'ui', 'logo.png'), 'T_logo', 'ui', UI)
     for f in sorted(os.listdir(P.stage)):
@@ -323,10 +324,12 @@ def own_jobs(T):
         return add
 
     @job
-    def simple(name, rough, tint=(1, 1, 1), layer=None, tile=1.0, bump=1.0, gain=1.0, **props):
+    def simple(name, rough, tint=(1, 1, 1), layer=None, tile=1.0, bump=1.0, gain=1.0, pic=None, **props):
         m = Mat(name, **props)
         base, _ = m.vcol()
         base = m.mul(base, m.vector('Tint', tint))
+        if pic:
+            base = m.mul(base, m.tex(T[pic]))
         if layer is not None:
             uv = m.n('TextureCoordinate', u_tiling=tile, v_tiling=tile)
             base = m.mul(base, m.mul(m.tex(T['T_gnd_c%d' % layer], uv=uv), m.c1(gain)))
@@ -346,6 +349,7 @@ def own_jobs(T):
     simple('M_Hedge', .8, (4.5, 4.5, 3.6), 1, tile=2.0, bump=1.4)
     simple('M_Dark', 1.0, (.02, .02, .02))
     simple('M_Wire', .7)
+    simple('M_Signs', .72, pic='T_signs')
     simple('M_Burnt', .95, (.035, .03, .028))
 
     # 稲・草: 風でゆれる
@@ -410,8 +414,9 @@ def wind(m, amp=(1.0, .55, -.12)):
 
 
 # 窓: 夜になると、部屋ごとに灯ったり消えたりする（web版の window と同じ割り振り）。WP は UE の cm
+# 窓は「1軒の、同じ階の、同じ向きの壁」ごとにまとめて灯る。Wall=壁ごとの値（形を作るとき頂点の透明度へ焼き込む。basou_glb.bake_windows）、House=置いた1軒ごとの値
 WINDOW = '''
-float3 c = floor(WP.xzy * .01 / float3(1.9, 2.6, 1.9)); float h = frac(sin(dot(c, float3(12.9898, 78.233, 37.719))) * 43758.5453), on = step(h, .62) * Night;
+float h = frac(Wall + House), on = step(h, .62) * Night;
 return Base * lerp(float3(1., .62, .28), float3(.85, .95, 1.), step(.72, h)) * on * Gain + float3(.05, .033, .016) * on * Gain;
 '''
 
@@ -467,7 +472,13 @@ def make_glb_material(name, d, T, mpc=None):
     rough, metal = m.scalar('Roughness', d['rough']), m.scalar('Metallic', d['metal'])
     if d.get('t_orm') in T:
         o = pic('t_orm', 'MASKS')
-        rough, metal = m.mul(rough, o, bo='G'), m.mul(metal, o, bo='B')
+        rough = m.mul(rough, o, bo='G')
+        if human:      # 人物の絵は 赤=肌の場所 緑=粗さ 青=くぼみ（照り返しを抑える強さ）。青は金属ではない
+            i = m.n('OneMinus')
+            m.link(o, i, '', 'B')
+            m.out(m.mul(m.c1(.5), i), 'SPECULAR')
+        else:
+            metal = m.mul(metal, o, bo='B')
     m.out(rough, 'ROUGHNESS')
     m.out(metal, 'METALLIC')
     if d.get('t_normal') in T:
@@ -475,7 +486,7 @@ def make_glb_material(name, d, T, mpc=None):
         m.out(n if abs(k - 1) < .01 else m.mul(n, m.c3((k, k, 1.0))), 'NORMAL')
     e = d['emissive']
     if 'window' in low and mpc is not None and not see:
-        m.out(m.code('窓の灯り', WINDOW, [('WP', m.n('WorldPosition')), ('Base', base), ('Night', m.param(mpc, 'Night')), ('Gain', m.scalar('WindowGlow', 6.0))], 3), 'EMISSIVE_COLOR')
+        m.out(m.code('窓の灯り', WINDOW, [('Wall', (vc, 'A')), ('House', m.n('PerInstanceRandom')), ('Base', base), ('Night', m.param(mpc, 'Night')), ('Gain', m.scalar('WindowGlow', 6.0))], 3), 'EMISSIVE_COLOR')
     elif 'lamp' in low and mpc is not None:
         m.out(m.mul(base, m.add(m.c1(.02), m.mul(m.param(mpc, 'Night'), m.scalar('LampGlow', 14.0)))), 'EMISSIVE_COLOR')
     elif max(e) > 0:

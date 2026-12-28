@@ -115,6 +115,7 @@ class Village:
         if self.sn * self.sn != len(self.surf) or not self.sn:
             raise ValueError('surface.bin の大きさが正方形ではありません')
         self.nz = Noise(11)
+        self._walls = None
         self.wire_points = []      # 電柱モデルの、電線を結ぶ点（あれば使う）
         # 村の外の地形: 頭の4つ = 1辺の点の数・点の間隔(m)・-最低×16・(最高-最低)×16、続けて高さ
         self.o = None
@@ -521,6 +522,20 @@ class Village:
 
     BANK = ((-.26, -.16), (-.02, .13), (.30, .17), (.72, -.45))      # 畦の断面（内側→外側, 水面からの高さ）
 
+    HEM = -.30      # 石垣で受けている所の、すその高さ（水面から）
+
+    def walled(self, x, z):
+        """田の段差を受ける石垣のそば（1.3m 以内）なら、いちばん近い所の石垣の上端の高さ。無ければ None。
+        そこでは畦のすそを下の地面まで垂らさない（石垣が隠れる）。src/world/water.js の walled と同じ範囲"""
+        if self._walls is None:
+            self._walls = {}
+            for r in self.w.get('retain', []):
+                for p in r['pts'] if r['kind'] == 'stone' else ():
+                    self._walls.setdefault((math.floor(p[0] / 2), math.floor(p[1] / 2)), []).append(p)
+        i, j = math.floor(x / 2), math.floor(z / 2)
+        got = [((p[0] - x) ** 2 + (p[1] - z) ** 2, p[3]) for a in (-1, 0, 1) for b in (-1, 0, 1) for p in self._walls.get((i + a, j + b), ()) if abs(p[0] - x) < 1.3 and abs(p[1] - z) < 1.3]
+        return min(got)[1] if got else None
+
     def _bank(self, s, a, b, y, col):
         """畦。内側は水へ、外側はすそを隣の地面の下まで引く（隣が低くても、すそが宙に浮かない）"""
         L = math.hypot(b[0] - a[0], b[2] - a[2])
@@ -541,7 +556,12 @@ class Village:
             w = (self.nz(x * .9, z * .9) - .5) * .12
             k = p.count()
             o = self.BANK[3][0] + w
-            B = self.BANK[:3] + ((self.BANK[3][0], min(self.BANK[3][1], min(self.at(x + dx * g + nx * o, z + dz * g + nz * o) for g in (-.5, 0, .5)) - .15 - y)),)
+            low = min(self.at(x + dx * g + nx * o, z + dz * g + nz * o) for g in (-.5, 0, .5)) - .15 - y
+            # 前後の1歩まで石垣が続く所だけ。石垣の切れ目では地面まで下ろし、上端が低くなる所ではそこまで下げて、すき間を見せない
+            top = [self.walled(x + dx * g + nx * o, z + dz * g + nz * o) for g in (-.7, -.35, 0, .35, .7)] if low < -.6 else [None]
+            top = None if None in top else min(top)
+            hem = min(self.BANK[3][1], low) if top is None else max(low, min(self.HEM, top - .05 - y))
+            B = self.BANK[:3] + ((self.BANK[3][0], hem),)
             for e, (o, h) in enumerate(B):
                 q, r = B[min(3, e + 1)], B[max(0, e - 1)]
                 vx, vy = -(q[1] - r[1]), q[0] - r[0]
@@ -626,14 +646,14 @@ class Village:
     def grass_instances(self, step=2.3):
         """草むら。草地の升目だけに置く。{(区画x,区画z): [[x,y,z,ry,scale],…]}"""
         rng = random.Random(9)
-        out = {}
+        out, tidy = {}, (self.w.get('street') or {}).get('tidy') or []
         n = int(1000 / step)
         for j in range(n):
             for i in range(n):
                 x, z = -500 + (i + rng.random()) * step, -500 + (j + rng.random()) * step
                 if self.cls(x, z) != 0 or any(self.cls(x + a, z + b) not in (0, 1) for a, b in ((-1.5, 0), (1.5, 0), (0, -1.5), (0, 1.5))):
                     continue
-                if self.normal(x, z)[1] < .82 or self.nz(x / 17, z / 17) < .22:
+                if self.normal(x, z)[1] < .82 or self.nz(x / 17, z / 17) < .22 or any(a - .5 <= x <= c + .5 and b - .5 <= z <= d + .5 for a, b, c, d in tidy):      # 手入れされた庭には生やさない
                     continue
                 out.setdefault((int((x + HALF) // 128), int((z + HALF) // 128)), []).append([x, self.at(x, z) - .03, z, rng.random() * 6.28, .75 + rng.random() * .6])
         return out

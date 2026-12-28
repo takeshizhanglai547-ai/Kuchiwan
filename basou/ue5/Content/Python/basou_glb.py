@@ -332,6 +332,23 @@ def split_model(glb, root):
     return out
 
 
+def bake_windows(shape, info=None):
+    """窓の面の頂点の透明度へ「階と向き」で決まる数(0〜1)を入れる。同じ壁・同じ階の窓が一緒に灯る（Web版 inst.js の vWh と同じ分け方）"""
+    for k, p in shape.prims.items():
+        if 'window' in k.lower() and (info or {}).get(k, {}).get('kind') not in ('see', 'cut'):
+            for i in range(p.count()):
+                q = (1.0 if p.pos[i * 3 + 1] >= 3.2 else 0.0, math.floor(p.nrm[i * 3] * 1.4 + .5), math.floor(p.nrm[i * 3 + 2] * 1.4 + .5))
+                h = 0.0 if abs(p.nrm[i * 3 + 1]) > .7 else (math.sin(q[0] * 12.9898 + q[1] * 78.233 + q[2] * 37.719) * 4375.8545) % 1.0
+                p.col[i * 4 + 3] = int(h * 65535)
+
+
+def tint(shape, c):
+    """頂点の色に c を掛ける"""
+    for p in shape.prims.values():
+        for a in range(3):
+            p.col[a::4] = array('H', [min(65535, int(v * c[a] + .5)) for v in p.col[a::4]])
+
+
 def write_glb(path, shape, name="mesh"):
     """Shape を1ノードのGLBに書く。素材は名前だけ（見た目はUE側で作る）"""
     bufs, views, acc, prims, mats = [], [], [], [], []

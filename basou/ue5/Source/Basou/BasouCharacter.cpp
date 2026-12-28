@@ -121,11 +121,21 @@ void ABasouCharacter::SetArchetype(FName InArchetype)
 	if (UBasouAnimInstance* A = Anim())
 	{
 		TArray<FName> Gaits;
+		// 遅い順。年寄りは小股で歩き、小走りになり、ウメたちは最後に猛然と走る（src/chars/character.js の STYLE と同じ）
 		const bool bOld = Look == TEXT("ume") || Look == TEXT("jiji") || Look == TEXT("baba");
-		if (bOld) { Gaits.Add(TEXT("walk_old")); }
-		Gaits.Add(TEXT("walk"));
-		Gaits.Add(TEXT("run"));
-		if (Look == TEXT("ume") || Look == TEXT("baba") || Look == TEXT("kiyo")) { Gaits.Add(TEXT("run_mad")); }
+		if (bOld || Look == TEXT("kiyo"))
+		{
+			if (bOld) { Gaits.Add(TEXT("walk_old")); }
+			Gaits.Add(TEXT("walk_old2"));
+			Gaits.Add(TEXT("trot_old"));
+			if (Look != TEXT("jiji")) { Gaits.Add(TEXT("run_mad")); }
+		}
+		else
+		{
+			Gaits.Add(TEXT("walk"));
+			Gaits.Add(TEXT("run"));
+			Gaits.Add(TEXT("sprint"));
+		}
 		A->SetBody(Look, TEXT("idle"), Gaits);
 	}
 }

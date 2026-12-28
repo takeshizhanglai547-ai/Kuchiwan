@@ -16,6 +16,7 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 import sys
 
@@ -45,6 +46,7 @@ NO_COLLIDE = ('susuki', 'flower_a', 'flower_b', 'cabbage', 'daikon_plant', 'negi
               'fern', 'reed', 'wild_a', 'wild_b', 'shrub_a', 'shrub_b', 'pebbles', 'seaweed_rack')
 # 同じ種類の木ばかり並ばないよう、近い仲間を混ぜる（モデルがある物だけ。割合は Web版 trees.js と同じ）
 MIX = {'sugi': (('sugi', .52), ('sugi_b', .32), ('hinoki', .16)), 'broadleaf_a': (('broadleaf_a', .62), ('keyaki', .16), ('momiji', .10), ('broadleaf_b', .12)), 'broadleaf_b': (('broadleaf_b', .72), ('broadleaf_a', .20), ('momiji', .08))}
+ROCKS = re.compile('boulder|sea_stack|rock_flat')      # まわりの岩盤の色に寄せる（inst.js の ROCK と同じ）
 CONIFER = ('sugi', 'sugi_b', 'hinoki', 'matsu', 'kuromatsu')
 # 木の足もとの下草や倒木: (モデル, 割合, 大きさ)
 UNDER = (('fern', .50, 1.0), ('shrub_a', .17, .9), ('shrub_b', .23, 1.0), ('stump', .035, .9), ('deadwood', .028, 1.0), ('moss_rock', .037, .55))
@@ -136,6 +138,10 @@ def stage_models(P, world):
                 if not mid or glb.SKIP.search(mid) or mid in models:      # 同じ名前は先に読んだほう（乗れる馬は vehicles のもの）を使う
                     continue
                 s = glb.split_model(g, r)
+                for q in [s['body']] + [q['shape'] for q in s['parts']]:
+                    glb.bake_windows(q, info)
+                    if ROCKS.match(mid):
+                        glb.tint(q, (.70, .66, .60))
                 m = Model(mid, group)
                 m.boxes, m.points, m.mesh_collision = s['boxes'], s['points'], s['mesh_collision']
                 lo, hi = s['body'].bounds()
@@ -469,7 +475,7 @@ def stage_chars(P):
             else:
                 lack.append(os.path.basename(q))
         for i in range(c['variants']):
-            mats['M_Char_%s_v%d' % (cid, i)] = {'human': True, 'kind': 'cut', 'cutoff': .5, 'two_sided': True, 'color': [1, 1, 1, 1], 'rough': 1.0, 'metal': 1.0, 'emissive': [0, 0, 0], 'emissive_strength': 1.0,
+            mats['M_Char_%s_v%d' % (cid, i)] = {'human': True, 'kind': 'cut', 'cutoff': .5, 'two_sided': True, 'color': [1, 1, 1, 1], 'rough': 1.0, 'metal': 0.0, 'emissive': [0, 0, 0], 'emissive_strength': 1.0,
                                                 't_base': got.get('c%d' % i), 't_orm': got.get('orm'), 't_normal': got.get('normal'), 'lack': lack}
     CLIPS[:] = list(info['anim']['clips'])
     return mats

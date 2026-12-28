@@ -70,6 +70,15 @@ void ABasouVehicle::BeginPlay()
 		else { UE_LOG(LogBasou, Warning, TEXT("乗り物データに %s がありません。既定値で動かします。"), *Type.ToString()); }
 	}
 	if (Def.Seats.Num() == 0) { Def.Seats.Add(BasouMath::ToUE(0.0, 0.7, 0.0)); }
+	// 座席の数はデータ、位置はモデルの目印 SEAT_0… に合わせる（鞍や座面から浮いたり沈んだりしない）
+	if (const UBasouData* D = UBasouData::Get(this))
+	{
+		for (const FBasouModelPart& P : D->ModelParts(Def.Model, TEXT("SEAT_"), TEXT("points")))
+		{
+			const int32 I = FCString::Atoi(*P.Name.RightChop(5));
+			if (Def.Seats.IsValidIndex(I)) { Def.Seats[I] = P.Pos; }
+		}
+	}
 	Occupants.SetNum(Def.Seats.Num());
 	Hp = static_cast<float>(Def.Hp);
 
@@ -214,7 +223,11 @@ bool ABasouVehicle::Enter(ABasouCharacter* Who, int32 Seat)
 {
 	if (!Who || bWrecked || !Occupants.IsValidIndex(Seat) || Occupants[Seat] || Who->GetVehicle()) { return false; }
 	Occupants[Seat] = Who;
-	const FName Clip = Seat == 0 ? Def.Anim : FName(TEXT("sit"));
+	FName Clip = Seat == 0 ? Def.Anim : FName(TEXT("sit"));
+	// 馬には、またがって手綱を持つ動きで乗る（src/chars/character.js の play と同じ条件）
+	static const FName Ride(TEXT("ride_horse"));
+	UBasouData* D = UBasouData::Get(this);
+	if (Clip == TEXT("ride_scooter") && Def.Style == TEXT("horse") && D && D->LoadClip(Ride)) { Clip = Ride; }
 	Who->SeatIn(this, Seat, ModelToLocal(Def.Seats[Seat]), Clip);
 	if (Seat == 0 && !bFlooded && EngineAudio->GetSound() && !EngineAudio->IsPlaying()) { EngineAudio->Play(); }
 	return true;

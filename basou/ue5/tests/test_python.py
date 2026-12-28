@@ -228,15 +228,21 @@ class Land(unittest.TestCase):
                 self.assertLess(abs(self.v.at(a[0], a[2]) - a[1]), 1.2, k)
 
     def test_paddy(self):
-        """畦のすそが宙に浮かない。水面が土の中に埋もれていない。水の無い所に稲が無い"""
+        """畦のすそが宙に浮かない・石垣を隠さない。水面が土の中に埋もれていない。水の無い所に稲が無い"""
         s = self.v.fields()
-        p, n = s.prims['M_Ms_sod'], len(self.v.BANK)
+        p, n, held = s.prims['M_Ms_sod'], len(self.v.BANK), 0
         for i in range(0, len(p.idx), 3):
             q = [k for k in p.idx[i:i + 3] if k % n == n - 1]
             if len(q) == 2:           # すその辺。両端と途中
                 for f in (0, .25, .5, .75, 1):
                     x, y, z = [p.pos[q[0] * 3 + c] * (1 - f) + p.pos[q[1] * 3 + c] * f for c in range(3)]
+                    top = self.v.walled(x, z)
+                    if top is not None:      # 石垣のある所。すそは石垣の上端のすぐ下で止まる
+                        self.assertLess(y, max(top, self.v.at(x, z)) + .3, '畦のすそと石垣のあいだがあいています (%.1f, %.1f)' % (x, z))
+                        held += y > self.v.at(x, z)
+                        continue
                     self.assertLess(y, self.v.at(x, z) - .02, '畦のすそが浮いています (%.1f, %.1f)' % (x, z))
+        self.assertGreater(held, 800)      # 石垣の前へ土を垂らしていない
         p, big = s.prims['M_Paddy'], 0
         for k in range(0, p.count(), 4):
             q = [p.pos[(k + c) * 3:(k + c) * 3 + 3] for c in range(4)]
@@ -263,6 +269,39 @@ class Land(unittest.TestCase):
                 self.assertEqual(len(p.uv) // 2, p.count())
                 self.assertEqual(len(p.col) // 4, p.count())
                 self.assertLess(max(p.idx), p.count())
+
+    def test_street(self):
+        """看板は店の数だけ・絵の枠の中。上屋と植えますがある。手入れされた庭に草が無い"""
+        S = {q[0]: q for q in works.Works(self.v).all()}
+        s, shops = S['ShopSigns'][1], [p for p in self.v.w['plots'] if p['model'] in ('shop_a', 'shop_b')]
+        p = s.prims['M_Signs']
+        self.assertGreater(p.count(), len(shops) * 30)
+        self.assertTrue(all(0 < q < 1 for q in p.uv))
+        self.assertEqual(sum(n.startswith('Shelter_') for n in S), len(self.v.w['shelters']))
+        self.assertGreater(S['StreetKerbs'][1].tris(), 10000)
+        # 横看板の正面: 店の正面を向き、左下から読める（絵が裏返しになっていない）
+        q = sorted(shops, key=lambda k: k['x'] + k['z'] * .37)[0]
+        c, n = [p.pos[k * 3:k * 3 + 3] for k in range(4)], p.nrm[:3]
+        self.assertGreater(n[0] * math.sin(q['heading']) + n[2] * math.cos(q['heading']), .99)
+        lo = [k for k in range(4) if c[k][1] < q['y'] + 3]
+        right = lambda k: (c[k][0] - q['x']) * math.cos(q['heading']) - (c[k][2] - q['z']) * math.sin(q['heading'])
+        lo.sort(key=right)
+        self.assertLess(p.uv[lo[0] * 2], p.uv[lo[1] * 2])
+        self.assertGreater(p.uv[lo[0] * 2 + 1], min(p.uv[1:8:2]))
+        for a in self.v.grass_instances().values():
+            for x, _, z, *_ in a:
+                self.assertFalse(any(e[0] <= x <= e[2] and e[1] <= z <= e[3] for e in self.v.w['street']['tidy']))
+
+    def test_windows(self):
+        """窓の灯りの分け方: 同じ壁・同じ階は同じ数、階や向きが違えば違う数。隣の壁へ混ざらない"""
+        s = glb.Shape()
+        s.box('M_window', 0, 1, 0, 1, .5, 1)
+        s.box('M_window', 0, 5, 0, 1, .5, 1)
+        glb.bake_windows(s)
+        a = s.prims['M_window'].col[3::4]
+        self.assertTrue(all(len(set(a[k:k + 4])) == 1 for k in range(0, len(a), 4)))
+        walls = {a[k] for b in (0, 24) for k in range(b, b + 16, 4)}
+        self.assertEqual(len(walls), 8)
 
     def test_png(self):
         f = os.path.join(tempfile.mkdtemp(), 'a.png')
@@ -598,6 +637,10 @@ class Build(unittest.TestCase):
             if '/Models/SM_' in k and hasattr(a, 'mats') and not k.endswith('SM_Probe'):
                 self.assertEqual(len(a.mats), len(a.p['static_materials']), k)
                 self.assertNotIn(None, list(a.mats.values()), k)
+        # 人物の _orm の青は「くぼみ」。金属として読むと、髪や顔が鉄のように光る
+        P = self.B.Paths()
+        for k, d in self.B.stage_chars(P).items():
+            self.assertEqual((d['human'], d['metal'], d['lack']), (True, 0.0, []), k)
 
     def test_3_house_place(self):
         """梅の家が、web版と同じ所・同じ向きに置かれる。扉も家の中の正しい所にある"""
@@ -632,7 +675,8 @@ class Build(unittest.TestCase):
         import re
         info = json.load(open(os.path.join(self.proj, 'Content', 'Data', 'ue_chars.json'), encoding='utf-8'))
         src = ''.join(open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(UE, 'Source', 'Basou', '*.cpp')))
-        clips = set(re.findall(r'(?:PlayClip|PlayAction)\(TEXT\("(\w+)"', src)) | set(re.findall(r'AddLoop\(Out, TEXT\("(\w+)"', src)) | set(re.findall(r'Gaits\.Add\(TEXT\("(\w+)"', src))
+        clips = set(re.findall(r'(?:PlayClip|PlayAction)\(TEXT\("(\w+)"', src)) | set(re.findall(r'AddLoop\(Out, TEXT\("(\w+)"', src)) | set(re.findall(r'Gaits\.Add\(TEXT\("(\w+)"', src)) | set(re.findall(r'FName Ride\(TEXT\("(\w+)"', src))
+        self.assertLessEqual({'ride_horse', 'walk_old2', 'trot_old', 'sprint'}, clips)
         clips |= {q['clip'] for q in self.walk(json.load(open(os.path.join(self.tmp, 'data', 'weapons.json'), encoding='utf-8'))) if isinstance(q.get('clip'), str)}
         self.assertGreater(len(clips), 15)
         for c in clips:
@@ -772,7 +816,7 @@ class Build(unittest.TestCase):
 
     def test_6_clip_names(self):
         c = self.B.clip_name
-        self.assertEqual(len(self.B.CLIPS), 53)
+        self.assertEqual(len(self.B.CLIPS), 57)
         for k in self.B.CLIPS:
             self.assertIn('/Game/Basou/Anims/A_' + k, self.F.ASSETS)
             self.assertEqual(c('SK_ume_Anim_' + k, 'SK_ume'), k)

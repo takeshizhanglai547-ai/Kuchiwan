@@ -100,6 +100,15 @@ private:
 	FVector ClimbFrom = FVector::ZeroVector;
 	FVector ClimbTo = FVector::ZeroVector;
 
+	/** 岩のすき間などで宙づりになったら、最後に立てた場所へ戻す */
+	void TickHang(float DeltaSeconds);
+	FVector SafeAt[2] = { FVector::ZeroVector, FVector::ZeroVector };   // 新しい順
+	int32 SafeNum = 0;
+	FVector HangFrom = FVector::ZeroVector;
+	float HangTime = 0.f;
+	float StandTime = 0.f;
+	float SinceSafe = 100.f;
+
 	FName Weapon = TEXT("fist");
 	int32 Combo = 0;
 	float ComboTime = 0.f;

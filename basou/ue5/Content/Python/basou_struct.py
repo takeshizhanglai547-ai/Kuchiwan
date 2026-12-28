@@ -81,9 +81,139 @@ class Works:
 
     def all(self):
         self.out = []
-        for f in (self.bridges, self.retain, self.plaster, self.portals, self.stairs, self.weirs, self.harbor, self.track, self.cave, self.railway, self.ditches, self.wires, self.marks):
+        for f in (self.bridges, self.retain, self.plaster, self.portals, self.stairs, self.weirs, self.harbor, self.track, self.cave, self.railway, self.ditches, self.wires, self.marks, self.street, self.shelters, self.signs):
             f()
         return self.out
+
+    # ── 通りの細部（src/world/roads.js と同じ寸法・色） ──
+    def street(self):
+        S, at = self.w.get('street') or {}, self.v.at
+        KB, YE, SO, KG = [lin(c) for c in ('#bdbbb1', '#a9a79d', '#c6c4ba')], lin('#c7a23c'), lin('#5d6b35'), [lin(c) for c in ('#8d8b84', '#7f8079', '#99958b')]
+        s = G.Shape()
+        for L in S.get('kerbs', []):      # 歩道の縁石。両端は低くして黄色に塗る
+            for i in range(1, len(L)):
+                x, z, l, _, _, ry = seg(L[i - 1], L[i])
+                e = i in (1, len(L) - 1)
+                s.box(PNT if e else CON, x, at(x, z) + (-.03 if e else .045), z, .075, .1, l / 2 - .006, ry, YE if e else KB[i * 7 % 3])
+        for x, z, ry in S.get('pits', []):      # 街路樹の植えます
+            c, q, y = math.cos(ry), math.sin(ry), at(x, z)
+            for u, v, a, b in ((.52, 0, .05, .57), (-.52, 0, .05, .57), (0, .52, .47, .05), (0, -.52, .47, .05)):
+                s.box(CON, x + u * c + v * q, y + .01, z - u * q + v * c, a, .07, b, ry, KB[1])
+            s.box(SOD, x, y - .03, z, .47, .07, .47, ry, SO)
+        for x0, z0, x1, z1 in S.get('alleys', []):      # 路地のどぶ板
+            _, _, l, _, _, ry = seg((x0, z0), (x1, z1))
+            n = max(1, round(l / .5))
+            for i in range(n):
+                t = (i + .5) / n
+                x, z = x0 + (x1 - x0) * t + .62, z0 + (z1 - z0) * t
+                s.box(CON, x, at(x, z) - .03, z, .19, .045, l / n / 2 - .012, ry, KB[i * 5 % 3])
+        for x, z, r, a in S.get('stones', []):      # 庭の飛び石
+            y, n, col = at(x, z), 11, KG[int(math.floor(a * 7)) % 3]
+
+            def T(i, k, h):
+                t, q = a + i / n * math.pi * 2, r * k * (.95 + .07 * math.sin(i % n * 2.1 + a * 5))
+                return x + math.cos(t) * q * 1.18, y + h, z + math.sin(t) * q * .92
+            p, mid = s.prim(CON), G.col16(col)
+            for i in range(n):
+                t = a + (i + .5) / n * math.pi * 2
+                face(s, CON, T(i + 1, 1.04, -.05), T(i, 1.04, -.05), T(i, .96, .035), T(i + 1, .96, .035), (math.cos(t), .5, math.sin(t)), col=col)
+            k = p.count()
+            for q in [(x, y + .045, z)] + [T(i, .96, .035) for i in range(n)]:
+                p.pos.extend(q)
+                p.nrm.extend((0, 1, 0))
+                p.uv.extend((q[0], q[2]))
+                p.col.extend(mid)
+            for i in range(n):
+                tri_like(p, k, k + 1 + i, k + 1 + (i + 1) % n)
+        self.add('StreetKerbs', s, hit=False)
+
+    # ── 駅前の上屋（波板の片流れ屋根と柱）・縁石で囲った植え込みの島 ──
+    def shelters(self):
+        PO, RF, BK, KB, SO = [lin(c) for c in ('#8d9698', '#7f9aa0', '#b9b7a8', '#b4b2aa', '#5d6b35')]
+        for qi, q in enumerate(self.w.get('shelters') or []):
+            c, sn, y, s = math.cos(q['heading']), math.sin(q['heading']), self.v.at(q['x'], q['z']), G.Shape()
+            hw, hd = q['w'] / 2, q['d'] / 2
+
+            def T(u, h, v):
+                return q['x'] + u * c + v * sn, y + h, q['z'] - u * sn + v * c
+
+            def bx(u, h, v, hx, hy, hz, col):
+                s.box(PNT, *T(u, h, v), hx, hy, hz, q['heading'], col)
+            if q['kind'] == 'island':
+                n = 26
+
+                def ring(k, h):
+                    e = lambda v: math.copysign(abs(v) ** .7, v)
+                    return [T(e(math.cos(i / n * math.pi * 2)) * (hw - k), h, e(math.sin(i / n * math.pi * 2)) * (hd - k)) for i in range(n)]
+                A, B, C, D, O = ring(0, -.1), ring(.03, .17), ring(.17, .17), ring(.17, .12), T(0, .27, 0)
+                for i in range(n):
+                    j = (i + 1) % n
+                    m = [(A[i][e] + A[j][e]) / 2 - O[e] for e in range(3)]
+                    face(s, CON, A[j], A[i], B[i], B[j], (m[0], 0, m[2]), col=KB)
+                    face(s, CON, B[j], B[i], C[i], C[j], (0, 1, 0), col=KB)
+                    face(s, SOD, D[j], D[i], O, O, (0, 1, 0), col=SO)
+                self.add('Shelter_%d' % qi, s)
+                continue
+            n = max(2, round(q['w'] / 2.6) + 1)
+            for i in range(n):
+                u = -hw + .12 + (q['w'] - .24) * i / (n - 1)
+                for v in (-hd + .12, hd - .3):
+                    h = 2.12 if v < 0 else 2.42
+                    bx(u, h / 2, v, .035, h / 2, .035, PO)
+                beam(s, PNT, T(u, 2.1, -hd - .1), T(u, 2.5, hd + .12), .03, PO)
+            m = round(q['w'] / .09)
+            R1 = lambda i, v, d: T(-hw - .12 + (q['w'] + .24) * i / m, 2.17 + .4 * (v + hd) / q['d'] + (.022 if i % 2 else 0) - d, v)
+            for i in range(m):      # 波板。UE は片面しか描かないので、裏も張る
+                for d, up in ((0, 1), (.004, -1)):
+                    face(s, PNT, R1(i, hd + .2, d), R1(i + 1, hd + .2, d), R1(i + 1, -hd - .15, d), R1(i, -hd - .15, d), (0, up, 0), col=RF)
+            if q['kind'] == 'bus':
+                bx(0, 1.12, -hd + .12, hw - .1, .88, .02, BK)
+                for u in (-1, 1):
+                    bx(u * (hw - .12), 1.12, -hd * .4, .02, .88, hd * .5, BK)
+            else:
+                bx(0, .42, -hd + .35, hw - .15, .025, .025, PO)
+            self.add('Shelter_%d' % qi, s)
+
+    # ── 店の看板: 同じ型の店でも屋号を1軒ずつ変える（src/world/signs.js と同じ並べ方。絵は T_signs） ──
+    FACE = {'shop_a': (5.38, 3.12, 3.975, 2.85, 3.9), 'shop_b': (6.18, 3.12, 4.075, 3.1, 3.95)}      # 幅・中心の高さ・正面z・袖看板の柱(x, z)
+    SIDE = (0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 15, 15, 14, 9, 15, 14, 10, 1, 13, 15, 15, 15, 15, 15, 15, 15, 15, 12, 0, 11, 15, 15, 14, 15, 14, 15)
+
+    def signs(self):
+        s, HN, KEEP, e = G.Shape(), 36, 14, .0008      # KEEP=理容: 元の三色灯を残す
+        shops = sorted((p for p in self.w.get('plots', []) if p['model'] in self.FACE), key=lambda p: p['x'] + p['z'] * .37)
+        for i, p in enumerate(shops):
+            w, fy, z, X, Z = self.FACE[p['model']]
+            sn, c = math.sin(p['heading']), math.cos(p['heading'])
+            y0 = p['y'] if p.get('y') is not None else self.v.at(p['x'], p['z'])
+
+            def quad(pts, n, uv):
+                q = [(p['x'] + a * c + d * sn, y0 + b, p['z'] - a * sn + d * c) for a, b, d in pts]
+                face(s, 'M_Signs', *q, (n[0] * c + n[2] * sn, n[1], -n[0] * sn + n[2] * c), uv)
+            no = (i * 11 + 3) % HN
+            if p['model'] == 'shop_b' and no == KEEP:
+                no = (no + 17) % HN
+            u0, u1, v1, v0 = no % 3 * 584 / 2048 + e, (no % 3 + 1) * 584 / 2048 - e, no // 3 * 84 / 1024 + e, (no // 3 + 1) * 84 / 1024 - e      # v は下向き（glTF）
+            full = lambda a, b, t, d: ((a, d), (b, d), (b, t), (a, t))      # 左下・右下・右上・左上
+            edge = full(u0, u0 + .004, v1, v0)
+            x, a, b, k = w / 2, fy - .42, fy + .42, z - .2
+            quad(((-x, a, z), (x, a, z), (x, b, z), (-x, b, z)), (0, 0, 1), full(u0, u1, v1, v0))
+            quad(((x, a, z), (x, a, k), (x, b, k), (x, b, z)), (1, 0, 0), edge)
+            quad(((-x, a, k), (-x, a, z), (-x, b, z), (-x, b, k)), (-1, 0, 0), edge)
+            quad(((-x, b, z), (x, b, z), (x, b, k), (-x, b, k)), (0, 1, 0), edge)
+            quad(((-x, a, k), (x, a, k), (x, a, z), (-x, a, z)), (0, -1, 0), edge)
+            if no == KEEP:
+                continue
+            # 袖看板: 軒下の柱に付く縦長の箱（道の両方向から読める）
+            j = self.SIDE[no]
+            U0, U1 = (1752 + j % 4 * 74) / 2048 + e, (1752 + (j % 4 + 1) * 74) / 2048 - e
+            V1, V0 = j // 4 * 252 / 1024 + e, (j // 4 + 1) * 252 / 1024 - e
+            uv, sd = full(U0, U1, V1, V0), full(U0, U0 + .003, V1, V0)
+            h, t, A, B = .2, .16 if p['model'] == 'shop_a' else .09, .94, 2.24
+            quad(((X + t, A, Z + h), (X + t, A, Z - h), (X + t, B, Z - h), (X + t, B, Z + h)), (1, 0, 0), uv)
+            quad(((X - t, A, Z - h), (X - t, A, Z + h), (X - t, B, Z + h), (X - t, B, Z - h)), (-1, 0, 0), uv)
+            quad(((X - t, A, Z + h), (X + t, A, Z + h), (X + t, B, Z + h), (X - t, B, Z + h)), (0, 0, 1), uv if p['model'] == 'shop_a' else sd)
+            quad(((X - t, B, Z + h), (X + t, B, Z + h), (X + t, B, Z - h), (X - t, B, Z - h)), (0, 1, 0), sd)
+        self.add('ShopSigns', s, hit=False)
 
     # ── 橋 ──
     def bridges(self):
@@ -376,19 +506,19 @@ class Works:
         if not C:
             return
         s, nz = G.Shape(), self.v.nz
-        fs, fc, L = math.sin(C['heading']), math.cos(C['heading']), 15.0
+        fs, fc, L = math.sin(C['heading']), math.cos(C['heading']), 16.0      # 広さと奥行きは src/world/line.js の cave と同じ
 
         def at(a, t, r):
             n = 1 + (nz(a * 1.7 + r, t * 5 + r * 3) - .5) * .5
-            x, y, z = math.cos(a) * r * n * 1.05, math.sin(a) * r * n, 1.5 - t * L
-            return (C['x'] + x * fc + z * fs, C['y'] - .4 + y, C['z'] - x * fs + z * fc)
+            x, y, z = math.cos(a) * r * n * 1.1, math.sin(a) * r * n, 2.4 - t * L
+            return (C['x'] + x * fc + z * fs, C['y'] - .5 + y, C['z'] - x * fs + z * fc)
         N, M = 22, 22
         p = s.prim('M_Rock')
         for inside in (True, False):
             k0 = p.count()
             for j in range(M + 1):
                 t = j / float(M)
-                r = (2.9 - t * 1.2) * (1 - (t - .93) * 13 if t > .93 else 1) if inside else (4.7 + math.sin(t * 3.1) * 1.8) * (1 - (t - .85) * 5 if t > .85 else 1)
+                r = (3.3 - t * .35) * (1 - (t - .92) * 12.5 if t > .92 else 1) if inside else (5.2 + math.sin(t * 3.1) * 1.6) * (1 - (t - .85) * 5 if t > .85 else 1)
                 for i in range(N + 1):
                     a = i / float(N) * math.pi
                     q, c = at(a, t, r), at(a, t, 0.0)
@@ -402,6 +532,20 @@ class Works:
                     a = k0 + j * (N + 1) + i
                     tri_like(p, a, a + 1, a + N + 1)
                     tri_like(p, a + 1, a + N + 2, a + N + 1)
+        k0 = p.count()      # 入口のふち。内側と外側のあいだをふさぐ
+        for j in range(6):
+            for i in range(N + 1):
+                a = i / float(N) * math.pi
+                q = at(a, 0, 3.3 + 1.9 * j / 5)
+                p.pos.extend(q)
+                p.nrm.extend((fs, 0, fc))
+                p.uv.extend((q[0] / 3.0, q[1] / 3.0))
+                p.col.extend(G.col16((.15, .14, .12, 1)))
+        for j in range(5):
+            for i in range(N):
+                a = k0 + j * (N + 1) + i
+                tri_like(p, a, a + 1, a + N + 1)
+                tri_like(p, a + 1, a + N + 2, a + N + 1)
         self.add('Cave', s)
 
     # ── 線路 ──

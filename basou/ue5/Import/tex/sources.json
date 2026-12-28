@@ -1,6 +1,7 @@
 {
  "col": "b1c1b06afa29f904eaa33c58de5acba9e0bc8d0d",
  "nrm": "b9af0b3046d65febe0884416a19b2ca71068e089",
+ "signs": "7c0b754c9f15e72bfd52d358ece6b0759e28ee43",
  "files": [
   "gnd_col_00.jpg",
   "gnd_col_01.jpg",
@@ -34,6 +35,7 @@
   "gnd_nrm_13.jpg",
   "gnd_nrm_14.jpg",
   "gnd_nrm_15.jpg",
+  "signs.jpg",
   "noise.png",
   "wave.png",
   "foam.png"

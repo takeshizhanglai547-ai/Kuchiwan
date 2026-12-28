@@ -194,7 +194,9 @@ void ABasouActivities::RegisterPlaces()
 		const double F = L.Num(TEXT("front")) * 100.0;
 		const double Sd = L.Num(TEXT("side")) * 100.0;
 		const double Hd = Poi->Heading;
-		const FVector P = D->SnapToGround(Poi->Pos + FVector(FMath::Sin(Hd) * F + FMath::Cos(Hd) * Sd, FMath::Cos(Hd) * F - FMath::Sin(Hd) * Sd, 0.0));
+		const double Up = L.Num(TEXT("up")) * 100.0;      // 家具の上に置く高さ（土の高さから）
+		FVector P = Poi->Pos + FVector(FMath::Sin(Hd) * F + FMath::Cos(Hd) * Sd, FMath::Cos(Hd) * F - FMath::Sin(Hd) * Sd, 0.0);
+		P = Up != 0.0 ? FVector(P.X, P.Y, D->GroundZ(P.X, P.Y) + Up) : D->SnapToGround(P);
 		const FString Item = L.Str(TEXT("item"));
 		const FName Id(*(TEXT("villa_") + Item));
 		if (GI->IsCollected(Id)) { continue; }

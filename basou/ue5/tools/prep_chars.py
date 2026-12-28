@@ -3,11 +3,13 @@
 使い方: python3 prep_chars.py <圧縮前GLBのフォルダ>   → ue5/Import/chars/ に書く
 
  ・近景用の形(LOD0)と骨だけを残す。遠景用(LOD1)とレンズの板は捨てる（遠景用はUEが作れる）
- ・絵は別ファイルに出す（服の色違いを、UE側で差し替えられるように）
+ ・絵は別ファイルに出す（服の色違いを、UE側で差し替えられるように）。主役2人は元の大きさ、ほかの人は一辺 SIDE までに縮める
+   （全員を元の 2048 のまま置くと 100MB を超えるため。大きくしたいときは SIDE を 2048 にして作り直す。縮めるのに Pillow が要る）
  ・動き(anims.glb)は ume.glb の中へ入れる。形も骨組みもない「動きだけのGLB」は、
    取り込みのとき骨の動きと見なされない恐れがあるため
  ・体格と動きの数値を chars.json に書く（C++ が腰の高さと歩幅を合わせるのに使う）
 """
+import io
 import json
 import os
 import struct
@@ -19,8 +21,26 @@ import basou_glb as glb  # noqa: E402
 
 OUT = os.path.join(HERE, '..', 'Import', 'chars')
 # 腰の曲がりを、動きごとにどれだけ残すか（src/chars/character.js の STOOP と同じ）
-STOOP = dict(walk_old=.35, run=.55, run_mad=.25, sit=.5, drive=.4, ride_scooter=.4, ride_bike=.3, eat=.5, sleep=0, knockdown=0, getup=.2, swim=0, roll=0, jump=.3, fall=.3,
+STOOP = dict(walk_old=.35, walk_old2=.45, trot_old=.3, run=.55, sprint=.3, run_mad=.25, sit=.5, drive=.4, ride_scooter=.4, ride_bike=.3, ride_horse=.1, eat=.5, sleep=0, knockdown=0, getup=.2, swim=0, roll=0, jump=.3, fall=.3,
              idle2=.35, taiso=.15, pull=.2, cower=0, stunned=.4, crouch_idle=0, crouch_walk=0, farm=.2, handsup=.3)
+
+
+HERO, SIDE = ('ume', 'kiyo'), 1024
+
+
+def fit(b, cid):
+    """絵を SIDE までに縮める。髪や裾の抜き（透明度）は色と別に縮め、抜けた所の色がふちへにじまないようにする"""
+    from PIL import Image
+    im = Image.open(io.BytesIO(b))
+    if cid in HERO or max(im.size) <= SIDE:
+        return b
+    size = [max(1, round(v * SIDE / max(im.size))) for v in im.size]
+    q = Image.merge('RGB', [c.resize(size, Image.LANCZOS) for c in im.convert('RGB').split()])
+    if im.mode == 'RGBA':
+        q.putalpha(im.getchannel('A').resize(size, Image.LANCZOS))
+    o = io.BytesIO()
+    q.save(o, 'PNG', optimize=True)
+    return o.getvalue()
 
 
 class Out:
@@ -108,6 +128,7 @@ def grip(w):
 
 def main(raw):
     os.makedirs(os.path.join(OUT, 'tex'), exist_ok=True)
+    made = set()
     an = glb.Glb(os.path.join(raw, 'anims.glb'))
     ex = an.json['scenes'][0]['extras']
     y = world_y(an)
@@ -158,8 +179,9 @@ def main(raw):
             b, mime, n = g.image_bytes(i)
             if mime != 'image/png':
                 raise SystemExit(cid + ': PNGではない絵があります')
+            made.add('%s_%s.png' % (cid, n))
             with open(os.path.join(OUT, 'tex', '%s_%s.png' % (cid, n)), 'wb') as h:
-                h.write(b)
+                h.write(fit(b, cid))
         full = world(g)
         w = {k: v[1] for k, v in full.items()}
         l = w['thigh_l'] - w['foot_l']
@@ -167,6 +189,8 @@ def main(raw):
         print(cid, 'LOD0', sum(g.json['accessors'][p['indices']]['count'] // 3 for p in g.json['meshes'][lod['mesh']]['primitives']), 'k %.3f' % (l / leg))
     with open(os.path.join(OUT, 'chars.json'), 'w', encoding='utf-8') as h:
         json.dump(meta, h, ensure_ascii=False, indent=1)
+    for f in sorted(set(os.listdir(os.path.join(OUT, 'tex'))) - made):      # 前の版の余り（無くなった色違いなど）
+        print('もう使わない絵:', f)
     print(len(names), '種類の動き')
 
 

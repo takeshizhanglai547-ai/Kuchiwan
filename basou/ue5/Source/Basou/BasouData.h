@@ -255,7 +255,8 @@ public:
 	UMaterialInterface* LoadMaterial(FName Id);
 	/** 材質どうしで共有する数値の入れ物（/Game/Basou/<Id>） */
 	UMaterialParameterCollection* LoadParameters(FName Id);
-	TArray<FBasouModelPart> ModelParts(FName ModelId, const FString& Prefix) const;
+	/** Key: parts=形のある部品 points=目印（座席・灯りなど） */
+	TArray<FBasouModelPart> ModelParts(FName ModelId, const FString& Prefix, const TCHAR* Key = TEXT("parts")) const;
 
 	static FLinearColor ParseColor(const FString& Hex, const FLinearColor& Default);
 

@@ -615,8 +615,10 @@ bool UBasouData::ResolvePlace(const FBasouJson& Spec, FVector& OutPos, double& O
 	if (Spec.Has(TEXT("h"))) { H = Spec.Num(TEXT("h")); }
 	else { H += Spec.Num(TEXT("turn"), 0.0); }
 	if (Spec.Has(TEXT("y"))) { P.Z = Spec.Num(TEXT("y")) * 100.0; bHasHeight = true; }
-	OutPos = bHasHeight ? P : SnapToGround(P);
-	OutPos.Z += Spec.Num(TEXT("up"), 0.0) * 100.0;
+	// up は「地面から」の高さ。家の中では、床や家具ではなく土の高さから測る（Web版の resolvePos と同じ）
+	const double Up = Spec.Num(TEXT("up"), 0.0) * 100.0;
+	if (!bHasHeight) { P = Up != 0.0 ? FVector(P.X, P.Y, GroundZ(P.X, P.Y)) : SnapToGround(P); }
+	OutPos = P + FVector(0.0, 0.0, Up);
 	OutHeading = H;
 	return true;
 }
@@ -815,11 +817,11 @@ UMaterialParameterCollection* UBasouData::LoadParameters(FName Id)
 	return LoadCached<UMaterialParameterCollection>(FString::Printf(TEXT("/Game/Basou/%s.%s"), *N, *N), TEXT("材質の数値の入れ物"));
 }
 
-TArray<FBasouModelPart> UBasouData::ModelParts(FName ModelId, const FString& Prefix) const
+TArray<FBasouModelPart> UBasouData::ModelParts(FName ModelId, const FString& Prefix, const TCHAR* Key) const
 {
 	TArray<FBasouModelPart> Out;
 	const FString Id = ModelId.ToString();
-	for (const FBasouJson& P : Models.Get(TEXT("models")).Get(*Id).Arr(TEXT("parts")))
+	for (const FBasouJson& P : Models.Get(TEXT("models")).Get(*Id).Arr(Key))
 	{
 		const FString Name = P.Str(TEXT("name"));
 		if (!Name.StartsWith(Prefix)) { continue; }

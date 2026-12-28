@@ -647,6 +647,35 @@ void ABasouPlayer::TickCamera(float DeltaSeconds)
 	Camera->SetRelativeRotation(FRotator(Rng.FRandRange(-S, S), Rng.FRandRange(-S, S), Rng.FRandRange(-S, S)));
 }
 
+void ABasouPlayer::TickHang(float DeltaSeconds)
+{
+	UCharacterMovementComponent* Mv = GetCharacterMovement();
+	const FVector Here = GetActorLocation();
+	const double Moved = FVector::DistSquared(Here, HangFrom);
+	HangFrom = Here;
+	SinceSafe += DeltaSeconds;
+	if (Vehicle || bDown || bSwim || bScripted || DeltaSeconds <= 0.f) { HangTime = 0.f; StandTime = 0.f; if (Vehicle) { SafeNum = 0; } return; }
+	if (Mv->IsMovingOnGround())
+	{
+		HangTime = 0.f;
+		StandTime += DeltaSeconds;
+		if (StandTime < 0.6f) { return; }
+		StandTime = 0.f;
+		if (SafeNum == 0 || FVector::DistSquared(SafeAt[0], Here) > 40000.0) { SafeAt[1] = SafeAt[0]; SafeAt[0] = Here; SafeNum = FMath::Min(2, SafeNum + 1); }
+		return;
+	}
+	StandTime = 0.f;
+	// 落ちているはずなのに、ほとんど動かない
+	if (!Mv->IsFalling() || Moved > DeltaSeconds) { HangTime = 0.f; return; }
+	HangTime += DeltaSeconds;
+	if (HangTime < 0.8f || SafeNum == 0) { return; }
+	HangTime = 0.f;
+	Mv->StopMovementImmediately();
+	// 戻した先でまたすぐ挟まったら、もう1つ前の場所へ
+	SetActorLocation(SafeAt[SafeNum > 1 && SinceSafe < 4.f ? 1 : 0] + FVector(0.0, 0.0, 2.0), false, nullptr, ETeleportType::TeleportPhysics);
+	SinceSafe = 0.f;
+}
+
 void ABasouPlayer::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -654,6 +683,7 @@ void ABasouPlayer::Tick(float DeltaSeconds)
 	if (Vehicle) { TickDrive(DeltaSeconds); }
 	else if (ClimbTime >= 0.f && !bDown) { TickClimb(DeltaSeconds); }
 	else if (!bDown) { TickMove(DeltaSeconds); }
+	TickHang(DeltaSeconds);
 	if (bDown || Vehicle) { ClimbTime = -1.f; bScripted = false; }
 	TickAttack(DeltaSeconds);
 	TickCamera(DeltaSeconds);
@@ -704,6 +734,7 @@ void ABasouPlayer::BeArrested()
 
 void ABasouPlayer::Relocate(const FVector& Feet, double Yaw)
 {
+	SafeNum = 0;
 	if (Vehicle) { Vehicle->Exit(this, true); }
 	if (ClimbTime >= 0.f) { ClimbTime = -1.f; bScripted = false; GetCharacterMovement()->SetMovementMode(MOVE_Falling); }
 	GetCharacterMovement()->StopMovementImmediately();

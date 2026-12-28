@@ -6677,6 +6677,20 @@ true,
 "sort_priority"
 ]
 },
+"MaterialExpressionPerInstanceRandom": {
+"base": "MaterialExpressionExternalCodeBase",
+"ctor": [
+"outer",
+"name"
+],
+"enums": [],
+"methods": {},
+"props": [
+"desc",
+"material_expression_editor_x",
+"material_expression_editor_y"
+]
+},
 "MaterialExpressionPixelDepth": {
 "base": "MaterialExpressionExternalCodeBase",
 "ctor": [

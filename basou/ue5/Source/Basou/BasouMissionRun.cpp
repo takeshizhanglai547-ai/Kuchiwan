@@ -1010,8 +1010,8 @@ FVector FBasouRun::Pos(const FBasouJson& Spec, double* OutHeading) const
 		const double Sd = Spec.Num(TEXT("side")) * 100.0;
 		P.X += FMath::Sin(H) * F + FMath::Cos(H) * Sd + Spec.Num(TEXT("dx")) * 100.0;
 		P.Y += FMath::Cos(H) * F - FMath::Sin(H) * Sd + Spec.Num(TEXT("dz")) * 100.0;
-		P = D->SnapToGround(P);
-		P.Z += Spec.Num(TEXT("up")) * 100.0;
+		const double Up = Spec.Num(TEXT("up")) * 100.0;      // UBasouData::ResolvePlace と同じ決まり
+		P = Up != 0.0 ? FVector(P.X, P.Y, D->GroundZ(P.X, P.Y) + Up) : D->SnapToGround(P);
 		H = Spec.Has(TEXT("h")) ? Spec.Num(TEXT("h")) : H + Spec.Num(TEXT("turn"));
 	}
 	else if (!D->ResolvePlace(Spec, P, H))
@@ -1293,7 +1293,7 @@ void FBasouRun::TickEnts(float Dt)
 				return true;
 			};
 			bool bFound = false;
-			for (const double Far : { 2600.0, 2600.0, 2600.0, 5000.0, 5000.0, 9000.0, 9000.0, 15000.0 })
+			for (const double Far : { 2600.0, 2600.0, 2600.0, 5000.0, 5000.0, 9000.0, 9000.0, 15000.0, 22000.0 })
 			{
 				FVector Q;
 				if (D->FindSpawnNear(Me(), 800.0, Far, R, Q) && Dry(Q)) { P = Q; bFound = true; break; }

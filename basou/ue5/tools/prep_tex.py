@@ -12,6 +12,7 @@ UE の村づくりは Python の標準機能だけで動かしたいので、画
   gnd_nrm_00〜15.jpg  同じ並びの凹凸    ← assets/tex/ground_nrm.webp（赤緑=傾き 青=高さ）
   noise.png           色むら用の4種のゆらぎ     … src/world/noise3d.js の noise2D と同じ作り方
   wave.png foam.png   さざ波の傾きと高さ・泡    … src/world/aqua.js の waterTextures と同じ作り方
+  signs.jpg           商店街の看板の絵          ← assets/tex/signs.webp
   sources.json        元の絵の指紋
 """
 import hashlib
@@ -25,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(os.path.dirname(HERE), 'Import', 'tex')
 SRC = {k: os.path.join(REPO, 'assets', 'tex', 'ground_%s.webp' % k) for k in ('col', 'nrm')}
+SIGNS = os.path.join(REPO, 'assets', 'tex', 'signs.webp')
 LAYERS = 16
 
 
@@ -40,7 +42,7 @@ def stale():
             old = json.load(f)
     except (OSError, ValueError):
         return 'まだ作っていません'
-    for k, p in SRC.items():
+    for k, p in list(SRC.items()) + [('signs', SIGNS)]:
         if os.path.exists(p) and old.get(k) != digest(p):
             return 'assets/tex/%s が新しくなっています' % os.path.basename(p)
     for f in old.get('files', []):
@@ -70,6 +72,8 @@ def main():
             t = im.crop(((i % 4) * q, (i // 4) * q, (i % 4 + 1) * q, (i // 4 + 1) * q))
             # 傾きの絵は色の間引き(4:2:0)をすると鈍るので、間引かない
             size += save('gnd_%s_%02d.jpg' % (k, i), t, format='JPEG', quality=84 if k == 'col' else 88, subsampling=2 if k == 'col' else 0, optimize=True)
+
+    size += save('signs.jpg', Image.open(SIGNS).convert('RGB'), format='JPEG', quality=90, subsampling=0, optimize=True)
 
     def value(r, N, nx, ny, octaves, fall):
         o, amp, tot = np.zeros((N, N)), 1.0, 0.0
@@ -126,7 +130,7 @@ def main():
     F = [np.minimum(1, r0 * .75 + r1 * .55 * (.4 + .6 * r0) + r1 * .2), g0, con(value(r, N, 5, 5, 4, .6)), np.maximum(con(value(r, N, 22, 3, 4, .6)), 1 / 255)]
     size += save('foam.png', Image.fromarray(c8(np.stack(F, -1) * 255.0), 'RGBA'), format='PNG', optimize=True)
     with open(os.path.join(OUT, 'sources.json'), 'w', encoding='utf-8') as f:
-        json.dump(dict({k: digest(p) for k, p in SRC.items()}, files=files), f, indent=1)
+        json.dump(dict({k: digest(p) for k, p in SRC.items()}, signs=digest(SIGNS), files=files), f, indent=1)
     print('%d 枚・合計 %.1f MB を %s に作りました' % (len(files), size / 1e6, OUT))
 
 

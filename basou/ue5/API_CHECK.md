@@ -240,6 +240,7 @@
 | [MaterialExpressionMakeMaterialAttributes](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MaterialExpressionMakeMaterialAttributes) | `desc` | ok |
 | [MaterialExpressionMultiply](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MaterialExpressionMultiply) | `desc` | ok |
 | [MaterialExpressionOneMinus](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MaterialExpressionOneMinus) | `desc` | ok |
+| [MaterialExpressionPerInstanceRandom](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MaterialExpressionPerInstanceRandom) | `desc` | ok |
 | [MaterialExpressionPixelDepth](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MaterialExpressionPixelDepth) | `desc` | ok |
 | [MaterialExpressionScalarParameter](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MaterialExpressionScalarParameter) | `default_value`, `desc`, `group`, `parameter_name` | ok |
 | [MaterialExpressionSine](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MaterialExpressionSine) | `desc`, `period` | ok |
@@ -315,7 +316,8 @@
 | 頂点の色は sRGB として渡ってくる | 建物や車の色が濃すぎる・薄すぎる | 素材の数値 `VtxGamma`（1 か 0） |
 | glTF の法線の絵は緑の向きが逆 | 凹凸が裏返って見える | basou_mats.py の `flip_green_channel` |
 | 骨の回転は、基準の姿勢（回転ゼロ）どうしでそのまま使い回せる | 手足が変な向きになる | BasouAnimInstance.cpp |
-| 1つの GLB に入った53個の動きが、それぞれ AnimSequence になる | 人が立ったまま滑る。報告に「取り込めていない動き」と出る | basou_build.py の `import_chars` |
+| 1つの GLB に入った57個の動きが、それぞれ AnimSequence になる | 人が立ったまま滑る。報告に「取り込めていない動き」と出る | basou_build.py の `import_chars` |
+| `PerInstanceRandom` は、Nanite で描くインスタンスでも1軒ごとに違う数を返す（公式の Python 一覧には部品の名前だけがある） | 夜の窓明かりが、同じ型の家で全部同じになる | basou_mats.py の `WINDOW` |
 | 水の濃さの単位は 1cm あたり | 水が濃すぎる・透けすぎる | 素材の数値 `WaterUnit`（0.01 が初期値。1 と 0.0001 も試す）、濁りは `WaterMilk` |
 | `-AllowCommandletRendering` を付ければ、画面なしの起動でも素材を組み立てられる（説明ページの文からの読み取り。実機では未確認） | 自動でエディターが開き、同じ作業をやり直す | tools/basou.ps1、basou_ue.py の `Mat.finish` |
 | 絵を取り込むときも `InterchangeGenericAssetsPipeline` を渡せる（形の取り込みと同じ渡し方） | 絵が取り込めないと報告に出る | basou_mats.py の `texture_pipeline` |

@@ -80,7 +80,7 @@ ue5/CLAUDE.md を読み、まず stat unit と stat gpu で何が重いか測る
 ```text
 ue5/CLAUDE.md の「人物」を読んでください。（立ったまま滑る／手足が変な向き／体が床に埋まる／武器の持ち方が変 など）を直したいです。
 次の順に調べてください。
-1. 村づくり報告.txt に「人物 13 人・動き 53 種類」と出ているか
+1. 村づくり報告.txt に「人物 13 人・動き 57 種類」と出ているか
 2. /Game/Basou/Chars の SK_ume と SK_jiji が、同じ Skeleton を使っているか
 3. /Game/Basou/Anims の A_walk を SK_ume で開いて、それだけで正しく見えるか
 4. BasouAnimInstance.cpp の腰の高さと骨の長さの合わせ方
