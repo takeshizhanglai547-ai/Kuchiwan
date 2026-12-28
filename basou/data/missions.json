@@ -379,7 +379,7 @@
          "villager": "gondo",
          "at": {
           "poi": "gondo_house",
-          "front": 3.5,
+          "front": 7,
           "side": 4
          },
          "behavior": "attack",
