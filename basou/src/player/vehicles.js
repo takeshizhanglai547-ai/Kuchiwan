@@ -9,7 +9,7 @@ import { Rig } from './rig.js';
 import { loadGroup, findModel, cloneModel, placeholderVehicle } from './models.js';
 import { streamStatics } from './statics.js';
 import { createCarBatches } from './carbatch.js';
-import { clamp, damp, heightAt, surfaceAt, waterAt, headingOf, turnToward, wrap, fwdOf, approach } from './util.js';
+import { clamp, damp, heightAt, roadLift, surfaceAt, waterAt, headingOf, turnToward, wrap, fwdOf, approach } from './util.js';
 const V = THREE.Vector3, Q = THREE.Quaternion; const _a = new V(), _b = new V(), _c = new V(), _d = new V(), _q = new Q(), _q2 = new Q(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _n = new V(), _out = [];
 const NEUTRAL = { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false, hold: false };
 const HARD = new Set(['asphalt', 'floor', 'rock', 'concrete']); let PH = null;   // physics
@@ -275,6 +275,7 @@ class Vehicle {
     if (!air) this.gait = (this.gait + v * duty / T * dt) % 1; const g = this.gait, G = g * 6.2831853, L = this.air2 = damp(this.air2 || 0, air ? 1 : 0, 10, dt), trot = wt * (1 - wg), k0 = on * (1 - L);
     const my = M.position.y = -k0 * (0.012 + 0.018 * wt + 0.012 * wg) + k0 * (trot * -0.02 * Math.cos(2 * G - 0.12 * 12.5) + wg * 0.03 * Math.cos(G - 5.0)), rx = M.rotation.x = k0 * wg * 0.035 * Math.sin(G + 0.9), c = Math.cos(rx), s = Math.sin(rx);
     const flat = Math.abs(heightAt(this.game, O.position.x, O.position.z) - O.position.y) < 0.3;
+    if (!(Math.abs(O.position.x - this.rlx) + Math.abs(O.position.z - this.rlz) < 0.4)) { this.rlx = O.position.x; this.rlz = O.position.z; this.rl = roadLift(this.game, this.rlx, this.rlz); }
     for (const l of this.legN) {
       const n = l.n, F = l.k[0] === 'F', R = l.k[1] === 'R'; if (l.kn === undefined) { l.z = n.position.z; const nm = 'SHIN_' + l.k; let k = n.children.find((q) => q.name === nm); if (!k && (k = n.parent.children.find((q) => q.name === nm))) n.attach(k); l.kn = k || null; if (k) { const hy = -(l.y + k.position.y), hz = F ? 0.075 : 0.13; l.kq = k.quaternion.clone(); l.L1 = Math.hypot(k.position.y, k.position.z); l.L2 = Math.hypot(hy, hz); l.f1 = Math.atan2(k.position.z, -k.position.y); l.f2 = Math.atan2(hz, -hy); l.x = n.position.x + k.position.x; l.hz = l.z + k.position.z + hz; } l.gy = 0; l.tl = 0; }
       const ph = F ? (R ? 0.75 + 0.25 * wt - 0.45 * wg : 0.25 + 0.25 * wt - 0.1 * wg) : R ? 0.5 - 0.35 * wg : 0; let p = (g - ph) % 1; if (p < 0) p += 1;
@@ -282,7 +283,7 @@ class Vehicle {
       let z, y = 0; if (p < duty) z = T * (0.5 - p / duty); else { const u = (p - duty) / (1 - duty), m = -Math.min((1 - duty) / duty, 0.7); z = T * (-0.5 + u * u * (3 - 2 * u) + m * u * (2 * u - 1) * (u - 1)); y = Math.sin(Math.PI * u) * ((F ? 0.10 : 0.07) + (F ? 0.10 : 0.07) * wt + (F ? 0.12 : 0.13) * wg); }
       z *= on; y *= on; z += ((F ? 0.16 : -0.30) - z) * L; y += ((F ? 0.34 : 0.16) - y) * L; const zs = clamp(z * 0.25, -0.12, 0.12);
       // 蹄の真下の地面(路面は高さ場より少し上に描かれる)
-      _a.set(l.x, 0, l.hz + z).applyQuaternion(O.quaternion).add(O.position); let d = 0; if (flat && !air) { d = heightAt(this.game, _a.x, _a.z) - _a.y; if (surfaceAt(this.game, _a.x, _a.z) === 'asphalt') d += 0.04; d = clamp(d, -0.2, 0.25); } l.gy += (d - l.gy) * Math.min(1, dt * 25); y += l.gy + 0.065 * Math.abs(Math.sin(l.tl)) * on;   // 傾いた分は蹄の縁で立つ
+      _a.set(l.x, 0, l.hz + z).applyQuaternion(O.quaternion).add(O.position); let d = 0; if (flat && !air) { d = heightAt(this.game, _a.x, _a.z) - _a.y; d += this.rl; d = clamp(d, -0.2, 0.25); } l.gy += (d - l.gy) * Math.min(1, dt * 25); y += l.gy + 0.065 * Math.abs(Math.sin(l.tl)) * on;   // 傾いた分は蹄の縁で立つ
       const wy = y - my, wz = l.hz + z, ty = wy * c + wz * s, tz = wz * c - wy * s; let py = l.y; const pz = l.z + zs, dz = tz - pz, mx = (l.L1 + l.L2) * 0.9985, need = Math.sqrt(Math.max(0.01, mx * mx - dz * dz)); if (py - ty > need) py = Math.max(l.y - 0.09, ty + need);
       const dy = py - ty, D = clamp(Math.hypot(dy, dz), 0.45, mx), f = Math.atan2(dz, dy), al = Math.acos(clamp((l.L1 * l.L1 + D * D - l.L2 * l.L2) / (2 * l.L1 * D), -1, 1)), f1 = f + (F ? al : -al), f2 = Math.atan2(D * Math.sin(f) - l.L1 * Math.sin(f1), D * Math.cos(f) - l.L1 * Math.cos(f1)), t1 = l.f1 - f1;
       l.tl = f2 - l.f2;

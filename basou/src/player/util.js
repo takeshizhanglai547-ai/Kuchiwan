@@ -1,5 +1,6 @@
 // 操作担当の共通小物。毎フレームnewしないためのスクラッチと、世界APIが無い時の平地フォールバック。
 import * as THREE from 'three';
+import { nearestOnLine } from '../world/geom.js';
 export const V3 = THREE.Vector3, Q4 = THREE.Quaternion;
 export const UP = new V3(0, 1, 0);
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -15,6 +16,12 @@ export const fwdOf = (h, out) => out.set(Math.sin(h), 0, Math.cos(h));
 export const rightOf = (h, out) => out.set(-Math.cos(h), 0, Math.sin(h));
 export const headingOf = (x, z) => Math.atan2(x, z);
 export const heightAt = (game, x, z) => { const h = game.world?.heightAt?.(x, z); return Number.isFinite(h) ? h : 0; };
+/** 路面の絵は高さ場より数cm上にある(world/roads.js の lift と同じ式)。道の外は0。点の近くで何度も呼ぶ側は0.4mごとに呼べば足りる */
+let _rl = null, _rs = null;
+export function roadLift(game, x, z) {
+  const W = game.data?.world?.roads; if (!W) return 0; if (_rs !== W) { _rs = W; _rl = [...W].sort((a, b) => a.width - b.width); }
+  let y = 0; for (let i = 0; i < _rl.length; i++) if (nearestOnLine(_rl[i].pts, x, z).d < _rl[i].width / 2) y = 0.03 + i * 0.0012; return y;
+}
 export const surfaceAt = (game, x, z) => game.world?.surfaceAt?.(x, z) || 'asphalt';
 export const waterAt = (game, x, z) => { const h = game.world?.waterHeightAt?.(x, z); return Number.isFinite(h) ? h : null; };
 /** 足元の床(建物内・橋の上も含む)。上から下へ1本 */

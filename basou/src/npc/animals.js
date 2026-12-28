@@ -2,8 +2,7 @@
 import * as THREE from 'three';
 import { BeastRenderer, SPECIES } from './beasts.js';
 import { wrapAngle, headingTo } from './nav.js';
-import { heightAt } from '../player/util.js';
-import { nearestOnLine } from '../world/geom.js';
+import { heightAt, roadLift } from '../player/util.js';
 const V = THREE.Vector3, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), TAU = Math.PI * 2, _v = new V(), _w = new V();
 const S = {   // walk/run m/s, hp, r, h
   boar: { walk: 0.9, run: 8.2, hp: 95, r: 0.42, h: 0.85, name: '猪' }, monkey: { walk: 0.9, run: 5.2, hp: 35, r: 0.25, h: 0.6, name: '猿' }, cat: { walk: 0.7, run: 5.5, hp: 25, r: 0.14, h: 0.3, name: '猫' }, dog: { walk: 1.0, run: 6, hp: 45, r: 0.22, h: 0.5, name: '犬' }, horse: { walk: 1.3, run: 11, hp: 180, r: 0.55, h: 1.7, name: '馬' }, crow: { walk: 0.35, run: 9, hp: 12, r: 0.14, h: 0.3, name: 'カラス', bird: 1 }, egret: { walk: 0.35, run: 8.5, hp: 14, r: 0.18, h: 0.8, name: 'サギ', bird: 1 }, chicken: { walk: 0.45, run: 3.4, hp: 14, r: 0.15, h: 0.4, name: '鶏' },
@@ -88,8 +87,6 @@ export default (game) => {
     for (let i = list.length - 1; i >= 0; i--) { const a = list[i], far = (a.dp || 0) > 70; if (a.state === 'fly' && !a.down) { fly(a, dt); a.dp = a.pos.distanceTo(pl.pos); a.b.look = 0; } else { a.acc = (a.acc || 0) + dt; const every = far ? 0.4 : 0.1; if (a.acc >= every) { think(a, a.acc, pl); a.acc = 0; } if (a.gone) continue; if (a.state === 'fly') continue; if (a.down && a.d.bird && a.pos.y > heightAt(game, a.pos.x, a.pos.z) + 0.05) a.air ||= 0.01; move(a, dt); a.b.look += (a.look - a.b.look) * Math.min(1, dt * 5); } }
     void sT; void SPECIES;
   }
-  /** 路面は地面の高さ場より数cm上に描かれる(roads.js の lift と同じ式)。足先が埋まらないよう描く位置だけ上げる */
-  let RL = null; const roadLift = (x, z) => { RL ||= [...(game.data.world?.roads || [])].sort((a, b) => a.width - b.width); let y = 0; for (let i = 0; i < RL.length; i++) if (nearestOnLine(RL[i].pts, x, z).d < RL[i].width / 2) y = 0.030 + i * 0.0012; return y; };
-  function frame(al, dt) { if (!ready) return; for (const a of list) { a.b.pos.copy(a.pos); if ((a.dp || 0) < 45 && a.state !== 'fly') { if (!(Math.abs(a.pos.x - a.lx) + Math.abs(a.pos.z - a.lz0) < 0.4)) { a.lx = a.pos.x; a.lz0 = a.pos.z; a.liftTo = roadLift(a.lx, a.lz0); a.lift ??= a.liftTo; } a.lift += (a.liftTo - a.lift) * Math.min(1, (dt || 0.016) * 8); a.b.pos.y += a.lift; } a.b.heading = a.actor.heading; if (a.item) { R.bonePos(a.b, a.state === 'flee' ? 'head' : 'F3L', _v, 0, 0, 0.05); a.item.position.copy(_v); a.item.rotation.set(1.2, a.actor.heading, 0.4); } } R.update(Math.min(dt || 0.016, 0.1), game.camera.position); void _w; }
+  function frame(al, dt) { if (!ready) return; for (const a of list) { a.b.pos.copy(a.pos); if ((a.dp || 0) < 45 && a.state !== 'fly') { if (!(Math.abs(a.pos.x - a.lx) + Math.abs(a.pos.z - a.lz0) < 0.4)) { a.lx = a.pos.x; a.lz0 = a.pos.z; a.liftTo = roadLift(game, a.lx, a.lz0); a.lift ??= a.liftTo; } a.lift += (a.liftTo - a.lift) * Math.min(1, (dt || 0.016) * 8); a.b.pos.y += a.lift; } a.b.heading = a.actor.heading; if (a.item) { R.bonePos(a.b, a.state === 'flee' ? 'head' : 'F3L', _v, 0, 0, 0.05); a.item.position.copy(_v); a.item.rotation.set(1.2, a.actor.heading, 0.4); } } R.update(Math.min(dt || 0.016, 0.1), game.camera.position); void _w; }
   game.animals = api; return api;
 };
