@@ -292,6 +292,90 @@ class Land(unittest.TestCase):
             for x, _, z, *_ in a:
                 self.assertFalse(any(e[0] <= x <= e[2] and e[1] <= z <= e[3] for e in self.v.w['street']['tidy']))
 
+    def test_site_and_stairs(self):
+        """建設現場などの箱と丸棒が全部あり、見た目だけの物に当たりを付けない。石段は歩ける高さで、両端が地面とそろう"""
+        S = {q[0]: q for q in works.Works(self.v).all()}
+        Q = self.v.w['works']
+        tris = lambda n: S[n][1].tris()
+        self.assertEqual(tris('SiteSolid') // 12, sum(b[8] == 1 for b in Q['boxes']))
+        self.assertEqual(tris('HiddenSite') // 12, sum(b[8] == 2 for b in Q['boxes']))
+        self.assertGreater(tris('SiteLook'), sum(b[8] == 0 for b in Q['boxes']) * 12 + len(Q['beams']) * 6)
+        self.assertEqual([S[n][2] for n in ('SiteLook', 'SiteSolid', 'HiddenSite')], [False, True, True])
+        st = self.v.w['stairs']
+        L = math.dist(st['a'], st['b'])
+        self.assertLess((st['yb'] - st['ya']) / round(L / .42), .30)
+        self.assertLess(abs(self.v.at(*st['a']) - st['ya']), .6)
+        self.assertLess(abs(self.v.at(*st['b']) - st['yb']), .6)
+
+    def test_crossing_deck(self):
+        """踏切の敷板: 道の幅いっぱいにあり、道の面より沈まない・つまずくほど高くない"""
+        s = glb.Shape()
+        for c in self.v.w['crossings']:
+            works.Works(self.v).deck(s, self.v.w['railway'], c)
+        p = s.prims['M_Ms_con']
+        self.assertGreater(s.tris(), 1000)
+        top = [(p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]) for i in range(p.count()) if p.nrm[i * 3 + 1] > .9]
+        self.assertTrue(all(.03 < y - self.v.at(x, z) < .45 for x, y, z in top))
+        c = self.v.w['crossings'][0]
+        self.assertGreater(max(math.dist((x, z), (c['x'], c['z'])) for x, _, z in top), c['width'] / 2)
+
+    def test_cave_mouth(self):
+        """洞: 口の岩は、地面に置く4つだけに当たりがあり、通り道（幅2.4m）をふさがない"""
+        R, C = self.v.cave_rocks(), self.v.w['hidden']['cave']
+        self.assertEqual((len(R), sum(q[2] for q in R)), (10, 4))
+        for k, i, hit in R:
+            if hit:
+                side = (i[0] - C['x']) * math.cos(C['heading']) - (i[2] - C['z']) * math.sin(C['heading'])
+                self.assertGreater(abs(side), 4.5, k)
+
+    def test_horse_parts(self):
+        """馬: 腿・膝下・首・頭・尾が別々の部品になり、位置はどれも根元から数える"""
+        g = glb.Glb(os.path.join(REPO, 'assets', 'world', 'ue', 'vehicles.glb'))
+        q = {p['name']: p for p in glb.split_model(g, next(r for r in g.roots() if g.nodes[r]['name'] == 'horse'))['parts']}
+        self.assertEqual(sorted(q), sorted(['NECK', 'HEAD', 'TAIL'] + [a + b for a in ('LEG_', 'SHIN_') for b in ('FL', 'FR', 'RL', 'RR')]))
+        for b in ('FL', 'FR', 'RL', 'RR'):
+            leg, shin = q['LEG_' + b], q['SHIN_' + b]
+            self.assertLess(shin['pos'][1], leg['pos'][1] - .3)
+            lo, hi = shin['shape'].bounds()
+            self.assertAlmostEqual(shin['pos'][1] + lo[1], 0, delta=.03)      # 蹄の底が地面
+            self.assertGreater(shin['pos'][1] + hi[1], leg['pos'][1] + leg['shape'].bounds()[0][1] - .02)      # 膝が離れていない
+        self.assertGreater(q['HEAD']['pos'][1], q['NECK']['pos'][1] + .3)
+
+    def test_night_marks(self):
+        """必ず点く部屋の印（わざと傾けた法線）が読めて、面の向きは形どおりに直り、夜だけの板は残らない"""
+        g = glb.Glb(os.path.join(REPO, 'assets', 'world', 'ue', 'buildings.glb'))
+        info, seen = glb.materials_of(g), {}
+        for r in g.roots():
+            m = glb.split_model(g, r)
+            for s in [m['body']] + [q['shape'] for q in m['parts']]:
+                p = s.prims.get('M_window')
+                if p is None:
+                    continue
+                glb.bake_windows(s, info, True)
+                face = {}
+                for t in range(0, len(p.idx), 3):
+                    tri = p.idx[t:t + 3]
+                    a = {p.col[i * 4 + 3] for i in tri}
+                    if not a & {0, 65535}:
+                        self.assertTrue(6000 < min(a) and max(a) < 59500)
+                        continue
+                    self.assertEqual(len(a), 1)
+                    seen.setdefault(g.nodes[r]['name'], set()).update(a)
+                    A, B, C = [p.pos[i * 3:i * 3 + 3] for i in tri]
+                    u, w = [B[e] - A[e] for e in range(3)], [C[e] - A[e] for e in range(3)]
+                    n = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+                    for i in tri:
+                        face.setdefault(i, []).append(n)
+                for i, N in face.items():      # 平らな面は形の向きそのもの、丸い灯りはまわりの面の平均。どの面の裏も向かない
+                    q, m1 = p.nrm[i * 3:i * 3 + 3], [sum(n[e] for n in N) for e in range(3)]
+                    dot = lambda n: sum(q[e] * n[e] for e in range(3)) / (math.hypot(*n) or 1)
+                    self.assertGreater(dot(m1), .9999)
+                    self.assertGreater(min(map(dot, N)), .5)
+        self.assertEqual((seen['koban'], seen['clinic']), ({0}, {0}))
+        k = glb.split_model(g, next(r for r in g.roots() if g.nodes[r]['name'] == 'koban'))['body']
+        at = glb.split_red(k, 'M_paint', 'M_lampred', (1.9, 2.4, 2.6), (2.7, 3.0, 3.4))
+        self.assertTrue(at and near(at, (2.3, 2.66, 2.98), .15), at)
+
     def test_windows(self):
         """窓の灯りの分け方: 同じ壁・同じ階は同じ数、階や向きが違えば違う数。隣の壁へ混ざらない"""
         s = glb.Shape()
@@ -317,6 +401,36 @@ class Water(unittest.TestCase):
     def setUpClass(cls):
         cls.v = village()
         cls.W = water.Water(cls.v, read('water.bin'))
+
+    def test_rapid_foam(self):
+        """急流の泡: 0〜1に収まり、急な所では前より減って底が透け、静かな所は元のまま"""
+        less = 0
+        for r in self.W.rivers:
+            f = self.W.rapid_foam(r)
+            self.assertEqual(len(f), r['nn'] * r['ns'])
+            self.assertTrue(0 <= min(f) and max(f) <= 1)
+            for k, v in enumerate(f):
+                if r['bQ'][k] < 140 or r['bF'][k] < 100:
+                    self.assertAlmostEqual(v, r['bF'][k] / 255, delta=.01)
+            less += sum(r['bF']) / 255 > sum(f) * 1.2
+        self.assertGreaterEqual(less, 3)
+
+    def test_strands(self):
+        """高い滝だけに水の筋がある。筋は落ち口の上流から滝つぼまで続き、岩の幕より前にある"""
+        S = dict(self.W.fall_shapes())
+        for r in self.W.rivers:
+            for i, f in enumerate(r['falls']):
+                p = S['Falls_%s_%d' % (r['id'], i)].prims['M_Falls']
+                g = [k for k in range(p.count()) if p.col[k * 4 + 1] > 6554]
+                if f['top'] - f['bottom'] <= self.W.BIG:
+                    self.assertFalse(g)
+                    continue
+                y = [p.pos[k * 3 + 1] for k in g]
+                self.assertGreater(len(g), 1000)
+                self.assertLess(min(y), f['bottom'] + .6)
+                self.assertGreater(max(y), f['top'] - .4)
+                P = self.W.info()['pool']
+                self.assertLess(math.dist(P[:2], (f['x'], f['z'])), 2)
 
     def test_river_inside_banks(self):
         """川の面のふち（岸）が、地面より上に浮いていない。支流が本流の上に乗る所と海の中は別"""
@@ -519,7 +633,7 @@ class Hlsl(unittest.TestCase):
     def test_text(self):
         """UE が特別に書き換える名前や、置き換え忘れが無い。かっこの数が合う"""
         sea = water.Water(village(), read('water.bin')).sea
-        S = {'地面': hlsl.GROUND, '外': hlsl.OUTER, '滝': hlsl.FALL_PIX, '海': hlsl.sea_struct(sea) + hlsl.SEA_PIX, '川': hlsl.fill(hlsl.RIVER_PIX, RW=9, RH=9)}
+        S = {'地面': hlsl.GROUND, '外': hlsl.OUTER, '滝': hlsl.FALL_PIX, '海': hlsl.sea_struct(sea) + hlsl.SEA_PIX, '川': hlsl.fill(hlsl.RIVER_PIX, RW=9, RH=9, POOL='float4(1., 2., 3., 4.)')}
         S.update({k: hlsl.wall(k, -3) for k in hlsl.WALL_KIND})
         S.update({'道' + k: hlsl.road(k)[0] for k in hlsl.ROADS})
         for n, t in S.items():

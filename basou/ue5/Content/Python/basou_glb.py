@@ -16,7 +16,8 @@ import re
 import struct
 from array import array
 
-PART = re.compile(r'^(DOOR_|BRK_|WHEEL_|LEG_|STEER|BLADE|ROTOR|REEL|BUCKET|SIREN|LIGHT_|HEAD_|TAIL_|ARM_|BARRIER)')
+PART = re.compile(r'^(DOOR_|BRK_|WHEEL_|LEG_|STEER|BLADE|ROTOR|REEL|BUCKET|SIREN|LIGHT_|HEAD_|TAIL_|ARM_|BARRIER|SHIN_|(NECK|HEAD|TAIL|BAR)$)')
+NEST = re.compile(r'^(SHIN_|HEAD$)')      # 部品の中でさらに曲がる部品（馬の膝下と頭）。位置はほかの部品と同じくモデルの根元から
 SKIP = re.compile(r'(^|_)LOD[1-9]$')
 FMT = {5120: 'b', 5121: 'B', 5122: 'h', 5123: 'H', 5125: 'I', 5126: 'f'}
 NORM = {5120: 127.0, 5121: 255.0, 5122: 32767.0, 5123: 65535.0}
@@ -302,7 +303,7 @@ def split_model(glb, root):
                 mesh_box(n['mesh'], w)
             return
         target, tm = part, w
-        if part is None and i != root and PART.match(name) and has_mesh(i):
+        if i != root and (part is None and PART.match(name) or part is not None and NEST.match(name)) and has_mesh(i):
             part = {'name': name, 'pos': [round(w[12], 5), round(w[13], 5), round(w[14], 5)], 'shape': Shape(), 'extras': n.get('extras', {})}
             out['parts'].append(part)
         if part is not None:
@@ -332,14 +333,66 @@ def split_model(glb, root):
     return out
 
 
-def bake_windows(shape, info=None):
-    """窓の面の頂点の透明度へ「階と向き」で決まる数(0〜1)を入れる。同じ壁・同じ階の窓が一緒に灯る（Web版 inst.js の vWh と同じ分け方）"""
+LIT_WHITE, LIT_WARM = 0.0, 1.0      # 頂点の透明度に入れる特別な印。ふつうの窓は .1〜.9 を使う
+
+
+def bake_windows(shape, info=None, marked=False):
+    """窓の面の頂点の透明度へ、夜の点き方を入れる（Web版 inst.js の vWh と同じ分け方。読むのは basou_mats.WINDOW）。
+     ふつうの窓 … 「階と向き」で決まる数。同じ壁・同じ階の窓が一緒に灯る
+     marked=True（建物の群）… わざと傾けた法線で書いてある印も読む: 上向き .7〜.95=電球の色で必ず点く、.35〜.7=白い明かりで必ず点く、
+       下向き .35〜.7=夜だけ現れる板（UE では本物の灯りを置くので取り除く）。印の付いた面の法線は、形から作り直す"""
     for k, p in shape.prims.items():
-        if 'window' in k.lower() and (info or {}).get(k, {}).get('kind') not in ('see', 'cut'):
-            for i in range(p.count()):
+        if 'window' not in k.lower() or (info or {}).get(k, {}).get('kind') in ('see', 'cut'):
+            continue
+        fix, keep = {}, array('I')
+        for t in range(0, len(p.idx), 3):
+            tri = p.idx[t:t + 3]
+            y = p.nrm[tri[0] * 3 + 1] if marked else 0.0
+            if -.7 < y < -.35:
+                continue
+            keep.extend(tri)
+            if .35 < y < .95:
+                a, b, c = [p.pos[i * 3:i * 3 + 3] for i in tri]
+                u, v = [b[e] - a[e] for e in range(3)], [c[e] - a[e] for e in range(3)]
+                n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+                for i in tri:      # 丸い灯りは頂点を隣の面と共有するので、面の向きを（広さの重みで）足し合わせる
+                    o = fix.get(i, (0, (0.0, 0.0, 0.0)))[1]
+                    fix[i] = (LIT_WHITE if y < .7 else LIT_WARM, [o[e] + n[e] for e in range(3)])
+        p.idx = keep
+        for i in range(p.count()):
+            if i in fix:
+                h, n = fix[i]
+                p.nrm[i * 3:i * 3 + 3] = array('f', norm3(n) if any(n) else (0.0, 0.0, 1.0))
+            else:
                 q = (1.0 if p.pos[i * 3 + 1] >= 3.2 else 0.0, math.floor(p.nrm[i * 3] * 1.4 + .5), math.floor(p.nrm[i * 3 + 2] * 1.4 + .5))
-                h = 0.0 if abs(p.nrm[i * 3 + 1]) > .7 else (math.sin(q[0] * 12.9898 + q[1] * 78.233 + q[2] * 37.719) * 4375.8545) % 1.0
-                p.col[i * 4 + 3] = int(h * 65535)
+                h = .1 + .8 * (0.0 if abs(p.nrm[i * 3 + 1]) > .7 else (math.sin(q[0] * 12.9898 + q[1] * 78.233 + q[2] * 37.719) * 4375.8545) % 1.0)
+            p.col[i * 4 + 3] = int(h * 65535)
+
+
+def split_red(shape, src, dst, lo, hi):
+    """素材 src のうち、箱 lo〜hi の中にある赤い三角形を、素材 dst へ移す（駐在所の赤い門灯を夜に光らせる）。→ 移した部分の真ん中か None"""
+    p = shape.prims.get(src)
+    if p is None:
+        return None
+    red = lambda i: p.col[i * 4] > 6000 and p.col[i * 4 + 1] < p.col[i * 4] * .2 and p.col[i * 4 + 2] < p.col[i * 4] * .2 and all(lo[e] <= p.pos[i * 3 + e] <= hi[e] for e in range(3))
+    keep, to, q, use = array('I'), {}, None, []
+    for t in range(0, len(p.idx), 3):
+        tri = p.idx[t:t + 3]
+        if not all(red(i) for i in tri):
+            keep.extend(tri)
+            continue
+        q = q or shape.prim(dst)
+        for i in tri:
+            if i not in to:
+                to[i] = q.count()
+                q.pos.extend(p.pos[i * 3:i * 3 + 3])
+                q.nrm.extend(p.nrm[i * 3:i * 3 + 3])
+                q.uv.extend(p.uv[i * 2:i * 2 + 2])
+                q.col.extend(p.col[i * 4:i * 4 + 4])
+                use.append(i)
+            q.idx.append(to[i])
+    p.idx = keep
+    return [(min(p.pos[i * 3 + e] for i in use) + max(p.pos[i * 3 + e] for i in use)) / 2 for e in range(3)] if use else None
 
 
 def tint(shape, c):

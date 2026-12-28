@@ -41,6 +41,7 @@ Content/Data/  …… 数値の写し＋ue_models.json＋ue_chars.json（同上�
 | 書式の検査 | `python tools\lint_ue.py` |
 | 村づくりの試験（偽の unreal で最後まで流す。C++ の組み立て道具も要る） | `python tests\test_python.py` |
 | 波と流れの式の突き合わせ（Node.js と C++ の組み立て道具が要る） | `python tests\test_waves.py` |
+| 馬の歩き方の突き合わせ（同上。先に `basou` で `npm install`） | `python tests\test_horse.py` |
 | 偽ヘッダーでの構文検査（clang がある場合だけ） | `python tests\clang_check.py` |
 
 - Python が無ければ、エンジン付属の `<UE>\Engine\Binaries\ThirdParty\Python3\Win64\python.exe` を使う
@@ -72,11 +73,12 @@ Content/Data/  …… 数値の写し＋ue_models.json＋ue_chars.json（同上�
 | BasouNpc / BasouPopulation | 村人の日課、通報、逃げる、戦う。まわりの人と車の数の管理 |
 | BasouPolice | 手配の星、追跡、見失い |
 | BasouVehicle | 乗り物（自前の運転計算。Chaos Vehicle は使わない） |
+| BasouHorse.h | 馬の歩き方だけの計算（UE の型を使わない）。`basou/src/player/vehicles.js` の `_horse` と同じ式なので、片方だけ直さない |
 | BasouMissionRunner / BasouMissionRun | 任務。`missions.json` の手順を上から実行する。会話劇、失敗とやり直し、街の出来事、幕開け |
 | BasouActivities / BasouInteract | 店、寝床、体操・釣りなどの遊び、「E で○○」 |
 | BasouHUD | 画面表示とメニュー（UMG は使わず Canvas で描く） |
-| BasouSky / BasouFx | 時刻・天気・太陽、煙や火花 |
-| BasouWorldActors | 扉、壊れる物、まとめて置いた物（BasouInstanceGroup）、飛び道具 |
+| BasouSky / BasouFx | 時刻・天気・太陽・雨（真上からの線で屋根の高さを調べ、軒下と屋内には降らせない）、煙や火花 |
+| BasouWorldActors | 扉、壊れる物、まとめて置いた物（BasouInstanceGroup）、飛び道具、列車、踏切の遮断機と警報灯（BasouCrossing） |
 | BasouBuildLibrary | 村づくりの Python から呼ぶ、当たり判定づくり（エディター専用の処理を含む） |
 
 ### 名前の約束
@@ -111,13 +113,13 @@ C++ はアセットを名前で読む。無いときは日本語の警告を1回
 | basou_ue.py | UE とのやりとりの共通部（報告、取り込みの予約、素材を部品から組む `Mat`） |
 | basou_glb.py | GLB を1モデル1ファイルに分ける（当たり判定・部品・目印・素材の設定もここ） |
 | basou_geo.py | 地形・外の山・道・田畑・草・木の散らし方・地図の絵・地面の種類の図 |
-| basou_struct.py | 橋・石垣・塀・坑口・石段・堰・岸壁・線路・用水路・電線・路面の線・歩道の縁石と植えます・駅前の上屋・店の看板（1つの物ごとに1アセット） |
+| basou_struct.py | 橋・石垣・塀・坑口・石段・堰・岸壁・線路・用水路・電線・路面の線・歩道の縁石と植えます・駅前の上屋・店の看板・踏切の敷板・建設現場などの箱と丸棒（`world.json` の `works`。名前が `Hidden` で始まる物は当たりだけで見えない）（1つの物ごとに1アセット） |
 | basou_water.py | `data/water.bin` を読み、川・滝・海の水面の形と、素材へ渡す数値の絵を作る |
 | basou_hlsl.py | 地面・道・石垣・水の、画素ごとの計算（HLSL の文字） |
 | basou_mats.py | 絵の取り込みと、素材づくり（専用の素材と、GLB から自動で作る素材） |
 | basou_wav.py | 効果音の合成 |
 
-窓明かりは「1軒の・同じ階の・同じ向きの壁」ごとに灯る。壁ごとの数を `glb.bake_windows` が頂点の透明度へ焼き込み、素材が1軒ごとの乱数（PerInstanceRandom）と足す。
+窓明かりは「1軒の・同じ階の・同じ向きの壁」ごとに灯る。壁ごとの数を `glb.bake_windows` が頂点の透明度へ焼き込み、素材が1軒ごとの乱数（PerInstanceRandom）と足す。必ず点く部屋（駐在所・診療所など）は、モデルの側がわざと法線を傾けて印にしてある。`bake_windows` が印を読み、法線は形から作り直す。看板の「夜だけ現れる板」は UE 用のモデルには入っていないので、駐在所の看板と赤い門灯は本物の灯り（`LIGHT_sign` `LIGHT_red`）で照らす。
 
 `Import/tex` の絵は `tools/prep_tex.py` が `basou/assets/tex` から作る（Pillow と numpy が要る。元の絵が変わったかは `--check` で分かる）。
 
@@ -134,6 +136,7 @@ C++ はアセットを名前で読む。無いときは日本語の警告を1回
 - 水のメッシュに当たり判定は無い。水の中かどうかは C++ の `UBasouData`（`WaterHeight` `WaterFlow` `WaterKind`）が答える。`BasouWater` は船・しぶき・音を動かす係
 - 川口では、川の面が海の波へ混ざりきる所まで海の面を張らず、重なる頂点は川の面の高さへ合わせる（`river_owns` `wave_size`）。支流の終わりは本流の水面へなじませ、端は本流か地面の下へもぐらせる（`join` `tail`）。`water.bin` の数値そのものは変えないので、合流の手前 8m ほどは、見える水面と体の浮く高さが最大 0.3m ほど違う
 - 海の色は `src/world/aqua.js` と同じ数値。片方を変えると `test_sea_colour_matches_web` が落ちる
+- 高さ 3m を超える滝だけ、幕の前に水の筋を束ねる（`strands`。頂点色の緑が .1 を超える所）。急な区間の泡は `rapid_foam` が組み直してから表に入れる。どちらも `src/world/aqua.js` と同じ式
 - 川の uv は「数値の絵の中の番地」で、模様の位置ではない。海の uv は「升の大きさ」と「地面の高さ」
 
 - 中身の指紋を `Saved/BasouBuild/state.json` に持ち、変わらない物は作り直さない（絵・素材・形・音・人物）。**全部うまくいった物だけを記録する**。素材か当たり判定か設定が1つでも欠けたら記録せず、次の回に作り直す。飛ばす形も、素材と当たり判定が付いているかは毎回見る。全部やり直すときはこのファイルを消す

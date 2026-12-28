@@ -148,6 +148,8 @@ public:
 	ABasouTrain();
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	/** 線路ぎわのこの点へ、列車が近づいているか通っている最中か（踏切を閉める合図） */
+	bool IsComing(const FVector& Point) const;
 private:
 	FVector PointAt(double Dist, FVector& OutDir) const;
 	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<UBoxComponent> Box;
@@ -159,4 +161,34 @@ private:
 	double Dir = 1.0;
 	float WaitTime = 20.f;
 	float Speed = 0.f;
+};
+
+class UPointLightComponent;
+
+/** 踏切の遮断機と警報灯の1基。列車が近づくと、赤い灯が左右交互に光り、鐘が鳴り、竿が下りる。向き(+X)=竿が下りたときに延びる向き */
+UCLASS()
+class BASOU_API ABasouCrossing : public AActor
+{
+	GENERATED_BODY()
+public:
+	ABasouCrossing();
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** LampA・LampB: 警報灯の位置（世界の座標 cm）。bSound: 鐘を鳴らす役（1つの踏切に1基だけ） */
+	UFUNCTION(BlueprintCallable, Category = "Basou")
+	void Setup(UStaticMesh* BarMesh, FVector LampA, FVector LampB, bool bSound);
+
+private:
+	void ShowLamps(bool bA, bool bB);
+	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<UStaticMeshComponent> Bar;
+	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<UStaticMeshComponent> BulbA;
+	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<UStaticMeshComponent> BulbB;
+	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<UPointLightComponent> GlowA;
+	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<UPointLightComponent> GlowB;
+	UPROPERTY() TObjectPtr<ABasouTrain> Train;
+	UPROPERTY(EditAnywhere, Category = "Basou") bool bBell = false;
+	float Closed = 0.f;
+	float BellTime = 0.f;
+	bool bOn = false;
 };

@@ -64,11 +64,43 @@ def beam(s, mat, a, b, r, col=WHITE, n=6):
             tri_like(p, k, k + i, k + i + 1)
 
 
+def sheet(s, mat, fn, n, m, out, col, wide=1.0, deep=1.0):
+    """fn(角度 0〜π, 0〜1) の面を張る。out(点, i, j) = 表の向きの目安。法線は面の形から作る。wide・deep = 絵を横と奥へ何枚ぶん並べるか"""
+    p, k = s.prim(mat), s.prim(mat).count()
+    P = [[fn(math.pi * i / n, j / float(m)) for i in range(n + 1)] for j in range(m + 1)]
+    for j in range(m + 1):
+        for i in range(n + 1):
+            q, a, b, c, d = P[j][i], P[j][max(0, i - 1)], P[j][min(n, i + 1)], P[max(0, j - 1)][i], P[min(m, j + 1)][i]
+            u, v = [b[e] - a[e] for e in range(3)], [d[e] - c[e] for e in range(3)]
+            w = G.norm3((u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]))
+            o = out(q, i, j)
+            if not any(w):      # 奥の1点にすぼまった所
+                w = G.norm3(o)
+            p.pos.extend(q)
+            p.nrm.extend(w if sum(w[e] * o[e] for e in range(3)) >= 0 else [-x for x in w])
+            p.uv.extend((wide * i / n, deep * j / m))
+            p.col.extend(col(q))
+    for j in range(m):
+        for i in range(n):
+            a = k + j * (n + 1) + i
+            tri_like(p, a, a + 1, a + n + 1)
+            tri_like(p, a + 1, a + n + 2, a + n + 1)
+
+
 def seg(a, b):
     """2点(x,z)の 真ん中・長さ・向き"""
     l = math.hypot(b[0] - a[0], b[1] - a[1]) or .01
     dx, dz = (b[0] - a[0]) / l, (b[1] - a[1]) / l
     return (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, l, dx, dz, math.atan2(dx, dz)
+
+
+def crossing_bar():
+    """遮断機の竿。根元が原点で +X へ延びる（src/world/line.js と同じ寸法・色）"""
+    s = G.Shape()
+    for i in range(9):
+        s.box(PNT, .35 + i * .6, 0, 0, .3, .035, .035, 0, lin('#1c1c1c' if i % 2 else '#e8b81c'))
+    s.box(PNT, -.35, 0, 0, .35, .09, .05, 0, lin('#3a3a3c'))
+    return s
 
 
 class Works:
@@ -81,7 +113,7 @@ class Works:
 
     def all(self):
         self.out = []
-        for f in (self.bridges, self.retain, self.plaster, self.portals, self.stairs, self.weirs, self.harbor, self.track, self.cave, self.railway, self.ditches, self.wires, self.marks, self.street, self.shelters, self.signs):
+        for f in (self.bridges, self.retain, self.plaster, self.portals, self.stairs, self.weirs, self.harbor, self.track, self.cave, self.railway, self.ditches, self.wires, self.marks, self.street, self.shelters, self.signs, self.site):
             f()
         return self.out
 
@@ -175,7 +207,7 @@ class Works:
             self.add('Shelter_%d' % qi, s)
 
     # ── 店の看板: 同じ型の店でも屋号を1軒ずつ変える（src/world/signs.js と同じ並べ方。絵は T_signs） ──
-    FACE = {'shop_a': (5.38, 3.12, 3.975, 2.85, 3.9), 'shop_b': (6.18, 3.12, 4.075, 3.1, 3.95)}      # 幅・中心の高さ・正面z・袖看板の柱(x, z)
+    FACE = {'shop_a': (5.38, 3.19, 3.975, 2.85, 3.9), 'shop_b': (6.18, 3.19, 4.075, 3.1, 3.95)}      # 幅・中心の高さ・正面z・袖看板の柱(x, z)
     SIDE = (0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 15, 15, 14, 9, 15, 14, 10, 1, 13, 15, 15, 15, 15, 15, 15, 15, 15, 12, 0, 11, 15, 15, 14, 15, 14, 15)
 
     def signs(self):
@@ -401,30 +433,62 @@ class Works:
             s.box('M_Dark', p['x'] - fx * 6.6, y + top / 2, p['z'] - fz * 6.6, hw + .5, top / 2 + 1, .2, h, lin('#2a2a28'))
         self.add('Portals', s)
 
-    # ── 石段 ──
+    # ── 神社の石段: 一定の勾配の線に沿って、踏み石3枚の段・斜めに通した耳石・親柱・両側の手すり ──
     def stairs(self):
-        S, at, s = self.w.get('stairs'), self.v.at, G.Shape()
+        S, s = self.w.get('stairs'), G.Shape()
+        GR, SR = [lin(c) for c in ('#96948b', '#8a887f', '#a19f95', '#7f7e75', '#8f9084')], lin('#5d6664')
         for S in ([S] if isinstance(S, dict) else S or []):
             _, _, L, ux, uz, ry = seg(S['a'], S['b'])
-            n = max(1, round(L / .42))
+            n, hw = max(1, round(L / .42)), S['width'] / 2.0
+            ya, yb = (S['ya'], S['yb']) if 'ya' in S else (self.v.at(*S['a']), self.v.at(*S['b']))
+            Y = lambda t: ya + (yb - ya) * min(1.0, max(0.0, t / L))
+            at = lambda t, o, y: (S['a'][0] + ux * t + uz * o, y, S['a'][1] + uz * t - ux * o)
             for i in range(n):
-                t = (i + .5) * L / n
-                x, z = S['a'][0] + ux * t, S['a'][1] + uz * t
-                s.box(STO, x, at(x + ux * .1, z + uz * .1) - .15, z, S['width'] / 2, .22, L / n * .56, ry)
+                y, c = Y((i + 1) * L / n) - .03, (-1, -.36 + .2 * (i % 3), .30 + .12 * (i * 5 % 4), 1)
+                for k in range(3):
+                    x, _, z = at((i + .62) * L / n, -(c[k] + c[k + 1]) / 2 * hw, 0)
+                    s.box(STO, x, y - .17 - (i * 7 + k * 5) % 5 * .003, z, (c[k + 1] - c[k]) / 2 * hw - .006, .17, L / n * .62, ry, GR[(i * 3 + k * 2 + (i >> 2)) % 5])
+            m, np = 9, 8
             for sd in (-1, 1):
-                for i in range(int(L) + 1):
-                    o = S['width'] / 2 + .2
-                    x, z = S['a'][0] + ux * (i + .5) + uz * sd * o, S['a'][1] + uz * (i + .5) - ux * sd * o
-                    s.box(CON, x, at(x, z), z, .18, .3, .55, ry)
-            pr = None
-            for i in range(8):
-                x, z = S['a'][0] + ux * L * i / 7, S['a'][1] + uz * L * i / 7
-                y = at(x, z)
-                beam(s, PNT, (x, y - .1, z), (x, y + .86, z), .024, STEEL)
-                if pr:
-                    beam(s, PNT, pr, (x, y + .86, z), .024, STEEL)
-                pr = (x, y + .86, z)
+                o0 = hw - .01 if sd > 0 else -hw - .36
+                o1 = o0 + .37
+                for i in range(m):
+                    t0, t1, up, dn = i * L / m + .005, (i + 1) * L / m - .005, .30 + .006 * (i * 5 % 3), -1.5
+                    col, q = GR[(i * 2 + (1 if sd > 0 else 3)) % 5], lambda t, o, e: at(t, o, Y(t) + e)
+                    face(s, STO, q(t0, o0, up), q(t0, o1, up), q(t1, o1, up), q(t1, o0, up), (0, 1, 0), col=col)
+                    for o, e in ((o0, -1), (o1, 1)):
+                        face(s, STO, q(t0, o, dn), q(t1, o, dn), q(t1, o, up), q(t0, o, up), (uz * e, 0, -ux * e), col=col)
+                    for t, e in ((t0, -1), (t1, 1)):
+                        face(s, STO, q(t, o0, dn), q(t, o1, dn), q(t, o1, up), q(t, o0, up), (ux * e, 0, uz * e), col=col)
+                for t in (-.16, L + .16):
+                    x, y, z = at(t, sd * (hw + .175), Y(t))
+                    s.box(STO, x, y + .2, z, .21, .62, .21, ry, GR[2])
+                    s.box(STO, x, y + .85, z, .25, .05, .25, ry, GR[0])
+                pr = None
+                for i in range(np + 1):
+                    t = .35 + (L - .7) * i / np
+                    y = Y(t) + .28
+                    a, b = at(t, sd * (hw + .17), y), at(t, sd * (hw + .17), y + .72)
+                    beam(s, PNT, a, b, .022, SR)
+                    if pr:
+                        beam(s, PNT, pr, b, .024, SR)
+                        beam(s, PNT, (pr[0], pr[1] - .36, pr[2]), (b[0], b[1] - .36, b[2]), .014, SR)
+                    pr = b
         self.add('Stairs', s)
+
+    # ── 仕上げの箱と丸棒（建設現場・塀の基礎と控え柱・質屋の石畳・ゲートボール場の枠と門） ──
+    def site(self):
+        Q, KIND = self.w.get('works') or {}, {'': CON, 'PAINT': PNT, 'RUST': RUS, 'WOOD': WOD}
+        pal = {k: (KIND.get(m, CON), lin(c)) for k, (c, m) in (Q.get('pal') or {}).items()}
+        look, solid, hide = G.Shape(), G.Shape(), G.Shape()      # 見た目だけ・当たりあり・当たりだけ（描かない）
+        for x, y, z, hx, hy, hz, ry, c, k in Q.get('boxes') or []:
+            m, col = pal[c]
+            (hide if k == 2 else solid if k else look).box(m, x, y, z, hx, hy, hz, ry, col)
+        for a, b, c, d, e, f, r, k in Q.get('beams') or []:
+            beam(look, pal[k][0], (a, b, c), (d, e, f), r, pal[k][1], 10 if r > .1 else 3 if r < .012 else 6)
+        self.add('SiteLook', look, False)
+        self.add('SiteSolid', solid)
+        self.add('HiddenSite', hide, True, False)
 
     # ── 取水堰（魚の通り道つき） ──
     def weirs(self):
@@ -506,46 +570,26 @@ class Works:
         if not C:
             return
         s, nz = G.Shape(), self.v.nz
-        fs, fc, L = math.sin(C['heading']), math.cos(C['heading']), 16.0      # 広さと奥行きは src/world/line.js の cave と同じ
+        fs, fc, L = math.sin(C['heading']), math.cos(C['heading']), 16.0      # 広さ・奥行き・でこぼこは src/world/line.js の cave と同じ式
 
-        def at(a, t, r):
-            n = 1 + (nz(a * 1.7 + r, t * 5 + r * 3) - .5) * .5
-            x, y, z = math.cos(a) * r * n * 1.1, math.sin(a) * r * n, 2.4 - t * L
+        def put(x, y, z):
             return (C['x'] + x * fc + z * fs, C['y'] - .5 + y, C['z'] - x * fs + z * fc)
-        N, M = 22, 22
-        p = s.prim('M_Rock')
-        for inside in (True, False):
-            k0 = p.count()
-            for j in range(M + 1):
-                t = j / float(M)
-                r = (3.3 - t * .35) * (1 - (t - .92) * 12.5 if t > .92 else 1) if inside else (5.2 + math.sin(t * 3.1) * 1.6) * (1 - (t - .85) * 5 if t > .85 else 1)
-                for i in range(N + 1):
-                    a = i / float(N) * math.pi
-                    q, c = at(a, t, r), at(a, t, 0.0)
-                    p.pos.extend(q)
-                    p.nrm.extend(G.norm3([(q[e] - c[e]) * (-1 if inside else 1) for e in range(3)]))
-                    p.uv.extend((a * r / 3.0, t * L / 3.0))
-                    v = .5 + .5 * nz(q[0], q[2])
-                    p.col.extend(G.col16((.20 * v, .19 * v, .16 * v, 1)))
-            for j in range(M):
-                for i in range(N):
-                    a = k0 + j * (N + 1) + i
-                    tri_like(p, a, a + 1, a + N + 1)
-                    tri_like(p, a + 1, a + N + 2, a + N + 1)
-        k0 = p.count()      # 入口のふち。内側と外側のあいだをふさぐ
-        for j in range(6):
-            for i in range(N + 1):
-                a = i / float(N) * math.pi
-                q = at(a, 0, 3.3 + 1.9 * j / 5)
-                p.pos.extend(q)
-                p.nrm.extend((fs, 0, fc))
-                p.uv.extend((q[0] / 3.0, q[1] / 3.0))
-                p.col.extend(G.col16((.15, .14, .12, 1)))
-        for j in range(5):
-            for i in range(N):
-                a = k0 + j * (N + 1) + i
-                tri_like(p, a, a + 1, a + N + 1)
-                tri_like(p, a + 1, a + N + 2, a + N + 1)
+
+        def inner(a, t, r):
+            c, q = math.cos(a), math.sin(a)
+            n = 1 + (nz(c * 2.2 + 5, t * 7 + q * 1.6) - .5) * .2 + (nz(c * 6 + 9, t * 19 + q * 5) - .5) * .06
+            return put(c * r * n * 1.1, q * r * n, 2.4 + (nz(c * 1.6, q * 1.6 + 7) - .5) * .7 - t * L)
+
+        def outer(a, t, r):
+            c, q = math.cos(a), math.sin(a)
+            n = .94 + nz(c * 1.7 + 5, t * 4 + q * 1.3) * .13 + nz(c * 5 + 9, t * 13 + q * 4) * .035
+            return put(c * r * n * 1.1, q * r * n, 1.7 + nz(c * 2, q * 2 + 7) * .5 - t * L)
+        ri = lambda t: (3.3 - t * .35) * (1 - (t - .92) * 12.5 if t > .92 else 1)
+        ro = lambda t: (5.2 + math.sin(t * 3.1) * 1.6) * (1 - (t - .85) * 5 if t > .85 else 1)
+        lip = lambda a, t: [u + (v - u) * t for u, v in zip(inner(a, 0, 3.3), outer(a, 0, ro(0)))]
+        for fn, N, M, out, shade, wd, dp in ((lambda a, t: inner(a, t, ri(t)), 26, 26, -1, .55, 3.5, 5.3), (lambda a, t: outer(a, t, ro(t)), 40, 34, 1, 1.0, 5.5, 5.3), (lip, 26, 5, 0, .8, 4.0, .7)):
+            sheet(s, 'M_Rock', fn, N, M, lambda q, i, j: (fs, 0, fc) if not out else [(q[e] - put(0, 0, 2.4 - j / M * L)[e]) * out for e in range(3)],
+                  lambda q: G.col16([k * shade * (.5 + .5 * nz(q[0], q[2])) for k in (.20, .19, .16)] + [1]), wd, dp)
         self.add('Cave', s)
 
     # ── 線路 ──
@@ -568,9 +612,38 @@ class Works:
                     s.box(WOD, X, y - .12, Z, 1.05, .07, .1, ry, lin('#8b7259'))
             acc -= l
         for c in cr:
-            for o in (-1.25, 0, 1.25):
-                s.box(CON, c['x'], y + .02, c['z'] + o * .73, c['width'] / 2 + .6, .075, .31, 0)
+            self.deck(s, R, c)
         self.add('Railway', s, False)
+
+    def deck(self, s, R, c):
+        """踏切: 線路と道の交点に、道の面とそろえた敷板とレールを通す"""
+        rd, X = next((r['pts'] for r in self.w.get('roads', []) if r.get('id') == c.get('road')), None), None
+        for a, b in zip(R['pts'], R['pts'][1:]) if rd else ():
+            for p, q in zip(rd, rd[1:]):
+                ux, uz, vx, vz = b[0] - a[0], b[1] - a[1], q[0] - p[0], q[2] - p[2]
+                k = ux * vz - uz * vx
+                if not k or X:
+                    continue
+                t, u = ((p[0] - a[0]) * vz - (p[2] - a[1]) * vx) / k, ((p[0] - a[0]) * uz - (p[2] - a[1]) * ux) / k
+                if 0 <= t <= 1 and 0 <= u <= 1:
+                    X = (a[0] + ux * t, a[1] + uz * t, math.atan2(ux, uz), abs(k) / math.hypot(ux, uz) / math.hypot(vx, vz))
+        if not X:
+            return
+        x0, z0, ry, cut = X
+        sn, k, half = math.sin(ry), math.cos(ry), (c['width'] / 2.0 + .75) / cut
+        n = round(half / .75)
+        l, A, B, RUB, RT = half / n, lin('#a9a69c'), lin('#8d8a80'), lin('#4c4b48'), lin('#b8bcbd')
+        for i in range(n * 2):
+            v = -half + (i + .5) * l
+            top = max(self.v.at(x0 + sn * (v + p) + k * q, z0 + k * (v + p) - sn * q) for p in (-1.4, 0, 1.4) for q in (-1.6, -.8, 0, .8, 1.6))      # まわりの一番高い所に合わせる
+
+            def at(u, h, hw, hh, hl, m, col):
+                s.box(m, x0 + sn * v + k * u, top + .022 + h - hh, z0 + k * v - sn * u, hw, hh, hl, ry, col)
+            for u in (-1, 1):
+                at(u * .225, .082, .218, .09, l / 2 - .012, CON, B if i % 2 else A)
+                at(u * .86, .078, .265, .09, l / 2 - .012, CON, A if i % 2 else B)
+                at(u * .535, .062, .09, .05, l / 2, CON, RUB)
+                at(u * .535, .094, .034, .05, l / 2 + .004, PNT, RT)
 
     # ── 用水路（地面は素材のほうで抜いてある） ──
     SEC = ((-.52, .035), (-.52, .05), (-.3, .05), (-.27, -.42), (.27, -.42), (.3, .05), (.52, .05), (.52, .035))

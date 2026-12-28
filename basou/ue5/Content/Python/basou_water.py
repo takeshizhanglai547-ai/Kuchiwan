@@ -15,12 +15,13 @@
 """
 import json
 import math
+import random
 import struct
 import sys
 from array import array
 
 import basou_glb as G
-from basou_geo import HALF, clamp, smooth
+from basou_geo import HALF, clamp, smooth, tri_like
 
 SEA_IN_RIVER = 240      # 川の面が海の波へこれ以上混ざった所(0〜255)から先だけ、海の面を張る
 BIG = 16384            # 海の広がり(m)。東西 ±16km、沖へ 32km
@@ -191,7 +192,56 @@ class Water:
 
     def info(self):
         """素材づくりに渡す説明"""
-        return {'sea': self.sea, 'atlas': self.atlas}
+        big = max((f for r in self.rivers for f in r['falls'] if f['top'] - f['bottom'] > self.BIG), key=lambda f: f['top'] - f['bottom'], default=None)
+        # 滝つぼ: 落ち口の1m先の位置・水面の高さ・滝の幅
+        pool = [big['x'] + big['dx'], big['z'] + big['dz'], big['bottom'], big['width']] if big else [0, 0, -999, 1]
+        return {'sea': self.sea, 'atlas': self.atlas, 'pool': pool}
+
+    BIG = 3.0              # これより高い滝は、水の筋を束ねた形にする(m)
+
+    def rapid_foam(self, r):
+        """急な区間の泡を組み直す: 周りより急な落ち込みとその直後、岩の肩と下流の影だけを白くし、残りは底が透ける量まで下げる
+        （src/world/aqua.js の rapidFoam と同じ式）。→ 0〜1 の並び"""
+        nn, ns, S, y, near = r['nn'], r['ns'], r['s'], r['y'], 6
+        n = nn * ns
+        sl, jp, out = array('f', bytes(4 * n)), array('f', bytes(4 * n)), array('f', bytes(4 * n))
+        for i in range(ns):
+            a, b = max(0, i - 1), min(ns - 1, i + 1)
+            d = max(.05, S[b] - S[a])
+            for j in range(nn):
+                sl[i * nn + j] = clamp((y[a * nn + j] - y[b * nn + j]) / d, 0, 3)
+        for j in range(nn):
+            keep = 0.0
+            for i in range(ns):
+                q = [sl[e * nn + j] for e in range(max(0, i - near), min(ns - 1, i + near) + 1)]
+                k = i * nn + j
+                v = clamp(sl[k] / (sum(q) / len(q) + .03) - 1.05, 0, 1) * smooth(.10, .35, sl[k])
+                keep = max(v, keep * math.exp(-(S[i] - S[i - 1] if i else 0) / 1.1))
+                jp[k] = keep
+        G4 = {}
+        for w in self.v.w.get('waterRocks') or []:
+            for a in (-1, 0, 1):
+                for b in (-1, 0, 1):
+                    G4.setdefault((math.floor(w[0] / 4) + a, math.floor(w[2] / 4) + b), []).append(w)
+        for k in range(n):
+            base = r['bF'][k] / 255.0
+            st = smooth(.55, .9, r['bQ'][k] / 255.0) * smooth(.40, .60, base)
+            if st < .01:
+                out[k] = base
+                continue
+            rk, x, z = 0.0, r['x'][k], r['z'][k]
+            u, v = (r['bU'][k] - 128) / 127.0 * 6, (r['bV'][k] - 128) / 127.0 * 6
+            l = math.hypot(u, v) or 1.0
+            u, v = u / l, v / l
+            for w in G4.get((math.floor(x / 4), math.floor(z / 4)), ()):
+                R = w[3]
+                if abs(y[k] - w[1]) > R * 1.3:
+                    continue
+                dx, dz = x - w[0], z - w[2]
+                a, c = dx * u + dz * v, abs(dx * v - dz * u)
+                rk = max(rk, math.exp(-max(0, math.hypot(dx, dz) - R * .9) / .35) * .95, math.exp(-a / (R * 2.4 + .4)) * math.exp(-(c / (R * .9)) ** 2) * .9 if a > 0 else 0)
+            out[k] = base + (clamp(.16 + .20 * smooth(.62, 1, base) + .72 * max(jp[k], rk) + .15 * jp[k] * rk, 0, 1) - base) * st
+        return out
 
     def ground(self, x, z):
         h = self.v.at(clamp(x, -HALF + .1, HALF - .1), min(z, HALF - .1))
@@ -217,7 +267,7 @@ class Water:
         R = [bytearray(W * H * 3) for _ in range(3)]
         row = bytearray(len(self.rivers) * 3 * H * 3)
         for ri, r in enumerate(self.rivers):
-            nn = r['nn']
+            nn, foam = r['nn'], self.rapid_foam(r)
             for i in range(r['ns']):
                 b, e = i * nn, i * nn + nn - 1
                 w = math.hypot(r['x'][e] - r['x'][b], r['z'][e] - r['z'][b]) or 1e-3
@@ -230,7 +280,7 @@ class Water:
                     u, v = (r['bU'][k] - 128) / 127.0 * 6, (r['bV'][k] - 128) / 127.0 * 6
                     # 横の向きは下流の左手側 (-tz, tx)。横の位置の増える向きと一致する
                     cr, dn = u * -tz + v * tx, u * tx + v * tz
-                    R[0][o:o + 3] = bytes((int(clamp(cr / 6 * 127 + 128.5, 0, 255)), int(clamp(dn / 6 * 127 + 128.5, 0, 255)), r['bF'][k]))
+                    R[0][o:o + 3] = bytes((int(clamp(cr / 6 * 127 + 128.5, 0, 255)), int(clamp(dn / 6 * 127 + 128.5, 0, 255)), int(clamp(foam[k], 0, 1) * 255 + .5)))
                     R[1][o:o + 3] = bytes((r['bQ'][k], r['bB'][k], r['bA'][k]))
                     d = r['y'][k] - self.v.at(r['x'][k], r['z'][k])
                     R[2][o:o + 3] = bytes((r['bK'][k], int(clamp((d + 1) / 6, 0, 1) * 255 + .5), ri * 40))
@@ -314,8 +364,46 @@ class Water:
         return out
 
     # ── 滝・段差 ──
+    def strands(self, p, f, d, tk, wq, hq):
+        """大きな滝の筋: 岩肌から離れ方の違う丸い断面の帯を17本束ね、下ほど広げる（src/world/aqua.js の strands と同じ形）。
+        頂点色の緑 = .2 + 筋の真ん中ほど大きい値×.8、青 = 筋ごとの番号"""
+        rg, w, m, n, NS, C = random.Random(29), f['width'], f['m'], f['n'], 17, 5
+        nx, nz = f['dx'], f['dz']
+        tx, tz = -nz, nx
+
+        def at(k, u, c):
+            j = clamp((u / w + .5) * (m - 1), 0, m - 1.001)
+            a, t = int(j), j - int(j)
+            return d[(k * m + a) * 4 + c] * (1 - t) + d[(k * m + a + 1) * 4 + c] * t
+        rows = [-2, -1] + sorted(set(range(0, n, 2)) | {n - 1})      # 先頭の2行は落ち口の上流。川面から切れ目なく折れて落ちる
+        for s in range(NS):
+            lay = s % 3
+            u0, wd = ((s + .5 + rg.uniform(-.45, .45)) / NS - .5) * w * .92, rg.uniform(.45, 1.05) * (1 if lay else 1.35)
+            dep, ph, no = (.10, .34, .62)[lay] + rg.uniform(0, .18), rg.uniform(0, 6.28), rg.uniform(.02, .98)
+            for ri, kk in enumerate(rows):
+                k, lip = max(0, kk), {-2: 1.5, -1: .45}.get(kk, 0)
+                t = k / (n - 1.0)
+                u, W = u0 * (1 + .34 * t * t) + math.sin(t * 5 + ph) * .16 * t, wd * (.75 + .9 * t)
+                of = dep * min(1, t * 3.2) + .55 * t * t * (lay / 2.0)
+                X, Y, Z = at(k, u, 0) - nx * lip, at(k, u, 1) + (.05 if lip else .03 * (1 - min(1, t * 8))), at(k, u, 2) - nz * lip
+                b = p.count()
+                for c in range(C):
+                    e = c / (C - 1.0) * 2 - 1
+                    sn, cs = math.sin(e * 1.25), math.cos(e * 1.25)
+                    ou = 0 if lip else of + (cs - .3) * W * .26
+                    p.pos.extend((X + tx * sn * W * .52 + nx * ou, Y + ((cs - .3) * .05 if lip else 0), Z + tz * sn * W * .52 + nz * ou))
+                    q = .3 if lip else 1
+                    p.nrm.extend(G.norm3((tx * sn + nx * cs * q, 1 if lip else .12, tz * sn + nz * cs * q)))
+                    p.uv.extend((clamp(u0 + e * W * .5, -w / 2.0, w / 2.0) + 32 + 64 * 2 * wq, min(t * tk, 7.9) + 8 * hq))
+                    p.col.extend(G.col16((clamp(at(k, u, 3), 0, 1), .2 + .8 * (0 if kk == -2 else 1 - abs(e)), no, 1)))
+                    if ri and c:
+                        q = b + c
+                        tri_like(p, q - C - 1, q - 1, q)
+                        tri_like(p, q - C - 1, q, q - C)
+
     def fall_shapes(self):
-        """落ちる水の膜。2枚重ね。uv には 横の位置・何枚目か・幅・落ちた時間・落差 を詰める（basou_hlsl.py の FALL_PIX と対）"""
+        """落ちる水の膜。2枚重ね。uv には 横の位置・何枚目か・幅・落ちた時間・落差 を詰める（basou_hlsl.py の FALL_PIX と対）。
+        高い滝は、膜を1枚にして、その前に丸い断面の水の筋を束ねる"""
         out = []
         for r in self.rivers:
             for fi, (f, d) in enumerate(zip(r['falls'], r['pts'])):
@@ -325,7 +413,9 @@ class Water:
                 h = f['top'] - f['bottom']
                 tk = math.sqrt(2 * max(h, 0) / 9.81 + .1)
                 wq, hq = max(1, round(w * 4)), max(1, round(h * 8))
-                for ly in range(2):
+                if h > self.BIG:
+                    self.strands(p, f, d, tk, wq, hq)
+                for ly in range(1 if h > self.BIG else 2):
                     k0 = p.count()
                     for k in range(n):
                         for j in range(m):

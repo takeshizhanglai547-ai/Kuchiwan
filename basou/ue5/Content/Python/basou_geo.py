@@ -609,6 +609,22 @@ class Village:
             prev = k
         fix_out(p, k0=0)
 
+    # 洞の口に積む岩: 種類・口から見た位置(m)・高さ(None=地面に少し埋める)・向き・大きさ。src/world/line.js と同じ
+    CAVE_ROCKS = (('boulder_a', -5.3, None, 2.3, .4, 1.55), ('boulder_b', 5.2, None, 2.5, 2.1, 1.7), ('boulder_c', -7.0, None, -.6, 1.2, 1.8), ('boulder_a', 7.0, None, -.4, 3.4, 1.75),
+                  ('boulder_c', -4.0, 1.5, .5, 5.0, 1.45), ('boulder_b', -1.6, 2.9, .1, .9, 1.35), ('boulder_c', 4.5, 1.0, .5, 2.6, 1.45), ('boulder_a', -2.8, 3.1, -3.0, 2.2, 1.7),
+                  ('boulder_b', 2.6, 3.2, -3.2, 5.5, 1.75), ('boulder_c', .2, 3.9, -5.8, .2, 1.8))
+
+    def cave_rocks(self):
+        """→ [(モデルID, [x,y,z,ry,大きさ], ぶつかるか)]"""
+        C, out = (self.w.get('hidden') or {}).get('cave'), []
+        if not C:
+            return out
+        s, c = math.sin(C['heading']), math.cos(C['heading'])
+        for k, x, y, z, ry, sc in self.CAVE_ROCKS:
+            X, Z = C['x'] + x * c + z * s, C['z'] - x * s + z * c
+            out.append((k, [X, self.at(X, Z) - .35 if y is None else C['y'] - .5 + y, Z, ry, sc], y is None))
+        return out
+
     def crop_instances(self):
         """作物の並び。{モデルID: [[x,y,z,ry,scale],…]}"""
         rng = random.Random(5)

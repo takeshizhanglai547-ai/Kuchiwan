@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "BasouData.h"
+#include "BasouHorse.h"
 #include "BasouTypes.h"
 #include "Engine/HitResult.h"
 #include "BasouVehicle.generated.h"
@@ -100,6 +101,11 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<UStaticMeshComponent> Shell;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Legs;
+	/** 馬の部品。膝下は Legs と同じ並び。無い物は空 */
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Shins;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> NeckPart;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> HeadPart;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> TailPart;
 	UPROPERTY() TArray<TObjectPtr<ABasouCharacter>> Occupants;
 	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<USpotLightComponent> HeadLight;
 	UPROPERTY(VisibleAnywhere, Category = "Basou") TObjectPtr<UPointLightComponent> SirenLight;
@@ -122,6 +128,8 @@ private:
 	/** その向きに、エンジンが止まる深さの水が始まるまでの距離(cm)。無ければ Len */
 	double DryReach(const FVector& Dir, double Len) const;
 	void TickVisuals(float DeltaSeconds);
+	/** 馬の脚・首・尾。計算は BasouHorse.h */
+	void TickHorse(float DeltaSeconds);
 	void AdvanceTraffic();
 	FVector LanePoint(int32 Edge, bool bForward, double T) const;
 	bool FindExitSpot(int32 Seat, FVector& Out) const;
@@ -168,6 +176,14 @@ private:
 	float TopMod = 1.f;
 	float WheelDrop[4] = { 0.f, 0.f, 0.f, 0.f };
 	TArray<FVector> WheelBase;
+	BasouHorse::FGait Gait;
+	/** 首・頭（首から見た位置）・尾の根元。モデル座標 cm */
+	FVector NeckPos = FVector::ZeroVector;
+	FVector HeadOff = FVector::ZeroVector;
+	FVector TailPos = FVector::ZeroVector;
+	double LegX[4] = { 0.0, 0.0, 0.0, 0.0 };
+	double ShinX[4] = { 0.0, 0.0, 0.0, 0.0 };
+	float AirTime = 0.f;
 
 	EBasouDrive Drive = EBasouDrive::None;
 	float AutoSpeed = 800.f;

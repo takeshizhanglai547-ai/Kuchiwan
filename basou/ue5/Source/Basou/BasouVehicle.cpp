@@ -131,11 +131,27 @@ void ABasouVehicle::BuildParts()
 	{
 		if (UStaticMeshComponent* C = AddPart(P)) { Wheels.Add(C); WheelBase.Add(C->GetRelativeLocation()); }
 	}
-	for (const FBasouModelPart& P : D->ModelParts(Def.Model, TEXT("LEG_")))
+	const TArray<FBasouModelPart> LegParts = D->ModelParts(Def.Model, TEXT("LEG_"));
+	const TArray<FBasouModelPart> ShinParts = D->ModelParts(Def.Model, TEXT("SHIN_"));
+	static const TCHAR* const LegNames[4] = { TEXT("FL"), TEXT("FR"), TEXT("RL"), TEXT("RR") };
+	for (int32 I = 0; I < 4; ++I)
 	{
-		if (UStaticMeshComponent* C = AddPart(P)) { Legs.Add(C); }
+		const FBasouModelPart* A = LegParts.FindByPredicate([I](const FBasouModelPart& P) { return P.Name.EndsWith(LegNames[I]); });
+		const FBasouModelPart* B = ShinParts.FindByPredicate([I](const FBasouModelPart& P) { return P.Name.EndsWith(LegNames[I]); });
+		UStaticMeshComponent* C = A ? AddPart(*A) : nullptr;
+		if (!C) { continue; }
+		Legs.Add(C);
+		if (UStaticMeshComponent* S = B ? AddPart(*B) : nullptr) { Shins.Add(S); }
+		if (!B) { continue; }
+		const FVector K = B->Pos - A->Pos;
+		LegX[I] = A->Pos.X;
+		ShinX[I] = B->Pos.X;
+		Gait.Legs[I].Setup(I < 2, I % 2 == 1, A->Pos.Z * 0.01, A->Pos.Y * 0.01, K.Z * 0.01, K.Y * 0.01);
 	}
-	for (const TCHAR* Prefix : { TEXT("STEER"), TEXT("NECK"), TEXT("TAIL"), TEXT("SIREN"), TEXT("BLADE"), TEXT("BUCKET"), TEXT("REEL") })
+	for (const FBasouModelPart& P : D->ModelParts(Def.Model, TEXT("NECK"))) { NeckPart = AddPart(P); NeckPos = P.Pos; }
+	if (NeckPart) { for (const FBasouModelPart& P : D->ModelParts(Def.Model, TEXT("HEAD"))) { HeadPart = AddPart(P); HeadOff = P.Pos - NeckPos; } }
+	for (const FBasouModelPart& P : D->ModelParts(Def.Model, TEXT("TAIL"))) { TailPart = AddPart(P); TailPos = P.Pos; }
+	for (const TCHAR* Prefix : { TEXT("STEER"), TEXT("SIREN"), TEXT("BLADE"), TEXT("BUCKET"), TEXT("REEL") })
 	{
 		for (const FBasouModelPart& P : D->ModelParts(Def.Model, Prefix)) { AddPart(P); }
 	}
@@ -793,7 +809,8 @@ void ABasouVehicle::TickVisuals(float DeltaSeconds)
 		const FQuat Base(FVector(0.0, 0.0, 1.0), FMath::DegreesToRadians(-90.0));
 		Wheels[I]->SetRelativeRotation(Turn * Spin * Base);
 	}
-	if (Legs.Num() > 0)
+	if (Legs.Num() == 4 && Shins.Num() == 4) { TickHorse(DeltaSeconds); }
+	else if (Legs.Num() > 0)
 	{
 		LegPhase += DeltaSeconds * FMath::Clamp(FMath::Abs(FwdSpeed) / 130.f, 0.f, 9.f) * (FwdSpeed < 0.f ? -1.f : 1.f);
 		const float Amp = FMath::Clamp(FMath::Abs(FwdSpeed) / 900.f, 0.f, 1.f) * 34.f;
@@ -824,6 +841,53 @@ void ABasouVehicle::TickVisuals(float DeltaSeconds)
 	}
 	const ABasouGameMode* G = Mode();
 	HeadLight->SetVisibility(G && G->IsNight() && GetDriver() != nullptr && Def.Style != TEXT("horse"));
+}
+
+void ABasouVehicle::TickHorse(float DeltaSeconds)
+{
+	AirTime = Grounded == 0 ? AirTime + DeltaSeconds : 0.f;
+	const UBasouData* D = UBasouData::Get(this);
+	const FTransform Here = GetActorTransform();
+	const FVector Foot = GroundLocation();
+	// 橋や石段の上では、地面の高さの表を足もとに使わない
+	const bool bFlat = D && AirTime < 0.06f && FMath::Abs(D->GroundZ(Foot.X, Foot.Y) - Foot.Z) < 30.0;
+	Gait.Step(FwdSpeed * 0.01, FMath::Min(DeltaSeconds, 0.05f), AirTime > 0.06f, [this, D, &Here, bFlat](int I, double Z)
+	{
+		if (!bFlat) { return 0.0; }
+		const FVector P = Here.TransformPosition(FVector(Z * 100.0, -ShinX[I], -CenterZ));
+		return (D->GroundZ(P.X, P.Y) - P.Z) * 0.01;
+	});
+	const double C = FMath::Cos(Gait.Pitch);
+	const double S = FMath::Sin(Gait.Pitch);
+	// モデルの点（X は cm、Y=上 と Z=前 は m）に体の上下と傾きを掛けて置く。モデルの X 軸まわり = 車の Y 軸まわり、Z 軸まわり = X 軸の逆まわり
+	auto Put = [this, C, S](UStaticMeshComponent* Part, double X, double Y, double Z, double AngX, double AngZ)
+	{
+		if (!Part) { return; }
+		const FQuat Q = FQuat(FVector(0.0, 1.0, 0.0), Gait.Pitch + AngX) * FQuat(FVector(1.0, 0.0, 0.0), -AngZ) * FQuat(FVector(0.0, 0.0, 1.0), FMath::DegreesToRadians(-90.0));
+		Part->SetRelativeLocationAndRotation(FVector((Y * S + Z * C) * 100.0, -X, (Gait.BodyY + Y * C - Z * S) * 100.0 - CenterZ), Q);
+	};
+	Put(Shell, 0.0, 0.0, 0.0, 0.0, 0.0);
+	for (int32 I = 0; I < 4; ++I)
+	{
+		const BasouHorse::FLeg& L = Gait.Legs[I];
+		Put(Legs[I], LegX[I], L.OutY, L.OutZ, L.Thigh, 0.0);
+		const double Ct = FMath::Cos(L.Thigh);
+		const double St = FMath::Sin(L.Thigh);
+		Put(Shins[I], ShinX[I], L.OutY + L.KneeY * Ct - L.KneeZ * St, L.OutZ + L.KneeY * St + L.KneeZ * Ct, L.Shin, 0.0);
+	}
+	const double Ny = NeckPos.Z * 0.01;
+	const double Nz = NeckPos.Y * 0.01;
+	Put(NeckPart, NeckPos.X, Ny, Nz, Gait.Neck, 0.0);
+	const double Cn = FMath::Cos(Gait.Neck);
+	const double Sn = FMath::Sin(Gait.Neck);
+	Put(HeadPart, NeckPos.X + HeadOff.X, Ny + (HeadOff.Z * Cn - HeadOff.Y * Sn) * 0.01, Nz + (HeadOff.Z * Sn + HeadOff.Y * Cn) * 0.01, Gait.Head, 0.0);
+	Put(TailPart, TailPos.X, TailPos.Z * 0.01, TailPos.Y * 0.01, Gait.TailX, Gait.TailZ);
+	// 乗っている人も、背中の上下についていく
+	for (int32 I = 0; I < Occupants.Num(); ++I)
+	{
+		ABasouCharacter* Who = Occupants[I];
+		if (IsValid(Who) && Who->GetVehicle() == this && Def.Seats.IsValidIndex(I)) { Who->SetSeatOffset(ModelToLocal(Def.Seats[I]) + FVector(0.0, 0.0, Gait.BodyY * 100.0)); }
+	}
 }
 
 void ABasouVehicle::OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)

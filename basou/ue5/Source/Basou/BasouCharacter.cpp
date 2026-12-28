@@ -320,11 +320,16 @@ void ABasouCharacter::SeatIn(ABasouVehicle* InVehicle, int32 Seat, const FVector
 	GetCharacterMovement()->DisableMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AttachToActor(InVehicle, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-	// 座席の点 = 座面。座る動きの座面の高さ（47cm）ぶん下げて足元を合わせる
-	SetActorRelativeLocation(SeatPos + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 47.0));
+	SetSeatOffset(SeatPos);
 	SetActorRelativeRotation(FRotator::ZeroRotator);
 	HandMesh->SetVisibility(false);
 	PlayClip(SitClip, 0.15f, true);
+}
+
+void ABasouCharacter::SetSeatOffset(const FVector& SeatPos)
+{
+	// 座席の点 = 座面。座る動きの座面の高さ（47cm）ぶん下げて足元を合わせる
+	SetActorRelativeLocation(SeatPos + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 47.0));
 }
 
 void ABasouCharacter::Unseat(const FVector& At, double Yaw)

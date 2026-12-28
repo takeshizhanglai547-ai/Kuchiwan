@@ -46,6 +46,7 @@ NO_COLLIDE = ('susuki', 'flower_a', 'flower_b', 'cabbage', 'daikon_plant', 'negi
               'fern', 'reed', 'wild_a', 'wild_b', 'shrub_a', 'shrub_b', 'pebbles', 'seaweed_rack')
 # 同じ種類の木ばかり並ばないよう、近い仲間を混ぜる（モデルがある物だけ。割合は Web版 trees.js と同じ）
 MIX = {'sugi': (('sugi', .52), ('sugi_b', .32), ('hinoki', .16)), 'broadleaf_a': (('broadleaf_a', .62), ('keyaki', .16), ('momiji', .10), ('broadleaf_b', .12)), 'broadleaf_b': (('broadleaf_b', .72), ('broadleaf_a', .20), ('momiji', .08))}
+LAMP_COLOR = {'LIGHT_red': (255, 40, 22, 255), 'LIGHT_sign': (255, 248, 235, 255)}      # ほかは電球の色
 ROCKS = re.compile('boulder|sea_stack|rock_flat')      # まわりの岩盤の色に寄せる（inst.js の ROCK と同じ）
 CONIFER = ('sugi', 'sugi_b', 'hinoki', 'matsu', 'kuromatsu')
 # 木の足もとの下草や倒木: (モデル, 割合, 大きさ)
@@ -139,9 +140,17 @@ def stage_models(P, world):
                     continue
                 s = glb.split_model(g, r)
                 for q in [s['body']] + [q['shape'] for q in s['parts']]:
-                    glb.bake_windows(q, info)
+                    glb.bake_windows(q, info, group == 'buildings')
                     if ROCKS.match(mid):
                         glb.tint(q, (.70, .66, .60))
+                if mid == 'koban' and 'M_paint' in info:      # 赤い門灯と、看板を照らす灯り
+                    at = glb.split_red(s['body'], 'M_paint', 'M_lampred', (1.9, 2.4, 2.6), (2.7, 3.0, 3.4))
+                    if at:
+                        info['M_lampred'] = mats['M_%s_lampred' % group] = dict(info['M_paint'])
+                        s['points'].append({'name': 'LIGHT_red', 'pos': [at[0], at[1], at[2] + .35], 'heading': 0.0})
+                    else:
+                        R.warn('駐在所の赤い門灯が見つかりません（モデルの形が変わったようです）')
+                    s['points'].append({'name': 'LIGHT_sign', 'pos': [.3, 3.53, 4.45], 'heading': 0.0})
                 m = Model(mid, group)
                 m.boxes, m.points, m.mesh_collision = s['boxes'], s['points'], s['mesh_collision']
                 lo, hi = s['body'].bounds()
@@ -177,7 +186,7 @@ def stage_models(P, world):
             R.fail('モデルのまとまり「%s」を読めませんでした' % group, e)
     info = {}
     # 届いていないモデルは、大きさの合った仮の形で埋める
-    missing = [k for k in list(world.get('instances', {})) + ['rice_patch', 'grass_patch', 'cabbage', 'daikon_plant', 'negi'] if k not in models]
+    missing = [k for k in list(world.get('instances', {})) + ['rice_patch', 'grass_patch', 'cabbage', 'daikon_plant', 'negi', 'crossing_bar'] if k not in models]
     for k in missing:
         m = Model(k, 'own')
         size = (world.get('sizes') or {}).get(k)
@@ -185,6 +194,8 @@ def stage_models(P, world):
             shape = geo.blades('M_Rice', 2.0, 7, 5, .62, .011, (.035, .085, .014), (.17, .27, .05), 1)
         elif k == 'grass_patch':
             shape = geo.blades('M_Grass', 3.2, 9, 4, .34, .012, (.030, .055, .012), (.13, .17, .045), 2, .3)
+        elif k == 'crossing_bar':
+            shape = works.crossing_bar()
         else:
             shape = geo.placeholder(k, size)
             m.placeholder = True
@@ -616,6 +627,9 @@ class Level:
         c.set_static_mesh(m)
         c.set_collision_profile_name('BlockAll' if collide else 'NoCollision')
         put(c, cast_shadow=cast)
+        if asset.startswith('SM_W_Hidden'):      # 当たりだけの形。見える細い柱の足もとなど
+            c.set_visibility(False)
+            put(a, hidden=True)
         if asset.startswith(('SM_Sea', 'SM_River', 'SM_Falls')):
             put(c, affect_distance_field_lighting=False, affect_dynamic_indirect_lighting=False)
         return a
@@ -684,19 +698,44 @@ def forest(inst, models, V):
     return out
 
 
+def gates(LV, md, arr, world):
+    """踏切の竿と警報灯。列車が近づくと動く（ABasouCrossing）"""
+    bar = load(MODELS + '/SM_crossing_bar')
+    pos = {q['name']: q['pos'] for q in md.parts + md.points}
+    if bar is None or not all(k in pos for k in ('BAR', 'LIGHT_blink_0', 'LIGHT_blink_1')):
+        R.warn('踏切の竿か警報灯の位置が見つからないので、動く踏切を置きませんでした')
+        return
+    done = set()
+    for i in arr:
+        x, y, z = offset(i, pos['BAR'])
+        k, c = min(enumerate(world.get('crossings') or [{'x': x, 'z': z, 'heading': i[3]}]), key=lambda q: math.hypot(q[1]['x'] - x, q[1]['z'] - z))
+        nx, nz = math.cos(c['heading']), -math.sin(c['heading'])      # 道を横切る向き。竿は道の真ん中へ向けて下りる
+        if (c['x'] - x) * nx + (c['z'] - z) * nz < 0:
+            nx, nz = -nx, -nz
+        a = LV.spawn(unreal.BasouCrossing, '踏切_%d' % len(done), '部品', geo.ue_pos(x, y, z), math.degrees(math.atan2(nz, nx)))
+        a.setup(bar, *(unreal.Vector(*geo.ue_pos(*offset(i, pos[q]))) for q in ('LIGHT_blink_0', 'LIGHT_blink_1')), k not in done)
+        done.add(k)
+
+
 def place_models(LV, models, world, V):
     inst = dict(world.get('instances', {}))
     for k, v in V.crop_instances().items():
         inst[k] = inst.get(k, []) + v
     n = doors = lamps = 0
-    for key, xf in sorted(forest(inst, models, V).items()):
+    trees = forest(inst, models, V)
+    for k, i, hit in V.cave_rocks():      # 洞の口の岩。上に載る岩には当たりを付けない（出入りのじゃまをしない）
+        if hit:
+            inst[k] = inst.get(k, []) + [i]
+        else:
+            trees.setdefault(k + '@far', []).append(xform(*i))
+    for key, xf in sorted(trees.items()):
         mid, far = key.split('@')[0], key.endswith('@far')
         mesh = load(MODELS + '/SM_' + mid)
         if mesh is None:
             R.warn('置けないモデル: ' + mid)
             continue
-        g = LV.spawn(unreal.BasouInstanceGroup, ('遠くの木_' if far else '') + mid, '森')
-        g.setup(mesh, xf, unreal.Name(mid), not far and mid not in NO_COLLIDE, 0.0 if mid in geo.TREES else 12000.0)
+        g = LV.spawn(unreal.BasouInstanceGroup, ('遠くの木_' if far and mid in geo.TREES else '岩_' if far else '') + mid, '森')
+        g.setup(mesh, xf, unreal.Name(mid), not far and mid not in NO_COLLIDE, 0.0 if mid in geo.TREES or far else 12000.0)
         if mid in BREAK and not far:
             g.set_breakable(unreal.Name(BREAK[mid][0]), float(BREAK[mid][1]))
         n += len(xf)
@@ -716,7 +755,11 @@ def place_models(LV, models, world, V):
             if mid in BREAK:
                 g.set_breakable(unreal.Name(BREAK[mid][0]), float(BREAK[mid][1]))
             n += len(arr)
+            if mid == 'crossing':
+                gates(LV, md, arr, world)
             for q in md.parts:
+                if q['name'] == 'BAR':      # 竿は動くので、踏切の係が持つ
+                    continue
                 pm = load(MODELS + '/SM_' + q['asset'])
                 if pm is None:
                     continue
@@ -738,13 +781,13 @@ def place_models(LV, models, world, V):
             if any(q['name'].startswith('LIGHT_') for q in md.points):
                 street = mid == 'denchu'
                 for q in md.points:
-                    if not q['name'].startswith('LIGHT_') or lamps > 900:
+                    if not q['name'].startswith('LIGHT_') or q['name'].startswith('LIGHT_blink') or lamps > 900:
                         continue
                     for i in arr:
                         a = LV.spawn(unreal.PointLight, '灯り_%s_%s' % (mid, q['name'][6:]), '灯り', geo.ue_pos(*offset(i, q['pos'])))
                         c = a.get_editor_property('point_light_component')
                         c.set_mobility(unreal.ComponentMobility.MOVABLE)
-                        put(c, intensity_units=unreal.LightUnits.LUMENS, intensity=1400.0 if street else 170.0, attenuation_radius=1500.0 if street else 700.0, cast_shadows=False, max_draw_distance=16000.0 if street else 6000.0, max_distance_fade_range=1200.0, light_color=unreal.Color(r=255, g=206, b=150, a=255))
+                        put(c, intensity_units=unreal.LightUnits.LUMENS, intensity=1400.0 if street else 170.0, attenuation_radius=1500.0 if street else 700.0, cast_shadows=False, max_draw_distance=16000.0 if street else 6000.0, max_distance_fade_range=1200.0, light_color=unreal.Color(**dict(zip('rgba', LAMP_COLOR.get(q['name'], (255, 206, 150, 255))))))
                         lamps += 1
         except Exception as e:
             R.fail('モデルを置けませんでした: ' + mid, e)

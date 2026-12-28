@@ -274,7 +274,7 @@ def site_jobs(T, mpc, water):
         S3 = [(k, raw[k]) for k, _ in grid]
         if river:
             k = dict(RW=water['atlas'][0], RH=water['atlas'][1])
-            e = m.code('川の水面', H.fill(H.RIVER_PIX, **k), ins + [uv] + [(q, raw[q]) for q in ('R0', 'R1', 'R2', 'R3')] + tail, 3, outs)
+            e = m.code('川の水面', H.fill(H.RIVER_PIX, POOL='float4(%s)' % ', '.join(H.num(q) for q in water['pool']), **k), ins + [uv] + [(q, raw[q]) for q in ('R0', 'R1', 'R2', 'R3')] + tail, 3, outs)
             w = m.code('川の高さ', st + H.fill(H.RIVER_WPO, LEVEL=sea['level'], **k), [ins[0], uv] + ph + S3 + [('R2', raw['R2'])], 3)
             m.out(e, 'OPACITY_MASK', 'Mask')
         else:
@@ -392,11 +392,13 @@ def own_jobs(T):
     fx('M_FxFire', (1.0, .30, .05), .75, 14.0)
     fx('M_FxSpark', (1.0, .72, .28), 1.0, 30.0)
     fx('M_FxWater', (.62, .72, .78), .45, rough=.1)
+    fx('M_FxRain', (.78, .84, .88), .34, rough=.2)
     fx('M_FxMist', (.86, .90, .92), .13)
     fx('M_FxFoam', (.90, .94, .95), .8, rough=.6)
     fx('M_FxLeaf', (.10, .22, .04))
     fx('M_FxWood', (.30, .20, .11))
     fx('M_FxGlass', (.62, .74, .76), .6, rough=.05)
+    fx('M_FxAlarm', (1.0, .10, .03), 1.0, 14.0)
     fx('M_FxStar', (1.0, .80, .15), 1.0, 6.0)
     fx('M_FxConfetti', (.85, .16, .30), 1.0)
     fx('M_FxMud', (.10, .07, .045), 1.0, rough=.35)
@@ -413,11 +415,11 @@ def wind(m, amp=(1.0, .55, -.12)):
     return m.mul(m.add(s, m.c1(.35)), m.c3(amp))
 
 
-# 窓: 夜になると、部屋ごとに灯ったり消えたりする（web版の window と同じ割り振り）。WP は UE の cm
-# 窓は「1軒の、同じ階の、同じ向きの壁」ごとにまとめて灯る。Wall=壁ごとの値（形を作るとき頂点の透明度へ焼き込む。basou_glb.bake_windows）、House=置いた1軒ごとの値
+# 窓は「1軒の、同じ階の、同じ向きの壁」ごとにまとめて灯る（web版 inst.js と同じ割り振りと色）。
+# Wall=壁ごとの値（形を作るとき頂点の透明度へ焼き込む。0=白い明かりで必ず点く部屋、1=電球の色で必ず点く部屋。basou_glb.bake_windows）、House=置いた1軒ごとの値
 WINDOW = '''
-float h = frac(Wall + House), on = step(h, .62) * Night;
-return Base * lerp(float3(1., .62, .28), float3(.85, .95, 1.), step(.72, h)) * on * Gain + float3(.05, .033, .016) * on * Gain;
+float some = step(.05, Wall) * step(Wall, .95), h = some * frac((Wall - .1) / .8 + House), on = step(h, .62) * Night;
+return Base * (Wall < .05 ? float3(1., .93, .78) : float3(1., .62, .28)) * on * Gain + float3(.05, .033, .016) * on * Gain * some;
 '''
 
 
@@ -487,6 +489,8 @@ def make_glb_material(name, d, T, mpc=None):
     e = d['emissive']
     if 'window' in low and mpc is not None and not see:
         m.out(m.code('窓の灯り', WINDOW, [('Wall', (vc, 'A')), ('House', m.n('PerInstanceRandom')), ('Base', base), ('Night', m.param(mpc, 'Night')), ('Gain', m.scalar('WindowGlow', 6.0))], 3), 'EMISSIVE_COLOR')
+    elif 'lampsign' in low and mpc is not None:      # 自動販売機の見出しや見本: 絵が読める明るさで光らせる
+        m.out(m.mul(base, m.mul(m.param(mpc, 'Night'), m.scalar('SignGlow', 1.3))), 'EMISSIVE_COLOR')
     elif 'lamp' in low and mpc is not None:
         m.out(m.mul(base, m.add(m.c1(.02), m.mul(m.param(mpc, 'Night'), m.scalar('LampGlow', 14.0)))), 'EMISSIVE_COLOR')
     elif max(e) > 0:

@@ -58,6 +58,8 @@ public:
 
 	/** 乗り物から呼ばれる */
 	void SeatIn(ABasouVehicle* InVehicle, int32 Seat, const FVector& SeatPos, FName SitClip);
+	/** 座面の位置（車の中の座標）を変える。馬の背の上下に使う */
+	void SetSeatOffset(const FVector& SeatPos);
 	void Unseat(const FVector& At, double Yaw);
 	ABasouVehicle* GetVehicle() const { return Vehicle; }
 	int32 GetSeat() const { return SeatIndex; }

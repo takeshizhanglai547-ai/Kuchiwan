@@ -12,11 +12,13 @@
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/HitResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 
 static ABasouGameMode* BasouModeOf(const AActor* A)
 {
@@ -494,6 +496,26 @@ FVector ABasouTrain::PointAt(double Along, FVector& OutDir) const
 	return FVector::ZeroVector;
 }
 
+bool ABasouTrain::IsComing(const FVector& Point) const
+{
+	if (WaitTime > 0.f || Rail.Num() < 2) { return false; }
+	double Best = 1.0e30;
+	double At = 0.0;
+	double Along = 0.0;
+	for (int32 I = 0; I + 1 < Rail.Num(); ++I)
+	{
+		const FVector D = Rail[I + 1] - Rail[I];
+		const double L = D.Size2D();
+		const FVector Dn = D.GetSafeNormal2D();
+		const double T = FMath::Clamp(FVector::DotProduct(Point - Rail[I], Dn), 0.0, L);
+		const double Off = FVector::Dist2D(Rail[I] + Dn * T, Point);
+		if (Off < Best) { Best = Off; At = Along + T; }
+		Along += L;
+	}
+	const double Ahead = (At - Dist) * Dir;
+	return Ahead > -1150.0 && Ahead < 15000.0;
+}
+
 void ABasouTrain::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -505,7 +527,6 @@ void ABasouTrain::Tick(float DeltaSeconds)
 			SetActorHiddenInGame(false);
 			Speed = 1500.f;
 			if (Sound->GetSound()) { Sound->Play(); }
-			if (ABasouGameMode* G = BasouModeOf(this)) { G->PlaySfx(TEXT("crossing"), GetActorLocation(), 0.8f); }
 		}
 		return;
 	}
@@ -554,5 +575,98 @@ void ABasouTrain::Tick(float DeltaSeconds)
 				V->ReceiveHit(H);
 			}
 		}
+	}
+}
+
+// ───────────────────────── 踏切 ─────────────────────────
+
+ABasouCrossing::ABasouCrossing()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Bar = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Bar"));
+	BulbA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BulbA"));
+	BulbB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BulbB"));
+	GlowA = CreateDefaultSubobject<UPointLightComponent>(TEXT("GlowA"));
+	GlowB = CreateDefaultSubobject<UPointLightComponent>(TEXT("GlowB"));
+	for (UStaticMeshComponent* C : { Bar.Get(), BulbA.Get(), BulbB.Get() })
+	{
+		C->SetupAttachment(RootComponent);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	for (UPointLightComponent* L : { GlowA.Get(), GlowB.Get() })
+	{
+		L->SetupAttachment(RootComponent);
+		L->SetMobility(EComponentMobility::Movable);
+		L->SetIntensity(900.f);
+		L->SetAttenuationRadius(900.f);
+		L->SetLightColor(FLinearColor(1.f, 0.06f, 0.02f));
+		L->SetVisibility(false);
+	}
+}
+
+void ABasouCrossing::Setup(UStaticMesh* BarMesh, FVector LampA, FVector LampB, bool bSound)
+{
+	Modify();
+	Bar->SetStaticMesh(BarMesh);
+	bBell = bSound;
+	const FTransform Inv = GetActorTransform().Inverse();
+	BulbA->SetRelativeLocation(Inv.TransformPosition(LampA));
+	BulbB->SetRelativeLocation(Inv.TransformPosition(LampB));
+	GlowA->SetRelativeLocation(BulbA->GetRelativeLocation());
+	GlowB->SetRelativeLocation(BulbB->GetRelativeLocation());
+}
+
+void ABasouCrossing::BeginPlay()
+{
+	Super::BeginPlay();
+	UBasouData* Data = UBasouData::Get(this);
+	UMaterialInterface* Red = Data ? Data->LoadMaterial(TEXT("M_FxAlarm")) : nullptr;
+	for (UStaticMeshComponent* C : { BulbA.Get(), BulbB.Get() })
+	{
+		C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		C->SetRelativeScale3D(FVector(0.2));
+		if (Red) { C->SetMaterial(0, Red); }
+	}
+	ShowLamps(false, false);
+	Bar->SetRelativeRotation(FRotator(83.f, 0.f, 0.f));
+}
+
+void ABasouCrossing::ShowLamps(bool bA, bool bB)
+{
+	BulbA->SetVisibility(bA);
+	GlowA->SetVisibility(bA);
+	BulbB->SetVisibility(bB);
+	GlowB->SetVisibility(bB);
+}
+
+void ABasouCrossing::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!Train)
+	{
+		for (TActorIterator<ABasouTrain> It(GetWorld()); It; ++It) { Train = *It; break; }
+		if (!Train) { return; }
+	}
+	const bool bWas = bOn;
+	bOn = Train->IsComing(GetActorLocation());
+	if (bOn)
+	{
+		const bool bLeft = FMath::Frac(GetWorld()->GetTimeSeconds() * 1.6) < 0.5;
+		ShowLamps(bLeft, !bLeft);
+		BellTime -= DeltaSeconds;
+		if (bBell && BellTime <= 0.f)
+		{
+			BellTime = 1.f;      // 音は1秒で2打ち
+			if (ABasouGameMode* G = BasouModeOf(this)) { G->PlaySfx(TEXT("crossing"), GetActorLocation(), 0.8f); }
+		}
+	}
+	else if (bWas) { ShowLamps(false, false); BellTime = 0.f; }
+	const float Want = bOn ? 1.f : 0.f;
+	if (Closed != Want)
+	{
+		Closed = FMath::FInterpConstantTo(Closed, Want, DeltaSeconds, 0.35f);
+		Bar->SetRelativeRotation(FRotator(83.f * (1.f - Closed * Closed * (3.f - 2.f * Closed)), 0.f, 0.f));
 	}
 }

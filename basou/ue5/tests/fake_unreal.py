@@ -340,10 +340,15 @@ def make(project):
             assert mesh is not None and isinstance(hinge, float)
             self.slide, self.hinge = slide, hinge
 
+    class BasouCrossing(actor):
+        def setup(self, bar, a, b, bell):
+            assert bar is not None and isinstance(bell, bool)
+            self.lamps, self.bell = (a, b), bell
+
     class Name(str):
         pass
-    API['BasouInstanceGroup'] = API['BasouDoor'] = {'base': 'Actor', 'props': [], 'methods': {}, 'enums': [], 'ctor': []}
-    own = dict(BasouInstanceGroup=BasouInstanceGroup, BasouDoor=BasouDoor, Name=Name, BasouBuildLibrary=BasouBuildLibrary,
+    API['BasouInstanceGroup'] = API['BasouDoor'] = API['BasouCrossing'] = {'base': 'Actor', 'props': [], 'methods': {}, 'enums': [], 'ctor': []}
+    own = dict(BasouInstanceGroup=BasouInstanceGroup, BasouDoor=BasouDoor, BasouCrossing=BasouCrossing, Name=Name, BasouBuildLibrary=BasouBuildLibrary,
                log=lambda s: LOGS.append(('i', s)), log_warning=lambda s: LOGS.append(('w', s)), log_error=lambda s: LOGS.append(('e', s)),
                get_editor_subsystem=lambda c: c())
     for k, v in own.items():
