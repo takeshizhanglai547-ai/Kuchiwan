@@ -45,7 +45,7 @@ export async function createInstances(game, D, W, matHook) {
         #ifdef USE_BATCHING
         wq += floor( batchingMatrix[ 3 ].xzy * vec3( 1.7, 1.3, 0. ) );
         #endif
-        vWh = abs( normal.y ) > .7 ? 0. : fract( sin( dot( wq, vec3( 12.9898, 78.233, 37.719 ) ) ) * 4375.8545 );` : ''}`);
+        vWh = abs( normal.y ) > .7 ? 0. : fract( dot( mod( wq, 64. ), vec3( .8737, .1361, .8713 ) ) );` : ''}`);
       if (win) s.fragmentShader = 'uniform float uNight, uLamp; varying float vWh;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'float hw = vWh; totalEmissiveRadiance += diffuseColor.rgb * mix( vec3( 1., .62, .28 ), vec3( .85, .95, 1. ), step( .72, hw ) ) * uLamp * step( hw, .62 ) * 1.35 + vec3( .05, .033, .016 ) * uLamp * step( hw, .62 ); diffuseColor.rgb *= .62;');
       if (lamp) s.fragmentShader = 'uniform float uLamp;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * ( .02 + uLamp * 5. );');
       if (leaf) s.fragmentShader = LEAF_FS(s.fragmentShader, m.alphaToCoverage);
@@ -67,7 +67,7 @@ export async function createInstances(game, D, W, matHook) {
   const dropCols = (it) => { for (const c of it.cols || []) if (c) P.removeCollider(c); it.cols = null; };
   function add(id, x, y, z, ry = 0, s = 1, tag = null, o = {}) {
     const M = model(id), it = { id, M, x, y, z, ry, s, tag, on: true, vis: -1, parts: [], cols: null, r: Math.hypot(M.size.x, M.size.z) / 2 * s, h: M.size.y * s }; matOf(it, _m); const bg = big(M), t = 0.93 + rng.next() * 0.12; _c.setRGB(t * (1 + rng.sym(0.025)), t, t * (1 + rng.sym(0.03))); if (/^(boulder|sea_stack|rock_flat)/.test(id)) _c.multiply(ROCK);
-    it.cull = o.cull || Math.min(bg ? 900 : 420, Math.max(low ? 28 : 45, Math.max(it.r * 2, it.h) * (low ? bg ? 26 : 19 : med && !bg ? 38 : 46))); it.lodD = bg ? (low ? 26 : med ? 50 : 72) + it.r : (low ? 6 : med ? 18 : 26) + it.r * 3; it.hasLod = M.parts.some((p) => p.kind === 'lod');
+    it.cull = o.cull || Math.min(bg ? 900 : 420, Math.max(low ? 28 : 45, Math.max(it.r * 2, it.h) * (low ? bg ? 26 : 19 : med && !bg ? 38 : 46))); it.lodD = bg ? (low ? 26 : med ? /^x\d/.test(tag || '') ? 24 : 30 : 72) + it.r : (low ? 6 : med ? 12 : 26) + it.r * 3; it.hasLod = M.parts.some((p) => p.kind === 'lod');
     for (const p of M.parts) for (const g of p.geos) { const b = g.batch; if (!b) continue; if (b.instanceCount >= b.maxInstanceCount) continue; const i = b.addInstance(g.gid); if (p.kind === 'door') _m2.copy(_m).multiply(_m3.makeTranslation(p.pivot.x, p.pivot.y, p.pivot.z)); b.setMatrixAt(i, p.kind === 'door' ? _m2 : _m); if (bg || M.group === 'nature') b.setColorAt(i, _c); b.setVisibleAt(i, false); it.parts.push({ p, b, i, broken: false }); }
     if (!o.nocol) colliders(it); items.push(it);
     const br = BR[id]; if (br && !o.nobreak) { const e = { it, thr: br[0], kind: br[1], mode: br[2], mass: br[3], sev: br[4], x, z, r: it.r + 0.1, box: M.box, dead: false }; it.br = e; breakables.push(e); cellAdd(e); }
@@ -84,10 +84,10 @@ export async function createInstances(game, D, W, matHook) {
   const toggleDoor = (d, on = !d.target) => { on = on ? 1 : 0; if (d.target === on) return; d.target = on; if (on) doorCol(d, false); game.audio?.play?.(d.leaves[0].p.slide ? 'door_slide' : 'door', { pos: d.pos }); game.events.emit('door', { door: d, open: !!on }); };
   for (const id of ids) { let n = 0; for (const a of WD.instances[id] || []) { const w = add(id, a[0], a[1], a[2], a[3], a[4] || 1, a[5] || null); w.n = n++; } }
   // ---- 表示切替
-  const big1 = high ? 1.2 : med ? 1.7 : 2.6, big2 = low ? 1.3 : med ? 0.9 : 0, midB = low ? 0 : 18, midP = low ? 0 : 7, refB = low ? 0 : 22; // 影の遠い段は全部、中段と反射は少し離れた物から粗い形
+  const big1 = high ? 1.2 : med ? 1.7 : 2.6, big2 = low ? 1.3 : med ? 1.45 : 0, midB = low ? 0 : med ? 6 : 18, midP = low ? 0 : med ? 3 : 7, refB = low ? 0 : med ? 8 : 22; // 影の遠い段は全部、中段と反射は少し離れた物から粗い形
   function setVis(it, d, inside) {
     const v = !it.on || d > it.cull ? 0 : it.hasLod && d > it.lodD ? 1 : inside ? 3 : 2, bg = it.M.group === 'buildings', sm = v > 1 && it.hasLod && d > (bg ? midB + it.r : midP + it.r * 2), rf = v > 1 && it.hasLod && d > (bg ? refB : 8) + it.r, key = v + (sm ? 4 : 0) + (rf ? 8 : 0);
-    if (it.vis === v && it.key === key) return; it.vis = v; it.key = key; const far = v > 0 && Math.max(it.r * 2, it.h) > big1 && (high || it.M.group !== 'nature' || it.h > 2.5), mid = v > 0 && Math.max(it.r * 2, it.h) > big2;
+    if (it.vis === v && it.key === key) return; it.vis = v; it.key = key; const far = v > 0 && Math.max(it.r * 2, it.h) > big1 && (high || it.M.group !== 'nature' || it.h > 2.5) && !(med && (it.h < 2.2 || it.id === 'denchu')), mid = v > 0 && Math.max(it.r * 2, it.h) > big2;
     for (const q of it.parts) { const k = q.p.kind, lod = k === 'lod', on = !q.broken && (lod ? v === 1 : k === 'int' ? v === 3 : v >= 2), sh = on && k !== 'int'; q.b.show(q.i, (on ? 1 : 0) | (mid && (sm ? lod : sh) ? 2 : 0) | (far && (it.hasLod ? lod : sh) ? 4 : 0) | ((rf ? lod : sh) ? 8 : 0)); }
   }
   let cur = 0; const lodPass = (cam, all) => { const n = items.length, m = all ? n : Math.ceil(n / 6), k = 60 / cam.fov; for (let j = 0; j < m; j++) { if (cur >= n) cur = 0; const it = items[cur++], d = Math.max(0, Math.hypot(it.x - cam.position.x, it.z - cam.position.z, (it.y - cam.position.y) * 0.8) ); setVis(it, d / Math.max(1, k), d < it.r + 22); } };

@@ -90,12 +90,15 @@ def curtain(m, x0, x1, y0, y1, z, cell, c=(.95, .95, .95), amp=.014, pitch=.12, 
         if back: m.cellq(B[i + 1], B[i], T[i], T[i + 1], cell, mat='M_window', c=[sh[1], sh[0], sh[0], sh[1]], sub=(u0, 1 - v1, u1, 1), smooth=g + 5000)
     zz = z - amp * 1.2 - .003; m.cellq((x0, y0 + .01, zz), (x1, y0 + .01, zz), (x1, y1, zz), (x0, y1, zz), cell, mat='M_window', c=tuple(v * .72 for v in c), sub=(0, 1 - v1, min(1, tw), 1), out=True)
 _rn = [0]
-def room(m, w, h, sy, D_=1.25, k=None, dx=.3, z0=-.1):
+def room(m, w, h, sy, D_=1.25, k=None, dx=.22, z0=-.1):
     """窓の奥の小部屋(5面)。奥の壁に室内の絵"""
     _rn[0] += 1; k = k if k is not None else int(m.rng.integers(0, 4)); y0 = -min(sy, 1.3); y1 = max(h + .12, y0 + 2.35); a, b = -dx, w + dx; z1 = z0 - D_; W_m = 3.1; n = max(1, int(math.ceil((b - a) / W_m))); s = (b - a) / n; u0 = m.rng.uniform(0, 1 - min(1, s / W_m)) if s < W_m else 0
     P = lambda x0, x1, ya, yb: [(x0, ya, z1), (x1, ya, z1), (x1, yb, z1), (x0, yb, z1)]
     for i in range(n): m.cellq(*P(a + s * i, a + s * (i + 1), y0, y1), f'room{(k + i) % 4}', mat='M_window', sub=(u0, 0, min(1, u0 + s / W_m), 1), out=True)
     m.cellq((a, y0, z0), (b, y0, z0), (b, y0, z1), (a, y0, z1), 'rm_floor', mat='M_window', out=True); m.cellq((a, y1, z1), (b, y1, z1), (b, y1, z0), (a, y1, z0), 'rm_board', mat='M_window', out=True); m.cellq((a, y0, z0), (a, y0, z1), (a, y1, z1), (a, y1, z0), 'rm_wall', mat='M_window', out=True); m.cellq((b, y0, z1), (b, y0, z0), (b, y1, z0), (b, y1, z1), 'rm_wall', mat='M_window', out=True)
+    a -= .06; b += .06; y1 += .03
+    for q in ((a, 0, y0, y1), (w, b, y0, y1), (0, w, y0, 0), (0, w, h, y1)):      # 壁のすぐ裏の暗い枠: 壁や窓枠の継ぎ目から部屋の明かりが漏れないように
+        if q[1] - q[0] > .01 and q[3] - q[2] > .01: m.plain([(q[0], q[2], -.03), (q[1], q[2], -.03), (q[1], q[3], -.03), (q[0], q[3], -.03)], 'M_plastic', (.03, .028, .025))
 def pane(m, x0, x1, y0, y1, z, seed=0):
     """1枚ごとに僅かに傾いたガラス(反射がずれる)"""
     r = np.random.default_rng(int(abs(x0 * 1000 + y0 * 100 + z * 10)) + seed); t = r.uniform(-.014, .014, 2); n = m.M[-1][:3, :3] @ unit((t[0], t[1], 1)); q = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]; m.face(q, [(0, 0)] * 4, 'M_glass', 0, (1, 1, 1), normals=[n] * 4)
@@ -118,10 +121,10 @@ def opening(m, w, h, kind='alu', n=2, back='win_curtain', c=None, brk=True, z=-.
     G = []
     for i in range(n):
         a = w * i / n - (.02 if i else 0); b = w * (i + 1) / n + (.02 if i < n - 1 else 0); zz = z - .03 * (i % 2)
-        for x in (a, b - t): bar(m, x, x + t, .01, h - .01, zz - .018, zz + .012, band, c)
+        for x in (a, b - t): bar(m, x, x + t, -.001, h + .001, zz - .018, zz + .012, band, c)
         kb = t * (3.2 if kind == 'door' else 1.5); kp = 0
         if kind == 'door' and h > 1.9: kp = .42; m.bx(a + t, b - t, kb, kp, zz - .008, zz + .002, 'whitewood' if band != 'galva' else 'galva', c=tuple(v * .8 for v in c), skip='-z'); bar(m, a + t, b - t, kp, kp + t, zz - .016, zz + .01, band, c, '-z-x+x')
-        for y0, y1 in ((.01, kb), (h - t - .01, h - .01)): bar(m, a + t, b - t, y0, y1, zz - .016, zz + .01, band, c, '-z-x+x')
+        for y0, y1 in ((-.001, kb), (h - t - .01, h + .001)): bar(m, a + t, b - t, y0, y1, zz - .016, zz + .01, band, c, '-z-x+x')
         yb = kp + t if kp else kb; tw = .008 if kind == 'alu' else .010
         for g in range(1, grid[0] + 1): x = a + t + (b - a - 2 * t) * g / (grid[0] + 1); bar(m, x - tw, x + tw, yb, h - t, zz - .014, zz + .008, band, c, '-z+y-y')
         for g in range(1, grid[1] + 1): y = yb + (h - t - yb) * g / (grid[1] + 1); bar(m, a + t, b - t, y - tw, y + tw, zz - .014, zz + .006, band, c, '-z+x-x')
