@@ -131,7 +131,7 @@
   {"id":"x_nw","at":[17.2,-45.6],"h":[8,19],"cast":[["okami","gossip",0,0],["baba","gossip",1.2,0.2],["baba","gossip",0.7,-0.9]]},
   {"id":"x_ne","at":[31.6,-45.4],"h":[9,20],"cast":[["wakamono","gossip",0,0],["musume","gossip",0.2,1.2]]},
   {"id":"x_sweep","at":[3,-45.6],"h":[7,10.5],"cast":[["oyaji","sweep",0,0]]},
-  {"id":"x_sw","at":[19.2,-34.6],"h":[7,18],"cast":[["jiji","gossip",0,0],["jiji","gossip",0.3,1.3]]},
+  {"id":"x_sw","at":[19.8,-36.8],"h":[7,18],"cast":[["jiji","gossip",0,0],["jiji","gossip",0.9,0.5]]},
   {"id":"store","at":[53,-46.2],"h":[8,19],"cast":[["okami","gossip",0,0],["oyaji","gossip",1.3,0.1]]},
   {"id":"storeP","at":[70.5,-45.6],"h":[10,20.5],"cast":[["wakamono","phone",0,0]]},
   {"id":"clinic","at":[97,-46],"h":[8.5,17],"cast":[["baba","gossip",0,0],["jiji","gossip",1.2,0.4]]},

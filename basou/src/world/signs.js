@@ -1,7 +1,7 @@
 // 店の看板: 同じ型の店でも屋号を1軒ずつ変える。横看板と袖看板を1つのメッシュにまとめる（描画1回）。画像は blender/tex/build_signs.py
 import * as THREE from 'three';
 // 元の看板の面(x幅, 中心の高さ, 正面のz)と、袖看板の柱(x, z)。public.py の shotengai と対
-const FACE = { shop_a: { w: 5.38, y: 3.12, z: 3.975, px: 2.85, pz: 3.9 }, shop_b: { w: 6.18, y: 3.12, z: 4.075, px: 3.1, pz: 3.95 } };
+const FACE = { shop_a: { w: 5.38, y: 3.19, z: 3.975, px: 2.85, pz: 3.9 }, shop_b: { w: 6.18, y: 3.19, z: 4.075, px: 3.1, pz: 3.95 } };
 const SIDE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 15, 15, 14, 9, 15, 14, 10, 1, 13, 15, 15, 15, 15, 15, 15, 15, 15, 12, 0, 11, 15, 15, 14, 15, 14, 15]; // 横看板の商売に合う袖看板
 const HN = 36, KEEP = 14; // KEEP=理容: 元の三色灯を残す
 export function buildSigns(game, W, H) {

@@ -9,7 +9,7 @@ export const ARCHETYPES = ['ume', 'kiyo', 'jiji', 'baba', 'oyaji', 'okami', 'wak
 const ALIAS = { head: 'head', handR: 'hand_r', handL: 'hand_l', hips: 'pelvis', chest: 'spine_03', footL: 'foot_l', footR: 'foot_r' };
 const OLD_ = ['walk_old', 'walk_old2', 'trot_old', 'run_mad'], STYLE = { ume: OLD_, jiji: OLD_.slice(0, 3), baba: OLD_, kiyo: ['walk_old2', 'trot_old', 'run_mad'] }, NORMAL = ['walk', 'run', 'sprint'], CROUCH = ['crouch_walk'];
 // 腰の曲がりを動きごとにどれだけ残すか
-const STOOP = { walk_old: 0.35, walk_old2: 0.45, trot_old: 0.3, run: 0.55, sprint: 0.3, run_mad: 0.25, sit: 0.5, drive: 0.4, ride_scooter: 0.4, ride_bike: 0.3, ride_horse: 0.1, eat: 0.5, sleep: 0, knockdown: 0, getup: 0.2, swim: 0, roll: 0, jump: 0.3, fall: 0.3, idle2: 0.35, taiso: 0.15, pull: 0.2, cower: 0, stunned: 0.4, crouch_idle: 0, crouch_walk: 0, farm: 0.2, handsup: 0.3 };
+const STOOP = { walk_old: 0.35, walk_old2: 0.45, trot_old: 0.3, run: 0.55, sprint: 0.3, run_mad: 0.25, sit: 0.5, drive: 0.4, ride_scooter: 0.4, ride_bike: 0.3, ride_horse: 0.1, eat: 0.5, sleep: 0, knockdown: 0, getup: 0.2, swim: 0, roll: 0, jump: 0.3, fall: 0.3, idle2: 0.35, idle_back: 0.8, idle_fold: 0.6, idle_front: 0.8, idle_hips: 0.6, taiso: 0.15, pull: 0.2, cower: 0, stunned: 0.4, crouch_idle: 0, crouch_walk: 0, farm: 0.2, handsup: 0.3 };
 const V = THREE.Vector3, Q = THREE.Quaternion, _v = new V(), _w = new V(), _u = new V(), _q = new Q(), _r = new Q(), _s = new Q(), _m = new THREE.Matrix4(), G = { a: 0, b: 0, w: 0, idle: 1, rate: 0, g: null }, LG = { w: 1, walk: 0, g: null, S: 0, u: 0, dir: 0, face: 0, back: false, pos: null, q: null, s: 1, gx: 0, gz: 0 };
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = THREE.MathUtils.clamp, LIBS = new WeakMap(), hash = (n) => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 
@@ -68,11 +68,13 @@ export class Character {
   _nodes(names) { const k = this.tpl.k * this.scale; return names.map((n) => this.clips.get(n) || this.clips.get(ALT[n])).filter(Boolean).map((c) => ({ c, v: c.speed * k, L: c.speed * k * c.dur, g: c.gait && gaitVec(c.gait, this.tpl.k) })); }
   has(clip) { return !!this.clips?.has(clip); }
   clipDur(clip) { return this.clips?.get(clip)?.dur || 0; }
+  /** n 番目の立ち姿の名前 */
+  _stand(n) { const L = STAND[this.id]; if (!L || this.held.length) return 'idle'; const k = L[(Math.floor(hash(this.seed + 11) * L.length) + n) % L.length]; return this.clips.has(k) ? k : 'idle'; }
   _snap(d) { if (!this.loaded) return; this.F.set(this.P); this.fadeT = 0; this.fadeD = d; }
 
   /** 繰り返しの動き。upper:true で上半身だけ重ねる */
   play(clip, { fade = 0.18, loop = true, speed = 1, upper = false } = {}) {
-    if (!this.loaded) { if (!upper) this.base.want = [clip, { fade, loop, speed }]; return; } if (clip === 'ride_scooter' && this.clips.has('ride_horse') && this.root.parent?.children.some((n) => /^horse/.test(n.userData?.name || n.name))) clip = 'ride_horse'; const c = this.clips.get(clip); if (upper) { if (!c) this.stopUpper(); else if (this.up?.c !== c || this.up.out) this.up = { c, t: 0, speed, loop, w: this.up ? this.up.w : 0, fade: Math.max(0.03, fade), out: false, end: null }; else this.up.speed = speed; return; }
+    if (!this.loaded) { if (!upper) this.base.want = [clip, { fade, loop, speed }]; return; } if (clip === 'ride_scooter' && this.clips.has('ride_horse') && this.root.parent?.children.some((n) => /^horse/.test(n.userData?.name || n.name))) clip = 'ride_horse'; if (clip === 'idle' && !upper) clip = this._stand(0); const c = this.clips.get(clip); if (upper) { if (!c) this.stopUpper(); else if (this.up?.c !== c || this.up.out) this.up = { c, t: 0, speed, loop, w: this.up ? this.up.w : 0, fade: Math.max(0.03, fade), out: false, end: null }; else this.up.speed = speed; return; }
     if (!c) { if (!this.base.loco) { this._snap(fade); this.base.loco = true; this.base.clip = null; } return; }
     if (this.base.clip === c && !this.base.loco) { this.base.speed = speed; return; } if (!this.shot) this._snap(fade); this.base.clip = c; this.base.t = c.loop && c.name !== 'getup' ? this.ph * (/^idle|^talk|^sit|^phone/.test(c.name) ? c.dur : 0) : 0; this.base.speed = speed; this.base.loop = loop; this.base.loco = false;
   }
@@ -135,6 +137,7 @@ export class Character {
     }
     // 加算: 腰の曲がり・脚の向き・見る
     const live = this.W; live.set(P); const s = this.stoop * this.stoopW; if (s) { preX(live, ix.spine_01, s / 3); preX(live, ix.spine_02, s / 3); preX(live, ix.spine_03, s / 3); preX(live, ix.neck_01, -s * 0.42); preX(live, ix.head, -s * 0.42); }
+    const arm = ARM[this.id]; if (arm) { const w = this.armW = damp(this.armW || 0, sh || this.up ? 0 : bc ? (/^idle/.test(bc.name) ? 1 : 0) : this.standW, 8, dt); if (w > 0.01) { preZ(live, ix.upperarm_l, arm * w); preZ(live, ix.upperarm_r, -arm * w); } }
     if (Math.abs(this.yaw) > 0.01 && this.base.loco && !sh) { preY(live, ix.pelvis, this.yaw); preY(live, ix.spine_01, -this.yaw * 0.6); preY(live, ix.spine_02, -this.yaw * 0.4); }
     this.lean = damp(this.lean, this.base.loco && !sh ? clamp(l.turn * Math.abs(this.sv) * 0.012, -0.22, 0.22) : 0, 6, dt); if (Math.abs(this.lean) > 0.004) preZ(live, ix.pelvis, -this.lean);
     for (const side of SIDES) { const on = this.held.some((h) => h[0] === (side === 'r' ? 'handR' : 'handL')) ? 1 : 0, w = this['grip_' + side] = damp(this['grip_' + side] || 0, on || (this.st ? 1 : 0), 14, dt); if (w > 0.02) this._curl(live, side, w); }   // 物を持つ手は握る
@@ -142,9 +145,9 @@ export class Character {
   }
   _loco(dt) {
     const l = this.loco, P = this.P, c = this.cr, N = c > 0.5 ? this.cnodes : this.nodes, turn = Math.abs(l.turn) > 1.2 && Math.abs(this.sv) < 0.15 && !(this.legs && this.lod === 0) ? 0.3 : 0, v = Math.abs(this.sv) > turn ? this.sv : turn; G.g = this.gv; gait(N, v, G); this.rate = G.rate; const side = Math.min(1, Math.abs(l.speed)), a = side > 0.05 ? Math.asin(clamp(l.strafe / side, -1, 1)) : 0; this.yaw = damp(this.yaw, clamp(l.speed < 0 ? a : -a, -1.15, 1.15), 9, dt); this.dir = damp(this.dir, l.speed < 0 ? a : -a, 14, dt);
-    this.ph += G.rate * dt; this.ph -= Math.floor(this.ph); const A = N[G.a], B = N[G.b], id = c > 0.5 ? this.clips.get('crouch_idle') : this.clips.get('idle'), idle = G.idle; let st = 1;
+    this.ph += G.rate * dt; this.ph -= Math.floor(this.ph); const A = N[G.a], B = N[G.b]; let id = c > 0.5 ? this.clips.get('crouch_idle') : this.clips.get('idle'); const idle = G.idle; let st = 1; this.standW = 0;
     if (idle < 1) { this._take(A.c, this.ph, P); st = STOOP[A.c.name] ?? 1; if (G.w > 0 && B !== A) { this._take(B.c, this.ph, this.A); blend(P, this.A, G.w); st += ((STOOP[B.c.name] ?? 1) - st) * G.w; } }
-    if (idle > 0) { this.idleT += dt * this.sway; const T = 21 + hash(this.seed + 6) * 17, k = this.idleT % T, i2 = this.clips.get('idle2'); let ic = id, u = this.idleT / id.dur + hash(this.seed + 7); if (c < 0.5 && k > T - i2.dur) { ic = i2; u = (k - T + i2.dur) / i2.dur; } const o = idle < 1 ? this.A : P; this._take(ic, u, o); if (ic === i2) { const e = Math.min(1, Math.min(u, 1 - u) * i2.dur / 0.4); if (e < 1) { this._take(id, this.idleT / id.dur + hash(this.seed + 7), this.B); blend(o, this.B, 1 - e); } } if (idle < 1) blend(P, this.A, idle); const is = STOOP[ic.name] ?? 1; st += (is - st) * idle; } else this.idleT = 0;
+    if (idle > 0) { this.idleT += dt * this.sway; const T = 21 + hash(this.seed + 6) * 17, k = this.idleT % T, i2 = this.clips.get('idle2'), last = k > T - i2.dur * 0.5; if (c < 0.5) { const nm = this._stand(Math.floor(this.idleT / T) + (last ? 1 : 0)); id = this.clips.get(nm); if (this.standN !== nm) { if (this.standN && !last && idle === 1 && this.fadeT >= this.fadeD) this._snap(0.35); this.standN = nm; } this.standW = idle; } let ic = id, u = this.idleT / id.dur + hash(this.seed + 7); if (c < 0.5 && k > T - i2.dur) { ic = i2; u = (k - T + i2.dur) / i2.dur; } const o = idle < 1 ? this.A : P; this._take(ic, u, o); if (ic === i2) { const e = Math.min(1, Math.min(u, 1 - u) * i2.dur / 0.4); if (e < 1) { this._take(id, this.idleT / id.dur + hash(this.seed + 7), this.B); blend(o, this.B, 1 - e); } } if (idle < 1) blend(P, this.A, idle); const is = STOOP[ic.name] ?? 1; st += (is - st) * idle; } else this.idleT = 0;
     if (c > 0 && c < 1) { const g = this._cp ||= new Float32Array(P.length); G.g = null; if (c > 0.5) { gait(this.nodes, v, G); this._take(G.idle > 0.5 ? this.clips.get('idle') : this.nodes[G.a].c, this.ph, g); blend(P, g, 1 - c); } else { gait(this.cnodes, v, G); this._take(G.idle > 0.5 ? this.clips.get('crouch_idle') : this.cnodes[0].c, this.ph, g); blend(P, g, c); st *= 1 - c; } }
     return c > 0.5 ? st * (1 - c) : st;
   }
@@ -204,5 +207,7 @@ export class Character {
 }
 const MOOD = { ume: 0.22, kiyo: 0.18, baba: 0.25, okami: 0.15, musume: 0.12 };   // 素の表情（口角）
 const ALT = { walk_old2: 'walk', trot_old: 'run' }, HI = ['LOD0', 'HEAD', 'HAIR', 'LENS'], SIDES = ['l', 'r'], FEET = ['hand_', 'foot_', 'ball_'], ID = new Q(), _r2 = new Q();
+/** 立ち姿の癖（人ごとに選び、しばらくすると次へ替える）。物を持っている間は普通の idle。ARM: 太い服の人の腕の開き[rad] */
+const STAND = { ume: ['idle_front', 'idle', 'idle_back'], kiyo: ['idle_hip', 'idle_front', 'idle'], jiji: ['idle_back', 'idle', 'idle_hips'], baba: ['idle_front', 'idle_back', 'idle'], oyaji: ['idle_fold', 'idle_hip', 'idle'], okami: ['idle_front', 'idle', 'idle_hip'], wakamono: ['idle', 'idle_fold', 'idle_hip'], musume: ['idle_front', 'idle', 'idle_back'], police: ['idle_back', 'idle_hips', 'idle'], riot: ['idle_back', 'idle'], saionji: ['idle_fold', 'idle_back', 'idle'], worker: ['idle_hips', 'idle_fold', 'idle'], jockey: ['idle_hip', 'idle', 'idle_fold'] }, ARM = { kiyo: 0.10, okami: 0.03, baba: 0.03, worker: 0.04, oyaji: 0.02 };
 const CALM = /^(idle|talk|bow|nod)/, DRIVE = new Set(['drive', 'ride_scooter', 'ride_bike']), GRIPS = [[/^bicycle/, [0.265, 0.28, -0.31]], [/^scooter/, [0.28, 0.26, -0.2]], [/^seniorcar/, [0.27, 0.39, -0.23]]];
 const _tp = new V(), _ta = new V(), _tf = new V(), _tn = new V(), _a0 = new V(), _a1 = new V(), _a2 = new V(), _d = new V(), _pl = new V(), _e = new V(), _w2 = new V(), _tq = new Q(), _qa = new Q(), _qb = new Q(), _q1 = new Q();

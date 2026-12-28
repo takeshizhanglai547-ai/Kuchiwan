@@ -72,7 +72,9 @@ def wall(m, p0, p1, y0, y1, ext='plaster', inn=None, th=.12, opens=(), koshi=Non
                     if kd == 'none': m.plain(q, 'M_plastic', (.06, .055, .05)); continue
                     if kd in ('steel', 'shutter'): m.cellq(*q, 'door_steel' if kd == 'steel' else 'shutter', c=o.get('c') or (.8, .8, .8)); continue
                     if kd == 'shoji': m.cellq(*q, 'shoji', c=(.8, .8, .8)); continue
-                    n = o.get('n', 2); w = o['x1'] - o['x0']; fr = _frc(kd, o.get('c'), o.get('band')); m.cellq(*q, 'win_far', mat='M_window', c=(.8, .8, .8)); bd = 'galva' if kd == 'alu' else 'beam'
+                    n = o.get('n', 2); w = o['x1'] - o['x0']; fr = _frc(kd, o.get('c'), o.get('band')); 
+                    with m.lamp(o.get('lit') or ('warm' if o.get('back', 1) is None else None)): m.cellq(*q, 'win_far', mat='M_window', c=(.8, .8, .8), out=True)
+                    bd = 'galva' if kd == 'alu' else 'beam'
                     for i in range(n + 1): x = o['x0'] + w * i / n; m.poly([(x - .035, o['y0'], .04), (x + .035, o['y0'], .04), (x + .035, o['y1'], .04), (x - .035, o['y1'], .04)], bd, u=(0, 1, 0), c=fr)
                     for y in (o['y0'], o['y1']): m.poly([(o['x0'] - .04, y - .035, .045), (o['x1'] + .04, y - .035, .045), (o['x1'] + .04, y + .035, .045), (o['x0'] - .04, y + .035, .045)], bd, c=fr)
 def _frc(kind, c, band=None): return c or (BROWN_AL if kind == 'alu' else (.95, .9, .85))
@@ -90,20 +92,25 @@ def curtain(m, x0, x1, y0, y1, z, cell, c=(.95, .95, .95), amp=.014, pitch=.12, 
         if back: m.cellq(B[i + 1], B[i], T[i], T[i + 1], cell, mat='M_window', c=[sh[1], sh[0], sh[0], sh[1]], sub=(u0, 1 - v1, u1, 1), smooth=g + 5000)
     zz = z - amp * 1.2 - .003; m.cellq((x0, y0 + .01, zz), (x1, y0 + .01, zz), (x1, y1, zz), (x0, y1, zz), cell, mat='M_window', c=tuple(v * .72 for v in c), sub=(0, 1 - v1, min(1, tw), 1), out=True)
 _rn = [0]
-def room(m, w, h, sy, D_=1.25, k=None, dx=.22, z0=-.1):
+def room(m, w, h, sy, D_=1.25, k=None, dx=.002, z0=-.1, office=False):
     """窓の奥の小部屋(5面)。奥の壁に室内の絵"""
-    _rn[0] += 1; k = k if k is not None else int(m.rng.integers(0, 4)); y0 = -min(sy, 1.3); y1 = max(h + .12, y0 + 2.35); a, b = -dx, w + dx; z1 = z0 - D_; W_m = 3.1; n = max(1, int(math.ceil((b - a) / W_m))); s = (b - a) / n; u0 = m.rng.uniform(0, 1 - min(1, s / W_m)) if s < W_m else 0
+    _rn[0] += 1; q_ = int(m.rng.integers(0, 4)); office = office or k == 2; k = 2 if office else k if k is not None else (0, 1, 3, 0)[q_]; KS = (2, 2) if office else (0, 1, 3); y0 = -min(sy, 1.3); y1 = max(h + .12, y0 + 2.35); a, b = -dx, w + dx; z1 = z0 - D_; W_m = 3.1; n = max(1, int(math.ceil((b - a) / W_m))); s = (b - a) / n; u0 = m.rng.uniform(0, 1 - min(1, s / W_m)) if s < W_m else 0
     P = lambda x0, x1, ya, yb: [(x0, ya, z1), (x1, ya, z1), (x1, yb, z1), (x0, yb, z1)]
-    for i in range(n): m.cellq(*P(a + s * i, a + s * (i + 1), y0, y1), f'room{(k + i) % 4}', mat='M_window', sub=(u0, 0, min(1, u0 + s / W_m), 1), out=True)
-    m.cellq((a, y0, z0), (b, y0, z0), (b, y0, z1), (a, y0, z1), 'rm_floor', mat='M_window', out=True); m.cellq((a, y1, z1), (b, y1, z1), (b, y1, z0), (a, y1, z0), 'rm_board', mat='M_window', out=True); m.cellq((a, y0, z0), (a, y0, z1), (a, y1, z1), (a, y1, z0), 'rm_wall', mat='M_window', out=True); m.cellq((b, y0, z1), (b, y0, z0), (b, y1, z0), (b, y1, z1), 'rm_wall', mat='M_window', out=True)
+    for i in range(n): m.cellq(*P(a + s * i, a + s * (i + 1), y0, y1), f'room{KS[(KS.index(k) + i) % len(KS)]}', mat='M_window', sub=(u0, 0, min(1, u0 + s / W_m), 1), out=True)
+    m.cellq((a, y0, z0), (b, y0, z0), (b, y0, z1), (a, y0, z1), 'rm_wall' if office else 'rm_floor', mat='M_window', c=(.62, .66, .66) if office else None, out=True); m.cellq((a, y1, z1), (b, y1, z1), (b, y1, z0), (a, y1, z0), 'rm_wall' if office else 'rm_board', mat='M_window', c=(1.4, 1.5, 1.6) if office else None, out=True); m.cellq((a, y0, z0), (a, y0, z1), (a, y1, z1), (a, y1, z0), 'rm_wall', mat='M_window', c=(1.3, 1.36, 1.5) if office else None, out=True); m.cellq((b, y0, z1), (b, y0, z0), (b, y1, z0), (b, y1, z1), 'rm_wall', mat='M_window', c=(1.3, 1.36, 1.5) if office else None, out=True)
+    if office:     # 受付の台と、その上の物・椅子の背・観葉植物
+        f = y0; W4 = lambda c: {'+z': c, '+y': c, '+x': c, '-x': c}; bx = lambda x, y, z, w_, h_, d_, cc: m.box(x, y, z, w_, h_, d_, mat='M_window', cells={'+z': 'white'}, c=cc, skip='-x+x-y+y-z') or m.box(x, y, z, w_, h_, d_, mat='M_window', cells={'+y': 'white'}, c=tuple(v * 1.25 for v in cc), skip='-x+x-y-z+z') or m.box(x, y, z, w_, h_, d_, mat='M_window', cells={'+x': 'white', '-x': 'white'}, c=tuple(v * .68 for v in cc), skip='-y+y-z+z')
+        cw = min(1.5, w * .62); cx = w * .30 if w > 1.6 else w * .5; bx(cx, f + .44, z0 - .82, cw, .88, .36, (.40, .33, .24)); bx(cx, f + .895, z0 - .82, cw + .06, .03, .42, (.56, .50, .40)); bx(cx - cw * .28, f + 1.02, z0 - .84, .26, .20, .05, (.10, .11, .12)); bx(cx + cw * .10, f + .95, z0 - .80, .20, .07, .17, (.12, .20, .16)); bx(cx + cw * .34, f + .97, z0 - .80, .10, .12, .10, (.55, .16, .12)); bx(w - .26, f + .16, z0 - .7, .26, .30, .26, (.42, .22, .15)); [bx(w - .26 + dx_, f + .42 + dy_, z0 - .7 + dz_, .17, .20, .10, (.08, .20, .07)) for dx_, dy_, dz_ in ((-.07, .0, .02), (.06, .12, -.02), (-.02, .26, .03))]
     a -= .06; b += .06; y1 += .03
     for q in ((a, 0, y0, y1), (w, b, y0, y1), (0, w, y0, 0), (0, w, h, y1)):      # 壁のすぐ裏の暗い枠: 壁や窓枠の継ぎ目から部屋の明かりが漏れないように
         if q[1] - q[0] > .01 and q[3] - q[2] > .01: m.plain([(q[0], q[2], -.03), (q[1], q[2], -.03), (q[1], q[3], -.03), (q[0], q[3], -.03)], 'M_plastic', (.03, .028, .025))
 def pane(m, x0, x1, y0, y1, z, seed=0):
     """1枚ごとに僅かに傾いたガラス(反射がずれる)"""
     r = np.random.default_rng(int(abs(x0 * 1000 + y0 * 100 + z * 10)) + seed); t = r.uniform(-.014, .014, 2); n = m.M[-1][:3, :3] @ unit((t[0], t[1], 1)); q = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]; m.face(q, [(0, 0)] * 4, 'M_glass', 0, (1, 1, 1), normals=[n] * 4)
-def opening(m, w, h, kind='alu', n=2, back='win_curtain', c=None, brk=True, z=-.045, grid=(0, 0), lintel=True, glass=True, band=None, sill=True, sy=.9, solid_=True, rm=None, lattice=False, amado=False):
-    """建具一式。ローカル: 左下原点、z=0が外壁面"""
+def opening(m, w, h, kind='alu', n=2, back='win_curtain', c=None, brk=True, z=-.045, grid=(0, 0), lintel=True, glass=True, band=None, sill=True, sy=.9, solid_=True, rm=None, lattice=False, amado=False, lit=None):
+    """建具一式。ローカル: 左下原点、z=0が外壁面。lit=夜の点き方(kit の lamp)"""
+    if lit:
+        with m.lamp(lit): return opening(m, w, h, kind, n, back, c, brk, z, grid, lintel, glass, band, sill, sy, solid_, rm, lattice, amado)
     if kind == 'none': return
     if kind == 'shutter':
         m.cellq((0, 0, z), (w, 0, z), (w, h, z), (0, h, z), 'shutter', c=c); m.bx(-.05, w + .05, h - .03, h + .3, -.02, .16, 'metal', c=(.8, .8, .78), bev=.02); [m.bx(x - .05, x + .05, 0, h, -.05, .03, 'galva', c=(.8, .8, .8), skip='-z') for x in (0, w)]; m.box(w / 2, .06, z + .02, w - .1, .1, .03, 'galva'); m.box(w / 2, .5, z + .015, .16, .05, .03, 'galva', c=(.5, .5, .5)); return
@@ -113,7 +120,7 @@ def opening(m, w, h, kind='alu', n=2, back='win_curtain', c=None, brk=True, z=-.
     if kind == 'shoji':
         for i in range(n): a, b = w * i / n, w * (i + 1) / n; zz = z - .03 * (i % 2); m.cellq((a, 0, zz), (b, 0, zz), (b, h, zz), (a, h, zz), 'shoji')
         return
-    band = band or ('galva' if kind == 'alu' else 'beam'); c = _frc(kind, c); t = .032 if kind == 'alu' else .045; bv = .004 if kind == 'alu' else .006
+    band = band or ('galva' if kind == 'alu' else 'beam'); c = _frc(kind, c); t = (.032 if kind == 'alu' else .045) * (1.3 if LITE else 1); bv = .004 if kind == 'alu' else .006
     if lintel: bar(m, -.05, w + .05, h - .012, h + .05, -.03, .045, band, c, bev=bv); m.poly([(-.07, h + .05, .0), (-.07, h + .05, .0), (w + .07, h + .05, .0)], band) if False else None
     if kind == 'alu' and lintel: m.bx(-.06, w + .06, h + .05, h + .062, -.0, .075, band, c=tuple(v * .8 for v in c), skip='-z')
     if sill: bar(m, -.05, w + .05, -.045, .012, -.03, .075, band, c, bev=bv)
@@ -125,7 +132,7 @@ def opening(m, w, h, kind='alu', n=2, back='win_curtain', c=None, brk=True, z=-.
         kb = t * (3.2 if kind == 'door' else 1.5); kp = 0
         if kind == 'door' and h > 1.9: kp = .42; m.bx(a + t, b - t, kb, kp, zz - .008, zz + .002, 'whitewood' if band != 'galva' else 'galva', c=tuple(v * .8 for v in c), skip='-z'); bar(m, a + t, b - t, kp, kp + t, zz - .016, zz + .01, band, c, '-z-x+x')
         for y0, y1 in ((-.001, kb), (h - t - .01, h + .001)): bar(m, a + t, b - t, y0, y1, zz - .016, zz + .01, band, c, '-z-x+x')
-        yb = kp + t if kp else kb; tw = .008 if kind == 'alu' else .010
+        yb = kp + t if kp else kb; tw = (.008 if kind == 'alu' else .010) * (2 if LITE else 1)
         for g in range(1, grid[0] + 1): x = a + t + (b - a - 2 * t) * g / (grid[0] + 1); bar(m, x - tw, x + tw, yb, h - t, zz - .014, zz + .008, band, c, '-z+y-y')
         for g in range(1, grid[1] + 1): y = yb + (h - t - yb) * g / (grid[1] + 1); bar(m, a + t, b - t, y - tw, y + tw, zz - .014, zz + .006, band, c, '-z+x-x')
         if kind == 'alu' and n > 1: m.bx((b - t) if i % 2 == 0 else a + .004, (b - .006) if i % 2 == 0 else a + t - .004, h * .42, h * .42 + .13, zz + .012, zz + .018, 'rubber', c=(.6, .6, .6), skip='-z')
@@ -137,6 +144,11 @@ def opening(m, w, h, kind='alu', n=2, back='win_curtain', c=None, brk=True, z=-.
         else: [pane(m, *q) for q in G]
     if lattice:     # 面格子
         [m.bx(x - .009, x + .009, -.02, h + .02, .07, .088, 'galva', c=c) for x in np.linspace(.06, w - .06, max(3, int(w / .11)))]; [m.bx(-.02, w + .02, y - .012, y + .012, .06, .072, 'galva', c=c) for y in (.12, h - .12)]
+    if back == 'office' and solid_:
+        room(m, w, h, sy, office=True)
+        if h < 1.7:     # 巻き上げ途中のブラインド
+            yb = h * .74; k = 5 if LITE else 9; [m.cellq((.0, yb + (h - yb) * i / k, -.135), (w, yb + (h - yb) * i / k, -.135), (w, yb + (h - yb) * (i + .82) / k, -.125), (.0, yb + (h - yb) * (i + .82) / k, -.125), 'white', mat='M_window', c=[(.40, .42, .40)] * 2 + [(.66, .67, .64)] * 2, out=True) for i in range(k)]
+        return
     if back and solid_:
         if back == 'win_shoji':
             q = max(2, 2 * int(round(w / 1.8))) if w > 1.2 else 2; op = int(m.rng.integers(0, q + 2)); 
@@ -227,6 +239,7 @@ def slope(m, O, u, up, L, xl, xr, band='kawara', c=None, over=.7, eave=True, raf
                 for k in range(k0, k1):      # 丸い瓦当(縁→くぼみ)。頂点は輪の間で共有
                     xc = (k + .85) * TWK - s0; cv = tuple(v * (.9 + .2 * _h(k, 5)) for v in c); g = m.gid(); TH = [PI * 2 * j / 10 for j in range(10)]; R_ = lambda r, a: [P(xc + r * math.cos(t), a, .005 + r * math.sin(t)) for t in TH]; A, B_ = R_(.047, -.03), R_(.047, -.053); ct = P(xc, -.044, .005); dk = tuple(v * .42 for v in cv); u0 = _h(k, 3) * .95; nr = [unit(u * math.cos(t) + n * math.sin(t)) for t in TH]; fn = -up
                     for j in range(10): j2 = (j + 1) % 10; U2 = [(u0 + .004 * w, VV(.3)) for w in (j2, j)]; m.face([A[j], A[j2], B_[j2], B_[j]], [U2[1], U2[0], (U2[0][0], VV(.33)), (U2[1][0], VV(.33))], 'M_arch2!', 1, cv, normals=[nr[j], nr[j2], nr[j2], nr[j]]); m.face([B_[j], B_[j2], ct], [(U2[1][0], VV(.36)), (U2[0][0], VV(.36)), (u0 + .02, VV(.40))], 'M_arch2!', 1, [cv, cv, dk], normals=[fn, fn, fn])
+    elif band == 'slate' and LITE: m.poly([P(xl(0), 0, .01), P(xr(0), 0, .01)] + [P(xr(a), a, .01) for a in brk[1:]] + [P(xl(a), a, .01) for a in brk[:0:-1]], band, u=u, c=tuple(v * .9 for v in c))     # 段の線が画面で波紋になるため、軽い版は平らな面と絵だけ
     elif band == 'slate':
         rh = .228; N = max(1, round(L / rh))
         for i in range(N):
@@ -499,6 +512,11 @@ def sign(m, cell, x, y, z, w, h, ry=0, d=.05, frame=None, back=False, c=None, po
         if back: m.cellq((w / 2, -h / 2, -d / 2 - .001), (-w / 2, -h / 2, -d / 2 - .001), (-w / 2, h / 2, -d / 2 - .001), (w / 2, h / 2, -d / 2 - .001), cell)
         if m.lod is not None:
             with m.lod1(): m.cellq((-w / 2, -h / 2, d / 2 + .02), (w / 2, -h / 2, d / 2 + .02), (w / 2, h / 2, d / 2 + .02), (-w / 2, h / 2, d / 2 + .02), cell)
+def signlit(m, cell, x, y, z, w, h, d=.05, lamps=(), c=(1, .86, .62), k=(.16, .95), sx=.62):
+    """看板の夜の姿。lamps=看板の中心から見た灯具のx。上から照らされた明るさを頂点色で描く。lamps なしは内照"""
+    c = tuple(v * 1.5 for v in c) if LITE and lamps else c; nx, ny = (1, 1) if not lamps else (12, 2) if LITE else (30, 4); X = lambda i: -w / 2 + .012 + (w - .024) * i / nx; Y = lambda j: -h / 2 + .012 + (h - .024) * j / ny
+    def L(i, j): t = 1 - j / ny; v = k[0] + k[1] * min(1.05, sum(math.exp(-((X(i) - a) / (sx * (1 + .55 * t))) ** 2) for a in lamps)) * (1 - .55 * t) if lamps else k[1]; return tuple(min(1, q * v) for q in c)
+    with m.lamp('night'), m.at(x, y, z): [m.cellq((X(i), Y(j), d / 2 + .012), (X(i + 1), Y(j), d / 2 + .012), (X(i + 1), Y(j + 1), d / 2 + .012), (X(i), Y(j + 1), d / 2 + .012), cell, mat='M_window', c=[L(i, j), L(i + 1, j), L(i + 1, j + 1), L(i, j + 1)], sub=(i / nx, j / ny, (i + 1) / nx, (j + 1) / ny)) for i in range(nx) for j in range(ny)]
 def foundation(m, x0, x1, z0, z1, h=.35, band='concrete', c=None):
     """基礎: 立上り+床下換気口+犬走り"""
     cc = dirt(m, c or (.95, .95, .93), 0, h * 1.3, 1.0); e = .035

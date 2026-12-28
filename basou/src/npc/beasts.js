@@ -4,7 +4,7 @@ const TAU = Math.PI * 2, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const MAXB = 18;
 export const SPECIES = {   // cap=最大頭数, fur=毛足(m), freq=毛の細かさ, shells
   boar: { cap: 6, fur: 0.026, freq: 18, shells: 8, comb: 1.1, stride: 1.05 }, monkey: { cap: 8, fur: 0.017, freq: 32, shells: 8, comb: 0.8, stride: 0.62 }, cat: { cap: 7, fur: 0.0065, freq: 54, shells: 6, comb: 0.8, stride: 0.4 },
-  dog: { cap: 3, fur: 0.012, freq: 36, shells: 7, comb: 0.7, stride: 0.62 }, horse: { cap: 8, fur: 0, freq: 9, shells: 0, stride: 2.4 },
+  dog: { cap: 3, fur: 0.012, freq: 36, shells: 7, comb: 0.7, stride: 0.62 }, horse: { cap: 8, fur: 0.0065, freq: 46, shells: 4, comb: 1.6, sheen: 0.62, stride: 2.4 },
   crow: { cap: 12, fur: 0, freq: 30, bird: true }, egret: { cap: 10, fur: 0, freq: 16, bird: true }, chicken: { cap: 8, fur: 0, freq: 22, bird: true },
 };
 const QUAD = ['hips', 'chest', 'neck', 'head', 'tail', 'tail2', 'F1L', 'F1R', 'F2L', 'F2R', 'F3L', 'F3R', 'H1L', 'H1R', 'H2L', 'H2R', 'H3L', 'H3R'];
@@ -31,12 +31,12 @@ function patch(mat, u, { depth = false, shell = false } = {}) {
     else {
       s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `${VS_SKIN} vRestN=normal; vec3 objectNormal=normalize(mat3(bM)*normal);`)
         .replace('#include <begin_vertex>', `vec3 transformed=(bM*vec4(position,1.)).xyz; ${shell ? `float fl=uFurLen*aShell*step(.5,color.a)*mix(.35,1.,smoothstep(.6,1.,color.a)); transformed+=(objectNormal+mat3(bM)*vec3(0.,-.35,-uComb)*aShell*.8)*fl;` : ''}`);
-      s.fragmentShader = `uniform sampler2D uFur; uniform float uFreq; uniform float uRelief; varying vec3 vRest; varying vec3 vRestN; varying float vShell;
+      s.fragmentShader = `uniform sampler2D uFur; uniform float uFreq; uniform float uRelief; uniform float uSheen; varying vec3 vRest; varying vec3 vRestN; varying float vShell;
 vec3 furN(){ vec3 w=pow(abs(vRestN)+.001,vec3(4.)); w/=w.x+w.y+w.z; vec3 p=vRest*uFreq*.125; vec3 a=texture2D(uFur,p.zy*vec2(${shell ? '1.' : '.35'},1.)).rgb,b=texture2D(uFur,p.xz*vec2(1.,${shell ? '1.' : '.35'})).rgb,c=texture2D(uFur,p.xy).rgb; return a*w.x+b*w.y+c*w.z; }
 ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
  vec3 fn=furN(); float fm=vColor.a; ${shell ? 'if(fm<.6) discard; if(fn.r<.22+vShell*.62) discard; diffuseColor.rgb*=mix(.55,1.3,vShell)*(.8+.45*fn.g);' : 'diffuseColor.rgb*=mix(1.,.62+.5*fn.g+.3*fn.b,fm);'} diffuseColor.a=1.;`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
- roughnessFactor=mix(.2,.9,.72*smoothstep(0.,.04,vColor.a)+.28*smoothstep(.04,.5,vColor.a));`)
+ roughnessFactor=mix(.2,.9,.72*smoothstep(0.,.04,vColor.a)+.28*smoothstep(.04,.5,vColor.a)); roughnessFactor*=mix(1.,uSheen,smoothstep(.6,.75,vColor.a));`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
  ${shell ? '' : '{ float fh=(fn.g*.65+fn.b*.35)*uRelief*smoothstep(.1,.6,vColor.a); vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec3 r1=cross(q1,normal),r2=cross(normal,q0); float dt=dot(q0,r1); vec3 gd=sign(dt)*(dFdx(fh)*r1+dFdy(fh)*r2); normal=normalize(max(abs(dt),1e-9)*normal-gd); }'}`);
     }
@@ -73,7 +73,7 @@ class SpeciesSet {
       G.setAttribute('position', new THREE.BufferAttribute(rep(P), 3)); G.setAttribute('normal', new THREE.BufferAttribute(rep(Nn), 3)); G.setAttribute('color', new THREE.BufferAttribute(rep(C), 4)); G.setAttribute('bI', new THREE.BufferAttribute(rep(I), 4)); G.setAttribute('bW', new THREE.BufferAttribute(rep(W), 4)); G.setAttribute('aShell', new THREE.BufferAttribute(sh, 1)); G.setIndex(new THREE.BufferAttribute(ix, 1)); return G;
     };
     const tex = () => { const t = new THREE.DataTexture(new Float32Array(this.B * 3 * cap * 4), this.B * 3, cap, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
-    this.tex = tex(); const U = { uBones: { value: this.tex }, uFur: { value: fur }, uFreq: { value: c.freq }, uFurLen: { value: c.fur }, uRelief: { value: 0.06 / c.freq }, uComb: { value: c.comb || 0 } };
+    this.tex = tex(); const U = { uBones: { value: this.tex }, uFur: { value: fur }, uFreq: { value: c.freq }, uFurLen: { value: c.fur }, uRelief: { value: 0.06 / c.freq }, uComb: { value: c.comb || 0 }, uSheen: { value: c.sheen || 1 } };
     this.mesh = new THREE.InstancedMesh(mk([0]), patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: c.bird ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.9 }), U), cap);
     this.mesh.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U, { depth: true }); this.mesh.receiveShadow = true; this.mesh.castShadow = game.settings.quality !== 'low' || !(c.bird || c.fur === undefined); this.mesh.frustumCulled = false; this.mesh.name = 'beast_' + name; this.mesh.count = 0;
     for (let i = 0; i < cap; i++) this.mesh.setColorAt(i, _col.set('#ffffff'));
@@ -93,8 +93,8 @@ export class BeastRenderer {
   constructor(game) { this.game = game; this.sets = {}; }
   async init() {
     const g = await this.game.assets.gltf('animals'); if (!g) return false; furTex ||= makeFur(this.game.rng.stream('fur')); g.scene.updateMatrixWorld(true); const skins = []; g.scene.traverse((o) => { if (o.isSkinnedMesh) skins.push(o); });
-    const names = Object.keys(SPECIES); g.scene.traverse((o) => { const m = /^(\w+)_rig/.exec(o.name); if (m) o.userData.sp = m[1]; });
-    for (const s of skins) { let p = s.skeleton.bones[0], sp = null; while (p && !sp) { sp = p.userData.sp || null; p = p.parent; } if (!sp || !names.includes(sp)) continue; const set = this.sets[sp] = new SpeciesSet(this.game, sp, s, furTex); this.game.scene.add(set.mesh); if (set.fur) this.game.scene.add(set.fur); }
+    const names = Object.keys(SPECIES), has = new Set(); g.scene.traverse((o) => { const m = /^(\w+)_rig/.exec(o.name); if (m) { o.userData.sp = m[1]; has.add(m[1]); } });
+    for (const s of skins) { let p = s.skeleton.bones[0], sp = null; while (p && !sp) { sp = p.userData.sp || null; p = p.parent; } const lo = this.game.settings.quality === 'low'; if (sp && names.includes(sp) && lo && has.has(sp + '_lo')) continue; if (sp && lo) sp = sp.replace(/_lo$/, ''); if (!sp || !names.includes(sp)) continue; const set = this.sets[sp] = new SpeciesSet(this.game, sp, s, furTex); this.game.scene.add(set.mesh); if (set.fur) this.game.scene.add(set.fur); }
     return true;
   }
   alloc(sp) { return this.sets[sp]?.alloc() || null; }

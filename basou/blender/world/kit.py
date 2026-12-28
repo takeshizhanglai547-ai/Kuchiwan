@@ -51,9 +51,16 @@ class Model:
     def X(s, p): m = s.M[-1]; return m[:3, :3] @ V(p) + m[:3, 3]
     # -- 低レベル
     def face(s, pts, uvs, mat, smooth=0, c=None, normals=None, raw=False):
+        L = s.__dict__.get('lit')
+        if L and mat == 'M_window':
+            if L == 'off': mat = 'M_detail'; k = (tuple(s.tint) if c is None else c); c = tuple(v * .62 for v in k) if np.ndim(k) == 1 else [tuple(v * .62 for v in q) for q in k]
+            else: normals = [unit(s.M[-1][:3, :3] @ V(*dict(warm=(0, .82, .57), white=(0, .52, .854), night=(0, -.52, .854))[L]))] * len(pts)
         P = [V(p) if raw else s.X(p) for p in pts]
         if not raw and np.linalg.det(s.M[-1][:3, :3]) < 0: P = P[::-1]; uvs = uvs[::-1]; normals = normals[::-1] if normals is not None else None
         s.cur.faces.append((P, [tuple(u) for u in uvs], mat, smooth, tuple(s.tint) if c is None else (tuple(c) if np.ndim(c) == 1 else [tuple(q) for q in c]), normals))
+    def lamp(s, k):
+        """この中の M_window の夜の点き方。warm=電球色で必ず点く white=蛍光灯の色で必ず点く night=夜だけ現れて光る(色は頂点色そのまま、影なし) off=点かない None=棟ごとの乱数。面の向き(法線のy)で伝え、inst.js が読む"""
+        return _Lit(s, k)
     def gid(s): s.cur.gid += 1; return s.cur.gid
     def noshadow(s, on=True):
         """この中で描いた面は子ノード 'n' へ分ける(ゲーム側で影を落とさない印。下に影を落とす板があるときだけ使う)"""
@@ -76,7 +83,8 @@ class Model:
         s.cur.inst[key][1].append(s.M[-1] @ mat)
     # -- トリムシート面
     def poly(s, pts, band, u=None, c=None, s0=None, t0=None, smooth=0, mat=None, sub=None, off=None):
-        """平面多角形(外から見て反時計回り)を帯へ投影。帯高/周期を超える分は分割。u=木目/横方向"""
+        """平面多角形(外から見て反時計回り)を帯へ投影。帯高/周期を超える分は分割。u=木目/横方向。band='flat' は模様なしの塗装面"""
+        if band == 'flat': k = s.tint if c is None else c; s.face(pts, [(0, 0)] * len(pts), 'M_plastic', smooth, [k(s.X(p)) for p in pts] if callable(k) else k); return
         P = np.array([V(p) for p in pts]); n = np.zeros(3)
         for i in range(len(P)): n += np.cross(P[i] - P[0], P[(i + 1) % len(P)] - P[0])
         if np.linalg.norm(n) < 1e-10: return
@@ -170,7 +178,7 @@ class Model:
             for k, q in F.items():
                 if k not in sk: s._f(q, k, band, c, mat, cells, ax)
     def _f(s, q, k, band, c, mat, cells, ax):
-        if cells and k and (k in cells or '*' in cells): s.cellq(*q, cells.get(k, cells.get('*')), c=c)
+        if cells and k and (k in cells or '*' in cells): s.cellq(*q, cells.get(k, cells.get('*')), c=c, mat='M_window' if ARCH[0] and mat == 'M_window' else 'M_detail')
         elif mat: s.plain(q, mat, c)
         else:
             n = np.cross(V(q[1]) - V(q[0]), V(q[2]) - V(q[0])); u = ax if abs(np.dot(unit(n), ax)) < .9 else None
@@ -184,7 +192,7 @@ class Model:
             j = (i + 1) % n; q = [A[i], A[j], B[j], B[i]]
             if np.linalg.norm(V(B[j]) - V(B[i])) < 1e-6: q = q[:3]
             elif np.linalg.norm(V(A[j]) - V(A[i])) < 1e-6: q = [A[i], B[j], B[i]]
-            if cell: s.cellpoly(q, cell, ([(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, 1), (i / n, 1)] if len(q) == 4 else [(i / n, 0), ((i + 1) / n, 0), ((i + .5) / n, 1)]), c=c, smooth=g)
+            if cell: s.cellpoly(q, cell, ([(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, 1), (i / n, 1)] if len(q) == 4 else [(i / n, 0), ((i + 1) / n, 0), ((i + .5) / n, 1)]), c=c, smooth=g, mat='M_window' if ARCH[0] and mat == 'M_window' else 'M_detail')
             elif mat: s.plain(q, mat, c if c2 is None else ([c, c, c2, c2][:len(q)]), g)
             else:
                 b = TL[band]; TW = b.get('W', 2048); ln = max(np.linalg.norm(V(B[i]) - V(A[i])), 1e-4); du = ln / PER; per = min(L[-1], b['m']); 
@@ -292,6 +300,10 @@ class _Ctx:
     def __init__(s, m, p): s.m = m; s.p = p
     def __enter__(s): s.o = s.m.cur; s.m.cur = s.p; return s.p
     def __exit__(s, *a): s.m.cur = s.o
+class _Lit:
+    def __init__(s, m, k): s.m = m; s.k = k; s.n = m.noshadow() if k == 'night' else None
+    def __enter__(s): s.o = s.m.__dict__.get('lit'); s.m.lit = s.k if s.k else s.o; s.n and s.n.__enter__(); return s.m
+    def __exit__(s, *a): s.n and s.n.__exit__(*a); s.m.lit = s.o
 class _Mat:
     def __init__(s, m, x): s.m = m; s.x = x
     def __enter__(s): s.m.M.append(s.m.M[-1] @ s.x); return s.m

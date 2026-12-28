@@ -1,4 +1,5 @@
 from bfurn import *
+from bfurn import _j
 BUILDERS = {}
 def B(id, *tags):
     def d(f): BUILDERS[id] = (f, tags); return f
@@ -148,13 +149,25 @@ def house_d(m):
     za = z0 + 9.2; wall(m, (x1 - 4.2, z1), (x1 - 4.2, za), f, h, opens=[W_(.6, 2.2, 1, 2.2, back='win_shoji')], **k); wall(m, (x1 - 4.2, za), (x1, za), f, h, opens=[W_(.7, 3.5, .5, 2.35, n=4, back='win_shoji')], **k); foundation(m, x1 - 4.2, x1, z1, za, f)
     gable_roof(m, 0, 0, W, D, h, .45, .75, .6, c=R, wtint=T); gable_roof(m, x1 - 2.1, (0 + za) / 2 + .2, 4.2, za - .4, h, .45, .7, .5, c=R, axis='z', wtint=T, oni=True)
     shinkabe(m, x0, x1 - 4.2, z1, f, h, [.05, 4.3, 7.75], 1, rails=(h - .08,)); shinkabe(m, x1 - 4.2, x1, za, f, h, [.05, 4.15], 1, rails=(h - .08,)); m.box(x0 + 6.1, .1, z1 + .6, 2.4, .2, 1.1, 'granite'); m.COLc(x0 + 6.1, .1, z1 + .6, 2.4, .2, 1.1); ac_unit(m, x0 + 4.4, z1 + .4); lpg(m, x1 + .28, -1.6, PI / 2); meter(m, x1, 1.8, -.4, PI / 2); m.COL(x0, x1, 0, h, z0, z1); m.COL(x1 - 4.2, x1, 0, h, z1, za); m.bx(x0 + .5, x0 + 3.7, .36, .42, z1, z1 + .5, 'wplank'); posts(m, (x0 + .6, x0 + 2.1, x0 + 3.6), z1 + .43, 0, .37, .08); downspout(m, x0 - .5, z1 + .75, 2.5, z1 + .07)
+def back_room(m, x0, x1, z0, z1, F):
+    """裏側の部屋(入れないが窓から見える): 板の間・じゅうたん・寝台・箪笥・机"""
+    m.poly([(x0, F, z1), (x1, F, z1), (x1, F, z0), (x0, F, z0)], 'wplank', u=(1, 0, 0), c=(1.0, .82, .70)); m.poly([(x0, 3.3, z0), (x1, 3.3, z0), (x1, 3.3, z1), (x0, 3.3, z1)], 'flat', c=(.90, .87, .80))
+    wall(m, (1.2, z1), (1.2, z0), F, 3.3, ext='flat', inn='flat', tint=(.88, .84, .75), itint=(.88, .84, .75), th=.12, lod=False, col=False); m.cellq((-7.4, F + .01, z1 - .5), (-2.6, F + .01, z1 - .5), (-2.6, F + .01, z0 + .6), (-7.4, F + .01, z0 + .6), 'rug')
+    with m.part('INT_back', (0, 0, 0)):
+        for x in (-6.1, -3.9):      # 寝台2つ
+            m.box(x, F + .20, -3.2, 1.10, .22, 2.0, 'beam', c=(.72, .5, .4), bev=.015); m.box(x, F + .42, -3.2, 1.06, .22, 1.96, 'flat' if False else 'paint', c=(.93, .92, .88), bev=.05, cells={'+y': 'cloth_beige', '+z': 'cloth_beige', '+x': 'cloth_beige', '-x': 'cloth_beige'}); m.box(x, F + .55, -2.42, .72, .13, .38, 'paint', c=(.96, .95, .92), bev=.05); m.box(x, F + .62, -2.10, 1.16, 1.0, .06, 'beam', c=(.72, .5, .4), bev=.015)
+        m.box(-5.0, F + .28, -2.3, .5, .56, .42, 'beam', c=(.72, .5, .4), bev=.01); m.lathe([(.07, 0), (.02, .03), (.015, .24), (.13, .25), (.08, .44)], -5.0, F + .56, -2.3, 16, mat='M_paint', c=(.86, .74, .52))
+        with m.at(-9.1, F, -3.6, PI / 2): tansu(m, 1.2, 1.5, .46)
+        with m.at(-1.2, F, -2.1, PI): desk(m, 1.2, .6, (.42, .28, .20))
+        with m.at(5.2, F, -2.1, PI): tansu(m, 1.4, 1.2, .46)
+        with m.at(3.0, F, -2.1, PI): m.box(0, 1.0, 0, 1.3, 2.0, .5, 'beam', c=(.68, .48, .38), bev=.01); m.box(0, 1.0, .26, .012, 1.8, .01, 'rubber'); [m.box(q * .07, 1.0, .27, .02, .16, .02, 'galva', c=(1, .85, .5)) for q in (1, -1)]
 @B('villa', 'villa', 'enterable')
 def villa(m):
-    X0, X1, Z0, Z1 = -10, 10, -6.5, 6.5; H1 = 3.6; H2 = 6.9; F = .3; WH = (1.06, 1.05, 1.03); m.aodist = 2; m.aomin = .4; g = SILVER; BK = (.16, .16, .17); IW = (.93, .89, .81); k = dict(tint=WH, inn='paint', itint=IW, th=.2); al = dict(c=(.2, .2, .21), sill=False)
+    X0, X1, Z0, Z1 = -10, 10, -6.5, 6.5; H1 = 3.6; H2 = 6.9; F = .3; WH = (1.06, 1.05, 1.03); m.aodist = 2; m.aomin = .4; g = SILVER; BK = (.16, .16, .17); IW = (.93, .89, .81); k = dict(tint=WH, inn='flat', itint=IW, th=.2); al = dict(c=(.2, .2, .21), sill=False)
     # 居間 x -9.8..3, z -1.5..6.3 / 玄関ホール x 3..10
     wall(m, (X0, Z1), (X1, Z1), 0, H1, opens=[W_(1.2, 5.4, F, 2.9, n=4, back=None, **al), W_(6.2, 10.4, F, 2.9, n=4, back=None, **al), W_(13.6, 16.0, F, 2.75, 'none')], **k); wall(m, (X1, Z1), (X1, Z0), 0, H1, opens=[W_(2, 4, .9, 2.7, back=None, **al), W_(8.4, 11, 1.0, 2.6, back='win_lace', **al)], **k); wall(m, (X1, Z0), (X0, Z0), 0, H1, lod=False, opens=[W_(2, 4.4, 1.0, 2.6, back='win_dark', **al), W_(8, 10.4, 1.0, 2.6, **al), W_(14, 17, 1.0, 2.6, back='win_curtain2', **al)], **k); wall(m, (X0, Z0), (X0, Z1), 0, H1, opens=[W_(7.0, 10.6, .8, 2.7, n=2, back=None, **al)], **k)
-    zb = -1.5; wall(m, (X0 + .2, zb), (X1 - .2, zb), F, H1, ext='paint', tint=(.90, .85, .75), inn='paint', th=.15, lod=False); m.COL(X0, X1, 0, H1, Z0, zb - .4); wall(m, (3, Z1 - .2), (3, zb), F, H1, ext='paint', tint=IW, inn='paint', itint=IW, th=.15, lod=False, opens=[W_(2.2, 5.4, F, 2.75, 'none')])
-    m.poly([(X0, F, Z1 - .2), (3, F, Z1 - .2), (3, F, zb), (X0, F, zb)], 'wplank', u=(1, 0, 0), c=(1.1, .95, .85)); m.poly([(3, F, Z1), (X1, F, Z1), (X1, F, zb), (3, F, zb)], 'tile', c=(1, .96, .9)); m.poly([(X0, 3.3, zb), (X1, 3.3, zb), (X1, 3.3, Z1), (X0, 3.3, Z1)], 'paint', c=(.95, .94, .90)); m.COL(X0, X1, 0, F, zb, Z1)
+    zb = -1.5; wall(m, (X0 + .2, zb), (X1 - .2, zb), F, H1, ext='flat', tint=(.90, .85, .75), inn='flat', th=.15, lod=False); m.COL(X0, X1, 0, H1, Z0, zb - .4); wall(m, (3, Z1 - .2), (3, zb), F, H1, ext='flat', tint=IW, inn='flat', itint=IW, th=.15, lod=False, opens=[W_(2.2, 5.4, F, 2.75, 'none')])
+    m.poly([(X0, F, Z1 - .2), (3, F, Z1 - .2), (3, F, zb), (X0, F, zb)], 'wplank', u=(1, 0, 0), c=(1.1, .95, .85)); [m.plain([(3 + i * .875, F, zb + (j + 1) * .8889), (3 + (i + 1) * .875, F, zb + (j + 1) * .8889), (3 + (i + 1) * .875, F, zb + j * .8889), (3 + i * .875, F, zb + j * .8889)], 'M_paint', _j(m, (.70, .63, .52) if (i + j) % 2 else (.80, .75, .66), .035)) for i in range(8) for j in range(9)]; m.poly([(X0, 3.3, zb), (X1, 3.3, zb), (X1, 3.3, Z1), (X0, 3.3, Z1)], 'flat', c=(.90, .87, .80)); back_room(m, X0 + .2, X1 - .2, Z0 + .2, zb - .15, F); m.COL(X0, X1, 0, F, zb, Z1)
     # 二階とベランダ
     xa, xb, za, zc = -10, 6.5, -6.5, 4.2; k2 = dict(tint=WH, th=.2); wall(m, (xa, zc), (xb, zc), H1, H2, opens=[W_(1.2, 5.2, H1 + .25, 6.2, n=4, back='win_lace', **al), W_(7, 9, H1 + .9, 6.2, back='win_curtain', **al), W_(11.5, 15, H1 + .25, 6.2, n=4, back='win_lace', **al)], **k2); wall(m, (xb, zc), (xb, za), H1, H2, lod=False, opens=[W_(3, 5.4, H1 + .9, 6.1, **al)], **k2); wall(m, (xb, za), (xa, za), H1, H2, lod=False, opens=[W_(2, 4.6, H1 + .9, 6.1, back='win_dark', **al), W_(9, 11.6, H1 + .9, 6.1, **al)], **k2); wall(m, (xa, za), (xa, zc), H1, H2, lod=False, opens=[W_(4, 7, H1 + .9, 6.1, **al)], **k2); m.COL(xa, xb, H1, H2, za, zc)
     m.bx(X0 - .35, X1 + .35, H1 - .05, H1 + .2, Z0 - .35, Z1 + .5, 'plaster', c=WH); m.COL(X0 - .35, X1 + .35, H1 - .1, H1 + .2, Z0 - .35, Z1 + .5)
@@ -180,8 +193,8 @@ def villa(m):
         m.box(1.0, F + .25, zb + .3, 2.6, .5, .45, 'beam', c=(.55, .4, .34), bev=.01); m.box(-9.2, F + .45, -.9, .7, .9, .5, 'beam', c=(1, .8, .6), bev=.02); m.box(2.55, F + .45, 5.4, .5, .9, .5, 'granite', c=(1.3, 1.3, 1.3), bev=.02)
         # 暖炉
         m.bx(-1.9, -.1, F, F + 1.2, zb + .0, zb + .35, 'granite', c=(1.35, 1.33, 1.3)); m.bx(-2.05, .05, F + 1.2, F + 1.3, zb, zb + .45, 'granite', c=(1.4, 1.38, 1.35)); m.bx(-1.5, -.5, F, F + .8, zb + .34, zb + .36, 'rubber', c=(.5, .5, .5))
-        for i in range(3): m.lathe([(.0, 0), (.25 - i * .0, .02), (.0, .3)], -5.1 + [-.5, .5, 0][i], 2.7, 2.3 + [.3, .3, -.5][i], 8, 'tile', mat=None, c=(1.2, 1.1, .8)); m.tube([(-5.1 + [-.5, .5, 0][i], 2.95, 2.3 + [.3, .3, -.5][i]), (-5.1, 3.3, 2.3)], .012, 4, 'galva', c=(1, .85, .5))
-        for x, z in ((-9.3, 5.6), (9.2, 5.6)): m.lathe([(.18, 0), (.25, .45), (.27, .46), (.22, .46), (0, .4)], x, F, z, 10, 'tile', c=(1, 1, 1)); [m.sphere(x + a, F + b, z + d, .28, 7, 5, mat='M_plastic', c=(.16, .32, .12)) for a, b, d in ((0, .8, 0), (.12, 1.15, .05), (-.1, 1.4, -.05))]
+        for i in range(3): m.lathe([(.0, 0), (.25 - i * .0, .02), (.0, .3)], -5.1 + [-.5, .5, 0][i], 2.7, 2.3 + [.3, .3, -.5][i], 20, mat='M_paint', c=(1.2, 1.1, .8)); m.tube([(-5.1 + [-.5, .5, 0][i], 2.95, 2.3 + [.3, .3, -.5][i]), (-5.1, 3.3, 2.3)], .012, 4, 'galva', c=(1, .85, .5))
+        for x, z in ((-9.3, 5.6), (9.2, 5.6)): m.lathe([(.18, 0), (.25, .45), (.27, .46), (.22, .46), (0, .4)], x, F, z, 16, mat='M_paint', c=(1, 1, 1)); [m.sphere(x + a, F + b, z + d, .28, 7, 5, mat='M_plastic', c=(.16, .32, .12)) for a, b, d in ((0, .8, 0), (.12, 1.15, .05), (-.1, 1.4, -.05))]
         # 階段: 天井の開口まで続く。側桁と手すりつき
         for i in range(15): m.bx(7.84, 9.8, F + i * .2 + .14, F + (i + 1) * .2, 3.0 - i * .28, 3.0 - i * .28 + .32, 'wplank', c=(.8, .68, .58))
         for x in (7.8, 9.76): q = [(x, F, 3.4), (x, F + .28, 3.4), (x, 3.3, -1.0), (x, 2.95, -1.0)]; [m.poly([(px + d, y, z) for px, y, z in (q if d else q[::-1])], 'beam', u=(0, .6, -.8), c=(.8, .6, .5)) for d in (0, .05)]

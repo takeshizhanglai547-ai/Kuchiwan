@@ -197,11 +197,13 @@ def c_reed(s):
 def c_susuki(s):
     r = s.r; blades(s, 105, ['gr1', 'gr4', 'gr5', 'gr2'], 1.55, .032, 0, .40, [(.50, .68, .27), (.60, .77, .33), (.55, .72, .30), (.95, .82, .46)], (.6, 1.6), .10)
     for i in range(5): x = r.uniform(-.06, .06); a = r.normal(0, .16); S = curve((x, -1, 0), (math.sin(a), math.cos(a), 0), r.uniform(1.42, 1.62), 8, (a * .5, 0, 0), .01, r); s.stick(S, .005, .003, (.50, .46, .22)); [plume(s, S[-1] - (S[-1] - S[-2]) * .5 * q, (math.sin(a * 1.6 + e) + .10, math.cos(a * 1.6 + e), 0), r.uniform(.24, .33), .013, (.40, .32, .22), (.66, .58, .47), 46, 2.2, .7) for q, e in ((0, 0), (.3, .13), (.5, -.12), (.8, .20))]
-def c_rice(s):      # 稲1株: 立ち上がる葉と、弓なりに垂れる穂
-    r = s.r; blades(s, 105, ['gr3', 'gr4', 'gr5', 'gr1'], 1.72, .034, 0, .20, [(.62, .86, .32), (.74, .95, .38), (.68, .90, .34), (.98, .95, .48)], (.15, .9), .13)
-    for i in range(14):
-        a = r.normal(0, .12); S = curve((r.uniform(-.10, .10), -1, r.uniform(-.1, .2)), (math.sin(a), 1, 0), r.uniform(1.18, 1.52), 7, (0, 0, 0), .01, r); s.stick(S, .006, .004, (.40, .52, .18)); sg = (-1 if S[-1][0] > .12 else 1 if S[-1][0] < -.12 else 1 if r.random() < .5 else -1); s.leaf(['gr3', 'gr5'][i % 2], S[5], (-sg * r.uniform(.1, .45), 1, r.uniform(-.2, .3)), (sg * .5, .3, .8), r.uniform(.50, .72), k=.045, fold=.2, curl=r.uniform(.2, .9), c=(.66, .90, .34), seg=7)
-        A = curve(S[-1], (sg * r.uniform(.18, .34), .95, .1), r.uniform(.42, .56), 10, (sg * .55, -2.3, .1), .02, r); s.stick(A, .004, .002, (.52, .52, .22), 4); [s.needle(A[min(9, int(t * 10))] + r.normal(0, .010, 3), (sg * .25 + r.normal(0, .35), -.75, .3 + r.normal(0, .3)), .040, .017, *(((.56, .52, .20), (.68, .62, .27)) if r.random() < .75 else ((.44, .54, .19), (.52, .62, .24)))) for t in r.uniform(.10, 1, 74)]
+def c_rice(s):      # 稲1株: 細くまっすぐ立つ葉の束。穂は止葉の下から出て、細かな籾が弓なりに垂れる
+    r = s.r; blades(s, 100, ['gr3', 'gr4', 'gr5', 'gr1'], 1.86, .027, 0, .10, [(.60, .84, .32), (.72, .94, .38), (.66, .88, .34), (.92, .90, .46)], (.05, .40), .15)
+    for i in range(15):
+        a = r.normal(0, .085); S = curve((r.uniform(-.12, .12), -1, r.uniform(-.1, .25)), (math.sin(a), 1, 0), r.uniform(.92, 1.42), 7, (0, 0, 0), .01, r); s.stick(S, .0055, .004, (.42, .54, .20)); sg = -1 if S[-1][0] > .10 else 1 if S[-1][0] < -.10 else 1 if r.random() < .5 else -1
+        s.leaf(['gr3', 'gr5'][i % 2], S[5], (-sg * r.uniform(.04, .20), 1, r.uniform(-.1, .2)), (sg * .5, .2, .9), r.uniform(.66, .92), k=.032, fold=.2, curl=r.uniform(.05, .35), c=(.66, .90, .34), seg=7)
+        A = curve(S[-1], (sg * r.uniform(.06, .16), 1, .1), r.uniform(.42, .58), 12, (sg * .22, -3.9, .1), .015, r); s.stick(A, .0035, .002, (.54, .54, .24), 4)
+        for t in r.uniform(.12, 1, 150): f = t * 10.99; j = int(f); q = A[j] + (A[j + 1] - A[j]) * (f - j); s.needle(q + r.normal(0, .011, 3) * (1.15 - .5 * t), unit(A[j + 1] - A[j]) * .8 + r.normal(0, .30, 3) + np.array([0, -.35, .1]), .026, .0105, *(((.60, .55, .22), (.72, .66, .30)) if r.random() < .75 else ((.48, .56, .20), (.56, .64, .26))))
 def flower(s, o, f, R_, n, tex, c, k, cen=None, cr=.2, curl=.1, cup=.12, seg=3, jitc=.05):
     r = s.r; f = unit(f); a = unit(np.cross(f, [.31, .9, .2])); b = np.cross(f, a); a0 = r.random() * 6
     for i in range(n): q = a0 + i * 2 * PI_ / n; d = a * math.cos(q) + b * math.sin(q); v = 1 + r.normal(0, jitc); s.leaf(tex, np.array(o) + d * R_ * cr * .4, d + f * cup, f, R_, k=k, fold=.08, curl=curl, c=[x * v for x in c], seg=seg)
@@ -397,7 +399,7 @@ if __name__ == '__main__':
     if a[0] == 'cell':
         for n in (a[1].split(',') if len(a) > 1 else CELL): bake(n)
         a = a[2:] if len(a) > 2 else (['pack', 'bark'] if len(a) == 1 and len(sys.argv) == 1 else [])
-    if a[0] == 'props': draw_p(); [bake(n) for n in PCELL if 'c_' + n in globals()]; ppack(); a = []
+    if a and a[0] == 'props': draw_p(); [bake(n) for n in PCELL if 'c_' + n in globals()]; ppack(); a = []
     if a and a[0] == 'pcell': [bake(n) for n in a[1].split(',')] if len(a) > 1 else draw_p(); ppack(); a = []
     if 'pack' in a: pack()
     if 'bark' in a: bark()

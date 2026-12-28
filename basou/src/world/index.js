@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import './atmos.js';
 import { noise2D, waterNormals } from './noise3d.js';
 import { createTerrain } from './terrain.js';
+import { createRain } from '../fx/rain.js';
 import { createRoads } from './roads.js';
 import { createWater } from './water.js';
 import { createVeg } from './veg.js';
@@ -22,7 +23,7 @@ export default (game) => {
     async init() {
       game.world = S; for (const p of game.data.pois?.pois || []) S.pois[p.id] = p;
       const r = game.rng.stream('worldgen'); S.noise2 = noise2D(r); S.waterN = waterNormals(r); game.renderer.shadowMap.type = THREE.PCFShadowMap;
-      D = S.ground = await createTerrain(game); R = S.roads = createRoads(game, D); S.roadGraph = R.graph; Wt = S.water = await createWater(game, D, R); parts.push(Wt); parts.push(S.veg = createVeg(game, D, Wt));
+      D = S.ground = await createTerrain(game); R = S.roads = createRoads(game, D); S.roadGraph = R.graph; Wt = S.water = await createWater(game, D, R); parts.push(Wt); S.rainFx = createRain(game); parts.push(S.veg = createVeg(game, D, Wt));
       I = S.inst = await createInstances(game, D, S); parts.push(I); S.veg.setCrops?.(I); parts.push(S.trees = createTrees(game, D, I));
       Bu = createBuoy(game, I, Wt); L = S.line = createLine(game, D, I, S); parts.push(L); S.train = L.train; S._side = roadside();
       S.doors = I.doors; S.interiors = I.interiors; S.breakables = I.breakables; S.dynamicProps = I.dyn; S.spawns = I.spawns; S.models = I.models;
@@ -44,7 +45,7 @@ export default (game) => {
     breakAt: (p, r, f, by) => I?.breakAt(p, r, f, by) ?? 0, addDynamicProp: (id, o) => I?.addDynamicProp(id, o) ?? null,
     update(dt) { Wt?.setTime?.(game.time.t); Bu?.update(dt); I?.update(dt); L?.update?.(dt); },
     spawnPointNear(x, z, minR = 20, maxR = 80) { rsp ||= game.rng.stream('spawnpt'); near.length = 0; for (const p of S._side || []) { const d = Math.hypot(p.x - x, p.z - z); if (d >= minR && d <= maxR) near.push(p); } return near.length ? near[Math.floor(rsp.next() * near.length) % near.length] : null; },
-    postReflect() { Wt?.aqua?.frame(game.camera, game.renderSys); if (Wt?.uni) { const u = Wt.uni, rs = game.renderSys; u.uTm.value = game.time.t; u.tRefl.value = rs?.reflTex || null; u.uRL.value.set(rs?.reflLevel ?? 0, rs?.reflTex && rs.reflOK ? 1 : 0, game.sky?.rain || 0, 0); if (rs?.reflMat) u.uRM.value = rs.reflMat; } },
+    postReflect() { S.rainFx?.frame(game.camera, game.sky?.rain || 0, !!game.renderSys?.under); Wt?.aqua?.frame(game.camera, game.renderSys); if (Wt?.uni) { const u = Wt.uni, rs = game.renderSys; u.uTm.value = game.time.t; u.tRefl.value = rs?.reflTex || null; u.uRL.value.set(rs?.reflLevel ?? 0, rs?.reflTex && rs.reflOK ? 1 : 0, game.sky?.rain || 0, 0); if (rs?.reflMat) u.uRM.value = rs.reflMat; } },
     preRender(cam, full, fn) { pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); D.cull(cam, fr, full); for (const p of parts) p.preRender?.(cam, fr, full, fn); Bu?.frame(cam); },
   };
   void nearestOnLine; void inPoly; void opt;

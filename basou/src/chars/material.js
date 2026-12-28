@@ -101,13 +101,23 @@ function hairMaterial(src, k, lo) {
         { vec3 sB = cross( normal, normalize( vHT ) ); normal = normalize( normal + sB * ( gHR - 0.5 ) * 1.25 ); }
 #endif`).replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + HAIR).replace('#include <color_fragment>', '')
       .replace('#include <map_fragment>', `vec4 ht = texture2D( map, vMapUv ); vec2 tsz = vec2( textureSize( map, 0 ) ), dx = dFdx( vMapUv * tsz ), dy = dFdy( vMapUv * tsz ); float mip = clamp( 0.5 * log2( max( min( dot( dx, dx ), dot( dy, dy ) ), max( dot( dx, dx ), dot( dy, dy ) ) / 16.0 ) ), 0.0, 5.0 );
-        float ac = ht.a * ( 1.0 + mip * 0.16 ), aw = clamp( fwidth( ac ), 0.08, 0.5 ); diffuseColor.a = smoothstep( 0.5 - aw, 0.5 + aw, ac ) * min( 1.0, ht.b + mip * 0.10 ); vec3 hc = mix( uHA, uHB, smoothstep( 0.25, 0.95, ht.g ) ); hc = mix( hc, vec3( 0.46, 0.44, 0.41 ), step( 1.0 - uGray, ht.g ) );
+        
+#ifdef BS_LOW
+        float mk = 0.55;  // 切り抜きだけの画質では、縮むほど覆いを増やして毛の量を保つ（巻き髪が消えて地の殻だけになるのを防ぐ）
+#else
+        float mk = 0.16;
+#endif
+        float ac = ht.a * ( 1.0 + mip * mk ), aw = clamp( fwidth( ac ), 0.08, 0.5 ); diffuseColor.a = smoothstep( 0.5 - aw, 0.5 + aw, ac ) * min( 1.0, ht.b + mip * 0.10 );
+#ifndef BS_LOW
+        diffuseColor.a = mix( diffuseColor.a, min( 1.0, ht.a * 1.12 ) * min( 1.0, ht.b + 0.2 ), smoothstep( 0.4, 2.0, mip ) );  // 離れた毛束: 縮小画像の平均の覆いをそのまま使い、太いひもに固まるのを防ぐ
+#endif
+        vec3 hc = mix( uHA, uHB, smoothstep( 0.25, 0.95, ht.g ) ); hc = mix( hc, vec3( 0.46, 0.44, 0.41 ), step( 1.0 - uGray, ht.g ) );
         gHR = ht.g; gAO = vColor.r; gTh = 1.0 - smoothstep( 0.55, 1.0, ht.b ); diffuseColor.rgb = mix( hc * vColor.r, vColor.rgb * vColor.rgb, vColor.a ) * ht.r * 1.18;`)
       // 縁は MSAA の被覆率でぼかす（網目ノイズを少し混ぜて段を消す）。MSAA が無い low では切り抜き
       .replace('#include <alphatest_fragment>', `
 #ifdef BS_LOW
         // 毛先の1画素だけの粒を消す: ぼかした覆いでも十分に濃い所だけ残す
-        if ( diffuseColor.a < 0.40 || texture2D( map, vMapUv, 2.4 ).a < 0.42 ) discard;
+        if ( diffuseColor.a < 0.40 || texture2D( map, vMapUv, 2.4 ).a < mix( 0.42, 0.10, smoothstep( 0.3, 1.6, mip ) ) ) discard;
 #else
         diffuseColor.a += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) * 0.22 * step( diffuseColor.a, 0.92 ); if ( diffuseColor.a < 0.10 ) discard; diffuseColor.a = min( diffuseColor.a, 1.0 );
 #endif`);

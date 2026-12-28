@@ -14,6 +14,8 @@ const pars = /* glsl */`
 		uniform float fogNear;
 		uniform float fogFar;
 	#endif
+	/** 夜の草木: 月明かりでは緑が沈み、灰青に見える */
+	vec3 bsNight( vec3 c ) { float n = uAtmo[4].z; return mix( c, mix( c, dot( c, vec3( .30, .55, .15 ) ) * vec3( .98, 1.05, .92 ), .58 ) * .56, n ); }
 	vec3 bsAerial( vec3 col, vec3 rel ) {
 		float d = length( rel ); vec3 dir = rel / max( d, 1e-3 );
 		float k = uAtmo[1].w, y0 = cameraPosition.y - uAtmo[3].w, dy = rel.y;
