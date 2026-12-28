@@ -19,6 +19,8 @@
 ABasouNpc::ABasouNpc()
 {
 	AutoPossessAI = EAutoPossessAI::Disabled;
+	// つかえたときの小さな跳び。1段で 0.6m を超える所へは上がらせない（塀や壁に登らないように。Web版の npc.js と同じ高さ）
+	GetCharacterMovement()->JumpZVelocity = 320.f;
 }
 
 void ABasouNpc::BeginPlay()
@@ -302,7 +304,7 @@ void ABasouNpc::TickRoutine(float DeltaSeconds)
 	{
 		if (bIndoorNow) { SetActorHiddenInGame(true); SetActorEnableCollision(false); return; }
 		Stand(RoutineAct == TEXT("farm") ? TEXT("farm") : RoutineAct == TEXT("taiso") ? TEXT("taiso") : RoutineAct == TEXT("sit") ? TEXT("sit")
-			: RoutineAct == TEXT("gossip") ? TEXT("talk") : TEXT("idle2"));
+			: RoutineAct == TEXT("gossip") ? FName(TEXT("talk")) : FName(NAME_None));      // 何もしていなければ、その人の立ち姿
 	}
 	else { Stand(NAME_None); }
 	if (IsHidden() && !bIndoorNow) { SetActorHiddenInGame(false); SetActorEnableCollision(true); }
@@ -325,7 +327,7 @@ void ABasouNpc::TickWander(float DeltaSeconds)
 	{
 		bArrived = true;
 		ThinkTime = Rng.FRandRange(4.f, 14.f);
-		Stand(Rng.FRand() < 0.3f ? TEXT("phone") : TEXT("idle2"));
+		Stand(Rng.FRand() < 0.3f ? FName(TEXT("phone")) : FName(NAME_None));
 	}
 }
 
@@ -478,7 +480,7 @@ void ABasouNpc::Tick(float DeltaSeconds)
 		ABasouGameMode* G = Mode();
 		ABasouPlayer* U = G ? G->GetUme() : nullptr;
 		if (U && FVector::Dist2D(U->BodyLocation(), GetActorLocation()) < 900.0) { Target = U; SpeakFrom(TEXT("fight")); SetMode(EBasouNpcMode::Attack); }
-		else { Stand(TEXT("idle")); }
+		else { Stand(NAME_None); }
 		break;
 	}
 	default:

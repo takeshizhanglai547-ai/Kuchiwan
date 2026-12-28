@@ -219,7 +219,7 @@ def glb_name(s):
     return ''.join(c if c.isalnum() and ord(c) < 128 or c == '_' else '_' for c in s)
 
 
-def stage_land(P, V, W):
+def stage_land(P, V, W, stunts=()):
     """地形・道・水・構造物の形と、素材が読む図を書き出す。→ (ファイル, 置く場所)"""
     files, place = [], []
 
@@ -239,7 +239,7 @@ def stage_land(P, V, W):
     road = sum(emit('SM_Road_' + glb_name(rid), s, None, cast=False) for rid, s in V.roads())
     emit('SM_Fields', V.fields(), None, kind='nanite')
     built = 0
-    for name, s, hit, cast in works.Works(V).all():
+    for name, s, hit, cast in works.Works(V, stunts).all():
         built += emit('SM_W_' + glb_name(name), s, 'mesh' if hit else None, kind='nanite' if s.tris() > 2000 and name != 'Wires' and not hit else 'plain', cast=cast)
     R.info('地形 %d 枚（三角形 %d 万）・外の山と海底（%d 千）・道 %d 本（%d 千）・橋や石垣（%d 千）の形を計算しました' % (nt * nt, tri / 1e4, out / 1e3, len(V.w.get('roads', [])), road / 1e3, built / 1e3))
     n, maps = V.splat()
@@ -862,7 +862,7 @@ def copy_data(P):
             if f.lower().endswith(('.json', '.bin')):
                 shutil.copyfile(os.path.join(src, f), os.path.join(P.data, f))
                 n += 1
-    for need in ('world.json', 'heightmap.bin', 'surface.bin', 'water.bin', 'outer.bin', 'pois.json', 'missions.json', 'npcs.json', 'vehicles.json', 'weapons.json'):
+    for need in ('world.json', 'heightmap.bin', 'surface.bin', 'water.bin', 'outer.bin', 'pois.json', 'missions.json', 'activities.json', 'npcs.json', 'vehicles.json', 'weapons.json'):
         if not os.path.exists(os.path.join(P.data, need)):
             raise RuntimeError('必要なデータがありません: Content/Data/%s（basou/data が ue5 の隣にあるか確かめてください）' % need)
     if n:
@@ -918,7 +918,9 @@ def main():
         check_axis(P)
         models, files, mats = stage_models(P, world)
         mats.update(step('人物の準備', stage_chars, P) or {})
-        land, place = stage_land(P, V, W)
+        with open(os.path.join(P.data, 'activities.json'), encoding='utf-8') as f:
+            stunts = json.load(f).get('stunts') or []
+        land, place = stage_land(P, V, W, stunts)
         T = step('画像の取り込み', M.make_textures, P, S) or {}
         S.save()
         mpc = step('水と天気の数値の入れ物', M.make_mpc, S)

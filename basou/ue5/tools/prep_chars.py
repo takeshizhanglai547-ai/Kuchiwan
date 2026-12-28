@@ -22,7 +22,7 @@ import basou_glb as glb  # noqa: E402
 OUT = os.path.join(HERE, '..', 'Import', 'chars')
 # 腰の曲がりを、動きごとにどれだけ残すか（src/chars/character.js の STOOP と同じ）
 STOOP = dict(walk_old=.35, walk_old2=.45, trot_old=.3, run=.55, sprint=.3, run_mad=.25, sit=.5, drive=.4, ride_scooter=.4, ride_bike=.3, ride_horse=.1, eat=.5, sleep=0, knockdown=0, getup=.2, swim=0, roll=0, jump=.3, fall=.3,
-             idle2=.35, taiso=.15, pull=.2, cower=0, stunned=.4, crouch_idle=0, crouch_walk=0, farm=.2, handsup=.3)
+             idle2=.35, idle_back=.8, idle_fold=.6, idle_front=.8, idle_hips=.6, taiso=.15, pull=.2, cower=0, stunned=.4, crouch_idle=0, crouch_walk=0, farm=.2, handsup=.3)
 
 
 HERO, SIDE = ('ume', 'kiyo'), 1024

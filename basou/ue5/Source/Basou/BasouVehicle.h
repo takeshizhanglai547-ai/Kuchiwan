@@ -79,7 +79,7 @@ public:
 
 	// ── 自動運転 ──
 	void DriveTraffic(float SpeedMs);
-	void DriveRoute(const TArray<FVector>& Points, float SpeedMs, bool bLoop);
+	void DriveRoute(const TArray<FVector>& Points, float SpeedMs, bool bLoop, float LookAheadM = 0.f);
 	void DriveChase(AActor* Target, float SpeedMs);
 	void DriveStop();
 	void SetAutoSpeed(float SpeedMs) { AutoSpeed = SpeedMs * 100.f; }
@@ -187,6 +187,8 @@ private:
 
 	EBasouDrive Drive = EBasouDrive::None;
 	float AutoSpeed = 800.f;
+	/** 次の目印へ切り替える距離(cm)。0 なら速さから決める */
+	double LookFixed = 0.0;
 	int32 AutoEdge = INDEX_NONE;
 	bool bAutoForward = true;
 	TArray<FVector> Route;

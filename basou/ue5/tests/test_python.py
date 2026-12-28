@@ -319,6 +319,34 @@ class Land(unittest.TestCase):
         c = self.v.w['crossings'][0]
         self.assertGreater(max(math.dist((x, z), (c['x'], c['z'])) for x, _, z in top), c['width'] / 2)
 
+    def test_ramps(self):
+        """跳び台8つ: 見える板には当たりが無く、描かない坂は1枚続きで、足もとが地面から浮きも埋もれもしない"""
+        J = json.loads(read('activities.json').decode('utf-8'))['stunts']
+        S = {q[0]: q for q in works.Works(self.v, J).all()}
+        self.assertEqual(len(J), 8)
+        self.assertFalse([k for k in (q[0] for q in works.Works(self.v).all()) if 'Ramp' in k])
+        for j in J:
+            look, hide = S['Ramp_' + j['id']], S['HiddenRamp_' + j['id']]
+            self.assertEqual((look[2], hide[2], hide[3]), (False, True, False))
+            sn, cs, p = math.sin(j['h']), math.cos(j['h']), hide[1].prims['M_Ms_wood']
+            tri = [[p.pos[i * 3:i * 3 + 3] for i in p.idx[t:t + 3]] for t in range(0, len(p.idx), 3)]
+
+            def top(d, side=0.0):
+                """台の先から d m 手前で、車が乗る面の高さ（地面からの差）"""
+                x, z, out = j['x'] - sn * d + cs * side, j['z'] - cs * d - sn * side, []
+                for a, b, c in tri:
+                    D = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2])
+                    if abs(D) > 1e-6:
+                        u, w = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / D, ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / D
+                        if min(u, w, 1 - u - w) > -1e-6:
+                            out.append(u * a[1] + w * b[1] + (1 - u - w) * c[1])
+                return max(out) - self.v.at(x, z)
+            for side in (-.6, 0, .6):
+                self.assertLess(top(5.98, side), .12, j['id'])      # 渡し板の端は、車輪が段につまずかない高さ
+                self.assertAlmostEqual(top(.01, side), 1.35, delta=.35)
+                q = [top(d / 10, side) + self.v.at(j['x'] - sn * d / 10 + cs * side, j['z'] - cs * d / 10 - sn * side) for d in range(1, 60)]
+                self.assertTrue(all(0 < a - b < .06 for a, b in zip(q, q[1:])), j['id'])      # 段なしに登る
+
     def test_cave_mouth(self):
         """洞: 口の岩は、地面に置く4つだけに当たりがあり、通り道（幅2.4m）をふさがない"""
         R, C = self.v.cave_rocks(), self.v.w['hidden']['cave']
@@ -685,11 +713,11 @@ class Build(unittest.TestCase):
         cls.B = basou_build
         real, keep, memo = basou_build.stage_land, os.path.join(cls.tmp, 'land'), []
 
-        def land(P, V, W):
+        def land(P, V, W, stunts=()):
             """地形や水の形の計算は、材料が同じなら毎回同じ。何度も通すので、1回目に書き出した物を使い回す"""
             if not memo:
                 old = set(os.listdir(P.stage))
-                memo.append(real(P, V, W))
+                memo.append(real(P, V, W, stunts))
                 os.makedirs(keep)
                 for f in set(os.listdir(P.stage)) - old:
                     shutil.copyfile(P.st(f), os.path.join(keep, f))
@@ -715,6 +743,9 @@ class Build(unittest.TestCase):
 
     def test_2_everything_placed(self):
         w = self.world
+        for i in range(1, 9):      # 跳び台は、見える板と、車が乗る見えない坂の両方がそろう
+            for n in ('Ramp_j', 'HiddenRamp_j'):
+                self.assertTrue('/Game/Basou/Models/SM_W_%s%d' % (n, i) in self.F.ASSETS, n)
         got = {}
         for a in self.F.ACTORS:
             if hasattr(a, 'xf') and 'collide' in a.__dict__:
@@ -789,8 +820,20 @@ class Build(unittest.TestCase):
         import re
         info = json.load(open(os.path.join(self.proj, 'Content', 'Data', 'ue_chars.json'), encoding='utf-8'))
         src = ''.join(open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(UE, 'Source', 'Basou', '*.cpp')))
-        clips = set(re.findall(r'(?:PlayClip|PlayAction)\(TEXT\("(\w+)"', src)) | set(re.findall(r'AddLoop\(Out, TEXT\("(\w+)"', src)) | set(re.findall(r'Gaits\.Add\(TEXT\("(\w+)"', src)) | set(re.findall(r'FName Ride\(TEXT\("(\w+)"', src))
-        self.assertLessEqual({'ride_horse', 'walk_old2', 'trot_old', 'sprint'}, clips)
+        clips = set(re.findall(r'(?:PlayClip|PlayAction)\(TEXT\("(\w+)"', src)) | set(re.findall(r'AddLoop\(Out, TEXT\("(\w+)"', src)) | set(re.findall(r'Gaits\.Add\(TEXT\("(\w+)"', src)) | set(re.findall(r'FName (?:Ride|Fidget)\(TEXT\("(\w+)"', src))
+        clips |= {c for l in re.findall(r'\{ TEXT\("\w+"\), \{ (.*?) \}', src) for c in re.findall(r'"(\w+)"', l)}
+        self.assertLessEqual({'ride_horse', 'walk_old2', 'trot_old', 'sprint', 'idle_back', 'idle_hip', 'idle_hips', 'idle_fold', 'idle_front'}, clips)
+        # 立ち姿の割り当て・腕の開き・腰の曲がりは Web版と同じ
+        js = open(os.path.join(REPO, 'src', 'chars', 'character.js'), encoding='utf-8').read()
+        cpp = open(os.path.join(UE, 'Source', 'Basou', 'BasouAnimInstance.cpp'), encoding='utf-8').read()
+        table = lambda name, val: dict(re.findall(r'(\w+): (%s)' % val, re.search(name + r' = \{(.*?)\}', js).group(1)))
+        want = {k: (re.findall(r"'(\w+)'", v), float(table('ARM', r'[\d.]+').get(k, 0))) for k, v in table('const STAND', r'\[[^\]]*\]').items()}
+        got = {w: (re.findall(r'TEXT\("(\w+)"\)', l), float(a)) for w, l, a in re.findall(r'\{ TEXT\("(\w+)"\), \{ (.*?) \}, ([\d.]+)f \}', cpp)}
+        self.assertEqual(len(want), 13)
+        self.assertEqual(got, want)
+        self.assertLessEqual({c for q, _ in got.values() for c in q}, clips)
+        for k, v in table('const STOOP', r'[\d.]+').items():
+            self.assertAlmostEqual(info['anim']['clips'][k]['stoop'], float(v), msg=k)
         clips |= {q['clip'] for q in self.walk(json.load(open(os.path.join(self.tmp, 'data', 'weapons.json'), encoding='utf-8'))) if isinstance(q.get('clip'), str)}
         self.assertGreater(len(clips), 15)
         for c in clips:
@@ -930,8 +973,8 @@ class Build(unittest.TestCase):
 
     def test_6_clip_names(self):
         c = self.B.clip_name
-        self.assertEqual(len(self.B.CLIPS), 57)
-        for k in self.B.CLIPS:
+        self.assertEqual(len(self.B.CLIPS), 62)
+        for k in self.B.CLIPS:      # idle と idle_hip と idle_hips も取り違えない
             self.assertIn('/Game/Basou/Anims/A_' + k, self.F.ASSETS)
             self.assertEqual(c('SK_ume_Anim_' + k, 'SK_ume'), k)
             self.assertEqual(c('anims_' + k), k)

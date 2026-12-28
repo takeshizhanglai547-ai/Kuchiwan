@@ -100,6 +100,7 @@ void ABasouCharacter::SetArchetype(FName InArchetype)
 	FName Look = Archetype;
 	USkeletalMesh* Sk = D ? D->LoadCharacter(Look) : nullptr;
 	if (!Sk && D) { Look = TEXT("ume"); Sk = D->LoadCharacter(Look); }
+	const uint32 Seed = DisplayName.IsEmpty() ? GetUniqueID() : GetTypeHash(DisplayName);
 	if (Sk)
 	{
 		GetMesh()->SetSkeletalMesh(Sk);
@@ -107,7 +108,6 @@ void ABasouCharacter::SetArchetype(FName InArchetype)
 		Placeholder->SetVisibility(false);
 		const FBasouBodyMeta Body = D->BodyMeta(Look);
 		const bool bHero = Look == TEXT("ume") || Look == TEXT("kiyo");
-		const uint32 Seed = DisplayName.IsEmpty() ? GetUniqueID() : GetTypeHash(DisplayName);
 		const int32 V = Variant >= 0 ? Variant % Body.Variants : bHero ? 0 : static_cast<int32>(Seed % static_cast<uint32>(Body.Variants));
 		const FName MatId(*FString::Printf(TEXT("M_Char_%s_v%d"), *Look.ToString(), V));
 		if (UMaterialInterface* Mat = D->LoadMaterial(MatId))
@@ -136,7 +136,8 @@ void ABasouCharacter::SetArchetype(FName InArchetype)
 			Gaits.Add(TEXT("run"));
 			Gaits.Add(TEXT("sprint"));
 		}
-		A->SetBody(Look, TEXT("idle"), Gaits);
+		A->SetBody(Look, Seed, Gaits);
+		A->SetHolding(HandMesh->GetStaticMesh() != nullptr);
 	}
 }
 
@@ -159,6 +160,7 @@ void ABasouCharacter::HoldModel(FName ModelId)
 	UStaticMesh* Sm = (D && !ModelId.IsNone()) ? D->LoadModel(ModelId) : nullptr;
 	HandMesh->SetStaticMesh(Sm);
 	HandMesh->SetVisibility(Sm != nullptr);
+	if (UBasouAnimInstance* A = Anim()) { A->SetHolding(Sm != nullptr); }
 }
 
 FVector ABasouCharacter::HandLocation() const

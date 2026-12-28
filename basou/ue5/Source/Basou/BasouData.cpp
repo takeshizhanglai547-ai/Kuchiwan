@@ -1,5 +1,6 @@
 #include "BasouData.h"
 #include "Basou.h"
+#include "BasouRoads.h"
 #include "BasouTypes.h"
 #include "Animation/AnimSequence.h"
 #include "Engine/GameInstance.h"
@@ -17,114 +18,46 @@
 
 // ───────────────────────── 道路網 ─────────────────────────
 
-int32 FBasouRoadGraph::AddNode(const FVector& P, double MergeDist)
-{
-	int32 Best = INDEX_NONE;
-	double BestD = MergeDist;
-	for (int32 I = 0; I < Nodes.Num(); ++I)
-	{
-		const double D = FVector::Dist2D(Nodes[I].Pos, P);
-		if (D < BestD) { BestD = D; Best = I; }
-	}
-	if (Best != INDEX_NONE) { return Best; }
-	FNode N;
-	N.Pos = FVector(P.X, P.Y, 0.0);
-	return Nodes.Add(N);
-}
-
-void FBasouRoadGraph::AddEdge(int32 A, int32 B, double Width, int32 Lanes, const FString& Surface, FName RoadId)
-{
-	if (A == B) { return; }
-	FEdge E;
-	E.A = A; E.B = B; E.Width = Width; E.Lanes = Lanes; E.Surface = Surface; E.RoadId = RoadId;
-	E.Length = FVector::Dist2D(Nodes[A].Pos, Nodes[B].Pos);
-	const int32 Idx = Edges.Add(E);
-	Nodes[A].Edges.Add(Idx);
-	Nodes[B].Edges.Add(Idx);
-}
-
-void FBasouRoadGraph::Build(const FBasouJson& Roads)
+void FBasouRoadGraph::Build(const TArray<FBasouJson>& Roads)
 {
 	Nodes.Reset();
 	Edges.Reset();
-	const double Snap = Roads.Num(TEXT("snap"), 8.0) * 100.0;
-
-	struct FLine { TArray<FVector> Pts; double Width; int32 Lanes; FString Surface; FName Id; };
-	TArray<FLine> Lines;
-	for (const FBasouJson& R : Roads.Arr(TEXT("roads")))
+	std::vector<std::vector<BasouRoads::FPoint>> Lines;
+	TArray<const FBasouJson*> From;
+	for (const FBasouJson& R : Roads)
 	{
-		FLine L;
-		L.Width = R.Num(TEXT("width"), 4.0) * 100.0;
-		L.Lanes = static_cast<int32>(R.Num(TEXT("lanes"), 1.0));
-		L.Surface = R.Str(TEXT("surface"), TEXT("asphalt"));
-		L.Id = FName(*R.Str(TEXT("id")));
-		for (const FBasouJson& P : R.Arr(TEXT("points")))
+		std::vector<BasouRoads::FPoint> L;
+		for (const FBasouJson& P : R.Arr(TEXT("pts")))
 		{
 			const TArray<FBasouJson> C = P.AsArray();
-			if (C.Num() >= 2) { L.Pts.Add(BasouMath::ToUE(C[0].AsNum(), 0.0, C[1].AsNum())); }
+			if (C.Num() >= 3) { L.push_back({ C[0].AsNum(), C[1].AsNum(), C[2].AsNum() }); }
 		}
-		if (L.Pts.Num() >= 2) { Lines.Add(L); }
+		if (L.size() >= 2) { Lines.push_back(MoveTemp(L)); From.Add(&R); }
 	}
-
-	// 線分どうしの交点・端点のくっつきを、それぞれの線に頂点として差し込む
-	auto InsertPoint = [Snap](TArray<FVector>& Pts, const FVector& P)
+	const BasouRoads::FNet Net = BasouRoads::Build(Lines);
+	for (const BasouRoads::FPoint& P : Net.Nodes)
 	{
-		double Best = Snap;
-		int32 At = INDEX_NONE;
-		for (int32 I = 0; I + 1 < Pts.Num(); ++I)
-		{
-			const FVector C = FMath::ClosestPointOnSegment(P, Pts[I], Pts[I + 1]);
-			const double D = FVector::Dist2D(C, P);
-			if (D < Best) { Best = D; At = I; }
-		}
-		if (At == INDEX_NONE) { return; }
-		if (FVector::Dist2D(Pts[At], P) < 100.0 || FVector::Dist2D(Pts[At + 1], P) < 100.0) { return; }
-		Pts.Insert(P, At + 1);
-	};
-	for (int32 A = 0; A < Lines.Num(); ++A)
-	{
-		for (int32 B = 0; B < Lines.Num(); ++B)
-		{
-			if (A == B) { continue; }
-			// Aの全頂点（端点を含む）が Bの線に近ければ、Bに同じ点を差し込む
-			const TArray<FVector> Copy = Lines[A].Pts;
-			for (const FVector& P : Copy) { InsertPoint(Lines[B].Pts, P); }
-			if (B < A) { continue; }
-			// 途中どうしの交差
-			const TArray<FVector> Pa = Lines[A].Pts;
-			const TArray<FVector> Pb = Lines[B].Pts;
-			for (int32 I = 0; I + 1 < Pa.Num(); ++I)
-			{
-				for (int32 J = 0; J + 1 < Pb.Num(); ++J)
-				{
-					const FVector D1 = Pa[I + 1] - Pa[I];
-					const FVector D2 = Pb[J + 1] - Pb[J];
-					const double Den = D1.X * D2.Y - D1.Y * D2.X;
-					if (FMath::Abs(Den) < 1.0) { continue; }
-					const FVector Diff = Pb[J] - Pa[I];
-					const double T = (Diff.X * D2.Y - Diff.Y * D2.X) / Den;
-					const double U = (Diff.X * D1.Y - Diff.Y * D1.X) / Den;
-					if (T > 0.0 && T < 1.0 && U > 0.0 && U < 1.0)
-					{
-						const FVector X = Pa[I] + D1 * T;
-						InsertPoint(Lines[A].Pts, X);
-						InsertPoint(Lines[B].Pts, X);
-					}
-				}
-			}
-		}
+		FNode N;
+		N.Pos = BasouMath::ToUE(P.X, 0.0, P.Z);
+		Nodes.Add(N);
 	}
-	for (const FLine& L : Lines)
+	for (const BasouRoads::FSeg& S : Net.Segs)
 	{
-		int32 Prev = AddNode(L.Pts[0], Snap);
-		for (int32 I = 1; I < L.Pts.Num(); ++I)
-		{
-			const int32 Cur = AddNode(L.Pts[I], Snap);
-			AddEdge(Prev, Cur, L.Width, L.Lanes, L.Surface, L.Id);
-			Prev = Cur;
-		}
+		const FBasouJson& R = *From[S.Line];
+		FEdge E;
+		E.A = S.A;
+		E.B = S.B;
+		E.Width = R.Num(TEXT("width"), 4.0) * 100.0;
+		E.Lanes = static_cast<int32>(R.Num(TEXT("lanes"), 1.0));
+		E.Surface = R.Str(TEXT("surface"), TEXT("asphalt"));
+		E.RoadId = FName(*R.Str(TEXT("id")));
+		E.Length = FVector::Dist2D(Nodes[S.A].Pos, Nodes[S.B].Pos);
+		const int32 Idx = Edges.Add(E);
+		Nodes[S.A].Edges.Add(Idx);
+		Nodes[S.B].Edges.Add(Idx);
 	}
-	UE_LOG(LogBasou, Log, TEXT("道路網: 交差点 %d / 区間 %d"), Nodes.Num(), Edges.Num());
+	if (Edges.Num() == 0) { UE_LOG(LogBasou, Warning, TEXT("world.json に道がありません。車は走らず、道案内も出ません。")); }
+	UE_LOG(LogBasou, Log, TEXT("道路網: 交差点 %d / 区間 %d"), Net.Joints, Edges.Num());
 }
 
 FBasouRoadPoint FBasouRoadGraph::Nearest(const FVector& P) const
@@ -272,13 +205,14 @@ void UBasouData::LoadAll()
 	SpawnPos.Z = GroundZ(SpawnPos.X, SpawnPos.Y);
 	SpawnHeading = Spawn.Num(TEXT("heading"), 1.57);
 
-	for (const FBasouJson& P : PoiJson.Get(TEXT("railway")).Arr(TEXT("points")))
+	// 線路は、レールの形と同じ細かい線（pois.json の線は曲がり角で 0.8m ほどずれる）
+	for (const FBasouJson& P : World.Get(TEXT("railway")).Arr(TEXT("pts")))
 	{
 		const TArray<FBasouJson> C = P.AsArray();
 		if (C.Num() >= 2) { RailPoints.Add(BasouMath::ToUE(C[0].AsNum(), 0.0, C[1].AsNum())); }
 	}
 
-	Roads.Build(FBasouJson::LoadFile(Dir / TEXT("roads.json")));
+	Roads.Build(World.Arr(TEXT("roads")));
 	ParseVehicles(FBasouJson::LoadFile(Dir / TEXT("vehicles.json")));
 	ParseWeapons(FBasouJson::LoadFile(Dir / TEXT("weapons.json")));
 	UE_LOG(LogBasou, Log, TEXT("データ読み込み: 拠点 %d / 乗り物 %d / 武器 %d / 任務 %d"),

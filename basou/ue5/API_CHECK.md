@@ -176,7 +176,7 @@
   - 省略できる引数の初期値: ページに載りません。`Destroy()` や `SetWorldLocation(位置)` のように省いて書いた所は、省けるという前提で書いています。
   - `UMaterialParameterCollection` の値を毎フレーム書き換えたときの負荷: 実機でしか測れません。
 
-- 2026-12-28 追加分（馬の歩き方・踏切・雨・作り直した滝と洞）: 新しいエンジンの型は使っていません。どれも上の表か、前から使っている型と関数です。村づくりの Python に新しく出てくる `unreal.BasouCrossing` は、このプロジェクトの C++ です。
+- 2026-12-28 追加分（馬の歩き方・踏切・雨・作り直した滝と洞・立ち姿・道の網・跳び台）: 新しいエンジンの型は使っていません。どれも上の表か、前から使っている型と関数です。村づくりの Python に新しく出てくる `unreal.BasouCrossing` は、このプロジェクトの C++ です。
 
 組み立てエラーが出たら、まずここを疑ってください。
 
@@ -318,7 +318,7 @@
 | 頂点の色は sRGB として渡ってくる | 建物や車の色が濃すぎる・薄すぎる | 素材の数値 `VtxGamma`（1 か 0） |
 | glTF の法線の絵は緑の向きが逆 | 凹凸が裏返って見える | basou_mats.py の `flip_green_channel` |
 | 骨の回転は、基準の姿勢（回転ゼロ）どうしでそのまま使い回せる | 手足が変な向きになる | BasouAnimInstance.cpp |
-| 1つの GLB に入った57個の動きが、それぞれ AnimSequence になる | 人が立ったまま滑る。報告に「取り込めていない動き」と出る | basou_build.py の `import_chars` |
+| 1つの GLB に入った62個の動きが、それぞれ AnimSequence になる | 人が立ったまま滑る。報告に「取り込めていない動き」と出る | basou_build.py の `import_chars` |
 | `PerInstanceRandom` は、Nanite で描くインスタンスでも1軒ごとに違う数を返す（公式の Python 一覧には部品の名前だけがある） | 夜の窓明かりが、同じ型の家で全部同じになる | basou_mats.py の `WINDOW` |
 | 滝の水の筋は、すき間を切り抜き（Masked）で見せる。ブラウザー版のような半透明ではない | 筋のふちがぎざぎざに見える | basou_mats.py の `falls`、basou_hlsl.py の `FALL_PIX` |
 | 雨は 1400 本の細い箱と 240 個のはねを毎コマ動かす。Niagara は使わない | 雨の日だけコマ数が落ちる。筋が太すぎる・見えない | BasouSky.h の `DropNum` `SplashNum`、BasouSky.cpp の `UpdateRain`、素材 `M_FxRain` |

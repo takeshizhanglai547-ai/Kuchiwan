@@ -322,9 +322,23 @@ void ABasouVehicle::DriveTraffic(float SpeedMs)
 	Drive = EBasouDrive::Traffic;
 }
 
-void ABasouVehicle::DriveRoute(const TArray<FVector>& Points, float SpeedMs, bool bLoop)
+/** 道筋を約2mごとの点にする。曲がり角だけの粗い点を追うと、角の手前から次の角へ向かい、塀や電柱に当たる */
+static TArray<FVector> BasouFine(const TArray<FVector>& P)
 {
-	Route = Points;
+	TArray<FVector> Out;
+	for (int32 I = 0; I < P.Num(); ++I)
+	{
+		const int32 K = I > 0 ? FMath::Max(1, FMath::CeilToInt32(FVector::Dist2D(P[I - 1], P[I]) / 200.0)) : 1;
+		for (int32 J = 1; J < K; ++J) { Out.Add(FMath::Lerp(P[I - 1], P[I], static_cast<double>(J) / K)); }
+		Out.Add(P[I]);
+	}
+	return Out;
+}
+
+void ABasouVehicle::DriveRoute(const TArray<FVector>& Points, float SpeedMs, bool bLoop, float LookAheadM)
+{
+	Route = BasouFine(Points);
+	LookFixed = LookAheadM * 100.0;
 	RouteIndex = 0;
 	bRouteLoop = bLoop;
 	bRouteDone = Points.Num() == 0;
@@ -391,7 +405,7 @@ void ABasouVehicle::TickAuto(float DeltaSeconds)
 	const UBasouData* D = UBasouData::Get(this);
 	if (!D) { return; }
 	const FVector Here = GetActorLocation();
-	const double Look = FMath::Clamp(FMath::Abs(FwdSpeed) * 0.75, 450.0, 1400.0);
+	const double Look = Drive == EBasouDrive::Route && LookFixed > 0.0 ? LookFixed : FMath::Clamp(FMath::Abs(FwdSpeed) * 0.75, 450.0, 1400.0);
 	FVector Target = Here + GetActorForwardVector() * Look;
 	double Want = AutoSpeed;
 
@@ -404,7 +418,8 @@ void ABasouVehicle::TickAuto(float DeltaSeconds)
 		const FVector Flat(Here.X, Here.Y, 0.0);
 		const FVector C = FMath::ClosestPointOnSegment(Flat, A, B);
 		const double Along = FVector::Dist2D(A, C) + Look;
-		if (Along > E.Length - 150.0 && FVector::Dist2D(C, B) < Look) { AdvanceTraffic(); Target = LanePoint(AutoEdge, bAutoForward, FMath::Min(1.0, Look / FMath::Max(1.0, D->Roads.Edges[AutoEdge].Length))); }
+		// 区間が短くても車を置いて先へ進まないよう、車そのものが端に近づいてから次へ移る
+		if (Along > E.Length - 150.0 && FVector::Dist2D(Flat, B) < Look) { AdvanceTraffic(); Target = LanePoint(AutoEdge, bAutoForward, FMath::Min(1.0, Look / FMath::Max(1.0, D->Roads.Edges[AutoEdge].Length))); }
 		else { Target = LanePoint(AutoEdge, bAutoForward, Along / FMath::Max(1.0, E.Length)); }
 	}
 	else
@@ -422,7 +437,7 @@ void ABasouVehicle::TickAuto(float DeltaSeconds)
 			// 相手が乾いた所にいるのに水で止まったら、しばらく道を回る
 			if (bHeldByWater && !bGoalWet && Dist < 3000.0 && DetourTime <= 0.f) { DetourTime = 8.f; RepathTime = 0.f; }
 			if (Dist < 3000.0 && (bGoalWet || DetourTime <= 0.f)) { Route.Reset(); Target = Goal; if (!bRam && Dist < 900.0) { Want = Ch && Ch->GetVehicle() ? AutoSpeed : 0.0; } }
-			else if (RepathTime <= 0.f) { RepathTime = 1.6f; Route = D->Roads.Path(Here, Goal); RouteIndex = 0; }
+			else if (RepathTime <= 0.f) { RepathTime = 1.6f; Route = BasouFine(D->Roads.Path(Here, Goal)); RouteIndex = 0; }
 		}
 		if (Route.Num() > 0)
 		{

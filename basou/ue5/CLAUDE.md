@@ -41,6 +41,7 @@ Content/Data/  …… 数値の写し＋ue_models.json＋ue_chars.json（同上�
 | 書式の検査 | `python tools\lint_ue.py` |
 | 村づくりの試験（偽の unreal で最後まで流す。C++ の組み立て道具も要る） | `python tests\test_python.py` |
 | 波と流れの式の突き合わせ（Node.js と C++ の組み立て道具が要る） | `python tests\test_waves.py` |
+| 道の網の突き合わせ（Node.js と C++ の組み立て道具が要る） | `python tests\test_roads.py` |
 | 馬の歩き方の突き合わせ（同上。先に `basou` で `npm install`） | `python tests\test_horse.py` |
 | 偽ヘッダーでの構文検査（clang がある場合だけ） | `python tests\clang_check.py` |
 
@@ -72,6 +73,7 @@ Content/Data/  …… 数値の写し＋ue_models.json＋ue_chars.json（同上�
 | BasouCharacter / BasouAnimInstance | 人の土台、ラグドール、動きの合成 |
 | BasouNpc / BasouPopulation | 村人の日課、通報、逃げる、戦う。まわりの人と車の数の管理 |
 | BasouPolice | 手配の星、追跡、見失い |
+| BasouRoads.h | 道の網の組み立てだけの計算（UE の型を使わない）。道は `world.json` の `roads`。`basou/src/world/graph.js` と同じつながりになる。`data/roads.json` は古い版で、使わない |
 | BasouVehicle | 乗り物（自前の運転計算。Chaos Vehicle は使わない） |
 | BasouHorse.h | 馬の歩き方だけの計算（UE の型を使わない）。`basou/src/player/vehicles.js` の `_horse` と同じ式なので、片方だけ直さない |
 | BasouMissionRunner / BasouMissionRun | 任務。`missions.json` の手順を上から実行する。会話劇、失敗とやり直し、街の出来事、幕開け |
@@ -90,9 +92,10 @@ C++ はアセットを名前で読む。無いときは日本語の警告を1回
 ### 人物
 
 - 骨組みは13人とも同じ（UE マネキンと同じ名前、53本）。どの骨も、基準の姿勢では回転ゼロ
-- 1人目の `ume.glb` に57個の動きを入れてあり、いっしょに取り込む。2人目以降は `SK_ume` の Skeleton を共用する
+- 1人目の `ume.glb` に62個の動きを入れてあり、いっしょに取り込む。2人目以降は `SK_ume` の Skeleton を共用する
 - アニメーション Blueprint は使わない。`FBasouAnimProxy::EvaluateSamples` が動きを直接読み、**回転だけ**をもらう。骨の長さはその人の物を使い、腰の高さは脚の長さの比で合わせる。座る動き（`bAbs`）だけは座面の高さを守る
 - 体格・歩幅・腰の曲がり・手の握りの数値は `Import/chars/chars.json`（ゲーム内では `ue_chars.json`）
+- 立ち姿は人ごとの癖で選び、21〜38秒ごとに身じろぎ（`idle2`）をはさんで次へ替わる。物を持つ間は `idle`。割り当ては `BasouAnimInstance.cpp` の `BasouStances`（`src/chars/character.js` の `STAND` と `ARM`）
 - 服の色違いは `M_Char_<id>_v0`、`_v1` …。名前のある人はいつも同じ色になる
 - 作り直すとき: `tools/prep_chars.py <圧縮前 GLB のフォルダ>`（元は `basou/blender/chars`。Pillow が要る）。絵は梅とキヨだけ 2048、ほかは 1024 に縮める（`SIDE`）
 - `_orm` の絵は 赤=肌の場所・緑=粗さ・青=くぼみ。**青は金属ではない**（金属は 0 に固定してある）
@@ -113,7 +116,7 @@ C++ はアセットを名前で読む。無いときは日本語の警告を1回
 | basou_ue.py | UE とのやりとりの共通部（報告、取り込みの予約、素材を部品から組む `Mat`） |
 | basou_glb.py | GLB を1モデル1ファイルに分ける（当たり判定・部品・目印・素材の設定もここ） |
 | basou_geo.py | 地形・外の山・道・田畑・草・木の散らし方・地図の絵・地面の種類の図 |
-| basou_struct.py | 橋・石垣・塀・坑口・石段・堰・岸壁・線路・用水路・電線・路面の線・歩道の縁石と植えます・駅前の上屋・店の看板・踏切の敷板・建設現場などの箱と丸棒（`world.json` の `works`。名前が `Hidden` で始まる物は当たりだけで見えない）（1つの物ごとに1アセット） |
+| basou_struct.py | 橋・石垣・塀・坑口・石段・堰・岸壁・線路・用水路・電線・路面の線・歩道の縁石と植えます・駅前の上屋・店の看板・踏切の敷板・建設現場などの箱と丸棒（`world.json` の `works`。名前が `Hidden` で始まる物は当たりだけで見えない）・跳び台（`activities.json` の `stunts`。板には当たりが無く、車は `HiddenRamp_` の1枚の坂に乗る）（1つの物ごとに1アセット） |
 | basou_water.py | `data/water.bin` を読み、川・滝・海の水面の形と、素材へ渡す数値の絵を作る |
 | basou_hlsl.py | 地面・道・石垣・水の、画素ごとの計算（HLSL の文字） |
 | basou_mats.py | 絵の取り込みと、素材づくり（専用の素材と、GLB から自動で作る素材） |
@@ -148,7 +151,7 @@ C++ はアセットを名前で読む。無いときは日本語の警告を1回
 ## 実機で最初に疑う所（危ない順）
 
 1. **C++ の組み立て**: 偽ヘッダーでしか検査していない。とくに `BasouAnimInstance.cpp`（骨の配列の型）、`BasouHUD.cpp`（Canvas と文字）、`BasouBuildLibrary.cpp`（当たり判定）、`BasouJson.cpp`
-2. **人物の取り込み**: 57個の動きの名前が `A_<動き>` に直っているか、2人目以降が同じ Skeleton になっているか
+2. **人物の取り込み**: 62個の動きの名前が `A_<動き>` に直っているか、2人目以降が同じ Skeleton になっているか
 3. **素材づくり**: 端子の名前の違いで線がつながらないと、報告の「失敗」に「素材 …ができていません」と出る。地面・道・石垣・水は HLSL を書いた `Custom` ノードなので、書き間違いは素材エディターの赤い文字で分かる
 4. **頂点の色**: 建物が暗すぎ・白すぎるときは、素材の数値 `VtxGamma` を 0 にして比べる
 5. **コマンド画面だけの村づくり**: `-run=pythonscript -AllowCommandletRendering` で終わらないときや、素材を組み立てられなかったときは、自動でエディターを開いてやり直す

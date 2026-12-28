@@ -36,6 +36,8 @@ struct FBasouAnimProxy : public FAnimInstanceProxy
 	/** 体格: 脚の長さの比と、腰の曲がり（ラジアン） */
 	double Leg = 1.0;
 	float BodyStoop = 0.f;
+	/** 腕の開き（ラジアン） */
+	float ArmOpen = 0.f;
 
 protected:
 	virtual bool Evaluate(FPoseContext& Output) override;
@@ -60,7 +62,9 @@ public:
 	/** 移動の状態。SpeedCm は水平の速さ(cm/s) */
 	void SetLocomotion(float SpeedCm, bool bInCrouch, bool bInAir, float VerticalSpeed);
 	/** 体格と、遅い順に並べた移動の動き（婆さん専用の歩き方など）を決める */
-	void SetBody(FName Archetype, FName InIdle, const TArray<FName>& InGaits);
+	void SetBody(FName Archetype, uint32 InSeed, const TArray<FName>& InGaits);
+	/** 物を手に持っている間は、普通の立ち姿だけにする */
+	void SetHolding(bool bInHolding) { bHolding = bInHolding; }
 	/** 動きを再生する。戻り値 = 長さ（秒。再生できなければ 0） */
 	float PlayAction(FName Clip, float Fade = 0.15f, bool bLoop = false, float Rate = 1.f, bool bUpper = false);
 	void StopAction(float Fade = 0.2f);
@@ -97,7 +101,20 @@ private:
 	struct FGait { int32 A = 0; int32 B = 0; float Mix = 0.f; float Idle = 1.f; double Rate = 0.0; };
 	FGait PickGait(const TArray<FName>& Names, double SpeedCm);
 
-	FName IdleClip = TEXT("idle");
+	/** その人の n 番目の立ち姿（手を前で重ねる、腕組みなど）。人ごとの癖で、しばらくすると次へ替わる */
+	FName StandName(int32 N);
+	/** 立っている間の姿勢を足す。Idle = 立ち止まっている度合い(0..1) */
+	void AddStand(TArray<FBasouAnimSample>& Out, float Idle, float DeltaSeconds);
+
+	uint32 Seed = 0;
+	TArray<FName> Stands;
+	FName StandNow;
+	FName StandPrev;
+	float StandMix = 1.f;
+	double StandTime = 0.0;
+	bool bHolding = false;
+	/** 太い服の人が立つとき、腕をどれだけ開くか（ラジアン） */
+	float ArmOpen = 0.f;
 	TArray<FName> Gaits;
 	double Leg = 1.0;
 	float BodyStoop = 0.f;

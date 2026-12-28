@@ -1171,7 +1171,7 @@ void FBasouRun::Drive(FBasouEnt& E, const FBasouJson& Spec)
 		else { TArray<FVector> Leg = D->Roads.Path(A, B); if (Path.Num() > 0 && Leg.Num() > 0) { Leg.RemoveAt(0); } Path.Append(Leg); Path.Add(B); }
 		A = B;
 	}
-	if (Path.Num() > 0) { V->DriveRoute(Path, Speed, Spec.Bool(TEXT("loop"))); }
+	if (Path.Num() > 0) { V->DriveRoute(Path, Speed, Spec.Bool(TEXT("loop")), static_cast<float>(Spec.Num(TEXT("lookahead")))); }
 }
 
 void FBasouRun::Behave(FBasouEnt& E, const FString& What, const FBasouJson& Opts)

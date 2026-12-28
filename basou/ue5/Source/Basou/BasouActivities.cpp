@@ -790,7 +790,7 @@ void ABasouActivities::TickStunts(float Dt)
 	if (!bInAir) { return; }
 	bInAir = false;
 	const double Dist = FVector::Dist2D(V->GetActorLocation(), JumpFrom) / 100.0;
-	if (AirTime < 0.7f || Dist < 9.0) { return; }
+	if (AirTime < 0.55f || Dist < 7.0) { return; }      // ブラウザー版と同じ。目標が 8m の台もある
 	const UBasouData* D = UBasouData::Get(this);
 	const FBasouJson A = D ? D->Activities : FBasouJson();
 	for (const FBasouJson& S : A.Arr(TEXT("stunts")))
@@ -806,7 +806,7 @@ void ABasouActivities::TickStunts(float Dt)
 			return;
 		}
 	}
-	G->Toast(FString::Printf(TEXT("%.0fm 飛んだ"), Dist));
+	if (Dist > 10.0) { G->Toast(FString::Printf(TEXT("%.0fm 飛んだ"), Dist)); }
 }
 
 void ABasouActivities::Tick(float DeltaSeconds)

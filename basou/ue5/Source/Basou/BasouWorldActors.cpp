@@ -468,7 +468,9 @@ void ABasouTrain::BeginPlay()
 	UBasouData* D = UBasouData::Get(this);
 	if (!D || D->RailPoints.Num() < 2) { SetActorTickEnabled(false); return; }
 	Rail = D->RailPoints;
-	for (FVector& P : Rail) { P.Z = D->GroundZ(P.X, P.Y); }
+	// レールの上面。橋では川底へ、トンネルでは山の上へ行かないよう、地面の高さは使わない（src/world/line.js の RY と同じ）
+	const double RailZ = (D->World.Get(TEXT("railway")).Num(TEXT("y"), 3.0) + 0.31) * 100.0;
+	for (FVector& P : Rail) { P.Z = RailZ; }
 	for (int32 I = 0; I + 1 < Rail.Num(); ++I) { Total += FVector::Dist2D(Rail[I], Rail[I + 1]); }
 	if (UStaticMesh* M = D->LoadModel(TEXT("train"))) { Shell->SetStaticMesh(M); }
 	Sound->SetSound(D->LoadSfx(TEXT("train")));
@@ -486,9 +488,7 @@ FVector ABasouTrain::PointAt(double Along, FVector& OutDir) const
 		if (Left <= L || I + 2 == Rail.Num())
 		{
 			OutDir = (Rail[I + 1] - Rail[I]).GetSafeNormal2D();
-			FVector P = FMath::Lerp(Rail[I], Rail[I + 1], L > 1.0 ? FMath::Min(1.0, Left / L) : 0.0);
-			if (const UBasouData* D = UBasouData::Get(this)) { P.Z = D->GroundZ(P.X, P.Y); }
-			return P;
+			return FMath::Lerp(Rail[I], Rail[I + 1], L > 1.0 ? FMath::Min(1.0, Left / L) : 0.0);
 		}
 		Left -= L;
 	}

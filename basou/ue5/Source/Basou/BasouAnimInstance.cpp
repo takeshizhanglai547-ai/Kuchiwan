@@ -50,6 +50,7 @@ void FBasouAnimProxy::EvaluateSamples(FPoseContext& Output)
 	FCompactPoseBoneIndex SpineBone = NoBone;
 	FCompactPoseBoneIndex Bend[5] = { NoBone, NoBone, NoBone, NoBone, NoBone };
 	static const TCHAR* BendNames[5] = { TEXT("spine_01"), TEXT("spine_02"), TEXT("spine_03"), TEXT("neck_01"), TEXT("head") };
+	FCompactPoseBoneIndex Arms[2] = { NoBone, NoBone };
 	double ThighZ = 0.0;
 	for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
 	{
@@ -60,6 +61,8 @@ void FBasouAnimProxy::EvaluateSamples(FPoseContext& Output)
 		Upper[I] = UpperWeight(BoneName, Parent.GetInt() != INDEX_NONE ? Upper[Parent.GetInt()] : 0.f);
 		if (BoneName == TEXT("pelvis")) { Pelvis = Bone; }
 		else if (BoneName == TEXT("thigh_l")) { ThighZ = Rest[I].Z; }
+		else if (BoneName == TEXT("upperarm_l")) { Arms[0] = Bone; }
+		else if (BoneName == TEXT("upperarm_r")) { Arms[1] = Bone; }
 		for (int32 K = 0; K < 5; ++K) { if (BoneName == BendNames[K]) { Bend[K] = Bone; } }
 	}
 	SpineBone = Bend[1];
@@ -112,6 +115,17 @@ void FBasouAnimProxy::EvaluateSamples(FPoseContext& Output)
 		}
 	}
 
+	// 太い服の人は、立っている間だけ腕を少し開く（体の前後軸=メッシュの Y まわり。左右で逆）
+	if (ArmOpen > 0.001f)
+	{
+		for (int32 K = 0; K < 2; ++K)
+		{
+			if (Arms[K].GetInt() == INDEX_NONE) { continue; }
+			FTransform& T = Output.Pose[Arms[K]];
+			T.SetRotation(FQuat(FVector(0.0, 1.0, 0.0), K == 0 ? -ArmOpen : ArmOpen) * T.GetRotation());
+		}
+	}
+
 	// 狙いの上下: 背骨を1本だけ、体の左右軸(メッシュのX)まわりに回す。骨ごとの軸の向きには頼らない
 	if (FMath::Abs(AimPitch) > 0.5f && SpineBone.GetInt() != INDEX_NONE)
 	{
@@ -148,9 +162,87 @@ const UAnimSequence* UBasouAnimInstance::Clip(FName Id)
 	return Seq;
 }
 
-void UBasouAnimInstance::SetBody(FName Archetype, FName InIdle, const TArray<FName>& InGaits)
+// 立ち姿の癖と腕の開き。src/chars/character.js の STAND・ARM と同じ（tests/test_python.py が食い違いを見つける）
+struct FBasouStance { const TCHAR* Who; const TCHAR* Stands[3]; float Arm; };
+static const FBasouStance BasouStances[] =
 {
-	IdleClip = InIdle;
+	{ TEXT("ume"), { TEXT("idle_front"), TEXT("idle"), TEXT("idle_back") }, 0.f },
+	{ TEXT("kiyo"), { TEXT("idle_hip"), TEXT("idle_front"), TEXT("idle") }, 0.10f },
+	{ TEXT("jiji"), { TEXT("idle_back"), TEXT("idle"), TEXT("idle_hips") }, 0.f },
+	{ TEXT("baba"), { TEXT("idle_front"), TEXT("idle_back"), TEXT("idle") }, 0.03f },
+	{ TEXT("oyaji"), { TEXT("idle_fold"), TEXT("idle_hip"), TEXT("idle") }, 0.02f },
+	{ TEXT("okami"), { TEXT("idle_front"), TEXT("idle"), TEXT("idle_hip") }, 0.03f },
+	{ TEXT("wakamono"), { TEXT("idle"), TEXT("idle_fold"), TEXT("idle_hip") }, 0.f },
+	{ TEXT("musume"), { TEXT("idle_front"), TEXT("idle"), TEXT("idle_back") }, 0.f },
+	{ TEXT("police"), { TEXT("idle_back"), TEXT("idle_hips"), TEXT("idle") }, 0.f },
+	{ TEXT("riot"), { TEXT("idle_back"), TEXT("idle"), nullptr }, 0.f },
+	{ TEXT("saionji"), { TEXT("idle_fold"), TEXT("idle_back"), TEXT("idle") }, 0.f },
+	{ TEXT("worker"), { TEXT("idle_hips"), TEXT("idle_fold"), TEXT("idle") }, 0.04f },
+	{ TEXT("jockey"), { TEXT("idle_hip"), TEXT("idle"), TEXT("idle_fold") }, 0.f },
+};
+
+/** 種 → 0..1。character.js の hash と同じ */
+static double BasouHash(uint32 N)
+{
+	N = (N ^ 0x9e3779b9u) * 0x85ebca6bu;
+	N ^= N >> 13;
+	N *= 0xc2b2ae35u;
+	return static_cast<double>(N ^ (N >> 16)) / 4294967296.0;
+}
+
+FName UBasouAnimInstance::StandName(int32 N)
+{
+	static const FName Plain(TEXT("idle"));
+	if (bHolding || Stands.Num() == 0) { return Plain; }
+	const FName Id = Stands[(static_cast<int32>(BasouHash(Seed + 11u) * Stands.Num()) + N) % Stands.Num()];
+	return Clip(Id) ? Id : Plain;
+}
+
+void UBasouAnimInstance::AddStand(TArray<FBasouAnimSample>& Out, float Idle, float DeltaSeconds)
+{
+	if (Idle <= 0.001f) { StandTime = 0.0; StandNow = NAME_None; return; }
+	static const FName Fidget(TEXT("idle2"));
+	StandTime += DeltaSeconds * (0.92 + BasouHash(Seed + 4u) * 0.16);
+	// 21〜38秒ごとに身じろぎ(idle2)をはさみ、そのまん中で次の立ち姿へ替える
+	const double Every = 21.0 + BasouHash(Seed + 6u) * 17.0;
+	const UAnimSequence* Seq = Clip(Fidget);
+	const double Len = Seq ? FMath::Max(0.05, static_cast<double>(Seq->GetPlayLength())) : 0.0;
+	const double T = FMath::Fmod(StandTime, Every);
+	const double Left = Every - T;
+	const float Move = Left < Len ? static_cast<float>(FMath::Clamp(FMath::Min(Len - Left, Left) / 0.4, 0.0, 1.0)) : 0.f;
+	const FName Want = StandName(static_cast<int32>(StandTime / Every) + (Left < Len * 0.5 ? 1 : 0));
+	if (Want != StandNow)
+	{
+		// 身じろぎで隠れていないとき（物を持った・しまったとき）だけ、前の姿勢から混ぜる
+		StandMix = StandNow.IsNone() || Move >= 1.f ? 1.f : 0.f;
+		StandPrev = StandNow;
+		StandNow = Want;
+	}
+	StandMix = FMath::Min(1.f, StandMix + DeltaSeconds / 0.35f);
+	// 仕上がりの割合を、上から順に重ねるときの重みへ直す
+	const float M = FMath::SmoothStep(0.f, 1.f, StandMix);
+	const float Prev = Idle * (1.f - Move) * (1.f - M);
+	const float Now = Idle * (1.f - Move) * M;
+	const float Fid = Idle * Move;
+	if (Prev > 0.001f) { AddLoop(Out, StandPrev, IdleTime, Prev / FMath::Max(0.001f, 1.f - Now - Fid)); }
+	AddLoop(Out, StandNow, IdleTime, Now / FMath::Max(0.001f, 1.f - Fid));
+	AddLoop(Out, Fidget, FMath::Max(0.0, Len - Left), Fid);
+}
+
+void UBasouAnimInstance::SetBody(FName Archetype, uint32 InSeed, const TArray<FName>& InGaits)
+{
+	Seed = InSeed;
+	IdleTime = BasouHash(Seed + 7u) * 5.0;      // みんなの息づかいがそろわないように
+	StandTime = 0.0;
+	StandNow = NAME_None;
+	Stands.Reset();
+	ArmOpen = 0.f;
+	for (const FBasouStance& S : BasouStances)
+	{
+		if (!(Archetype == S.Who)) { continue; }
+		for (const TCHAR* Id : S.Stands) { if (Id) { Stands.Add(FName(Id)); } }
+		ArmOpen = S.Arm;
+	}
 	Gaits = InGaits;
 	const UBasouData* Data = UBasouData::Get(this);
 	const FBasouBodyMeta M = Data ? Data->BodyMeta(Archetype) : FBasouBodyMeta();
@@ -168,6 +260,7 @@ void UBasouAnimInstance::SetLocomotion(float SpeedCm, bool bInCrouch, bool bInAi
 
 float UBasouAnimInstance::PlayAction(FName ClipId, float Fade, bool bLoop, float Rate, bool bUpper)
 {
+	if (!bUpper && ClipId == TEXT("idle")) { ClipId = StandName(0); }
 	const UAnimSequence* Seq = Clip(ClipId);
 	if (!Seq) { return 0.f; }
 	if (bLoop)
@@ -271,7 +364,7 @@ void UBasouAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		AddLoop(Out, Gaits[G.A], Phase, 1.f, true);
 		if (G.B != G.A) { AddLoop(Out, Gaits[G.B], Phase, G.Mix, true); }
 	}
-	AddLoop(Out, IdleClip, IdleTime, G.Idle);
+	AddStand(Out, G.Idle, DeltaSeconds);
 	if (CrouchWeight > 0.01f)
 	{
 		AddLoop(Out, TEXT("crouch_walk"), Phase, CrouchWeight, true);
@@ -308,7 +401,11 @@ void UBasouAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		Out.Add(S);
 	}
 
+	float Open = StandNow.IsNone() ? 0.f : G.Idle * (1.f - CrouchWeight) * (1.f - AirWeight);
+	for (const FLayer& L : Layers) { if (L.Target > 0.f) { Open = !L.bUpper && L.Clip.ToString().StartsWith(TEXT("idle")) ? 1.f : 0.f; } }
+
 	FBasouAnimProxy& Proxy = GetProxyOnGameThread<FBasouAnimProxy>();
+	Proxy.ArmOpen = FMath::FInterpTo(Proxy.ArmOpen, ArmOpen * Open, DeltaSeconds, 8.f);
 	Proxy.Samples = MoveTemp(Out);
 	Proxy.AnimPelvis = Data ? Data->AnimPelvis : FVector::ZeroVector;
 	Proxy.AnimUp = Data ? Data->AnimUp : 0.0;

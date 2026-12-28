@@ -5,6 +5,7 @@
 Works(village).all() が [(名前, 形, ぶつかるか, 影を落とすか)] を返す。uv は 1=1m。
 """
 import math
+import random
 
 import basou_glb as G
 from basou_geo import lin, near_line, side, top_quad, track_point, tri_like
@@ -103,9 +104,21 @@ def crossing_bar():
     return s
 
 
+def board(s, mat, a, b, w, h, col, up=(0, 1, 0)):
+    """a から b へ延びる角材。up の側が表。w=幅, h=厚み"""
+    d = G.norm3([b[i] - a[i] for i in range(3)])
+    x = G.norm3((up[1] * d[2] - up[2] * d[1], up[2] * d[0] - up[0] * d[2], up[0] * d[1] - up[1] * d[0]))
+    y = (d[1] * x[2] - d[2] * x[1], d[2] * x[0] - d[0] * x[2], d[0] * x[1] - d[1] * x[0])
+    P = lambda e, i, j: [e[k] + x[k] * i * w / 2 + y[k] * j * h / 2 for k in range(3)]
+    for j in (-1, 1):
+        face(s, mat, P(a, -1, j), P(b, -1, j), P(b, 1, j), P(a, 1, j), [j * q for q in y], col=col)
+        face(s, mat, P(a, j, -1), P(b, j, -1), P(b, j, 1), P(a, j, 1), [j * q for q in x], col=col)
+        face(s, mat, P(b if j > 0 else a, -1, -1), P(b if j > 0 else a, 1, -1), P(b if j > 0 else a, 1, 1), P(b if j > 0 else a, -1, 1), [j * q for q in d], col=col)
+
+
 class Works:
-    def __init__(self, v):
-        self.v, self.w, self.out = v, v.w, []
+    def __init__(self, v, stunts=()):
+        self.v, self.w, self.out, self.jumps = v, v.w, [], stunts
 
     def add(self, name, s, hit=True, cast=True):
         if s.tris():
@@ -113,7 +126,7 @@ class Works:
 
     def all(self):
         self.out = []
-        for f in (self.bridges, self.retain, self.plaster, self.portals, self.stairs, self.weirs, self.harbor, self.track, self.cave, self.railway, self.ditches, self.wires, self.marks, self.street, self.shelters, self.signs, self.site):
+        for f in (self.bridges, self.retain, self.plaster, self.portals, self.stairs, self.weirs, self.harbor, self.track, self.cave, self.railway, self.ditches, self.wires, self.marks, self.street, self.shelters, self.signs, self.site, self.ramps):
             f()
         return self.out
 
@@ -489,6 +502,50 @@ class Works:
         self.add('SiteLook', look, False)
         self.add('SiteSolid', solid)
         self.add('HiddenSite', hide, True, False)
+
+    # ── 跳び台（activities.json の stunts。寸法は src/mission/activities.js の ramp と同じ） ──
+    def ramps(self):
+        """見えるのは足場板と桁と筋交い。車が乗るのは、すき間のない1枚の坂（描かない）"""
+        L, W, H, E, r = 4.6, 2.5, 1.35, 1.4, random.Random(11)
+        w = W / 2
+        for j in self.jumps:
+            look, hide, sn, cs = G.Shape(), G.Shape(), math.sin(j['h']), math.cos(j['h'])
+            y0 = self.v.at(j['x'], j['z'])
+            b = self.v.at(j['x'] - sn * L, j['z'] - cs * L) - y0      # 坂の足もとの地面（台の先の地面から見た高さ）
+            lo = b - .05
+            rise = (H - lo) / L
+            T = lambda x, y, z: (j['x'] + x * cs + z * sn, y0 + y, j['z'] - x * sn + z * cs)
+            up = lambda x, y, z: (x * cs + z * sn, y, -x * sn + z * cs)
+            top = lambda z: H + rise * z
+            tone = lambda t: lin('#%02x%02x%02x' % tuple(int(255 * min(1, t * k)) for k in (1.12, .97, .76)))
+            bar = lambda p, q, a, h, t, n=(0, 1, 0): board(look, WOD, T(*p), T(*q), a, h, tone(t), up(*n))
+            tilt = lambda k: G.norm3((0, 1, -k))
+            for i in range(19):
+                z, e = -L + (i + .5) * L / 19, (r.random() - .5) * .07
+                bar((-w + e, top(z) - .0225, z), (w + e, top(z) - .0225, z), L / 19 * .94, .045, .52 + r.random() * .34, tilt(rise))
+            for i in range(11):      # 足もとの渡し板。坂の半分の傾きで、乗り上げの衝撃を減らす
+                z, e = -L - E + (i + .5) * 2 * E / 11, (r.random() - .5) * .05
+                y = lo + (z + L + E) * rise / 2
+                bar((-w + e, y, z), (w + e, y, z), 2 * E / 11 * .94, .04, .5 + r.random() * .3, tilt(rise / 2))
+            for x in (-w + .12, 0, w - .12):
+                bar((x, top(-L) - .10, -L + .05), (x, top(0) - .13, -.04), .09, .15, .5)
+                for z in (-.12, -L * .36, -L * .66):
+                    bar((x, b * -z / L - .5, z), (x, top(z) - .12, z), .1, .1, .46, (0, 0, 1))
+            for x in (-w + .05, w - .05):
+                for p, q in (((b * .36 + .10, -L * .36), (H - .22, -.14)), ((.16, -.14), (top(-L * .36) - .2, -L * .36)), ((.13, -.12), (b * .66 + .13, -L * .66))):
+                    bar((x,) + p, (x,) + q, .035, .09, .55)
+            for y in (.22, H * .55):
+                bar((-w, y, -.05), (w, y, -.05), .035, .1, .55)
+            bar((-w, .24, -.02), (w, H - .24, -.02), .03, .09, .62)
+            self.add('Ramp_' + j['id'], look, False)
+            toe = lo + rise * E + .002
+            f = lambda out, *q: face(hide, WOD, *(T(*p) for p in q), up(*out))
+            f((0, 1, 0), (-w, lo, -L), (w, lo, -L), (w, H, 0), (-w, H, 0))
+            f((0, 1, 0), (-w, lo, -L - E), (w, lo, -L - E), (w, toe, -L + E), (-w, toe, -L + E))
+            f((0, 0, 1), (-w, -.6, 0), (w, -.6, 0), (w, H, 0), (-w, H, 0))
+            for k in (-1, 1):
+                f((k, 0, 0), (k * w, b - .5, -L), (k * w, -.6, 0), (k * w, H, 0), (k * w, lo, -L))
+            self.add('HiddenRamp_' + j['id'], hide, True, False)
 
     # ── 取水堰（魚の通り道つき） ──
     def weirs(self):

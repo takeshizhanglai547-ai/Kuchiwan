@@ -161,7 +161,7 @@ struct FBasouRoadPoint
 	double T = 0.0;
 };
 
-/** 道路網（roads.json）。交差点で自動的につなぐ */
+/** 道路網（world.json の roads。組み立ての式は BasouRoads.h）。古い roads.json は使わない */
 struct FBasouRoadGraph
 {
 	struct FNode { FVector Pos = FVector::ZeroVector; TArray<int32> Edges; };
@@ -169,7 +169,7 @@ struct FBasouRoadGraph
 	TArray<FNode> Nodes;
 	TArray<FEdge> Edges;
 
-	void Build(const FBasouJson& Roads);
+	void Build(const TArray<FBasouJson>& Roads);
 	bool IsEmpty() const { return Edges.Num() == 0; }
 	FBasouRoadPoint Nearest(const FVector& P) const;
 	/** A から B への道順（UE座標の点の列。両端を含む） */
@@ -177,9 +177,6 @@ struct FBasouRoadGraph
 	/** 辺 EdgeIdx を抜けて Node に着いたときの、次の辺 */
 	int32 NextEdge(int32 Node, int32 FromEdge, FRandomStream& Rng, double MinWidth) const;
 	FVector EdgeDir(int32 EdgeIdx, bool bForward) const;
-private:
-	int32 AddNode(const FVector& P, double MergeDist);
-	void AddEdge(int32 A, int32 B, double Width, int32 Lanes, const FString& Surface, FName RoadId);
 };
 
 /** 全データの入口。GetGameInstance()->GetSubsystem<UBasouData>() または UBasouData::Get(this) */
