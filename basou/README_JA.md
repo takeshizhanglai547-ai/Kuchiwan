@@ -7,10 +7,13 @@
 
 | 版 | 場所 | 状態 |
 |---|---|---|
-| ブラウザー版 | `dist/basou.html`（1ファイル） | 遊べる。自動テスト済み |
+| ブラウザー版 | `dist/basou.html`（1ファイル、約55MB） | 遊べる。自動テスト済み |
 | Unreal Engine 5.9版 | `ue5/`（手順は `ue5/README_JA.md`） | プロジェクト一式。**UE5.9での組み立て・起動は未確認** |
 
-建物・人物・乗り物・小物は、すべて Blender の自動スクリプト（`blender/`）で作り、2つの版で共有しています。
+建物・人物・乗り物・小物は、Blender の自動スクリプト（`blender/`）で組み立て、2つの版で共有しています。
+質感と岩などの一部の形には、誰でも自由に使える CC0 の素材を加工して使っています。
+
+人の動画から動きを取り込む手順は `docs/PC_GAMEDEVKIT.md` にあります。
 
 ## 遊び方（ブラウザー版）
 
@@ -44,5 +47,5 @@ node tools/smoke.mjs --part boot   # drive / fight / live / mobile
 
 ## 権利
 
-作品名・人物・筋書き・店名は独自のものです。外部の素材は CC0（MakeHuman/MPFB2 の人体データ、ambientCG の地面）と
-SIL OFL 1.1（Noto Sans JP、Yuji Boku ほか）だけです。内訳は `docs/LICENSES_*.md` にあります。
+作品名・人物・筋書き・店名は独自のものです。外部の素材は、CC0（Poly Haven の質感と3Dスキャン、ambientCG の質感、MakeHuman の人体データと肌写真）と
+SIL OFL 1.1（Noto Sans JP、Yuji Boku ほかの書体）だけです。内訳は `docs/CREDITS_CC0.md` と `docs/LICENSES_*.md` にあります。
