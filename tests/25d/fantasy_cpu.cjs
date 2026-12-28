@@ -4,11 +4,11 @@ const {setup}=require('./snail_campaign_harness.cjs'),{readModule}=require('./in
 for(const file of ['school_japanese','school_math','school_science','school_society','school_visuals','travel_book'])vm.runInContext(readModule('83_'+file+'.js'),f.env.c);
 const deck=Array.from({length:800},()=>G.travelBook.draw());
 assert.equal(new Set(deck.map(q=>q.question)).size,800,'repeat');
-for(let i=0;i<800;i+=5)assert.equal(new Set(deck.slice(i,i+5).map(q=>q.topic)).size,4,'five questions');
 for(const q of deck)for(const done of [true,false]){
  const html=G.lessonDrawing(q,done);
  assert(html.includes('lesson-flow')&&!/undefined|NaN|Infinity/.test(html),q.question);
 }
+for(let i=0;i+3<=deck.length;i+=3)assert.equal(new Set(deck.slice(i,i+3).map(q=>q.topic)).size,3);
 for(let i=0;i<deck.length;i+=4)assert.deepEqual(deck.slice(i,i+4).map(q=>q.topic).sort(),['国語','算数','理科','社会'].sort(),'balance');
 for(let i=1;i<deck.length;i++)assert.notEqual(deck[i].topic,deck[i-1].topic);
 for(const file of ['86_market_style','86_treasure','88_weapon_handles'])vm.runInContext(readModule(file+'.js'),f.env.c);

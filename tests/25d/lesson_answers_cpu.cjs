@@ -9,6 +9,9 @@ const {bank,draw}=G.travelBook;
 const by=name=>bank.filter(q=>q.topic===name);
 assert.equal(bank.length,800);
 for(const topic of ['国語','算数','理科','社会'])assert.equal(by(topic).length,200);
+const kinds=new Set(['idiom','proverb','kanji','writing','readingKanji','writingKanji']);
+for(const q of by('国語'))assert(kinds.has(q.kind)&&!q.question.includes('\n'),q.question);
+assert.equal(by('国語').filter(q=>q.kind==='proverb').length,44);
 const seen=new Set();
 for(let i=0;i<800;i++){
  const q=draw();
@@ -67,7 +70,7 @@ for(const q of by('社会').filter(q=>q.kind==='history')){
  assert(years[0]<years[1]&&years[1]<years[2]);
 }
 console.log('PASS 800 unique questions, rendered clues and shuffled keys, 46 idioms, paired readings, 200 math and 100 science calculations');
-// Run the actual five-question renderer and grading callbacks with a small DOM stub.
+// Run the actual three-question renderer and grading callbacks with a small DOM stub.
 class Element{
  constructor(tag){this.tag=tag;this.style={};this.children=[];this.classList={add(){}};}
  appendChild(e){this.children.push(e);}
@@ -80,10 +83,12 @@ env.document={createElement:tag=>new Element(tag)};
 G.stages=[{name:'テスト'}];G.story={};
 const keys=new Map(bank.map(q=>[q.question,q]));
 for(const kind of ['intro','clear'])for(const correct of [true,false]){
+ // Start each independent pass at the beginning of a deck (800 is not divisible by 3).
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../inu25d/src/83_travel_book.js'),'utf8'),env);
  const asked=new Set();
- for(let batch=0;batch<160;batch++){
+ for(let batch=0;batch<267;batch++){
   const panel=new Element('div'),ui=G.travelBook.show(panel,{kind},0),box=panel.children[0];
-  for(let i=0;i<5;i++){
+  for(let i=0;i<3;i++){
    const key=keys.get(box.children.find(e=>e.tag==='h3').textContent);
    asked.add(key.question);
    const pick=correct?key.answer:key.answer==='音'?'根':key.b;
@@ -91,9 +96,9 @@ for(const kind of ['intro','clear'])for(const correct of [true,false]){
    assert(button,key.question);button.onclick();
    assert.equal(box['data-mark'],correct?'win':'retry');
    assert.equal(box.children.find(e=>e.className==='answer-key').textContent,'✓ 正解　'+key.answer);
-   assert.equal(ui.advance(),i===4);
+   assert.equal(ui.advance(),i===2);
   }
  }
  assert.equal(asked.size,800);
 }
-console.log('PASS 3200 grading interactions, both correct and incorrect answers at intro and clear');
+console.log('PASS 3204 grading interactions, both correct and incorrect answers at intro and clear');

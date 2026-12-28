@@ -12,10 +12,10 @@ add('国語',`
 「彼の腕には一目置くが、作戦には反対だ」。認めているのは？|彼の実力|彼の意見|彼の立場の弱さ|一目置くのは、相手が自分より優れていると認めることだよ。
 「橋がきしんだので二の足を踏んだ」。このあとに続く行動は？|渡ろうとしてためらった|同じ失敗を繰り返した|走って橋を渡り切った|「二の足を踏む」は、次の一歩を出せずに迷うこと。
 「あの商人は旅人の足元を見る」。どんな商売？|困っている人に高く売る|旅人の靴を無料で直す|値札を見やすく置く|「足元を見る」は、弱みにつけこむこと。急ぐ旅人には高くても売れると考えたんだね。
-「地図さえあれば、迷わなかったのに」。実際は？|地図がなく、迷った|地図があり、迷わなかった|地図があったのに迷った|「あれば…のに」は実際と違うことを仮定し、残念に思う表現。
-「雨はやんだ。（　）、川の水はまだ増えている」。最も自然なのは？|ところが|したがって|つまり|雨がやめば水も引く、という予想に反するので逆接を使うよ。
-「まだ一日もある」と「もう一日しかない」。同じなのは？|残りの時間|話し手の安心感|話し手の焦り|どちらも残りは一日。「も」と「しか」で、余裕と焦りが分かれるよ。
-「橋は古い。だが、何度も修理されてきた。だから今も使える」。使える直接の理由は？|何度も直したから|古い橋だから|何度も渡ったから|「だから」の前の文が理由。逆接の後の内容をつかもう。
+「石橋をたたいて渡る」とは、どんな様子？|安全そうでもよく確かめてから動く|急いで近道を探す|迷って何もできない|じょうぶな石橋でも、たたいて安全を確かめてから渡るほど用心深いことだよ。
+「鬼に金棒」とはどんなこと？|強いものがさらに強くなる|強い者ほど油断する|自分の力を隠す|力の強い鬼が金棒まで手にしたら、ますます強くなるね。
+「笑う門には福来る」の「門」は何を表す？|家庭|学校の正門|城の入り口|ここでの門（かど）は家や家庭のこと。笑いの絶えない家には幸せが訪れるという意味だよ。
+「ぬかに釘」と同じ意味のことわざは？|のれんに腕押し|石橋をたたいて渡る|花より団子|ぬかに釘を打ってものれんを押しても手応えがない。働きかけても効き目がないことだよ。
 「道中、寺の境内で休んだ」。境内の読みは？|けいだい|きょうない|けいない|境内は寺や神社の敷地。「境」を「けい」、「内」を「だい」と読むよ。
 「敵に一矢を報いる」の一矢の読みは？|いっし|いちや|ひとや|「いっしをむくいる」は、少しでも相手に反撃すること。
 「部隊を率いて、決戦に臨む」の読みの組は？|ひきいて・のぞむ|もちいて・のぞむ|ひきいて・いどむ|率いるは先頭に立つこと。「いどむ」は挑むと書くよ。
@@ -80,6 +80,8 @@ add('社会',`
 市の予算案を作成して議会に提出する人と、議決する機関の組は？|市長と市議会|市議会と市長|知事と国会|市長が予算案を作り、市議会が審議して議決するよ。両方を住民が直接選ぶね。
 `);
 G.lessonGuides(bank);
+const roundSize=3;
+for(const [i,q] of bank.slice(0,16).entries())q.kind=['idiom','proverb','readingKanji','writingKanji'][Math.floor(i/4)];
 function register(topic,question,answer,b,c,note,fig,solve,kind,values){
  bank.push({topic,question,answer,b,c,note,fig,solve,kind,values});
 }
@@ -88,30 +90,16 @@ const subjects=['国語','算数','理科','社会'],decks=new Map();
 let order=[],previous;
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function draw(){
- // 20 draws = 4 five-question stories. Each subject gets the extra slot once.
+ // Four rounds of three. Each subject appears three times and sits out once.
  if(!order.length){
   const cycle=shuffle(subjects.slice());
   if(cycle[0]===previous)cycle.reverse();
-  for(let i=0;i<5;i++)order.push(...cycle);
+  for(let i=0;i<roundSize;i++)order.push(...cycle);
  }
  const topic=previous=order.shift();
  let deck=decks.get(topic);
  if(!deck?.length){
   deck=shuffle(bank.filter(q=>q.topic===topic));
-  if(topic==='国語'){
-   const readings=deck.filter(q=>q.kind==='reading'),rest=deck.filter(q=>q.kind!=='reading');
-   // Space passages through the deck, including a passage in the first quiz.
-   deck=[];
-   while(readings.length){
-    const group=rest.splice(0,4);
-    group.splice(readings.length===1?4:Math.floor(Math.random()*5),0,readings.pop());
-    deck.push(...group);
-   }
-   deck.push(...rest);
-   const first=deck.findIndex(q=>q.kind==='reading'&&q.question.split('\n').length===3);
-   if(deck[deck.length-1].values[1]==='入試のことば'&&first>=0)
-    [deck[first],deck[deck.length-1]]=[deck[deck.length-1],deck[first]];
-  }
   decks.set(topic,deck);
  }
  const q=deck.pop();return {...q,choices:shuffle([q.answer,q.b,q.c])};
@@ -125,9 +113,9 @@ G.bus.on('stageStart',()=>{
  bonus=pending;pending=0;
 });
 G.bus.on('stageClear',()=>{owners.clear();bonus=0;});
-function award(clear,count=5){
+function award(clear,count=roundSize){
  if(G._arena)return 0;
- const score=Math.min(5,Math.max(0,count));
+ const score=Math.min(roundSize,Math.max(0,count));
  if(clear){pending=Math.max(pending,score*2);return pending;}
  const total=Math.max(earned,score*4);
  bonus+=total-earned;earned=total;return bonus;
@@ -164,8 +152,6 @@ const css=`
 .inu-story .travel-page button{display:block;width:100%;font:bold 16px/1.4 sans-serif;color:#3f2b20;background:#fff;border:1px solid #b99065;border-radius:11px;margin:8px 0;padding:11px;text-align:left;white-space:normal;min-height:44px}
 .inu-story .travel-page button.continue{background:#19574e;color:white;text-align:center;margin-bottom:4px}
 .inu-story .travel-page button.peek{background:transparent;color:#725338;box-shadow:none;border:1px dashed #b89465;font-size:14px}
-.travel-page .reading{white-space:pre-line;background:#fffdf7;border-left:4px solid #b66b34;font:600 16px/1.65 sans-serif;padding:8px 11px;border-radius:4px 12px 12px 4px;overflow-wrap:anywhere}
-.travel-page .reading::first-line{color:#8b461f;font-weight:900}
 .travel-page .explain{counter-reset:point;margin:9px 0;padding:11px 12px;background:white;border:1px solid #d6cab3;border-radius:13px;color:#343038;font:600 16px/1.62 sans-serif}
 .travel-page .explain b{display:block;font-size:14px;color:#186258}
 .travel-page .explain p{position:relative;padding-left:27px;margin:6px 0;overflow-wrap:anywhere}
@@ -185,7 +171,7 @@ const tips={
  社会:['地名や人物、手がかりになる言葉を探すのじゃ。','知っていることを結びつけてみようぞ。']
 };
 const hints={
- reading:'決め手になる一文を探すのじゃ。空欄は前後をつないで読んでみよう。',
+ proverb:'ことわざの場面を思い浮かべるのじゃ。',
  region:'まずは地方をしぼろう。地名と地形が手がかりじゃ。',
  history:'年表は左ほど昔じゃ。時代を分けて考えよう。',
  kanji:'二つの字を声に出して読んでみるのじゃ。',
@@ -216,17 +202,17 @@ function show(panel,e,stage){
  const results=[];
  let q,review=false,score=0,buttons,next,closed=false;
  function render(){
-  const i=results.length-Number(review),last=i===4,hit=results[i]?.hit,skip=results[i]?.skip;
+  const i=results.length-Number(review),last=i===roundSize-1,hit=results[i]?.hit,skip=results[i]?.skip;
   box.replaceChildren();
   box.setAttribute('data-mark',!review||skip?'':hit?'win':'retry');
   const header=el('div',box,'','book-head');
-  el('strong',header,q.topic);el('span',header,'第 '+(i+1)+' 問 ／ 5 問');el('span',header,'★ '+score+' 問正解');
+  el('strong',header,q.topic);el('span',header,'第 '+(i+1)+' 問 ／ '+roundSize+' 問');el('span',header,'★ '+score+' 問正解');
   el('div',box,name+'　·　'+(clear?'旅のふりかえり':'出発前の腕だめし'),'where');
   const trail=el('div',box,'','trail');
-  for(let n=0;n<5;n++)el('i',trail,'',results[n]?(results[n].hit?'yes':'no'):n===i?'now':'');
+  for(let n=0;n<roundSize;n++)el('i',trail,'',results[n]?(results[n].hit?'yes':'no'):n===i?'now':'');
   const mentor=el('div',box,'','teacher');
   const face=el('div',mentor,'','mofu');
-  const index=review?(skip?3:hit?(score===5?4:1):2):i%2?5:0;
+  const index=review?(skip?3:hit?(score===roundSize?4:1):2):i%2?5:0;
   face.style.backgroundPosition=(index%3)*50+'% '+Math.floor(index/3)*100+'%';
   face.setAttribute('role','img');face.setAttribute('aria-label','モフじい・'+['考え中','にっこり','励まし','読書中','大喜び','ウインク'][index]);
   const talk=el('div',mentor,'','talk');talk.setAttribute('aria-live','polite');
@@ -240,9 +226,9 @@ function show(panel,e,stage){
     }
    }
   }
-  const line=skip?'わしと一緒に考え方を見てみよう。':hit?(score===5?'五問ぜんぶ正解じゃ！ お見事じゃのう！':['その通りじゃ！','よく気づいたのう！','お見事、さすがじゃ！'][i%3]):['惜しかったのう。ここがコツじゃ。','間違いは成長のもとじゃぞ。'][i%2];
+  const line=skip?'わしと一緒に考え方を見てみよう。':hit?(score===roundSize?'三問ぜんぶ正解じゃ！ お見事じゃのう！':['その通りじゃ！','よく気づいたのう！','お見事、さすがじゃ！'][i%3]):['惜しかったのう。ここがコツじゃ。','間違いは成長のもとじゃぞ。'][i%2];
   el('span',talk,review?line:(hints[q.kind]||tips[q.topic][i%2]));
-  el('h3',box,q.question,q.kind==='reading'?'reading':'');
+  el('h3',box,q.question);
   if(review){
    if(!hit&&!skip)el('div',box,'選んだ答え　'+results[i].choice,'miss');
    el('div',box,'✓ 正解　'+q.answer,'answer-key');
@@ -252,10 +238,9 @@ function show(panel,e,stage){
    const note=el('section',box,'','explain');
    el('b',note,({国語:'読み解くヒント',算数:'解き方',理科:'観察と考え方',社会:'覚えるつながり'})[q.topic]);
    for(const part of q.note.match(/[^。]+。?/g)||[])el('p',note,part);
-   if(q.kind==='reading')el('small',note,q.values[0],'source');
    const paid=results.reduce((sum,r)=>sum+(r.coins||0),0);
    const reward=results[i].coins;
-   el('div',box,(hit?(reward?'＋'+reward+' ¢　':'加算なし・保存状態を確認　'):'')+'今回の5問で '+paid+' ¢','payout');
+   el('div',box,(hit?(reward?'＋'+reward+' ¢　':'加算なし・保存状態を確認　'):'')+'今回の'+roundSize+'問で '+paid+' ¢','payout');
   }
   buttons=review?[]:q.choices.map((v,j)=>{
    const b=el('button',box,(j+1)+'　'+v,'choice');b.type='button';b.onclick=()=>answer(j);return b;
@@ -284,7 +269,7 @@ function show(panel,e,stage){
  begin();
  return {get done(){return review;},advance(){
   if(!review){answer(-1);return false;}
-  if(results.length===5){closed=true;return true;}
+  if(results.length===roundSize){closed=true;return true;}
   begin();return false;
  },key(code){
   if(closed)return;

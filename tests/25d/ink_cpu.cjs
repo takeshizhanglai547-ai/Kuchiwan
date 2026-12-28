@@ -31,14 +31,14 @@ function battle(hero,correct){
  }
  book.award(true);G.bus.emit('stageClear',{index:0});
  assert.equal(book.percent(p),0);G.bus.emit('stageStart',{index:1});
- assert.equal(book.percent(p),10,'carry');
- book.award(false);assert.equal(book.percent(p),30);
+ assert.equal(book.percent(p),6,'carry');
+ book.award(false);assert.equal(book.percent(p),18);
  G.bus.emit('stageStart',{index:2});assert.equal(book.percent(p),0,'stage expiry');
  assert.deepEqual(Array.from(G.errors),[]);
  return target.maxHp-target.hp;
 }
 for(const hero of ['inu','wanden','kuro','shima','guard8','mack','nuko','watch','genghis']){
  const plain=battle(hero,false),boost=battle(hero,true);
- assert(plain>0&&Math.abs(boost-plain*1.2)<1e-6,'damage multiplier '+hero);
+ assert(plain>0&&Math.abs(boost-plain*1.12)<1e-6,'damage multiplier '+hero);
 }
-console.log('PASS nine real attacks, +20% damage, +10% carry, +30% stack, stage expiry, ink geometry, explosion and cleanup');
+console.log('PASS nine real attacks, +12% damage, +6% carry, +18% stack, stage expiry, ink geometry, explosion and cleanup');
