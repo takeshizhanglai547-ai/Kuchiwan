@@ -198,6 +198,8 @@ def spectacles(H, S):
     p = Part('glasses', v, f, PR.rigid(len(v), 'head'), PT.frame, (99999, 0), sub=False, density=.05, uv=np.stack([v[:, 0] + v[:, 2], v[:, 1]], 1)); lv, lf = PR.join(lens); return p, (lv, tri(lf))
 def teeth(H, S, lod=(1300, 0), lower=True):
     sh = S.get('teeth', 'teeth_base'); c = Clo('sys/teeth/' + sh, H); V = c.V + [0, 0, S.get('teethz', -.0005)]; f, uv = c.f, c.corners(); vis = V[f][..., 2].max(1) > V[:, 2].max() - .030; f, uv = f[vis], uv[vis]; imp = 1 + 1.5 * PT.ss(V[:, 2].max() - .016, V[:, 2].max() - .004, V[:, 2])
+    # 口の内側を向く面は見えないので捨て、残りへ三角形を回す。歯はわずかに太らせて歯と歯のすき間を閉じる
+    N = geo.normals(V, tri(f)); c0 = np.array([0, 0, V[:, 2].max() - .034]); o = V - c0; o[:, 1] = 0; o /= np.linalg.norm(o, axis=1, keepdims=True) + 1e-9; vis = (N * o).sum(1)[f].max(1) > .05; f, uv = f[vis], uv[vis]; V = V + N * [.00045, .00010, .00012]
     return cornerpart('teeth', V, f, c.W, uv, PT.teeth, lod, sub=False, morphs={k: c.mo[k] for k in c.mo if k != 'blink'}, density=.042, imp=imp)
 def tongue(H, S, lod=(220, 0)):
     c = Clo('sys/tongue/tongue01', H); return cornerpart('tongue', c.V, c.f, c.W, c.corners(), PT.tongue, lod, sub=False, morphs={k: c.mo[k] for k in c.mo if k != 'blink'}, density=.028)
@@ -223,7 +225,7 @@ def browmap(H, S):
 
 def headset(H, S, hero=False, glasses=False):
     """近景の頭ひとそろい（grp='head'）＋遠景用。戻り (parts, lens)"""
-    S['browf'] = browmap(H, S); n = S.get('headtri', 8500 if hero else 4900); ps = head(H, S, (n, 0)); ps += [eyes(H, S, (760 if hero else 320, 0)), teeth(H, S, (1500 if hero else 560, 0)), tongue(H, S, (160 if hero else 80, 0))]
+    S['browf'] = browmap(H, S); n = S.get('headtri', 8500 if hero else 4900); ps = head(H, S, (n, 0)); ps += [eyes(H, S, (760 if hero else 320, 0)), teeth(H, S, (1900 if hero else 1150, 0)), tongue(H, S, (160 if hero else 80, 0))]
     if S.get('lashk', .5) > 0: ps.append(lashes(H, S, *((52, 26) if hero else (30, 0))))
     bh = browhairs(H, S, S.get('browct', 250 if hero else 90))
     if bh is not None: ps.append(bh)

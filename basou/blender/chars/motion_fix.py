@@ -3,7 +3,7 @@ python motion_fix.py [clip,..] [--who ume,oyaji]"""
 import sys, json, os, numpy as np
 from scipy.spatial import cKDTree
 import anims as AN, motion_qc as Q
-SKIP = ('aim_pistol', 'aim_rifle', 'fire', 'reload', 'drive', 'ride_scooter', 'ride_bike', 'carry_idle', 'carry_walk', 'fish')   # 物を持つ手の位置は動かさない
+SKIP = ('aim_pistol', 'aim_rifle', 'fire', 'reload', 'drive', 'ride_scooter', 'ride_bike', 'ride_horse', 'carry_idle', 'carry_walk', 'fish')   # 物を持つ手の位置は動かさない
 a = sys.argv[1:]; who = (a[a.index('--who') + 1] if '--who' in a else 'ume,oyaji').split(','); L = a[0].split(',') if a and a[0][0] != '-' else [n for n in AN.CL if n not in SKIP]
 fn = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'clip_fix.json'); FX = AN.fixes(); PAD = .004
 for name in L:

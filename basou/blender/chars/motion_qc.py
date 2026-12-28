@@ -5,7 +5,7 @@ from scipy.spatial import cKDTree
 import anims as AN
 from human import BONES, BI
 J = AN.J; A = np.array
-FREE = ('swim', 'knockdown', 'getup', 'roll', 'sleep', 'drive', 'ride_scooter', 'ride_bike', 'jump', 'fall', 'mantle')   # 足で立っていない物は接地を見ない
+FREE = ('swim', 'knockdown', 'getup', 'roll', 'sleep', 'drive', 'ride_scooter', 'ride_bike', 'ride_horse', 'jump', 'fall', 'mantle')   # 足で立っていない物は接地を見ない
 LIM = dict(slip=1.5, sink=1.0, pen=1.5, legs=3., jerk=20., spd=1500., seam=1.0, seamv=8.)
 QUICK = ('run', 'sprint', 'run_mad', 'trot_old', 'jump', 'land', 'roll', 'punch1', 'punch2', 'kick', 'swing', 'swing2h', 'throw', 'hit', 'knockdown', 'fire', 'taiso', 'dance')   # もともと速い動き
 def lim(n, k): return {'jerk': 55., 'spd': 2600., 'seamv': 30.}.get(k, LIM[k]) if n in QUICK else LIM[k]

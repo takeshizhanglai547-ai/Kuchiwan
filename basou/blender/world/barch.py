@@ -95,7 +95,7 @@ def room(m, w, h, sy, D_=1.25, k=None, dx=.3, z0=-.1):
     _rn[0] += 1; k = k if k is not None else int(m.rng.integers(0, 4)); y0 = -min(sy, 1.3); y1 = max(h + .12, y0 + 2.35); a, b = -dx, w + dx; z1 = z0 - D_; W_m = 3.1; n = max(1, int(math.ceil((b - a) / W_m))); s = (b - a) / n; u0 = m.rng.uniform(0, 1 - min(1, s / W_m)) if s < W_m else 0
     P = lambda x0, x1, ya, yb: [(x0, ya, z1), (x1, ya, z1), (x1, yb, z1), (x0, yb, z1)]
     for i in range(n): m.cellq(*P(a + s * i, a + s * (i + 1), y0, y1), f'room{(k + i) % 4}', mat='M_window', sub=(u0, 0, min(1, u0 + s / W_m), 1), out=True)
-    m.cellq((a, y0, z0), (b, y0, z0), (b, y0, z1), (a, y0, z1), 'rm_floor', out=True); m.cellq((a, y1, z1), (b, y1, z1), (b, y1, z0), (a, y1, z0), 'rm_board', out=True); m.cellq((a, y0, z0), (a, y0, z1), (a, y1, z1), (a, y1, z0), 'rm_wall', out=True); m.cellq((b, y0, z1), (b, y0, z0), (b, y1, z0), (b, y1, z1), 'rm_wall', out=True)
+    m.cellq((a, y0, z0), (b, y0, z0), (b, y0, z1), (a, y0, z1), 'rm_floor', mat='M_window', out=True); m.cellq((a, y1, z1), (b, y1, z1), (b, y1, z0), (a, y1, z0), 'rm_board', mat='M_window', out=True); m.cellq((a, y0, z0), (a, y0, z1), (a, y1, z1), (a, y1, z0), 'rm_wall', mat='M_window', out=True); m.cellq((b, y0, z1), (b, y0, z0), (b, y1, z0), (b, y1, z1), 'rm_wall', mat='M_window', out=True)
 def pane(m, x0, x1, y0, y1, z, seed=0):
     """1枚ごとに僅かに傾いたガラス(反射がずれる)"""
     r = np.random.default_rng(int(abs(x0 * 1000 + y0 * 100 + z * 10)) + seed); t = r.uniform(-.014, .014, 2); n = m.M[-1][:3, :3] @ unit((t[0], t[1], 1)); q = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]; m.face(q, [(0, 0)] * 4, 'M_glass', 0, (1, 1, 1), normals=[n] * 4)

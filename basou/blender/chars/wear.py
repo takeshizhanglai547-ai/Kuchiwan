@@ -282,9 +282,9 @@ def wakamono(H, S):
 
 def musume(H, S):
     s = Suit(H); J = H.J; sh = foot(s, SH.shoe(H, 2, SH.P_shoe(2, '#e2ded4', '#eeebe2', mud=.08), lod=(1300, 150)))
-    pn = GM.pants(s, end=J['foot_l'][1] - .008, ease=.006, grow=1.03)
+    pn = GM.pants(s, end=J['foot_l'][1] - .008, ease=lambda t, G: .0025 + .0035 * ss(.10, .35, t), grow=lambda t: 1.012 + .018 * ss(.10, .35, t))
     inn = GM.top(s, hem=s.crotch + .09, neck='crew', sleeve=0., ease=.008, grow=1.02, steps=(24, 24))
-    tp = GM.top(s, hem=s.crotch + .045, neck='shirt', sleeve=1.98, ease=.022, sl_ease=.024, vy=3.3, vw=2.6, grow=1.045, sl_grow=1.07, cuff=.006, bend=.05, flatf=(s.crotch + .02, s.hip + .06))
+    tp = GM.top(s, hem=s.crotch + .045, neck='shirt', sleeve=1.98, ease=.025, sl_ease=.024, vy=3.3, vw=2.6, grow=1.045, sl_grow=1.07, cuff=.006, bend=.05, flatf=(s.crotch + .02, s.hip + .06))
     kn = plain('top', '#c9a24b', 'fleece', .94, hk=.7, crease=.6); band = lambda x, V: rib(x, cloth(x, V.get('top', '#c9a24b') if isinstance(V.get('top', '#c9a24b'), str) else '#cfc3b2', 'jersey', .92, seam=False), .0045)
     P = [sh, GM.under(s, topart(pn, 'pants', denim(), (2100, 340, 160), .85), tp, margin=.06), GM.under(s, topart(inn, 'inner', plain('inner', '#ece7dc', 'jersey', .88), (900, 160, 0), .7), tp, margin=.035), topart(tp, 'top', binding(ribbed(kn, hem_, w=.045), band, lambda x: 1. * (x.a['sa'] < .3) * (x.a['b'][:, 1] > .2), w=.020, h=1.6e-3), (4500, 950, 360), 1.)]
     P.append(shirt_buttons(tp, (2.9, 2.2, 1.5, .8), '#6a4a2c', .0068, x0=.10)); P += pockets(tp, [(g * .95, 1.15) for g in (1, -1)], .100, .100, kn)
