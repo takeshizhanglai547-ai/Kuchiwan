@@ -54,7 +54,7 @@ export function createLine(game, D, I, W) {
     const f = tr.crossing ? (game.time.t * 1.6) % 1 < 0.5 : null; bl.forEach((m, i) => { m.material.emissiveIntensity = f == null ? 0 : (i % 2 === 0) === f ? 9 : 0; });
   };
   let lt = 0; out.preRender = (cam) => { out.wire.uPx.value = 2 * Math.tan(cam.fov * Math.PI / 360) / Math.max(200, game.renderer.domElement.height); const on = game.sky?.lampOn ? 1 : 0; out.glow.visible = on > 0; out.glow.material.uniforms.uL.value = 1; out.glow.material.uniforms.uHz.value = game.sky?.weather === 'fog' ? 0.02 : 0.0035; if (!NL) return;
-    if (lt++ % 12 === 0) { const c = cam.position; for (const l of L) l.d = (l.x - c.x) ** 2 + (l.z - c.z) ** 2 + (l.inside && !I.isIndoors(c) ? 200 : 0); const near = L.slice().sort((a, b) => a.d - b.d).slice(0, NL); for (const s of pl) if (!near.includes(s.l)) s.l = null; for (const l of near) if (!pl.some((s) => s.l === l)) { const s = pl.find((q) => !q.l); if (s) { s.l = l; s.k = 0; s.p.position.set(l.x, l.y - 0.1, l.z); s.p.color.setRGB(...l.c); } } }
+    if (lt++ % 12 === 0) { const c = cam.position; for (const l of L) l.d = (l.x - c.x) ** 2 + (l.z - c.z) ** 2 + (l.inside && !I.isIndoors(c) ? 200 : 0); const near = (I.isIndoors(c) ? L.filter((l) => l.inside) : L.slice()).sort((a, b) => a.d - b.d).slice(0, NL); for (const s of pl) if (!near.includes(s.l)) s.l = null; for (const l of near) if (!pl.some((s) => s.l === l)) { const s = pl.find((q) => !q.l); if (s) { s.l = l; s.k = 0; s.p.position.set(l.x, l.y - 0.1, l.z); s.p.color.setRGB(...l.c); } } }
     for (const s of pl) { const ind = s.l?.inside; s.k = Math.min(1, s.k + 0.08); s.p.intensity = s.l && (ind || (on && !game.renderSys?.relit)) ? s.k * s.l.s * (on ? 3.2 : 2.5) : 0; } };
   void PH; return out;
 }

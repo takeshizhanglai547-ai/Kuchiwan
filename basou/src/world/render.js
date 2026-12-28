@@ -12,10 +12,11 @@ const TIERS = {
 const QVS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4( position.xy, 0., 1. ); }';
 const AO_FS = /* glsl */`
 precision highp float; varying vec2 vUv; uniform sampler2D tDepth; uniform mat4 uInv; uniform vec2 uRes, uProj; uniform float uNear, uFar;
+vec2 sn( vec2 u ) { vec2 s = vec2( textureSize( tDepth, 0 ) ); return ( floor( u * s + .25 ) + .5 ) / s; } // 半解像度の画素中心は元の画素の境目。片側の画素の中心へそろえ、平らな面の縞を防ぐ
 float vz( vec2 u ){ float d = texture2D( tDepth, u ).r; return uNear * uFar / ( uFar - d * ( uFar - uNear ) ); }
-vec3 vp( vec2 u ){ float z = vz( u ); return vec3( ( u * 2. - 1. ) * uProj * z, - z ); }
+vec3 vp( vec2 u ){ u = sn( u ); float z = vz( u ); return vec3( ( u * 2. - 1. ) * uProj * z, - z ); }
 void main(){
-  float z0 = vz( vUv ); if ( z0 > 170. ) { gl_FragColor = vec4( 1., z0 * .002, 0., 1. ); return; } vec3 p = vec3( ( vUv * 2. - 1. ) * uProj * z0, - z0 ); vec2 px = 1. / uRes;
+  vec2 c0 = sn( vUv ); float z0 = vz( c0 ); if ( z0 > 170. ) { gl_FragColor = vec4( 1., z0 * .002, 0., 1. ); return; } vec3 p = vec3( ( c0 * 2. - 1. ) * uProj * z0, - z0 ); vec2 px = 1. / uRes;
   vec3 r = vp( vUv + vec2( px.x, 0. ) ) - p, l = p - vp( vUv - vec2( px.x, 0. ) ), t = vp( vUv + vec2( 0., px.y ) ) - p, b = p - vp( vUv - vec2( 0., px.y ) );
   vec3 dx = abs( r.z ) < abs( l.z ) ? r : l, dy = abs( t.z ) < abs( b.z ) ? t : b; vec3 n = normalize( cross( dx, dy ) );
   float ph = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ); float R = mix( .55, 2.2, smoothstep( 4., 60., z0 ) ), sr = min( R / ( z0 * uProj.y ) * .5, .16 ); float occ = 0.;

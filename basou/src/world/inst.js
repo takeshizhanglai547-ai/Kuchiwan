@@ -26,11 +26,11 @@ export async function createInstances(game, D, W, matHook) {
   for (const g of ['buildings', 'props', 'nature', 'vehicles']) { if (!game.assets.manifest[g]) continue; const r = await game.assets.gltf(g); if (r) try { parseGroup(r, g, models); } catch (e) { console.warn('[world] ' + g, e); } }
   const model = (id) => { let m = models.get(id); if (!m) { m = fallback(id, WD.sizes?.[id], !!TREES[id]); models.set(id, m); } return m; };
   // ---- 材質（群×名前で共有）
-  const mats = new Map(), U = { uTm: { value: 0 }, uNight: { value: 0 }, uLamp: { value: 0 }, tNz: D.uni.tNz };
+  const mats = new Map(), U = { uTm: { value: 0 }, uIa: { value: new THREE.Vector4() }, uIb: { value: new THREE.Vector4() }, uIc: { value: new THREE.Vector3() }, uId: { value: new THREE.Vector3() }, uNight: { value: 0 }, uLamp: { value: 0 }, tNz: D.uni.tNz };
   const material = (group, name, src) => {
-    const key = name === 'M_fallback' ? name : group + '|' + name; if (mats.has(key)) return mats.get(key); const m = src ? src.clone() : new THREE.MeshStandardMaterial({ roughness: 0.85 }); m.name = name; m.vertexColors = true; m.envMapIntensity = 1; const leaf = /leaf|bill/.test(name), bark = /bark/.test(name), win = /window/.test(name), lamp = /lamp/.test(name), sign = /lampsign/.test(name), glass = /glass/.test(name);
+    const key = name === 'M_fallback' ? name : group + '|' + name; if (mats.has(key)) return mats.get(key); const m = src ? src.clone() : new THREE.MeshStandardMaterial({ roughness: 0.85 }); m.name = name; m.vertexColors = true; m.envMapIntensity = 1; const leaf = /leaf|bill/.test(name), bark = /bark/.test(name), win = /window/.test(name), lamp = /lamp/.test(name), sign = /lampsign/.test(name), glass = /glass/.test(name), bw = win && group === 'buildings', inl = group === 'buildings' && !win && !glass && !lamp;
     if (glass) { m.transparent = true; m.depthWrite = false; m.roughness = 0.05; m.metalness = 0; } if (win) m.roughness = 0.14; if (leaf) { m.alphaTest = 0.42; m.transparent = false; m.depthWrite = true; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; m.roughness = 0.8; m.alphaToCoverage = game.settings.quality !== 'low'; }
-    patch(m, (s) => { Object.assign(s.uniforms, U); s.vertexShader = (leaf ? 'varying float vLy;\n' : '') + (leaf || bark ? 'uniform float uTm; uniform sampler2D tNz;\n' + WIND : '') + (win ? 'varying float vWh;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    patch(m, (s) => { Object.assign(s.uniforms, U); s.vertexShader = (leaf ? 'varying float vLy;\n' : '') + (leaf || bark ? 'uniform float uTm; uniform sampler2D tNz;\n' + WIND : '') + (win ? 'varying float vWh; uniform float uLamp;\n' : inl ? 'varying vec4 vIn; uniform vec4 uIa;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         ${leaf ? 'vLy = transformed.y;' : ''} ${leaf || bark ? `mat3 oM = mat3( 1. ); vec3 oo = vec3( 0. );
         #ifdef USE_BATCHING
         oo = batchingMatrix[ 3 ].xyz; oM = mat3( batchingMatrix );
@@ -45,11 +45,18 @@ export async function createInstances(game, D, W, matHook) {
         #ifdef USE_BATCHING
         wq += floor( batchingMatrix[ 3 ].xzy * vec3( 1.7, 1.3, 0. ) );
         #endif
-        vWh = abs( normal.y ) > .7 ? 0. : fract( dot( mod( wq, 64. ), vec3( .8737, .1361, .8713 ) ) );` : ''}`);
-      if (win) s.fragmentShader = 'uniform float uNight, uLamp; varying float vWh;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'float hw = vWh; totalEmissiveRadiance += diffuseColor.rgb * mix( vec3( 1., .62, .28 ), vec3( .85, .95, 1. ), step( .72, hw ) ) * uLamp * step( hw, .62 ) * 1.35 + vec3( .05, .033, .016 ) * uLamp * step( hw, .62 ); diffuseColor.rgb *= .62;');
+        vWh = abs( normal.y ) > .7 ? 0. : fract( dot( mod( wq, 64. ), vec3( .8737, .1361, .8713 ) ) );
+        ${bw ? 'if ( normal.y > .35 && normal.y < .7 ) vWh = -1.; else if ( normal.y < -.35 && normal.y > -.7 ) { vWh = -2.; if ( uLamp < .02 ) gl_Position = vec4( 0., 0., 2., 1. ); }' : ''}` : ''}
+        ${inl ? `vec4 iw = vec4( transformed, 1. ); vec3 iN = normal;
+        #ifdef USE_BATCHING
+        iw = batchingMatrix * iw;
+        #endif
+        vec2 id = iw.xz - uIa.xy; id = vec2( id.x * uIa.z - id.y * uIa.w, id.x * uIa.w + id.y * uIa.z ); vIn = vec4( id, iw.y, .62 + .32 * iN.y );` : ''}`);
+      if (win) s.fragmentShader = 'uniform float uNight, uLamp; varying float vWh;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'float hw = vWh; totalEmissiveRadiance += diffuseColor.rgb * ( hw < -1.5 ? vec3( 1. ) : hw < -.5 ? vec3( 1., .93, .78 ) : vec3( 1., .62, .28 ) ) * uLamp * step( hw, .62 ) * 1.35 + vec3( .05, .033, .016 ) * uLamp * step( hw, .62 ) * step( -.5, hw ); diffuseColor.rgb *= .62;');
+      if (inl) s.fragmentShader = 'varying vec4 vIn; uniform vec4 uIb; uniform vec3 uIc, uId;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'if ( uIc.z > 0. && vIn.x > uIb.x && vIn.x < uIb.y && vIn.y > uIb.z && vIn.y < uIb.w && vIn.z > uIc.x && vIn.z < uIc.y ) totalEmissiveRadiance += diffuseColor.rgb * uId * ( uIc.z * vIn.w );');
       if (lamp) s.fragmentShader = 'uniform float uLamp;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * ' + (sign ? 'uLamp * .46;' : '( .02 + uLamp * 5. );'));
       if (leaf) s.fragmentShader = LEAF_FS(s.fragmentShader, m.alphaToCoverage);
-      matHook?.(s, name); }, 'bs_i_' + (leaf ? 'leaf' : bark ? 'bark' : win ? 'win' : sign ? 'sign' : lamp ? 'lamp' : 'std')); mats.set(key, m); return m; };
+      matHook?.(s, name); }, 'bs_i_' + (leaf ? 'leaf' : bark ? 'bark' : bw ? 'bwin' : win ? 'win' : sign ? 'sign' : lamp ? 'lamp' : inl ? 'bstd' : 'std')); mats.set(key, m); return m; };
   // ---- 使用数を数えて BatchedMesh を確保
   const ids = Object.keys(WD.instances || {}).filter((k) => !TREES[k] && model(k)), use = new Map(); const extra = { boulder_a: 4, boulder_b: 4, boulder_c: 4 }; /* 洞の口に積む分(line.js) */
   const need = (key) => { if (!use.has(key)) use.set(key, { n: 0, v: 0, i: 0, geos: new Map() }); return use.get(key); };
@@ -122,6 +129,9 @@ export async function createInstances(game, D, W, matHook) {
   }
   const _p2 = new THREE.Vector3(); void _o;
   function isIndoors(p) { for (const r of interiors) { if (p.y < r.y0 || p.y > r.y1) continue; const dx = p.x - r.x, dz = p.z - r.z, c = Math.cos(r.heading), s = Math.sin(r.heading), x = dx * c - dz * s, z = dx * s + dz * c; if (x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ) return r; } return null; }
+  // 室内のある建物の夜の灯り: 視点に近い1棟だけ、床・壁・家具を天井灯の色で明るくする(全画質。点光源を足さない)
+  const INB = { store: [-5.3, 5.3, -4.1, 4.1, 3, 0.40, 0.93, 0.80], villa: [-9.85, 9.85, -6.35, 6.35, 3.35, 0.34, 0.80, 0.55], house_ume: [-7.2, 7.2, -4.5, 4.52, 3.2, 0.42, 0.74, 0.46] }; // 内壁の内側[x0,x1,z0,z1,天井]、明るさ、色の緑・青
+  function inLight(cam) { const on = U.uLamp.value; U.uIc.value.z = 0; if (!(on > 0)) return; let b = null, bd = 8100; for (const r of interiors) { const d = INB[r.model] ? (r.x - cam.position.x) ** 2 + (r.z - cam.position.z) ** 2 : bd; if (d < bd) { bd = d; b = r; } } if (!b) return; const q = INB[b.model]; U.uIa.value.set(b.x, b.z, Math.cos(b.heading), Math.sin(b.heading)); U.uIb.value.set(q[0], q[1], q[2], q[3]); U.uIc.value.set(b.y0, b.y0 + 0.3 + q[4], on * q[5]); U.uId.value.set(1, q[6], q[7]); }
   let jump = new THREE.Vector3(1e9, 0, 0);
-  return { models, model, items, doors, interiors, lamps, spawns, breakables, add, addDynamicProp, breakAt, toggleDoor, isIndoors, update, U, mats, material, batches, dyn, meshes, debris, preRender(cam) { U.uTm.value = game.time.t; U.uNight.value = game.sky?.night || 0; U.uLamp.value = game.sky?.lampOn || 0; const all = jump.distanceToSquared(cam.position) > 100; jump.copy(cam.position); lodPass(cam, all); } };
+  return { models, model, items, doors, interiors, lamps, spawns, breakables, add, addDynamicProp, breakAt, toggleDoor, isIndoors, update, U, mats, material, batches, dyn, meshes, debris, preRender(cam) { U.uTm.value = game.time.t; U.uNight.value = game.sky?.night || 0; U.uLamp.value = game.sky?.lampOn || 0; inLight(cam); const all = jump.distanceToSquared(cam.position) > 100; jump.copy(cam.position); lodPass(cam, all); } };
 }

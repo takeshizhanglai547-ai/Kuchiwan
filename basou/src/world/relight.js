@@ -5,12 +5,13 @@ import * as THREE from 'three';
 const N = 28, FS = /* glsl */`
 precision highp float; precision highp int; in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 uniform sampler2D tDepth; uniform vec2 uRes, uProj, uNF, uSunUv; uniform mat3 uRot; uniform vec3 uCam, uShC; uniform vec4 uLP[ ${N} ], uLC[ ${N} ], uLD[ ${N} ]; uniform int uN; uniform float uAir, uSh;
+vec2 sn( vec2 u ) { vec2 s = vec2( textureSize( tDepth, 0 ) ); return ( floor( u * s + .25 ) + .5 ) / s; } // 半解像度の画素中心は元の画素の境目。片側の画素の中心へそろえ、平らな面の縞を防ぐ
 float vz( vec2 u ) { float d = texture( tDepth, u ).r; return uNF.x * uNF.y / ( uNF.y - d * ( uNF.y - uNF.x ) ); }
-vec3 vp( vec2 u ) { float z = vz( u ); return vec3( ( u * 2. - 1. ) * uProj * z, - z ); }
+vec3 vp( vec2 u ) { u = sn( u ); float z = vz( u ); return vec3( ( u * 2. - 1. ) * uProj * z, - z ); }
 void main() {
-  float z0 = vz( vUv ), ign = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ); vec3 E = vec3( 0. ), A = vec3( 0. );
+  vec2 c0 = sn( vUv ); float z0 = vz( c0 ), ign = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ); vec3 E = vec3( 0. ), A = vec3( 0. );
   if ( uN > 0 ) {
-    vec3 p = vec3( ( vUv * 2. - 1. ) * uProj * z0, - z0 ); vec2 px = 1. / uRes; vec3 r = vp( vUv + vec2( px.x, 0. ) ) - p, l = p - vp( vUv - vec2( px.x, 0. ) ), t = vp( vUv + vec2( 0., px.y ) ) - p, b = p - vp( vUv - vec2( 0., px.y ) );
+    vec3 p = vec3( ( c0 * 2. - 1. ) * uProj * z0, - z0 ); vec2 px = 1. / uRes; vec3 r = vp( vUv + vec2( px.x, 0. ) ) - p, l = p - vp( vUv - vec2( px.x, 0. ) ), t = vp( vUv + vec2( 0., px.y ) ) - p, b = p - vp( vUv - vec2( 0., px.y ) );
     vec3 n = uRot * normalize( cross( abs( r.z ) < abs( l.z ) ? r : l, abs( t.z ) < abs( b.z ) ? t : b ) ), P = uRot * p, V = normalize( P ); float D = length( P ); P += uCam;
     for ( int i = 0; i < ${N}; i ++ ) { if ( i >= uN ) break; vec4 q = uLP[ i ], c = uLC[ i ], dr = uLD[ i ]; vec3 L = q.xyz - P; float d2 = dot( L, L ), R2 = q.w * q.w;
       if ( d2 < R2 && z0 < 160. ) { float d = sqrt( d2 ), w = 1. - d2 * d2 / ( R2 * R2 ), k = w * w / ( d2 + 1.8 ) * clamp( dot( n, L ) / d * .82 + .18, 0., 1. ); if ( dr.w < -2.5 ) k *= smoothstep( -2.5, -1.6, - dot( L, dr.xyz ) ); else if ( dr.w > -1. ) k *= smoothstep( dr.w, mix( dr.w, 1., .55 ), - dot( L, dr.xyz ) / d ); E += c.rgb * k; }

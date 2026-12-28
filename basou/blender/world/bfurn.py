@@ -9,10 +9,13 @@ def wb(m, x0, x1, y0, y1, z0, z1, c=WD, band='beam', bev=.006, skip='', **k): m.
 def dish(m, x, y, z, r=.09, h=.025, c=(.96, .97, 1), n=12): m.lathe([(r * .5, 0), (r * .55, .006), (r, h), (r * .95, h), (r * .5, .010), (0, .009)], x, y, z, n, 'tile', mat='M_paint', c=c)
 def bowl(m, x, y, z, r=.06, h=.055, c=(.92, .94, .98), n=10, c2=None): m.lathe([(r * .45, 0), (r * .47, .008), (r * .85, h * .5), (r, h), (r * .94, h), (r * .7, h * .4), (0, .012)], x, y, z, n, mat='M_paint', cs=[c, c, c2 or c, c2 or c, c, c, c])
 def yunomi(m, x, y, z, c=(.55, .62, .60)): m.lathe([(.026, 0), (.034, .012), (.036, .078), (.031, .078), (.028, .03), (0, .028)], x, y, z, 10, mat='M_paint', c=c)
-def can(m, x, y, z, r=.036, h=.10, i=0, n=9, a=0):
+def can(m, x, y, z, r=.036, h=.10, i=0, n=9, a=0, lid=True, hide=False):
+    # hide=棚の奥を向く面を描かない、lid=False=上に缶が重なる
     g = m.gid(); P = [(x + r * math.sin(a + 2 * PI * j / n), z + r * math.cos(a + 2 * PI * j / n)) for j in range(n)]
-    for j in range(n): p, q = P[j], P[(j + 1) % n]; m.cellq((p[0], y, p[1]), (q[0], y, q[1]), (q[0], y + h, q[1]), (p[0], y + h, p[1]), f'lab_can{i % 6}', sub=(j / n, 0, (j + 1) / n, 1), smooth=g)
-    m.poly([(p[0], y + h, p[1]) for p in P], 'galva', c=(1.1, 1.1, 1.1))
+    for j in range(n):
+        p, q = P[j], P[(j + 1) % n]
+        if not (hide and math.cos(a + 2 * PI * (j + .5) / n) < -.45): m.cellq((p[0], y, p[1]), (q[0], y, q[1]), (q[0], y + h, q[1]), (p[0], y + h, p[1]), f'lab_can{i % 6}', sub=(j / n, 0, (j + 1) / n, 1), smooth=g)
+    if lid: m.poly([(p[0], y + h, p[1]) for p in P], 'galva', c=(1.1, 1.1, 1.1))
 GL = [(.10, .06, .04), (.16, .30, .16), (.10, .16, .12), (.34, .20, .08), (.55, .60, .58), (.20, .08, .06)]
 def bottle(m, x, y, z, r=.04, h=.30, i=0, c=None, n=8, a=0):
     c = c or GL[i % 6]; m.lathe([(r, 0), (r, h * .60), (r * .80, h * .71), (r * .36, h * .82), (r * .34, h * .95)], x, y, z, n, mat='M_paint', c=c, a0=a); m.lathe([(r * .42, h * .92), (r * .42, h), (0, h)], x, y, z, 4, mat='M_paint', c=[(.8, .1, .08), (.9, .85, .7), (.85, .7, .2)][i % 3]); R = r * 1.02; g = m.gid(); s = 4
@@ -178,7 +181,7 @@ def goods(m, x0, x1, y, z0, z1, hh, kind=None, dens=.92):
                 z = z1 - r.uniform(.01, .035); a = r.uniform(-.12, .12)
                 if k == 'bag': bag(m, x + w / 2, y, z - .06, .16 * KW, min(.23, hh * .85), .07, i, a)
                 elif k == 'can':
-                    for t in range(int(min(3, max(1, (hh - .02) / .105)) if r.random() < .8 else 1)): can(m, x + w / 2 + r.uniform(-.003, .003), y + t * .101, z - .04, .036 * KW, .10, i, 7, r.uniform(-.5, .5))
+                    N_ = int(min(3, max(1, (hh - .02) / .105)) if r.random() < .8 else 1); [can(m, x + w / 2 + r.uniform(-.003, .003), y + t * .101, z - .04, .036 * KW, .10, i, 7, r.uniform(-.5, .5), t == N_ - 1, True) for t in range(N_)]
                 elif k == 'bot': bottle(m, x + w / 2, y, z - .045, .038 * KW, min(.30, hh * .88), i, n=6, a=a)
                 else: carton(m, x + w / 2, y, z - .04, .115 * KW, min(.17, hh * .8), .06, i, a)
             x += w + .006
@@ -207,7 +210,7 @@ def fridge_case(m, w=1.3, h=1.95, d=.65):
         while x < w / 2 - .06:
             k = int(m.rng.integers(0, 6)); 
             for _ in range(3):
-                if x < w / 2 - .06 and m.rng.random() < .93: bottle(m, x, y, .14, .033, .235, k, GL[k] if k % 2 else (.65, .30, .10) if k == 2 else (.80, .84, .82), 6, m.rng.uniform(-.2, .2)) if i > 1 else can(m, x, y, .14, .033, .12, k, 9)
+                if x < w / 2 - .06 and m.rng.random() < .93: bottle(m, x, y, .14, .033, .235, k, GL[k] if k % 2 else (.65, .30, .10) if k == 2 else (.80, .84, .82), 6, m.rng.uniform(-.2, .2)) if i > 1 else can(m, x, y, .14, .033, .12, k, 7, 0, True, True)
                 x += .078
     for s in (0, 1): a, b = (-w / 2 + .03, .01) if s == 0 else (-.01, w / 2 - .03); z = d / 2 - .01 + s * .018; [m.bx(p, q, y0, y1, z - .008, z + .008, 'galva', c=(1.1, 1.1, 1.1)) for p, q, y0, y1 in ((a, a + .03, .2, h - .22), (b - .03, b, .2, h - .22), (a, b, .2, .24), (a, b, h - .26, h - .22))]; m.plain([(a + .02, .22, z), (b - .02, .22, z), (b - .02, h - .24, z), (a + .02, h - .24, z)], 'M_glass')
 def fridge(m):
@@ -423,7 +426,7 @@ def fluoro(m, x, y, z, L=1.2, ry=0):
     with m.at(x, y, z, ry): m.box(0, .03, 0, L, .05, .15, 'paint', c=(.9, .9, .88)); m.cellq((-L / 2 + .03, -.02, -.02 if False else .045), (-L / 2 + .03, -.02, -.045), (L / 2 - .03, -.02, -.045), (L / 2 - .03, -.02, .045), 'white', mat='M_window') if False else [m.cellq((-L / 2 + .03, -.012, s * .035 - .016), (L / 2 - .03, -.012, s * .035 - .016), (L / 2 - .03, -.012, s * .035 + .016), (-L / 2 + .03, -.012, s * .035 + .016), 'white', mat='M_window') for s in (1, -1)]; [m.tube([(s * L * .4, .05, 0), (s * L * .4, .4, 0)], .004, 3, 'galva') for s in (1, -1)]
 if LITE:      # 軽い画質用の商品・野菜・道具
     _can, _tsubo, _coil = can, tsubo, coil
-    def can(m, x, y, z, r=.036, h=.10, i=0, n=9, a=0): _can(m, x, y, z, r * 1.12, h, i, 3, a + PI / 3)
+    def can(m, x, y, z, r=.036, h=.10, i=0, n=9, a=0, lid=True, hide=False): _can(m, x, y, z, r * 1.12, h, i, 3, a + PI / 3)
     def bottle(m, x, y, z, r=.04, h=.30, i=0, c=None, n=8, a=0):
         def B(q):
             g = q.gid(); C_ = c or GL[i % 6]; R = lambda k, y: [(k * math.sin(t), y, k * math.cos(t)) for t in (PI / 3, PI, -PI / 3)]; P = R(r * 1.15, 0), R(r * 1.15, h * .58), R(r * .42, h)
@@ -444,7 +447,7 @@ if LITE:      # 軽い画質用の商品・野菜・道具
             y0 = .045 * L / .32; A = [(-L / 2, y0, 0)] * 4; R = lambda t, a, b: [(-L / 2 + L * t, y0 + a, 0), (-L / 2 + L * t, y0, -b), (-L / 2 + L * t, y0 - a, 0), (-L / 2 + L * t, y0, b)]; g = m.gid(); lo = (.80, .83, .85); cs = [c, lo, lo, lo]
             for P, Q in ((R(0, .002, .002), R(.35, L * .07, L * .10)), (R(.35, L * .07, L * .10), R(.85, L * .012, L * .02))): [m.plain([P[i], P[(i + 1) % 4], Q[(i + 1) % 4], Q[i]], 'M_paint', [cs[i], cs[(i + 1) % 4], cs[(i + 1) % 4], cs[i]], g) for i in range(4)]
             m.plain([(L * .35, y0, 0), (L * .5, y0 + .004, L * .09), (L * .5, y0 + .004, -L * .09)], 'M_paint', c); m.plain([(L * .35, y0, 0), (L * .5, y0 + .004, -L * .09), (L * .5, y0 + .004, L * .09)], 'M_paint', c)
-    def can(m, x, y, z, r=.036, h=.10, i=0, n=9, a=0):
+    def can(m, x, y, z, r=.036, h=.10, i=0, n=9, a=0, lid=True, hide=False):
         if n != 7: return _can(m, x, y, z, r * 1.12, h, i, 3, a + PI / 3)
         g = m.gid(); r *= 1.12; P = [(x + r * math.sin(a + t), z + r * math.cos(a + t)) for t in (-1.9, 0, 1.9)]; m.poly([(p[0], y + h, p[1]) for p in P], 'galva', c=(1.1, 1.1, 1.1))      # 棚の奥を向く面は描かない
         for j in (0, 1): p, q = P[j], P[j + 1]; m.cellq((p[0], y, p[1]), (q[0], y, q[1]), (q[0], y + h, q[1]), (p[0], y + h, p[1]), f'lab_can{i % 6}', sub=(j / 2, 0, j / 2 + .5, 1), smooth=g)
