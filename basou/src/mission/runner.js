@@ -176,7 +176,7 @@ export class Runner {
   /** 壊れた・消えた物を代わりの物で補い、詰みを防ぐ */
   _respawn(e) {
     const g = this.game; e.goneT = 0; const l = this.ents.get(e.tag), i = l.indexOf(e); const p = this.ppos(); let q = e.hist;
-    if (e.kind === 'vehicle' && p) { const s = g.world?.spawnPointNear?.(p.x, p.z, 8, 26); q = s ? { x: s.x, z: s.z, y: groundY(g, s.x, s.z), heading: s.heading || 0 } : { x: p.x + 5, z: p.z + 3, y: p.y, heading: 0 }; if (e.obj.driver && e.obj.driver === g.player?.actor) e.obj.exit?.(g.player); g.vehicles?.despawn?.(e.obj); g.ui?.toast?.(`代わりの${e.name}が届いた`, 'car'); } else if (e.kind === 'npc') { try { g.npcs?.despawn?.(e.obj); } catch { /* - */ } }
+    if (e.kind === 'vehicle' && p) { const s = g.world?.spawnPointNear?.(p.x, p.z, 8, 26) || g.world?.spawnPointNear?.(p.x, p.z, 26, 70) || g.world?.spawnPointNear?.(p.x, p.z, 70, 220); q = s ? { x: s.x, z: s.z, y: groundY(g, s.x, s.z), heading: s.heading || 0 } : { x: p.x + 5, z: p.z + 3, y: p.y, heading: 0 }; if (e.obj.driver && e.obj.driver === g.player?.actor) e.obj.exit?.(g.player); g.vehicles?.despawn?.(e.obj); g.ui?.toast?.(`代わりの${e.name}が届いた`, 'car'); } else if (e.kind === 'npc') { try { g.npcs?.despawn?.(e.obj); } catch { /* - */ } }
     const n = this._spawnOne(e.spec, q, 0), nl = this.ents.get(e.spec.tag || '_'); nl.splice(nl.indexOf(n), 1); l[i] = n; n.tag = e.tag;
     if (e.kind === 'npc' && this.s?.type === 'defeat') this.behave(n, 'attack'); if (e.kind === 'npc' && this.s?.type === 'escort') this.behave(n, 'follow');
   }

@@ -67,7 +67,7 @@ export class Rig {
       const wh = this.wheels[i];
       set(T1, wh.x, wh.top, wh.z); rot(q, T1, O); O.x += p.x; O.y += p.y; O.z += p.z;
       const L0 = wh.top + this.sag, h = this.env.raycast(O, DN, L0 + 0.05);
-      if (!h || dot(h.normal, up) < 0.25) { wh.ground = false; wh.load = 0; wh.slip *= 0.8; wh.comp = Math.max(0, wh.comp - dt * 1.5); wh.y = -this.sag; wh.spin += (wh.driven && drive ? drive / fmax * 30 : wh.vf / wh.r) * dt; continue; }
+      if (!h || dot(h.normal, up) < 0.25) { wh.ground = false; wh.body = null; wh.load = 0; wh.slip *= 0.8; wh.comp = Math.max(0, wh.comp - dt * 1.5); wh.y = -this.sag; wh.spin += (wh.driven && drive ? drive / fmax * 30 : wh.vf / wh.r) * dt; continue; }
       let comp = L0 - h.dist; const n = N, pt = PT; set(n, h.normal.x, h.normal.y, h.normal.z); set(pt, h.point.x, h.point.y, h.point.z);
       wh.body = h.body; wh.ground = true; ng++;
       surf = this.env.surfaceAt(pt.x, pt.z); const S = SURFACE[surf] || SURFACE.asphalt; wh.surf = surf; dragS += S.drag; bump += S.bump;

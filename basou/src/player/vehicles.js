@@ -150,7 +150,7 @@ class Vehicle {
     // ブースト残量
     const B = d.boost; let bo = c.boost && !!B; if (B?.max) { if (bo && this.boost > 0.02) this.boost = Math.max(0, this.boost - dt / B.max); else { bo = false; this.boost = Math.min(1, this.boost + dt * B.regen / B.max); } } this.boosting = bo && c.throttle > 0; const cb = c.boost; c.boost = this.boosting;
     const m = this._mods ||= {}; m.dead = this.wreck || this.flooded || this.fallen || this.broken || (idle && !(this.spookT > 0)); m.park = idle && !this.wreck; m.fallen = this.fallen; m.top = this.hp < d.hp * 0.25 && d.style !== 'horse' ? 0.6 : 1;
-    this.onDeck = this.rig.wheels[0].body && !this.rig.wheels[0].body.isFixed?.();
+    const wb = this.rig.wheels[0].body; this.onDeck = !!wb && wb.isValid() && !wb.isFixed();
     this.rig.step(dt, c, m); c.boost = cb; this.speed = this.rig.speed;
     if (this.spookT > 0 && this.spookT < 0.1) this.spookT = 0;
     this._water(dt); this._people(dt); this._breaks(dt); this._fx(dt); this._fire(dt); this._recover(dt);

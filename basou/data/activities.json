@@ -38,7 +38,7 @@
 "vending": {"price":130,"kickChance":0.3,"kickMax":3},
 "travel": {"fare":200,"to":["ume_house","store","station","school","shrine","racetrack","garage","ja"]},
 "loot": {"respawnDays":3,
- "villa":[{"item":"loot_vase","model":"vase","front":2.5,"side":4},{"item":"loot_painting","model":"painting","front":-3,"side":-4},{"item":"loot_tea","model":"tea_set","front":1.5,"side":-2},{"item":"loot_silver","model":"crate","front":-3,"side":5},{"item":"loot_tv","model":"tv","front":-1,"side":1},{"item":"loot_bonsai","model":"bonsai","front":13,"side":7},{"item":"loot_goldbar","model":"goldbar","front":-4,"side":0.5,"hold":2.5}],
+ "villa":[{"item":"loot_vase","model":"vase","front":5.4,"side":2.55,"up":1.2},{"item":"loot_painting","model":"painting","front":-1.44,"side":-5.1,"up":1.65},{"item":"loot_tea","model":"tea_set","front":2.3,"side":-5.1,"up":0.69},{"item":"loot_silver","model":"crate","front":-0.9,"side":5.5,"up":0.3},{"item":"loot_tv","model":"tv","front":-1.2,"side":1,"up":0.8},{"item":"loot_bonsai","model":"bonsai","front":13,"side":7},{"item":"loot_goldbar","model":"goldbar","front":-0.9,"side":-9.2,"up":1.2,"hold":2.5}],
  "porch":[["loot_zabuton","zabuton"],["loot_coins","vase"],["loot_bonsai","bonsai"],["loot_dvd","crate"],["loot_melon","melon_box"],["loot_watch","crate"]],"porchMax":18},
 "secrets": [
  {"id":"cave","name":"防空壕の金庫","text":"岩穴の[[金庫]]。番号は語呂合わせだった。","near":[-338.8,35.8],"yen":30000,"hold":4,"label":"金庫を開ける"},

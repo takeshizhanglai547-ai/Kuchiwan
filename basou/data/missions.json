@@ -838,8 +838,9 @@
        "model": "vase",
        "at": {
         "poi": "villa",
-        "front": 2.5,
-        "side": 4
+        "front": 5.4,
+        "side": 2.55,
+        "up": 1.2
        }
       },
       {
@@ -847,8 +848,9 @@
        "model": "painting",
        "at": {
         "poi": "villa",
-        "front": -3,
-        "side": -4
+        "front": -1.44,
+        "side": -5.1,
+        "up": 1.65
        }
       },
       {
@@ -856,8 +858,9 @@
        "model": "tea_set",
        "at": {
         "poi": "villa",
-        "front": 1.5,
-        "side": -2
+        "front": 2.3,
+        "side": -5.1,
+        "up": 0.69
        }
       },
       {
@@ -865,8 +868,9 @@
        "model": "crate",
        "at": {
         "poi": "villa",
-        "front": -3,
-        "side": 5
+        "front": -0.9,
+        "side": 5.5,
+        "up": 0.3
        }
       },
       {
@@ -874,8 +878,9 @@
        "model": "tv",
        "at": {
         "poi": "villa",
-        "front": -1,
-        "side": 1
+        "front": -1.2,
+        "side": 1,
+        "up": 0.8
        }
       },
       {
@@ -892,8 +897,9 @@
        "model": "goldbar",
        "at": {
         "poi": "villa",
-        "front": -4,
-        "side": 0.5
+        "front": -0.9,
+        "side": -9.2,
+        "up": 1.2
        },
        "hold": 2.2
       }
@@ -1836,9 +1842,9 @@
        "tag": "van",
        "vehicle": "keivan",
        "at": {
-        "x": -136,
-        "z": 100,
-        "h": 1.2
+        "x": -96,
+        "z": 98.9,
+        "h": 1.64
        },
        "name": "逃げる軽バン",
        "driver": "wakamono",

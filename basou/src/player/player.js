@@ -30,7 +30,7 @@ export default (game) => {
       api.inventory = { fist: Infinity, cane: Infinity, dentures: Infinity }; api.setWeapon('fist');
     },
     teleport(x, z, h = actor.heading, y = null) {
-      if (api.vehicle) { api.vehicle.teleport(x, z, h, y); return; } if (api.mode === 'ragdoll' || api.mode === 'ko') { api.character.setRagdoll?.(false); actor.down = false; } api.mode = 'foot'; actor.pos.set(x, y ?? actor.pos.y, z); game.vehicles?.staticTick?.(true); const gy = y ?? topFloor(x, z); actor.pos.set(x, gy + 0.02, z); prev.copy(actor.pos); cur.copy(actor.pos); actor.heading = curH = prevH = h; hv.set(0, 0, 0); vy = 0; actor.vel.set(0, 0, 0); fallV = 0; airT = 0; settle = 2;
+      safeN = 0; if (api.vehicle) { api.vehicle.teleport(x, z, h, y); return; } if (api.mode === 'ragdoll' || api.mode === 'ko') { api.character.setRagdoll?.(false); actor.down = false; } api.mode = 'foot'; actor.pos.set(x, y ?? actor.pos.y, z); game.vehicles?.staticTick?.(true); const gy = y ?? topFloor(x, z); actor.pos.set(x, gy + 0.02, z); prev.copy(actor.pos); cur.copy(actor.pos); actor.heading = curH = prevH = h; hv.set(0, 0, 0); vy = 0; actor.vel.set(0, 0, 0); fallV = 0; airT = 0; settle = 2;
       if (P) { api.collider.setEnabled(true); syncBody(true); } game.actors?.touch?.(actor); game.cam?.snap?.(h);
     },
     respawn(reason = 'ko') {
@@ -183,6 +183,7 @@ export default (game) => {
     // 乗車案内
     if (on && (api._pt = (api._pt || 0) - dt) < 0) { api._pt = 0.12; const v = game.vehicles?.nearestEnterable?.(actor.pos); const l = v ? (v.driver ? `${v.def.name}を借りる` : v.def.style === 'horse' ? '馬に乗る' : `${v.def.name}に乗る`) : null; if (l !== api._pl) { api._pl = l; api.vehiclePrompt = l; promptShown = !!l; game.ui?.promptVehicle?.(l); } } else if (!on && api.vehiclePrompt) { api.vehiclePrompt = api._pl = null; hidePrompt(); }
   }
+  let hangT = 0, footT = 0, safeT = -99, safeN = 0; const safe = [new V(), new V()];
   let swimK = false, wadeD = 0, wadeT = 0, outT = 0; const drift = { x: 0, z: 0 }, flowV = { x: 0, z: 0 };
   /** 水の中: 流れに押される・歩みが重い・しぶき・沖の警告 */
   function wade(dt) {
@@ -206,6 +207,9 @@ export default (game) => {
     if (sw) { g = false; }
     const gy = heightAt(game, actor.pos.x, actor.pos.z); if (actor.pos.y < gy - 1.5 && !game.world?.isIndoors?.(actor.pos)) { actor.pos.y = gy + 0.05; vy = 0; hardSync(); }
     const mv = Math.hypot(m.x, m.z) / dt, want = Math.hypot(hv.x, hv.z); if (want > 0.5 && mv < want * 0.6) { const k = Math.max(mv / want, 0); if (want > 7.2 && k < 0.25 && bumpT <= 0 && wallAhead()) { bumpT = 1; game.cam?.shake?.(0.25, 0.2); game.audio?.play?.('body_hit', { pos: actor.pos }); fwdOf(curH, _a).multiplyScalar(-3.4).setY(2.2); api.takeHit({ dmg: 4, dir: _a.clone().normalize(), force: 4.1, type: 'fall', weapon: 'wall', from: null, ragdoll: true }); game.ui?.subtitle?.(R.pick(['……そこに[[壁]]があったか。', '誰だ、ここに[[家]]を建てたのは。', '前は見とる。[[見とって]]これだ。']), { who: 'ウメ', sec: 2.4, priority: 1 }); return; } hv.multiplyScalar(0.35 + 0.65 * k); } if (bumpT > 0) bumpT -= dt;
+    // 岩のすき間などで宙づりになったら、最後に立てた場所へ戻す
+    if (g || sw || m.x * m.x + m.y * m.y + m.z * m.z > 1e-4 * dt) hangT = 0; else if ((hangT += dt) > 0.8 && safeN) { hangT = 0; actor.pos.copy(safe[safeN > 1 && game.time.t - safeT < 4 ? 1 : 0]); safeT = game.time.t; vy = fallV = 0; hv.set(0, 0, 0); hardSync(); }
+    if (g && slope > 0.7 && (footT += dt) > 0.6) { footT = 0; if (safeN < 2 || safe[0].distanceToSquared(actor.pos) > 4) { safe[1].copy(safe[0]); safe[0].copy(actor.pos); safeN++; } } else if (!g) footT = 0;
     if (!sw && !g) { if (wasG) vy = Math.min(vy, 0); airT += dt; fallV = Math.min(fallV, vy); coyote -= dt; api.grounded = false; }
     else { if (!api.grounded && g) land(); if (g) { vy = 0; api.grounded = true; coyote = 0.11; } airT = 0; fallV = 0; }
     syncBody();
