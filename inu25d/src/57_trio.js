@@ -141,7 +141,7 @@ collar.userData.shared=true;
 function dress(r,opts,build){
  const i=opts.pup||0;
  const band=new T.Mesh(collar,cloth[i]||=new T.MeshStandardMaterial({color:colors[i]}));
- band.rotation.x=pi/2;band.position.y=.24;r.n.hips.add(band);
+ band.rotation.x=pi/2;band.position.y=.205;r.n.hips.add(band);
  if(i)return;
  r.brothers=[1,2].map(pup=>{
   const b=build('trio',{pup});b.scale=pup===1?.74:.68;
@@ -190,7 +190,11 @@ function pose(r,e,dt){
   const b=i?r.brothers[i-1]:r,s=i===1?-1:1;
   if(i){b.setAlpha(r.alpha);b.update(e,dt);}
   const n=b.n,body=n.mir;
-  let x=i?s*.72:0,y=i?.045*Math.abs(Math.sin(beat+i)):0,z=i?-.39:0,roll=0,yaw=0;
+  if(!id){
+   n.neck.rotation.y-=.36+.05*i;
+   n.neck.rotation.x+=.072*Math.sin(beat*.32+i*2)+.08*(i===1?-1:i===2?1:0);
+  }
+  let x=i?s*.91:0,y=i?.045*Math.abs(Math.sin(beat+i)):0,z=i?-.39:0,roll=0,yaw=0;
   const k=clamp(Math.min(t/7,((a?.def.dur||0)-t)/9),0,1);
   if(id==='trioSpin'||id==='trioWheel'||id==='trioSlide'){
    n.yaw.rotation.y=0;n.hips.rotation.y=0;n.act.rotation.z=0;

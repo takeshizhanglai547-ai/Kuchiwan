@@ -279,15 +279,41 @@ const GOLD = '#ffcf4a';
 // ---------------------------------------------------------------- the seven designs
 // lightness is split into 3 steps per hero (dark cloth / mid / light) so parts never merge into one blob
 const DESIGN = {
-  trio:{fur:'#fffdf7',muzzle:'#fffcf3',body:'#fff3df',sleeve:'#fffefe',pawR:.10,paw:'#fffdf8',leg:'#fffbf1',nose:'#392637',eye:.063,blush:'#ff9caa',
-    build(D){const g=G.look.geo,h=part(D,'head'),b=part(D,'body');
-      for(let i=0;i<14;i++){const a=i*TAU/14;
-        h.add(g.sphere(.124+.012*Math.cos(3*a),10,7),i%2?'#fff9f4':'#fffefd',[.012,L.headC+.355*Math.sin(a),.365*Math.cos(a)]);
+  trio:{fur:'#fffefd',muzzle:'#fff7ef',body:'#fffaf5',sleeve:'#fffefe',pawR:.11,paw:'#fffdf8',leg:'#fffbf1',nose:'#301d29',
+    eye:.077,eyeAz:.46,eyeEl:-.055,blush:'#ff839d',blushAz:.71,blushEl:-.245,muzzleScale:[.95,.8,1.24],
+    build(D){
+      const g=G.look.geo,h=part(D,'head'),b=part(D,'body');
+      // A continuous scalloped coat keeps the silhouette round in profile.
+      // Sink the front into the face so all expression meshes stay readable.
+      const coat=new THREE.SphereGeometry(1,64,42),v=coat.attributes.position;
+      for(let j=0;j<v.count;j++){
+        const x=v.getX(j),y=v.getY(j),z=v.getZ(j),angle=Math.atan2(y,z);
+        const ring=Math.hypot(y,z),curl=.021*Math.cos(16*angle+2*x)*ring**3+
+          .012*Math.sin(18*x+5*y)*Math.sin(14*z-5*y)+.009*Math.cos(18*y+7*z)*Math.sin(14*x-8*z);
+        const front=Math.max(0,x),r=.558+curl;
+        v.setXYZ(j,-.028+x*(r-.035)-.223*front**5,
+          .075+y*(r-.045),z*(r+.026));
       }
-      for(const side of [-1,1])h.add(g.sphere(.138,12,8),'#ffead8',[-.035,L.headC-.068,side*.389],null,[1,1.27,.86]);
-      for(let i=-1;i<=1;i++)h.add(g.sphere(.103,10,7),'#ffffff',[.198,L.headC+.298-.04*Math.abs(i),i*.132]);
-      b.add(g.sphere(.127,12,8),'#ffffff',[-.245,L.bodyC+.04,0]);
-      b.add(g.sphere(.067,10,7),'#ffc348',[.212,L.bodyC+.04,0]);
+      coat.computeVertexNormals();h.add(coat,'#fffefa',[0,L.headC,0]);
+      const face=part(D,'face'),lip=D.a.muzzleFront,smile=D.a.muzzle[1]-.016;
+      face.add(g.sphere(.033,12,8),'#793544',[lip-.004,smile-.01,0],null,[.52,1.06,1.08]);
+      face.add(g.sphere(.028,12,8),'#ff8295',[lip+.004,smile-.025,0],null,[.5,.91,1.05]);
+      for(const side of [-1,1]){
+        face.add(g.torus(.029,.008,6,14,Math.PI),'#492633',[lip+.003,smile+.008,side*.029],[0,HP,Math.PI]);
+        face.add(g.sphere(.052,12,8),'#ff91a3',[.296,L.headC-.09,side*.235],[0,-side*.39,0],[.34,.54,1.14]);
+      }
+      for(const side of [-1,1]){
+        h.add(g.sphere(.155,14,10),'#fff0e7',[.048,L.headC-.084,side*.452],null,[1.12,1.16,.88]);
+        for(let i=0;i<3;i++){
+          const a=.49+i*.38;
+          h.add(g.sphere(.11,10,8),'#fffdf9',[.25,L.headC+.055+.337*Math.cos(a),side*.39*Math.sin(a)]);
+        }
+        b.add(g.sphere(.09,10,7),'#fffcf9',[-.05,.156,side*.16]);
+      }
+      h.add(g.sphere(.119,12,8),'#fffefd',[.255,L.headC+.402,0]);
+      b.add(g.sphere(.146,12,8),'#fffcf9',[-.26,L.bodyC+.04,0]);
+      for(let i=0;i<6;i++)b.add(g.sphere(.068,8,6),'#ffffff',[-.265,.19+.108*Math.cos(i*TAU/6),.108*Math.sin(i*TAU/6)]);
+      b.add(g.sphere(.071,12,8),'#ffc348',[.212,L.bodyC+.014,0]);
     }},
   genghis:{fur:'#d4ad80',muzzle:'#fff0d4',body:'#528d92',sleeve:'#7ab4ae',paw:'#f1d7ad',leg:'#d9b78e',foot:'#805a49',nose:'#493b38',eye:.060,blush:'#e7a293',lineCol:'#4c4446',
     build(D){const g=G.look.geo,b=part(D,'body'),h=part(D,'head'),w=part(D,'weapon');
@@ -1283,8 +1309,8 @@ function portrait(id, opts){
     n.neck.localToWorld(_hv.set(0, L.headC, 0));
     _hf.set(1,0,0).transformDirection(n.neck.matrixWorld);
     _hf.multiplyScalar(0.55).add(_p.set(0,0.12,0.75)).normalize();
-    const sc = rig.scale, dist = ((rig.brothers?2.55:1.3)*sc*0.5) / Math.tan(pCam.fov*Math.PI/360);
-    if(rig.brothers){_hf.set(.04,.12,1).normalize();_hv.y-=.19;}
+    const sc = rig.scale, dist = ((rig.brothers?3.12:1.3)*sc*0.5) / Math.tan(pCam.fov*Math.PI/360);
+    if(rig.brothers){_hf.set(.015,.09,1).normalize();_hv.y-=.19;}
     else _hv.y += 0.07*sc;
     pCam.position.copy(_hv).addScaledVector(_hf, dist);
     pCam.lookAt(_hv);
