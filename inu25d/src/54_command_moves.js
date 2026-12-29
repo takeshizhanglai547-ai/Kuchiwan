@@ -61,6 +61,12 @@ if(G.publishedFactory){
       e=ctx.ref.enemy(proto,pixel(t.x*S),0,{key:t.id,def:{boss:!!t.def?.boss,w:t.radius*2*S,h:t.height*S,score:p.companion?0:(t.def?.xp||0)*10,
         evolveTo:null,slimey:false,bomber:false,zombie:false,t1000:false},values:{hp:t.hp,maxHp:t.maxHp}});
       e.target=t;ctx.foes.set(t,e);}
+    // Reaction ownership only covers motion. Companions, other players and
+    // ongoing world effects can deal damage while this copy is in hitstun.
+    if(e.controlled){
+      e.hp=t.hp;e.maxHp=t.maxHp;
+      if(e.hp>0)e.dead=false;
+    }
     if(!e.controlled){e.x=pixel(t.x*S,e.x);e.y=pixel(ctx.lane+(t.z-p.z)*S,e.y);e.z=pixel((t.y-(ctx.floor||0))*S,e.z);e.vz=pixel(-t.vy*S,e.vz);e.vx=pixel(t.vx*S,e.vx);e.facing=t.face;e.hp=t.hp;e.maxHp=t.maxHp;
       e.dead=!!t.dead;e.state='walk';
       e.protected=t.intangible||t.inv>0||(t.state==='spawn'&&!t.hittableSpawn)||(G.coop?.enabled&&t._publishedOwner&&t._publishedOwner!==p&&t.grabbedBy>0);e.transform=e.protected?2:0;e.grabbedBy=e.protected?-1:0;}
@@ -83,7 +89,9 @@ if(G.publishedFactory){
     if(!p._publishedCtx.referenceMovement&&e.controlled&&e.state==='grabbed'&&e.grabbedBy===0&&r.grabEnemy!==e&&r._kuroCarry?.enemy!==e&&r._kuroThrow?.enemy!==e){
       e.state=e.z>1?'air':'hurt';e.hurtTimer=14;e.stun=Math.min(e.stun||0,14);
     }
-    t.hp=Math.max(0,e.hp);if(!e.controlled){if(!e.protected)t.x=e.x/S;return;}
+    // A hit callback may already have applied extra damage in the world.
+    if(!Number.isFinite(e.hp))e.hp=t.hp;
+    t.hp=Math.max(0,Math.min(t.hp,e.hp));if(!e.controlled){if(!e.protected)t.x=e.x/S;return;}
     t._publishedController=p;
     t.x=e.x/S;t.z=p.z+(e.y-p._publishedCtx.lane)/S;t.y=Math.max(G.platforms?.floorAt(t.x,t.z,Math.max(t.y,(p._publishedCtx.floor||0)+e.z/S)+.05)??ground(t.x,t.z),(p._publishedCtx.floor||0)+e.z/S);t.vx=e.vx/S;t.vy=-e.vz/S;
     t.face=e.facing;t.grabbedBy=e.grabbedBy;t.frozen=e.frozen||0;t.publishedReactive=!e.dead&&(e.state!=='walk'||e.frozen>0||e.stun>0);
@@ -259,6 +267,8 @@ if(G.publishedFactory){
     reconcileFoe(t){
       if(!t.dead&&t.hp<=0&&!t._frenzyShift&&!t.transforming)G.combat.publishedDefeat(t,{src:t.lastHitBy||G.player,dir:t.hurtDir||1});
       if(t.dead||!t.publishedReactive)return;
+      // Normal foe ticking is skipped while the native reaction owns motion.
+      if(t.inv>0)t.inv--;
       const owner=t._publishedController||t._publishedOwner||G.world.ents.find(p=>p.published&&engines.get(p)?.foes.get(t)?.controlled);
       if(owner&&!owner.dead&&!owner.removed&&engines.get(owner)?.foes.get(t)?.controlled){
         const ctx=engines.get(owner),e=ctx.foes.get(t),r=ctx.ref.player;

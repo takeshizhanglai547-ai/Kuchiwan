@@ -26570,7 +26570,7 @@ damageEnemy=function(e,...args){const scale=_pubHooks.damageScale?.()??1;if(scal
   const accepted=_pubHooks.beforeHit?.(e,args,context);
   if(context.ranged)_pubAnyRangedHit=true;
   if(context.noStop&&e.hp>0)_pubBossRangedHit=true;
-  if(accepted===false){if(context.noStop)e._pubArmoredFrame=gf;return;}
+  if(accepted===false||!Number.isFinite(args[0])){if(context.noStop)e._pubArmoredFrame=gf;return;}
   if(context.armor&&Math.round(args[0])<e.hp){
     e.hp-=Math.max(1,Math.round(args[0]));
     e.hitFace=10;hitFx(e.x,e.y-e.h*.5,args[0],false,'#ffe09b');

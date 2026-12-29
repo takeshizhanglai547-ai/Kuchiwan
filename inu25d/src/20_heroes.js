@@ -288,11 +288,11 @@ const DESIGN = {
       const coat=new THREE.SphereGeometry(1,64,42),v=coat.attributes.position;
       for(let j=0;j<v.count;j++){
         const x=v.getX(j),y=v.getY(j),z=v.getZ(j),angle=Math.atan2(y,z);
-        const ring=Math.hypot(y,z),curl=.021*Math.cos(16*angle+2*x)*ring**3+
+        const ring=Math.hypot(y,z),curl=.031*Math.cos(15*angle+2*x)*ring**3+
           .012*Math.sin(18*x+5*y)*Math.sin(14*z-5*y)+.009*Math.cos(18*y+7*z)*Math.sin(14*x-8*z);
-        const front=Math.max(0,x),r=.558+curl;
-        v.setXYZ(j,-.028+x*(r-.035)-.223*front**5,
-          .075+y*(r-.045),z*(r+.026));
+        const front=Math.max(0,x),r=.635+curl;
+        v.setXYZ(j,-.028+x*(r-.035)-.309*front**4,
+          .151+y*(r-.037),z*(r+.045));
       }
       coat.computeVertexNormals();h.add(coat,'#fffefa',[0,L.headC,0]);
       const face=part(D,'face'),lip=D.a.muzzleFront,smile=D.a.muzzle[1]-.016;
@@ -303,14 +303,20 @@ const DESIGN = {
         face.add(g.sphere(.052,12,8),'#ff91a3',[.296,L.headC-.09,side*.235],[0,-side*.39,0],[.34,.54,1.14]);
       }
       for(const side of [-1,1]){
-        h.add(g.sphere(.155,14,10),'#fff0e7',[.048,L.headC-.084,side*.452],null,[1.12,1.16,.88]);
-        for(let i=0;i<3;i++){
-          const a=.49+i*.38;
-          h.add(g.sphere(.11,10,8),'#fffdf9',[.25,L.headC+.055+.337*Math.cos(a),side*.39*Math.sin(a)]);
+        h.add(g.sphere(.162,14,10),'#ffefe4',[.056,L.headC-.054,side*.518],null,[1.16,1.22,.96]);
+        // Layer the fringe around a clear oval for the eyes and muzzle.
+        for(let i=0;i<6;i++){
+          const a=.25+i*.41;
+          h.add(g.sphere(.142+.012*Math.cos(3*i),12,9),i%2?'#fffdf7':'#ffffff',
+            [.249-.062*i/5,L.headC+.095+.373*Math.cos(a),side*.49*Math.sin(a)]);
+        }
+        for(let i=0;i<5;i++){
+          const a=.32+i*.41;
+          h.add(g.sphere(.152,12,9),'#fffefa',[.071,L.headC+.15+.469*Math.cos(a),side*.551*Math.sin(a)]);
         }
         b.add(g.sphere(.09,10,7),'#fffcf9',[-.05,.156,side*.16]);
       }
-      h.add(g.sphere(.119,12,8),'#fffefd',[.255,L.headC+.402,0]);
+      h.add(g.sphere(.16,12,10),'#fffefd',[.225,L.headC+.488,0]);
       b.add(g.sphere(.146,12,8),'#fffcf9',[-.26,L.bodyC+.04,0]);
       for(let i=0;i<6;i++)b.add(g.sphere(.068,8,6),'#ffffff',[-.265,.19+.108*Math.cos(i*TAU/6),.108*Math.sin(i*TAU/6)]);
       b.add(g.sphere(.071,12,8),'#ffc348',[.212,L.bodyC+.014,0]);
@@ -1309,7 +1315,7 @@ function portrait(id, opts){
     n.neck.localToWorld(_hv.set(0, L.headC, 0));
     _hf.set(1,0,0).transformDirection(n.neck.matrixWorld);
     _hf.multiplyScalar(0.55).add(_p.set(0,0.12,0.75)).normalize();
-    const sc = rig.scale, dist = ((rig.brothers?3.12:1.3)*sc*0.5) / Math.tan(pCam.fov*Math.PI/360);
+    const sc = rig.scale, dist = ((rig.brothers?3.57:1.3)*sc*0.5) / Math.tan(pCam.fov*Math.PI/360);
     if(rig.brothers){_hf.set(.015,.09,1).normalize();_hv.y-=.19;}
     else _hv.y += 0.07*sc;
     pCam.position.copy(_hv).addScaledVector(_hf, dist);

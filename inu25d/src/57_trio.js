@@ -194,7 +194,7 @@ function pose(r,e,dt){
    n.neck.rotation.y-=.36+.05*i;
    n.neck.rotation.x+=.072*Math.sin(beat*.32+i*2)+.08*(i===1?-1:i===2?1:0);
   }
-  let x=i?s*.91:0,y=i?.045*Math.abs(Math.sin(beat+i)):0,z=i?-.39:0,roll=0,yaw=0;
+  let x=i?s*1.04:0,y=i?.045*Math.abs(Math.sin(beat+i)):0,z=i?-.39:0,roll=0,yaw=0;
   const k=clamp(Math.min(t/7,((a?.def.dur||0)-t)/9),0,1);
   if(id==='trioSpin'||id==='trioWheel'||id==='trioSlide'){
    n.yaw.rotation.y=0;n.hips.rotation.y=0;n.act.rotation.z=0;
