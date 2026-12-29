@@ -1,5 +1,5 @@
 // Local, versioned shop/companion profile. Never modifies the original save key.
-(function(){'use strict';const G=window.G,KEY='inu25d_camp_v1',MAX=999999,ids=['inu','shima','nuko','guard8','watch','wanden','mack','kuro','genghis'];let state=null,runId='',nonce=0,busy=false,error='',unsupported=false;
+(function(){'use strict';const G=window.G,KEY='inu25d_camp_v1',MAX=999999,ids=['inu','shima','nuko','guard8','watch','wanden','mack','kuro','genghis','trio'];let state=null,runId='',nonce=0,busy=false,error='',unsupported=false;
 const copy=x=>JSON.parse(JSON.stringify(x)),integer=x=>Number.isFinite(x)?Math.max(0,Math.min(MAX,Math.floor(x))):0;
 // Everyone can wear an unlocked piece, but each hero and player seat keeps a
 // separate outfit. Only IDs are saved. Prices and defense come from this shop.
@@ -16,7 +16,8 @@ for(const [series,color,trim,items] of [
  ['sprout','#71b687','#af7145',[['若葉の羽根ぼうし',55,2],['木の実の革よろい',75,3],['森歩きのすね当て',50,2],['そよ風のマント',45,1]]],
  ['sakura','#e987a6','#943f60',[['花びらのかぶと',120,3],['桜武者の胴丸',165,5],['花結びのはかま',115,3],['花吹雪の羽織',90,2]]],
  ['moon','#43589d','#cde5fa',[['三日月のかぶと',220,4],['月光の胸当て',285,7],['星くずの脚甲',230,5],['夜空のマント',185,3]]],
- ['sun','#ce4650','#ffd36a',[['太陽の王冠',360,6],['日輪の王鎧',480,10],['王家の黄金脚甲',385,7],['あかつきの外套',320,5]]],
+ ['sun','#ce4650','#ffd36a',[['太陽の王冠',360,6],['日輪の王鎧',480,10],['王家の黄金脚甲',385,7],['あかつきの外套',320,5]]]
+,
  ["pearl","#319ec7","#ffdbef",[["真珠の貝冠",210,5],["海鳴りの胸甲",252,6],["潮騒の脚甲",168,4],["波しぶきの外套",168,4]]],
  ["bat","#613592","#f67ede",[["宵闇の翼兜",192,4],["夜蝙蝠の革鎧",384,8],["影踏みの長靴",240,5],["紫月のマント",288,6]]],
  ["ice","#95ceff","#fffaff",[["氷晶の翼冠",378,7],["雪原の白銀鎧",486,9],["氷河の脚甲",324,6],["粉雪のケープ",216,4]]],

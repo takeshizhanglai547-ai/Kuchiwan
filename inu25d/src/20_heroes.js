@@ -53,6 +53,10 @@ const LIST = [
     specials:{n:'鉄塊・断ち割り',up:'逆牙・斬り上げ',fwd:'黒牙・突進斬り'},ultName:'黒天・大剣乱舞',voice:{f0:174,type:'sawtooth'} },
 
 
+  {id:'trio',name:'ワンコ三兄弟',nameKanji:'ワンコ三兄弟',short:'三兄弟',species:'ビションフリーゼ',
+    desc:'一緒にパンチで３ヒット！ 前＋攻撃で弟を投げ、必殺を連打して大回転。',color:'#ef7973',
+    stats:{hp:1,atk:1,spd:1,jump:1},weapon:'fist',range:'melee',scale:.93,
+    specials:{n:'ワンコダブルラリアット',up:'背のびアッパー',fwd:'飛びつきガブッ'},ultName:'もふもふ大行進',voice:{f0:340,type:'triangle'}},
 ];
 for(const h of LIST){ h.specialName = h.specials.n; if(!h.scale) h.scale = 1; }
 const BYID = {}; for(const h of LIST) BYID[h.id] = h;
@@ -275,6 +279,16 @@ const GOLD = '#ffcf4a';
 // ---------------------------------------------------------------- the seven designs
 // lightness is split into 3 steps per hero (dark cloth / mid / light) so parts never merge into one blob
 const DESIGN = {
+  trio:{fur:'#fffdf7',muzzle:'#fffcf3',body:'#fff3df',sleeve:'#fffefe',pawR:.10,paw:'#fffdf8',leg:'#fffbf1',nose:'#392637',eye:.063,blush:'#ff9caa',
+    build(D){const g=G.look.geo,h=part(D,'head'),b=part(D,'body');
+      for(let i=0;i<14;i++){const a=i*TAU/14;
+        h.add(g.sphere(.124+.012*Math.cos(3*a),10,7),i%2?'#fff9f4':'#fffefd',[.012,L.headC+.355*Math.sin(a),.365*Math.cos(a)]);
+      }
+      for(const side of [-1,1])h.add(g.sphere(.138,12,8),'#ffead8',[-.035,L.headC-.068,side*.389],null,[1,1.27,.86]);
+      for(let i=-1;i<=1;i++)h.add(g.sphere(.103,10,7),'#ffffff',[.198,L.headC+.298-.04*Math.abs(i),i*.132]);
+      b.add(g.sphere(.127,12,8),'#ffffff',[-.245,L.bodyC+.04,0]);
+      b.add(g.sphere(.067,10,7),'#ffc348',[.212,L.bodyC+.04,0]);
+    }},
   genghis:{fur:'#d4ad80',muzzle:'#fff0d4',body:'#528d92',sleeve:'#7ab4ae',paw:'#f1d7ad',leg:'#d9b78e',foot:'#805a49',nose:'#493b38',eye:.060,blush:'#e7a293',lineCol:'#4c4446',
     build(D){const g=G.look.geo,b=part(D,'body'),h=part(D,'head'),w=part(D,'weapon');
       // Soft lamellar coat, fur-edged steppe cap and a real arrow quiver.
@@ -628,6 +642,8 @@ function build(id, opts){
     update(ent, dt){ updateRig(rig, ent, dt==null ? G.cfg.TICK : dt); },
     setAlpha(v){ setAlpha(rig, v); },
     dispose(){
+      rig.pack?.children.forEach(m=>m.dispose());
+      rig.brothers?.forEach(b=>b.dispose());
       rig.outfit?.clear();
       if(root.parent) root.parent.remove(root);
       mat.dispose();                                   // the only thing this rig created for itself (geometry is cached per hero)
@@ -642,6 +658,7 @@ function build(id, opts){
   rig._measure = [head, n_(earL), n_(earR), halo];
   // default fists: tip follows the paw; kicks move it to the foot (see updateRig)
   rig.tipHome = tip.parent; rig.footTip = grp(legR, 0.1, -0.17, 0); rig.footBase = grp(legR, 0.0, -0.06, 0);
+  if(id==='trio')G.trio?.dress(rig,opts,build);
   // settle once so a freshly built rig already stands in its idle pose
   updateRig(rig, { anim:'idle', animT:0, animLen:0, animHit:0.35, face:1, vx:0, vy:0, vz:0, onGround:true, flashT:0, stun:0, charge:0 }, G.cfg.TICK, true);
   root.updateMatrixWorld(true);
@@ -1081,6 +1098,7 @@ function updateRig(rig, e, dt, first){
   if(rig.heroId==='kuro')G.kuroCombat?.postPose(rig,e);
   if(rig.heroId==='inu'&&G.inuGroundMotion)G.inuGroundMotion.settle(rig,e,inuDedicated);
   if(G.publishedMotion)G.publishedMotion.settle(rig,e,publishedDedicated);
+  if(rig.brothers)G.trio.pose(rig,e,dt);
   if(rig.heroId==='genghis')G.horseArcher?.postPose(rig,e);
 }
 
@@ -1265,8 +1283,9 @@ function portrait(id, opts){
     n.neck.localToWorld(_hv.set(0, L.headC, 0));
     _hf.set(1,0,0).transformDirection(n.neck.matrixWorld);
     _hf.multiplyScalar(0.55).add(_p.set(0,0.12,0.75)).normalize();
-    const sc = rig.scale, dist = (1.3*sc*0.5) / Math.tan(pCam.fov*Math.PI/360);
-    _hv.y += 0.07*sc;
+    const sc = rig.scale, dist = ((rig.brothers?2.55:1.3)*sc*0.5) / Math.tan(pCam.fov*Math.PI/360);
+    if(rig.brothers){_hf.set(.04,.12,1).normalize();_hv.y-=.19;}
+    else _hv.y += 0.07*sc;
     pCam.position.copy(_hv).addScaledVector(_hf, dist);
     pCam.lookAt(_hv);
     if(opts.wardrobe) G.wardrobeVisual.framePreview(rig, pCam);

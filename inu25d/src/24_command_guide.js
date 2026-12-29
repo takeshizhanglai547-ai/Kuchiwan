@@ -1,6 +1,6 @@
 // User-facing command reference generated from the actual published dispatch and definitions.
 (function(){'use strict';const G=window.G;let panel=null,priorFocus=null;
-const names={inu:'イッヌ',shima:'シマ',nuko:'ヌコ',guard8:'ガードワン８号',watch:'ワッチ',wanden:'ワンデン',mack:'マック',kuro:'黒犬士',genghis:'チンギスワーン'};
+const names={inu:'イッヌ',shima:'シマ',nuko:'ヌコ',guard8:'ガードワン８号',watch:'ワッチ',wanden:'ワンデン',mack:'マック',kuro:'黒犬士',trio:'ワンコ三兄弟',genghis:'チンギスワーン'};
 const groups={ground:'地上コマンド',upgrade:'成長する地上技',combo:'通常コンボ',charge:'ため攻撃', 'air-command':'空中コマンド','air-direction':'空中の方向攻撃','air-rave':'空中連携','grab-entry':'つかむ',throw:'つかみからの技',chord:'地上の同時押し技','ground-ultimate':'地上おうぎ','air-ultimate':'空中おうぎ'};
 function node(tag,parent,text){const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;}
 function close(){if(!panel)return;panel.remove();panel=null;G.input.clear();G.published?.resetInput();G.commands.reset();priorFocus?.focus?.();}
@@ -13,9 +13,10 @@ function open(){if(panel)return;priorFocus=document.activeElement;G.input.clear(
  const draw=()=>{body.replaceChildren();const id=hero.value,lv=Number(level.value),all=G.publishedCatalog.rows.filter(r=>r.hero===id),cost={ground:1,air:1};
   node('p',body,'矢印は右向きの例。左向きでは前・後ろを入れかえる。左右で横移動、上下で奥・手前へ移動。上下＋攻撃では方向技を選び、技の動作中はレーン移動を止めます。スマホのスティックも同じ操作です。こうげき J/Z、ジャンプ I/Space、よける K/X、つかむ L/U/Shift、必殺 H/C、奥義 O/V。');
   const n=node('div',body);n.className='notes';node('p',n,'スマホ：左レバー＋右の６ボタン。前＋攻撃、↓＋攻撃、↑＋攻撃、↓↑＋攻撃、波動 ↓↘→＋攻撃、昇竜 →↓↘＋攻撃。これらは必殺・奥義ボタンなしで出せます。原作の ↓→／→↓→ も使えます。長いコマンドが単純な方向技より優先です。');
-  node('p',n,'通常攻撃は押し直すと連携。長押しして離すとため攻撃。空中はジャンプをもう一度で２段ジャンプ、よけるは１回だけ。');
+  if(id!=='trio')node('p',n,'通常攻撃は押し直すと連携。長押しして離すとため攻撃。空中はジャンプをもう一度で２段ジャンプ、よけるは１回だけ。');
   node('p',n,'つかみ中：前＋攻撃＝小攻撃（6・保持継続）、無方向・↑・↓・後ろ＋攻撃＝原作の決め技。つかむをもう一度で解放、何もしなくても180Fで解放。原作で同じだった前入力に小攻撃を追加しました。ウォッチは原作通り、無方向／上下／後ろは盗み技です。');
   node('p',n,'ボスも原作通りつかめます。ただし登場中・無敵・変身中・空中の相手は不可。正面の近い地上の敵をねらってください。つかみ中は画面に状態と操作を表示します。');
+  if(id==='trio')node('p',n,'前＋攻撃のあと、攻撃をもう一度押すと次の弟も飛びつくよ。必殺の回転中は必殺か攻撃を連打！');
   if(id==='genghis'){node('p',n,'前：周囲を巻き込む爆弾矢。↑：山なりに落ちる矢。↓↑：3波のアローレイン。波動：溜めて雷の貫通矢。昇竜：回転矢で斜め上昇。後ろ→前：弓を回して突進。↓：スライディング中に攻撃を押し直すと矢を連射。空中↓は真下に5連射、空中波動は地面に6秒間炎を残す火矢、空中↓↑は少し浮遊して矢の雨。');node('p',n,'必殺ボタンで10秒間騎乗し、全方向へ自動連射。移動で体当たり、攻撃で騎射、↑＋攻撃で連射、↓＋攻撃で槍の薙ぎ払い。奥義はアローボムレイン、騎乗中の奥義は画面を駆ける馬上乱射射撃。終了後12秒で再騎乗できます。被弾や敵の対空攻撃には注意。');}
   node('p',n,'必殺ボタンは（チンギスワーンの騎乗を除き）地上の攻撃＋つかむ専用技と同じ（ストック消費なし、540F待機）。奥義ボタンは地上／空中の奥義（必要ストックを消費）。不足時は通常攻撃へ化けません。従来の回転＋攻撃、空中の攻撃＋つかむも残しています。');
   node('p',n,'おうぎストック：地上 '+cost.ground+' ／空中 '+cost.air+' 必要。ストック不足では発動しません。');
@@ -33,7 +34,7 @@ function open(){if(panel)return;priorFocus=document.activeElement;G.input.clear(
    if(!rows.length)continue;node('h3',body,title);const table=node('table',body),thead=node('thead',table),tr=node('tr',thead);for(const x of ['入力／段','技','発生・持続／備考'])node('th',tr,x);const tb=node('tbody',table);
    for(const r of rows){const tr=node('tr',tb);node('td',tr,r.command);node('td',tr,(r.level>1?'Lv'+r.level+' ':'')+r.name);const notes=[];if(r.active)notes.push('有効 '+r.active[0]+'〜'+r.active[1]+'F');if(r.duration)notes.push('全体 '+r.duration+'F');if(r.note)notes.push(r.note);if(r.hold)notes.push('溜め上限 '+r.hold+'F');node('td',tr,notes.join(' ／ ')||'専用動作');}
   }
-  node('h3',body,'つなぎ・押し直し');node('p',body,'通常コンボからは ↓→／→↓→／↓↑ へキャンセル。コマンド技からは別のコマンド枠へ３技まで。同じ枠へは繋ぎ直せません。空中コマンドは空中で繋ぎ、着地すると技を終えます。連打で延長・追加する技も押しっぱなしでは増えません。');
+  node('h3',body,'つなぎ・押し直し');if(id!=='trio')node('p',body,'通常コンボからは ↓→／→↓→／↓↑ へキャンセル。コマンド技からは別のコマンド枠へ３技まで。同じ枠へは繋ぎ直せません。空中コマンドは空中で繋ぎ、着地すると技を終えます。連打で延長・追加する技も押しっぱなしでは増えません。');
   node('small',body,'1F＝1/60秒。波動 ↓↘→ は下から前20F以内・開始から攻撃28F以内・最後の前から9F以内。昇竜 →↓↘ は各区間20F以内・開始から攻撃40F以内・最後の斜めから9F以内。↓↑は下→上30F以内＋上を保ち34F以内。ダッシュは後ろ→前18F以内＋前から10F以内。押し直さない限り別の技を自動発動しません。');
  };
  hero.onchange=level.onchange=draw;draw();node('footer',panel,'この一覧は2D原本の実際の入力分岐・技定義から生成。技のレベル選択は表示だけです。');end.focus();

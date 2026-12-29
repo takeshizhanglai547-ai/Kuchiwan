@@ -29,6 +29,7 @@ G.bossPhaseVisual=function(e,rig=e?.rig){if(e?._frenzyShift||(!e?.phase&&!e?._fr
  const dispose=rig.dispose?.bind(rig);let disposed=false;rig.dispose=()=>{if(disposed)return;disposed=true;group.removeFromParent();for(const g of geos)g.dispose();mat.dispose();dispose?.();};return group;
 };
 const HEROES={
+ trio:{name:'ワンコ三兄弟',color:'#ef7973',cue:'三つの肉球を重ねて、せーの！',win:'三匹でぐるぐる喜びのダンス',start:['いち、に、さん！ 三匹いっしょなら、こわくないワン！'],clear:['にいちゃん、帰りもおんぶして！']},
  genghis:{name:'チンギスワーン',color:'#609b9d',cue:'角弓の弦を確かめ、相棒の馬に合図する',win:'弓をおさめ、草原の風に耳を立てる',start:['草原の風は、みんなをつないでいるワン。さあ、救いに行こう！'],clear:['矢をしまおう。帰り道は、みんなでゆっくり歩くワン。']},
  kuro:{name:'黒犬士',color:'#b883a2',cue:'大剣を肩から下ろし、無言で仲間の前へ立つ',win:'大剣を背負い、助けた子犬の頭をなでる',
   start:['でかい剣だって、守るために使えばいい。行こう。'],clear:['もう大丈夫だ。いっしょに帰るぞ。']},

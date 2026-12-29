@@ -230,7 +230,7 @@ if(G.publishedFactory){
       syncHero(p,ctx);
       if(!surfacePrev.onGround&&p.onGround&&!p.dead&&!p.companion&&p._landingTick!==G.game?.stageTime&&!ctx.referenceMovement)
         G.bus.emit('land',{ent:p,hard:surfacePrev.y-p.y>.22});
-      G.fx?.commandCue?.(p,p.type==='genghis'||p.publishedMotion?.def?.kuroVault?null:p.publishedMotion);props(p,ctx,a);for(const [t,e]of ctx.foes){
+      G.fx?.commandCue?.(p,p.type==='genghis'||p.type==='trio'||p.publishedMotion?.def?.kuroVault?null:p.publishedMotion);props(p,ctx,a);for(const [t,e]of ctx.foes){
         if(!e.protected&&e.grabbedBy>0)e.controlled=true;
         if(!ctx.ref.enemies.includes(e)){if(!t.dead)G.combat.publishedDefeat(t,{src:p,dir:Math.sign(e.vx)||p.face});ctx.foes.delete(t);continue;}
         syncFoe(p,e);}

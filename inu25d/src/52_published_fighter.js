@@ -3707,7 +3707,7 @@ function resetPlayer(p, full){ p.x=clamp(Math.max(120,camX+120)+p.pid*70, camX+3
     if(p.kind==='mack'){ p.atkMul=1.06; p.spdMul=1.12; p.lives=3; p.maxHp=104; p.hp=104; p.ammo=MK_AMMO; }
   } }
 // キャラごとの基本装備（オープニングのカットシーンでも正しい得物を持たせるために共用）
-function defaultWeaponFor(kind){ if(kind==='genghis')return 'genghisBow'; if(kind==='kuro')return 'kuroSlayer'; return kind==='shima'?'fists':kind==='nuko'?'wand':kind==='guard8'?'ghammer':kind==='wanden'?'inuboshi':kind==='mack'?'fists':'dagger'; }
+function defaultWeaponFor(kind){ if(kind==='trio')return 'fists'; if(kind==='genghis')return 'genghisBow'; if(kind==='kuro')return 'kuroSlayer'; return kind==='shima'?'fists':kind==='nuko'?'wand':kind==='guard8'?'ghammer':kind==='wanden'?'inuboshi':kind==='mack'?'fists':'dagger'; }
 // 早撃ちマックの弾数。6発撃つとリロードが挟まる（弾切れは「隙」そのもの）。
 // 空中の射撃だけは弾倉を減らさない（空中ではリロードできないため）
 const MK_AMMO=6;
@@ -25895,7 +25895,7 @@ function winGame(){ if(scr.dur<=0 && state!=='win'){ goScreen(winGame,'fade',52)
 function togglePause(){ state=state==='pause'?'play':'pause';
   if(state==='pause'){ if(musicGain)musicGain.gain.value=0.0; } else if(musicGain&&sndOn){ musicGain.gain.value=0.55; } }
 function setupRoster(mode){ curMode=mode; TWO_P=(mode==='coop');
-  players[0].kind=(mode==='genghis')?'genghis':(mode==='kuro')?'kuro':(mode==='shima')?'shima':(mode==='nuko')?'nuko':(mode==='guard8')?'guard8':(mode==='watch')?'watch':(mode==='wanden')?'wanden':(mode==='mack')?'mack':'inu'; players[1].kind='shima';
+  players[0].kind=mode==='trio'?'trio':(mode==='genghis')?'genghis':(mode==='kuro')?'kuro':(mode==='shima')?'shima':(mode==='nuko')?'nuko':(mode==='guard8')?'guard8':(mode==='watch')?'watch':(mode==='wanden')?'wanden':(mode==='mack')?'mack':'inu'; players[1].kind='shima';
   players[0].active=true; players[1].active=TWO_P; setTouchMode(TWO_P); }
 // タイトルの「2周目」トグルがONなら、一周目を飛ばして蟲の世界から開始（支度金つき）
 let ng2Sel=0;   // 0=1周目 / 2=蟲の世界から / 3=宇宙人の侵略から / 4=神話から
@@ -26616,9 +26616,10 @@ grabMackRocket=_pubObserve('grabMackRocket',grabMackRocket);
 grabMackDrill=_pubObserve('grabMackDrill',grabMackDrill);
 grabMackBuson=_pubObserve('grabMackBuson',grabMackBuson);
 function _pubRangedDamage(e,dmg,kb,knock,origin){const old=_pubActiveProjectile;_pubActiveProjectile={_pubOrigin:origin,owner:'player'};try{return damageEnemy(e,dmg,kb,knock);}finally{_pubActiveProjectile=old;}}
-function _pubCommandBounds(){return player.kind==='genghis'&&_pubHooks.commandBounds?.()||[camX+30,Math.min(WORLD_END-30,camX+W-30)];}
+function _pubCommandBounds(){return (player.kind==='trio'||player.kind==='genghis')&&_pubHooks.commandBounds?.()||[camX+30,Math.min(WORLD_END-30,camX+W-30)];}
 function _pubCustomProjectile(pr){if(!pr.gwKind)return null;const [left,right]=_pubCommandBounds();return G.horseArcher?.projectile(pr,{p:player,actor:_pubHooks.actor?.(),enemies,damage:damageEnemy,left,right,floor:q=>_pubHooks.projectileFloor?.(q)??0,laneClamp:y=>_pubHooks.laneClamp?.(y)??y,clock:gf});}
 G.kuroCombat?.install({ATK,WEAPONS,WEAPON_COMBO,SPECIAL_BASE,SPECIAL_UP,AIR_SPECIAL,WEAPON_SPECIAL,AIR_ULT});
+G.trio?.install({ATK,SPECIAL_BASE,SPECIAL_UP,AIR_SPECIAL,AIR_ULT});
 G.horseArcher?.install({ATK,WEAPONS,WEAPON_COMBO,SPECIAL_BASE,SPECIAL_UP,AIR_SPECIAL,WEAPON_SPECIAL,AIR_ULT});
 return {
   reset(kind,seed,carry){
@@ -26657,7 +26658,7 @@ return {
     _pubBossRangedHit=_pubAnyRangedHit=_pubOtherDamage=false;
     const [commandLeft,commandRight]=_pubCommandBounds();
     const custom={p:player,actor:_pubHooks.actor?.(),enemies,damage:damageEnemy,launch:launchEnemy,left:commandLeft,right:commandRight,keys:K,pressed,clock:gf,weapon:WEAPONS[player.weapon],attack:beginAttack,shoot:(...args)=>{spawnProj(...args);return projectiles[projectiles.length-1];},projectiles,hooks:_pubHooks,rotation:rotationReady,consume:consumeCmd,cost:air=>ultCost(player,air),command:()=>dpReady(player.facing)?'dp':hadokenReady(player.facing)?'hadou':downUpReady()?'du':stingerReady(player.facing)?'dash':null,ult:(id,cost)=>{beginUlt(player,ATK[id].name);beginAttack(id);player.dim-=cost;player.invuln=Math.max(player.invuln,24);},ranged:_pubRangedDamage,walk:mx=>_pubHooks.walkX?.(player,mx,1,1)??mx*7.4,lane:air=>_pubHooks.laneMove?.(player,air)};
-    const handled=G.kuroCombat?.step(custom)||G.horseArcher?.step(custom);
+    const handled=G.trio?.step(custom)||G.kuroCombat?.step(custom)||G.horseArcher?.step(custom);
     if(!handled)updatePlayer();G.horseArcher?.after(custom);saveInput(player.in);const restoreReactions=_pubHooks.reactionFrame?.();try{_pubReactions();}finally{restoreReactions?.();}
     for(const pr of projectiles)if(!previousProjectiles.has(pr)){if(grabbing&&!pr.gwScheduled)pr._pubGrab=true;_pubHooks.projectile?.(pr);}
     try{updateProjectiles();}finally{_pubActiveProjectile=null;}
