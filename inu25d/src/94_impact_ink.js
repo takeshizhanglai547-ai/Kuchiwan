@@ -52,7 +52,8 @@ function add(type,p,x,y,z,s,dir,life,angle=0,mode=null){
  if(!Number.isFinite(x+y+z)||G.story?.blocked||G.paused)return;
  const who=p?.team===1?'foe':p?.type||'inu';
  if(p?.companion)s*=.6;
- if(live.length>=10)live.shift();
+ const limit=G.quality?.tier===2?5:G.isTouch?7:10;
+ while(live.length>=limit)live.shift();
  live.push({type,who,x,y,z,s,dir:dir||1,life,t:0,angle,mode});
 }
 // Falling pinpoints, each with a different velocity and lifetime. No

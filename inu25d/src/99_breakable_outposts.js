@@ -22,13 +22,27 @@ const styles=[
 const CX=.78,CZ=-3.64,FZ=-2.69;
 let current=null;
 const sites=new Map();
+// Twins and later gates share a single set of static buffers per stage.
+// Only each wall's crack seams (which depend on the hit) are unique.
+const templates=[];
+function piece(s,part,data){
+ const {geo,pivot}=data,o=new T.Mesh(geo,s.mat);
+ o.position.copy(pivot);o.name=part;
+ o.castShadow=!s.light;
+ o.receiveShadow=true;s.root.add(o);
+ const slot={o,pivot,shared:data.shared};
+ s.parts.push(slot);return slot;
+}
 function masonry(s,part,fn){
+ const share=!s.built,index=s.parts.length;
+ if(share&&templates[index])return piece(s,part,templates[index]);
+ const phone=s.light;
  const b=G.look.builder(),g=G.look.geo;
  const box=(c,x,y,z,w,h,d,rz=0,ry=0,rx=0)=>b.add(g.box(),c,[x,y,z],[rx,ry,rz],[w,h,d]);
- const ball=(c,x,y,z,w,h=w,d=w,rz=0)=>b.add(g.sphere(1,12,8),c,[x,y,z],[0,0,rz],[w,h,d]);
+ const ball=(c,x,y,z,w,h=w,d=w,rz=0)=>b.add(phone&&Math.max(w,h,d)<.38?g.sphere(1,7,4):g.sphere(1,12,8),c,[x,y,z],[0,0,rz],[w,h,d]);
  const cyl=(c,x,y,z,rt,rb,h,segments=16)=>b.add(g.cylinder(rt,rb,h,segments),c,[x,y,z]);
- const disk=(c,x,y,z,r,h=.045)=>b.add(g.cylinder(r,r,h,20),c,[x,y,z],[PI/2,0,0]);
- const ring=(c,x,y,z,r,t)=>b.add(g.torus(r,t,5,24),c,[x,y,z]);
+ const disk=(c,x,y,z,r,h=.045)=>b.add(g.cylinder(r,r,h,phone?(r<.1?7:14):20),c,[x,y,z],[PI/2,0,0]);
+ const ring=(c,x,y,z,r,t)=>b.add(g.torus(r,t,phone?4:5,phone?(r<.1?9:16):24),c,[x,y,z]);
  const paw=(x,y,z,v)=>{
   ball(gold,x,y-.025*v,z,.115*v,.087*v,.04*v);
   for(let i=0;i<4;i++){
@@ -40,9 +54,24 @@ function masonry(s,part,fn){
  const geo=b.build();geo.computeBoundingBox();
  const pivot=geo.boundingBox.getCenter(new T.Vector3());
  geo.translate(-pivot.x,-pivot.y,-pivot.z);
- const o=new T.Mesh(geo,s.mat);o.position.copy(pivot);o.name=part;
- o.castShadow=o.receiveShadow=true;s.root.add(o);
- const piece={o,pivot};s.parts.push(piece);return piece;
+ const data={geo,pivot,shared:share};
+ if(share)templates[index]=data;
+ return piece(s,part,data);
+}
+// Merge the intact facade, crest, roof and step into one draw. The
+// independent animated pieces take over on the first frame of a collapse.
+function exterior(s){
+ const entry=s.parts.length;
+ if(!templates[entry]){
+  const spans=[s.base,...s.breakers].map(({o,pivot})=>{
+   const geo=o.geometry;
+   return {geo,pivot,vo:0,nv:geo.attributes.position.count,count:geo.index.count};
+  });
+  const geo=G.stage.movingGeometry(spans);
+  templates[entry]={geo,pivot:new T.Vector3(),shared:true};
+ }
+ s.exterior=piece(s,'intact-vault',templates[entry]);
+ for(const {o} of [s.base,...s.breakers])o.visible=false;
 }
 function house(s){
  const [stone,brick,wood,roof,trim,door]=s.colors;
@@ -263,14 +292,15 @@ function create(ev,dir,x){
  root.scale.x=-dir;G.scene.add(root);
  const lap=G.stage.info.lap||1;
  const s={dir,ev,id:G.stage.index+':'+G.stage.st.seq.indexOf(ev)+':'+(dir<0?'L':'R'),
-  root,lap,colors:styles[lap-1]||styles[0],parts:[],breakers:[],damage:0,gate:0,age:0,
+  root,lap,light:G.quality.tier>0,colors:styles[lap-1]||styles[0],parts:[],breakers:[],damage:0,gate:0,age:0,
   mat:G.look.vmat({instance:true,rough:.86})};
  house(s);rampart(s);s.wall.o.visible=false;
- s.rockGeo=new T.DodecahedronGeometry(1,0);
+ exterior(s);s.built=true;
+ s.rockGeo=s.light?new T.IcosahedronGeometry(1,0):new T.DodecahedronGeometry(1,0);
  s.rockGeo.setAttribute('color',new T.BufferAttribute(new Float32Array(s.rockGeo.attributes.position.count*3).fill(1),3));
  const rubble=s.rubble=new T.InstancedMesh(s.rockGeo,s.mat,45);
  rubble.name='fallen-masonry';rubble.count=0;rubble.frustumCulled=false;
- rubble.castShadow=true;root.add(rubble);s.chips=[];
+ rubble.castShadow=!s.light;root.add(rubble);s.chips=[];
  position(s,x);return s;
 }
 function position(s,x){
@@ -279,15 +309,16 @@ function position(s,x){
 }
 function dispose(s){
  s.root.removeFromParent();s.rubble.dispose();s.rockGeo.dispose();s.mat.dispose();
- for(const p of s.parts)p.o.geometry.dispose();
+ for(const p of s.parts)if(!p.shared)p.o.geometry.dispose();
 }
 function clear(){
  for(const pair of sites.values())for(const s of pair)dispose(s);
- sites.clear();current=null;
+ for(const t of templates)t.geo.dispose();
+ templates.length=0;sites.clear();current=null;
 }
 const dummy=new T.Object3D(),tint=new T.Color();
 function spawnStones(s,collapse){
- const n=collapse?34:10;
+ const n=s.light?(collapse?19:6):(collapse?34:10);
  for(let i=0;i<n;i++){
   const phase=i*2.4,size=.065+.12*(.5+.5*Math.sin(i*8.17));
   const house=collapse&&i>7;
@@ -364,6 +395,7 @@ function animate(s,locked){
   s.root.rotation.z=reduced?0:.037*Math.sin(t*1.39)*Math.max(0,1-t/20);
  }
  if(!falling||t>53)return;
+ if(t===1){s.exterior.o.visible=false;s.base.o.visible=true;}
  if(t===12){
   G.bus.emit('wreck',{kind:'treasury',x:s.x-s.dir*CX,z:FZ+.3,y:s.root.position.y,dir:-s.dir});
   G.audio?.sfx?.('earthSlam',{pitch:1.17,vol:.54});

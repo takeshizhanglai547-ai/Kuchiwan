@@ -18,6 +18,7 @@ function style(stage={},air){
   name:themes[0][lap-1]+(air?'輸送機':'装甲輸送車'),wing:(ch-1)%3,crest:3+(ch-1)%5};
 }
 function build(air,stage=G.stage?.info){
+ const phone=G.quality.tier>0,low=G.quality.tier===2;
  const s=style(stage||{},air),{lap,ch,hull,trim,paint}=s;
  const root=new T.Group(),body=new T.Group(),mat=G.look.vmat({instance:true,rough:.57,metal:.12,rim:.63});
  const parts=[],crew=[],wheels=[],rotors=[],wings=[],geo=G.look.geo;
@@ -26,12 +27,21 @@ function build(air,stage=G.stage?.info){
  // including its chapter-specific geometries; there is no 120-model cache.
  function part(name,x,y,z,draw,line=0){
   const b=G.look.builder();
-  const oval=(c,x,y,z,w,h,d,a)=>b.add(geo.sphere(1,10,7),c,[x,y,z],a,[w,h,d]);
-  const box=(c,x,y,z,w,h,d,a)=>b.add(geo.rbox(w,h,d,Math.min(.045,w*.26,h*.26,d*.26),2),c,[x,y,z],a);
-  const tube=(c,x,y,z,r,h,a)=>b.add(geo.cylinder(r,r,h,12),c,[x,y,z],a);
+  // Preserve the animated crew and silhouettes. A rivet or a cheek
+  // highlight need not be tessellated like the full-size airframe.
+  const oval=(c,x,y,z,w,h,d,a)=>{
+   const fine=Math.max(w,h,d)>.175;
+   const shape=phone?(fine?geo.sphere(1,low?8:9,low?5:6):geo.sphere(1,6,4)):geo.sphere(1,10,7);
+   b.add(shape,c,[x,y,z],a,[w,h,d]);
+  };
+  const box=(c,x,y,z,w,h,d,a)=>{
+   if(phone&&(low||Math.min(w,h,d)<.21))b.add(geo.box(),c,[x,y,z],a,[w,h,d]);
+   else b.add(geo.rbox(w,h,d,Math.min(.045,w*.26,h*.26,d*.26),2),c,[x,y,z],a);
+  };
+  const tube=(c,x,y,z,r,h,a)=>b.add(geo.cylinder(r,r,h,phone&&r<.14?7:12),c,[x,y,z],a);
   const star=(c,x,y,z,r,n=5,a)=>b.add(geo.star(r,.53,.035,n),c,[x,y,z],a);
   draw({oval,box,tube,star,b});
-  const m=b.mesh({material:mat,outline:line,outlineColor:ink});m.name=name;m.position.set(x,y,z);
+  const m=b.mesh({material:mat,castShadow:!phone||name==='cargo-deck',outline:phone?0:line,outlineColor:ink});m.name=name;m.position.set(x,y,z);
   body.add(m);parts.push({m,x,y,z});return m;
  }
  // Open cargo well with a reinforced side coaming, round lamps and steel ribs.

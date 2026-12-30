@@ -75,13 +75,23 @@ G.logError = (where, err)=>{
 const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints>0);
 G.isTouch = isTouch;
 G.quality = { tier: isTouch ? 1 : 0, dpr: 1, shadows: true, fxScale: 1 };
+// Size only the 3D canvas. Touch regions, HUD text and the camera always
+// use CSS pixels. Budget the long side of a tablet as well as phone DPR.
+function renderRatio(w,h){
+  const q=G.quality, device=window.devicePixelRatio||1;
+  if(!isTouch||q.tier===0)return Math.min(device,[2,1.5,1][q.tier]);
+  const budget=q.tier===1?1120000:q.compact?525000:785000;
+  const limit=q.tier===1?1.25:q.compact?.84:1;
+  return Math.min(device,limit,Math.sqrt(budget/(w*h)));
+}
 function applyQuality(){
-  const q = G.quality, dev = window.devicePixelRatio || 1;
-  q.dpr = q.tier===0 ? Math.min(dev, 2) : q.tier===1 ? Math.min(dev, 1.5) : Math.min(dev, 1);
-  q.shadows = q.tier<2;
-  q.fxScale = q.tier===0 ? 1 : q.tier===1 ? 0.7 : 0.4;
+  const q = G.quality;
+  // Contact shadows on the terrain remain visible. Avoid a second drawing
+  // of the entire cast and the street in the light's view on mobile.
+  q.shadows = q.tier===0||(!isTouch&&q.tier===1);
+  q.fxScale = q.tier===0 ? 1 : q.tier===1 ? (isTouch?.54:.7) : .36;
   if(G.renderer){
-    G.renderer.setPixelRatio(q.dpr);
+    const shadowChange=G.renderer.shadowMap.enabled!==q.shadows;
     G.renderer.shadowMap.enabled = q.shadows;
     if(G.lights && G.lights.key){
       G.lights.key.castShadow = q.shadows;
@@ -92,12 +102,12 @@ function applyQuality(){
       }
     }
     // materials must recompile when shadow maps toggle
-    if(G.scene) G.scene.traverse(o=>{ if(o.material){ const m=o.material; (Array.isArray(m)?m:[m]).forEach(mm=>mm.needsUpdate=true); } });
+    if(shadowChange&&G.scene) G.scene.traverse(o=>{ if(o.material){ const m=o.material; (Array.isArray(m)?m:[m]).forEach(mm=>mm.needsUpdate=true); } });
     resize();
   }
   G.bus.emit('quality', q);
 }
-G.setQuality = (tier)=>{ G.quality.tier = U.clamp(tier|0,0,2); G.quality.pendingTier = null; applyQuality(); };
+G.setQuality = (tier)=>{ G.quality.compact=false; G.quality.tier = U.clamp(tier|0,0,2); G.quality.pendingTier = null; applyQuality(); };
 // a deferred downgrade (shader recompiles) is applied at the next calm moment
 function applyPendingQuality(){ if(G.quality.pendingTier!=null) G.setQuality(G.quality.pendingTier); }
 G.bus.on('waveClear', applyPendingQuality); G.bus.on('scene', applyPendingQuality); G.bus.on('pause', applyPendingQuality);
@@ -157,8 +167,11 @@ let viewW = 1, viewH = 1;
 function resize(){
   if(!G.renderer) return;
   const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+  const ratio=renderRatio(w,h);
+  if(G.view&&viewW===w&&viewH===h&&G.quality.dpr===ratio)return;
   viewW = w; viewH = h;
-  G.renderer.setSize(w, h, false);
+  G.quality.dpr=ratio;
+  G.renderer.setDrawingBufferSize(w,h,ratio);
   G.renderer.domElement.style.width = w+'px';
   G.renderer.domElement.style.height = h+'px';
   G.camera.aspect = w/h;
@@ -610,13 +623,22 @@ function frame(now){
 function governor(dt){
   emaDt = emaDt*0.95 + dt*0.05;
   G.time.fps = 1/emaDt;
-  if(G.sceneName!=='play' || document.hidden) { slowFor=0; return; }
-  if(emaDt > 1/42){ slowFor += dt; fastFor = 0; } else { slowFor = Math.max(0, slowFor - dt*0.5); fastFor += dt; }
-  if(slowFor > 2.5 && G.quality.tier < 2 && !G.quality.locked && G.quality.pendingTier==null){
-    slowFor = 0;
-    if(G.quality.tier===1){ G.quality.pendingTier = 2; G.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1)); resize(); }
-    else G.setQuality(G.quality.tier+1);
+  const q=G.quality;
+  if(G.sceneName!=='play'||document.hidden||G.story?.blocked||G.paused||q.locked){slowFor=fastFor=0;return;}
+  if(emaDt>1/43){slowFor+=dt;fastFor=0;}
+  else {slowFor=Math.max(0,slowFor-dt);fastFor=emaDt<1/55?fastFor+dt:0;}
+  if(slowFor>(isTouch?1.1:2.5)&&q.pendingTier==null){
+    slowFor=0;
+    // The mobile tiers use the same shaders so a large fight need not end
+    // before the reduction takes effect. The simulation still runs at 60Hz.
+    if(q.tier<2){
+      if(q.tier===1&&!isTouch)q.pendingTier=2;
+      else G.setQuality(q.tier+1);
+    }else if(isTouch&&!q.compact&&emaDt>1/31){
+      q.compact=true; resize();
+    }
   }
+  if(q.compact&&fastFor>9){fastFor=0;q.compact=false;resize();}
 }
 G.start = function(){
   if(running) return;           // never start a second rAF chain

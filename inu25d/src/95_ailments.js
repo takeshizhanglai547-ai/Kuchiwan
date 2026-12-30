@@ -24,7 +24,7 @@ G.ailments={
    if(p._sleepGuard>0)p._sleepGuard--;
    if(!p.ailments)return;
    for(const kind of Object.keys(p.ailments)){
-     if(kind==='poison'&&--p._poisonPulse<=0){
+     if(kind==='poison'&&!G.trio?.protected?.(p)&&--p._poisonPulse<=0){
        p._poisonPulse=60;
        const before=native.hp;
        native.hp=Math.max(1,before-Math.max(1,Math.round(native.maxHp*.035)));

@@ -21,7 +21,26 @@ if(G.publishedFactory){
   // Projectile provenance is authoritative: a normal shot fired before a grab
   // never becomes a grab attack just because its owner is holding somebody now.
   const damageIsGrab=(ctx,e,source)=>source?.projectile?!!source.grab:!!source?.grab||grabHit(ctx,e);
+  // One player and one combat context. A brother taking over does not
+  // trigger KO, consume a shared life, or advance the prison relay.
+  function passBaton(p,ctx){
+    const n=ctx.ref,r=n.player;
+    if(p.dead||r.hp>0||p.companion||p.type!=='trio')return false;
+    if(p.trioCount<=1){p.trioCount=0;return false;}
+    const {x,y,z,facing}=r,owner=r.grabbedByEnemy?.owner;
+    if(owner?._bossVictim===p)G.bossGrapples?.release(owner,true);
+    p.trioCount--;
+    n.revive();
+    // Restore the actual belt position, including height on a platform.
+    Object.assign(r,{x,y,z,facing,state:z>0?'jump':'idle',spinTap:false,invuln:80,lives:ctx.trioLives});
+    p.hurtPresentation=null;p.publishedVictim=null;
+    G.ailments?.clear(p);
+    n.clearInput();G.commandInputs?.reset(ctx);
+    return true;
+  }
+  G.bus.on('revive',({ent:p})=>{if(p?.type==='trio'&&!p.companion)p.trioCount=3;});
   function syncHero(p,ctx){const r=ctx.ref.player, oldLevel=p.level||1;
+    const switched=p.type==='trio'&&passBaton(p,ctx);
     const bounds=G.stage?.bounds?.()||{xmin:0,xmax:1000,zmin:G.cfg.ZMIN,zmax:G.cfg.ZMAX};
     const originalX=r.x/S;p.x=G.U.clamp(originalX,bounds.xmin+p.radius,bounds.xmax-p.radius);if(p.x!==originalX)r.x=p.x*S;
     rebaseFloor(ctx,ctx.surfaceFloor??ground(p.x,p.z));p.y=ctx.floor+Math.max(0,r.z/S);p.vy=r.vz/S;p.vx=r.vx/S;p.face=r.facing;p.onGround=r.z<=0;
@@ -46,6 +65,15 @@ if(G.publishedFactory){
       G.game.publishedCarry=G.kosodoro?.cleanCarry(p,ctx.ref.carry())||ctx.ref.carry();}
     if(r.level>oldLevel)G.bus.emit('levelUp',{ent:p,level:r.level,hpUp:p.maxHp-(p._lastMaxHp||p.maxHp)});
     p._lastMaxHp=p.maxHp;
+    if(switched){
+      const remaining=p.trioCount;
+      G.bus.emit('trioSwitch',{ent:p,remaining});
+      G.fx?.burst?.('paws',p.x,p.y+.64,p.z,{count:4,scale:.85,color:remaining===2?'#63c3ff':'#ffd54e'});
+      G.fx?.burst?.('dust',p.x,p.y+.08,p.z,{count:4,scale:.8});
+      G.fx?.text?.(remaining===2?'次はぼく！　あと２匹':'末っ子にまかせて！',0,p.height+.32,0,'say',{ent:p,life:66});
+      G.audio?.sfx?.('poof',{pitch:remaining===2?1.14:1.29,vol:.52});
+    }
+    return switched;
   }
   // The native fighter reads defMul only on accepted damage, after guard and
   // reflection. Restore it before syncHero snapshots the next stage's stats.
@@ -214,6 +242,7 @@ if(G.publishedFactory){
       ctx.trace={hits:[],actions:[],hurt:[]};ctx.swung=new WeakSet();
       const carry=G.game?.publishedCarry;ctx.ref.reset(p.type,(G.rng()*4294967296)>>>0,carry);ctx.lane=ctx.ref.player.y;
       if(!carry){const r=ctx.ref.player;r.maxHp=Math.round(r.maxHp*(G.game?.diff?.heroHp||1));r.hp=r.maxHp;}
+      if(p.type==='trio'){p.trioCount=3;ctx.trioLives=ctx.ref.player.lives;}
       ctx.ref.player.x=p.x*S;ctx.ref.player.z=Math.max(0,p.y-ctx.floor)*S;ctx.ref.player.facing=p.face;
       ctx.ref.player.level=G.game?.level||1;p._publishedCtx=ctx;p.published=true;engines.set(p,ctx);current=ctx;
       for(const hero in ctx.ref.metadata.base){G.commandMoves.ground[hero]=Object.fromEntries(ctx.ref.metadata.slots.map(slot=>[slot,ctx.ref.catalog(hero,slot,false,1)]));
@@ -251,17 +280,18 @@ if(G.publishedFactory){
     clock(){return G.player?._publishedCtx?.ref.clock??current?.ref.clock??G.time.tick;},
     trace(p=G.player){return engines.get(p)?.trace;},
     native(p=G.player){return engines.get(p)?.ref;},
-    holdByEnemy(p,owner){const ctx=engines.get(p);if(!ctx?.ref.holdByEnemy(owner))return false;syncHero(p,ctx);return true;},
+    holdByEnemy(p,owner){const ctx=engines.get(p);if(G.trio?.protected?.(p)||!ctx?.ref.holdByEnemy(owner))return false;syncHero(p,ctx);return true;},
     releaseEnemyHold(p,owner){return engines.get(p)?.ref.releaseEnemyHold(owner)||false;},
     receiveDamage(p,amount,info){const ctx=engines.get(p);if(!ctx)return false;const r=ctx.ref.player,before=r.hp;
-      if(G.story?.blocked)return false;
+      if(G.story?.blocked||G.trio?.protected?.(p))return false;
       const e=info.src?sourceEnemy(p,ctx,info.src):null;
       if(info.projectile){const q=info.projectile;const pr={x:q.x*S,y:ctx.lane+(q.z-p.z)*S,zz:(q.y-(ctx.floor||0))*S,r:q.r*S,vx:q.vx*S,vy:q.vz*S,vzz:q.vy*S,dmg:amount*(G.game?.diff?.foeDmg||1)/2,color:'#bfe9ff',owner:'enemy'};
         const res=withArmor(p,r,()=>ctx.ref.incomingProjectile(pr));if(res==='reflect'){q.owner=p;q.team=0;q.vx=pr.vx/S;q.vz=pr.vy/S;q.vy=pr.vzz/S;q.dmg=pr.dmg;syncHero(p,ctx);return false;}}
       else withArmor(p,r,()=>ctx.ref.receive(e,amount*(G.game?.diff?.foeDmg||1),{direct:!e,knock:info.power>=3,dir:info.dir,unblock:info.unblockable,zmax:100000}));
-      const dmg=before-r.hp;if(dmg>0)G.kosodoro?.acceptedHit(p,dmg,{...info,src:info.src||info.projectile?.owner});syncHero(p,ctx);ctx.trace.hurt.push({tick:ctx.ref.clock,damage:dmg});G.hitStop=Math.max(G.hitStop,ctx.ref.freeze);
+      const dmg=before-r.hp;if(dmg>0)G.kosodoro?.acceptedHit(p,dmg,{...info,src:info.src||info.projectile?.owner});
+      const switched=syncHero(p,ctx);ctx.trace.hurt.push({tick:ctx.ref.clock,damage:dmg});G.hitStop=Math.max(G.hitStop,ctx.ref.freeze);
       if(r.state==='jdodge')G.bus.emit('dodge',{ent:p,just:true});
-      if(dmg>0){G.ailments?.hit(p,info.status,info.src);G.input.clearEdges(true);ctx.ref.clearEdges();G.commandInputs?.reset(ctx);G.bus.emit('hurt',{ent:p,dmg});if(p.dead)G.bus.emit('heroKO',{ent:p});}
+      if(dmg>0){if(!switched)G.ailments?.hit(p,info.status,info.src);G.input.clearEdges(true);ctx.ref.clearEdges();G.commandInputs?.reset(ctx);G.bus.emit('hurt',{ent:p,dmg,switched});if(p.dead)G.bus.emit('heroKO',{ent:p});}
       return dmg>0||r.state==='jdodge'||r.state==='guard'||r.state==='iparry';
     },
     clearVisuals(){for(const v of visuals.values()){v.obj.parent?.remove(v.obj);v.dispose?.();}visuals.clear();},

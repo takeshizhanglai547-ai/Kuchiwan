@@ -199,6 +199,12 @@ function buildCSS(){
 #iu .hpf.low{background:linear-gradient(180deg,#ffc8d6 0%,#ff7096 58%,#ee4f7a 100%);animation:iuBlink .7s ease-in-out infinite}
 #iu .hpgl{position:absolute;left:.5em;right:.5em;top:.14em;height:.32em;border-radius:999px;background:rgba(255,255,255,.6)}
 #iu .hpn{position:absolute;right:.55em;top:0;bottom:0;display:flex;align-items:center;font-size:max(var(--fm),.86em);font-weight:900;color:#fff;text-shadow:${ON_BAR}}
+#iu .trio-life{position:absolute;left:1.03em;top:0;bottom:0;display:flex;align-items:center;gap:.22em}
+#iu .trio-life[hidden]{display:none}
+#iu .trio-life svg{width:1.02em;height:1.02em;stroke:#fff;stroke-width:1.9;stroke-linejoin:round}
+#iu .trio-life .out{fill:#79675e;opacity:.32}
+#iu .trio-life b{margin-left:.08em;padding:0 .38em;border-radius:.95em;background:#194f52c9;color:#fff;font-size:.76em;font-weight:900;line-height:1.46}
+#iu .trio-life.guarded b{background:#583595;color:#fff9bd}
 #iu .hpw.heal .hpb{box-shadow:0 0 0 .2em #fff,0 0 .6em .25em #9dffb8,0 .24em .42em rgba(74,44,20,.32)}
 #iu .r2{display:flex;align-items:center;gap:.4em;padding-left:.95em}
 #iu .pips{display:flex;gap:.08em}
@@ -987,6 +993,14 @@ function buildHUD(){
   const hpb = el('div', 'hpb', hpw);
   hud.conditions=el('div','conditions',hpw);
   hud.hpc = el('div', 'hpc', hpb); hud.hpf = el('div', 'hpf', hpb); el('div', 'hpgl', hpb); hud.hpn = el('div', 'hpn', hpb);
+  const team=hud.team=el('div','trio-life',hpb);team.hidden=true;
+  hud.teamStars=['#fb515b','#169ded','#ffb419'].map(color=>{
+    const node=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    node.setAttribute('viewBox','0 0 24 24');node.style.color=color;node.setAttribute('fill','currentColor');
+    node.innerHTML='<path d="M12 1.5 15.4 8 22.8 9.2 17.5 14.5 18.8 22 12 18.5 5.2 22 6.5 14.5 1.2 9.2 8.6 8Z"/>';
+    team.appendChild(node);return node;
+  });
+  hud.teamN=el('b','',team);
   const r2 = el('div', 'r2', bars);
   const pips = el('div', 'pips', r2);
   hud.pips = [];
@@ -1027,6 +1041,16 @@ function hudFrame(dt){
     if(hud.wisdom.textContent!==wisdom)txt(hud.wisdom,wisdom);
     const conditions=G.ailments?.labels(p)||'';
     if(hud.conditions.textContent!==conditions)hud.conditions.textContent=conditions;
+    const count=p.type==='trio'?(p.dead?0:p.trioCount??3):-1;
+    const guarded=count===3&&!!G.trio?.protected?.(p);
+    if(hud.remaining!==count||hud.guarded!==guarded){
+      hud.remaining=count;hud.guarded=guarded;hud.team.hidden=count<0;
+      if(count>=0){
+        hud.teamStars.forEach((s,i)=>s.classList.toggle('out',i<3-count));
+        hud.team.classList.toggle('guarded',guarded);
+        txt(hud.teamN,guarded?'無敵':count+'匹');
+      }
+    }
     const hpNum = Math.max(0, Math.ceil(p.hp||0)); if(hpNum!==hud.hpNum){ hud.hpNum = hpNum; txt(hud.hpn, hpNum); }
     // hurt wobble / heal glow
     if(hud.hurtT > 0){ hud.hurtT -= dt; const t = 0.4 - hud.hurtT; const a = reduced ? 0 : Math.sin(t*55)*Math.exp(-t*9)*5; hud.hl.style.transform = hud.hurtT>0 ? 'translateX('+a.toFixed(1)+'px)' : ''; }

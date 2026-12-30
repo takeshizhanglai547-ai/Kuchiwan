@@ -12,42 +12,48 @@ function prepare(c,parent){
  clear();root=parent;
  c.beginSite=(kind,x,z,size)=>{
   if(x<-.8||x>c.L+1||z< -11.5)return;
-  const s=c.site={x,y:c.h(x,z),z,size,kind,parts:[],ranges:[],broken:false,
+  const s=c.site={x,y:c.h(x,z),z,size,kind,bins:[[],[],[]],ranges:[],broken:false,
    w:kind==='tree'?.49:kind==='pillar'?.45:clamp(1.6*size,.8,1.96),
-   record(b,g,col,p,r,scale){
-    (b.street??=new Map()).set(b.parts.length,s);
-    s.parts.push([g,col,[p[0]-x,p[1]-s.y,p[2]-z],r,scale]);
+   record(b,p){
+    const y=p[1]-s.y;
+    const j=kind==='tree'?0:kind==='pillar'?y<.5?0:y>1.75?2:1:y>2.24*size?2:p[0]<x-.02?0:1;
+    (b.street??=new Map()).set(b.parts.length,{s,j});
    }};
   sites.push(s);
  };
  c.endSite=()=>{c.site=null;};
 }
-function append(g,s,start,count){
+function append(g,s,j,start,count,vo,nv){
  const rows=g.street??=[],prev=rows[rows.length-1];
- if(prev?.s===s&&prev.start+prev.count===start)prev.count+=count;
- else rows.push({s,start,count});
+ if(prev?.s===s&&prev.j===j&&prev.start+prev.count===start){
+  prev.count+=count;prev.nv+=nv;
+ }else rows.push({s,j,start,count,vo,nv});
 }
 function bake(g,b){
  if(!b.street)return;
- let offset=0;
+ let offset=0,vo=0;
  for(let i=0;i<b.parts.length;i++){
-  const v=b.parts[i].g,n=v.index?.count??v.attributes.position.count,s=b.street.get(i);
-  if(s)append(g,s,offset,n);
-  offset+=n;
+  const v=b.parts[i].g,nv=v.attributes.position.count,n=v.index?.count??nv,part=b.street.get(i);
+  if(part)append(g,part.s,part.j,offset,n,vo,nv);
+  offset+=n;vo+=nv;
  }
 }
 function join(g,list){
- let base=0;
+ let base=0,vo=0;
  for(const [part] of list){
-  for(const r of part.street||[])append(g,r.s,r.start+base,r.count);
-  base+=part.index.count;
+  for(const r of part.street||[])append(g,r.s,r.j,r.start+base,r.count,vo+r.vo,r.nv);
+  base+=part.index.count;vo+=part.attributes.position.count;
  }
 }
 function bind(parent){
  parent.traverse(o=>{
   const g=o.geometry;
   if(!g?.street)return;
-  for(const r of g.street)r.s.ranges.push({index:g.index,start:r.start,count:r.count});
+  for(const r of g.street){
+   const span={index:g.index,start:r.start,count:r.count,vo:r.vo,nv:r.nv,geo:g};
+   r.s.ranges.push(span);
+   if(!o.userData.isOutline)r.s.bins[r.j].push(span);
+  }
   delete g.street;
  });
 }
@@ -56,6 +62,7 @@ function mask(s,hide){
   const a=r.index.array.subarray(r.start,r.start+r.count);
   if(hide){r.saved=a.slice();a.fill(0);}
   else if(r.saved){a.set(r.saved);r.saved=null;}
+  r.index.addUpdateRange?.(r.start,r.count);
   r.index.needsUpdate=true;
  }
 }
@@ -187,18 +194,13 @@ function mesh(s,b){
 function fracture(s){
  const tree=s.kind==='tree',post=s.kind==='pillar';
  s.group=new T.Group();s.group.position.set(s.x,s.y,s.z);root.add(s.group);
- const bins=[[],[],[]];
- for(const a of s.parts){
-  const [x,y]=a[2];
-  const j=tree?0:post?y<.5?0:y>1.75?2:1:y>2.24*s.size?2:x<-.02?0:1;
-  bins[j].push(a);
- }
  s.pieces=[];
- bins.forEach((bin,j)=>{
+ s.bins.forEach((bin,j)=>{
   if(!bin.length)return;
-  const b=G.look.builder(),y=tree?0:post?.1+j*.68:j===2?1.9*s.size:0;
-  for(const [g,col,v,r,k] of bin)b.add(g,col,[v[0],v[1]-y,v[2]],r,k);
-  const m=mesh(s,b);
+  const y=tree?0:post?.1+j*.68:j===2?1.9*s.size:0;
+  const geo=G.stage.movingGeometry(bin,s.x,s.y+y,s.z);
+  const m=new T.Mesh(geo,G.look.vmat({rough:.86,rim:.4}));
+  m.receiveShadow=true;s.group.add(m);
   m.position.y=y;
   s.pieces.push({m,j,y});
  });

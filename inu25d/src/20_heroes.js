@@ -54,7 +54,7 @@ const LIST = [
 
 
   {id:'trio',name:'ワンコ三兄弟',nameKanji:'ワンコ三兄弟',short:'三兄弟',species:'ビションフリーゼ',
-    desc:'一緒にパンチで３ヒット！ 前＋攻撃で弟を投げ、必殺を連打して大回転。',color:'#ef7973',
+    desc:'３匹一緒の必殺技は無敵！ 倒れても弟が交代。残りの数だけパンチ！',color:'#ef7973',
     stats:{hp:1,atk:1,spd:1,jump:1},weapon:'fist',range:'melee',scale:.93,
     specials:{n:'ワンコダブルラリアット',up:'背のびアッパー',fwd:'飛びつきガブッ'},ultName:'もふもふ大行進',voice:{f0:340,type:'triangle'}},
 ];
@@ -190,7 +190,7 @@ function buildCommon(D, T){
 function buildEyes(D, T){
   const a = D.a, y0 = a.eyeY, sz = a.eyeSize, list = [];
   const dark = T.lineCol || '#3a2418';
-  const eyeG = G.look.eye(sz).geometry;
+  const eyeG = T.build===bichon?bichonEyes(sz):G.look.eye(sz).geometry;
   const skip = T.patchEye;   // +1 / -1: that eye is covered (eyepatch)
   const place = (s, extra)=>{
     const az = s*a.eyeAz, el = a.eyeEl, p = onHead(az, el, extra==null?-0.02:extra);
@@ -277,50 +277,107 @@ function headM(az, el, lift, extraRot, scl){
 const GOLD = '#ffcf4a';
 
 // ---------------------------------------------------------------- the seven designs
-// lightness is split into 3 steps per hero (dark cloth / mid / light) so parts never merge into one blob
+// A single closed coat replaces the nested skin and dozens of intersecting
+// curls. The first rings fit the eyes, then roll back into a puffy fringe.
+// Each ring has a slightly different phase so curls overlap in three-quarter view.
+function powderPuff(){
+  // forward, half width, centre lift, ripple amplitude
+  const rings=[
+    [.364,.082,0,0],[.334,.150,0,0],[.289,.223,0,0],[.258,.275,.015,.008],
+    [.288,.311,.030,.017],[.342,.355,.052,.029],[.361,.412,.070,.035],
+    [.335,.481,.105,.040],[.281,.540,.126,.028],[.264,.585,.134,.025],
+    [.192,.638,.134,.049],[.073,.675,.127,.061],[-.062,.683,.122,.059],
+    [-.196,.660,.121,.047],[-.286,.602,.117,.038],[-.396,.548,.116,.044],
+    [-.489,.473,.115,.045],[-.568,.361,.121,.026],[-.620,.236,.122,.021],
+    [-.647,.120,.123,.008]
+  ];
+  const segments=60,positions=[.375,0,0],triangles=[];
+  for(let j=0;j<rings.length;j++){
+    const [x,r,y,amplitude]=rings[j];
+    for(let i=0;i<segments;i++){
+      const t=TAU*i/segments,ct=Math.cos(t),st=Math.sin(t);
+      const wave=t*(j<9?10:j<16?12:8)+Math.sin(3*t)*.49;
+      const lobe=.57*Math.cos(wave)+.16*Math.cos(wave*2+Math.PI)+.19*Math.sin(t*5+j*.31);
+      const curl=amplitude*lobe,rad=r+curl;
+      positions.push(x+curl*(j<10?1.1:j<15?.34:-.84),y+ct*rad*.89,st*rad*1.035);
+      const a=1+j*segments+i,b=1+j*segments+(i+1)%segments;
+      if(j===0)triangles.push(0,a,b);
+      else triangles.push(a-segments,a,b,b,b-segments,a-segments);
+      if(j===rings.length-1)triangles.push(b,a,rings.length*segments+1);
+    }
+  }
+  positions.push(-.659,.123,0);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setIndex(triangles);geo.computeVertexNormals();
+  return geo;
+}
+function bichonEyes(r){
+  const b=B(),g=G.look.geo;
+  b.add(g.sphere(r,10,7),'#281624',[0,0,0],null,[.82,1,.55]);
+  b.add(g.sphere(r*.29,7,5),'#ffffff',[r*.18,r*.32,r*.442]);
+  b.add(g.sphere(r*.137,6,4),'#ffd7e6',[-r*.22,-r*.34,r*.463]);
+  return b.build();
+}
+function bichon(D){
+  const g=G.look.geo,head=D.head=B(),body=D.body=B(),face=D.face=B();
+  const oval=(b,tint,p,scale,rot)=>b.add(g.sphere(1,8,5),tint,p,rot,scale);
+  const cream='#fffdf9',snow='#ffffff';
+  head.add(powderPuff(),cream,[0,L.headC,0]);
+  // The opaque cheeks and tongue ride with the face, independent of the springy coat.
+  for(const s of [-1,1]){
+    oval(face,'#fff6eb',[.361,.193,.062*s],[.068,.079,.095]);
+    oval(face,'#ff8fa3',[.318,.210,.225*s],[.022,.042,.077],[0,-s*.43,0]);
+    oval(face,'#ffced1',[.341,.222,.216*s],[.009,.008,.023],[0,-s*.43,-.1]);
+    face.add(g.torus(.033,.008,4,9,Math.PI),'#5b302d',[.431,.171,s*.033],[0,HP,Math.PI]);
+    const arm=D[s<0?'armL':'armR']=B(),leg=D[s<0?'legL':'legR']=B();
+    oval(arm,cream,[0,-.069,0],[.064,.11,.069]);
+    oval(arm,snow,[.017,-.158,0],[.11,.109,.105]);
+    oval(leg,cream,[0,-.081,0],[.083,.102,.086]);
+    oval(leg,snow,[.028,-.163,0],[.109,.068,.09]);
+    for(let i=-1;i<=1;i++){
+      arm.add(g.sphere(.031,6,4),'#ffd4ce',[.112-.018*Math.abs(i),-.144,.049*i]);
+    }
+  }
+  oval(face,'#351e2a',[.423,.220,0],[.039,.038,.056]);
+  oval(face,snow,[.456,.236,.012],[.009,.011,.015]);
+  oval(face,'#682532',[.418,.142,0],[.022,.052,.043]);
+  oval(face,'#ff8497',[.433,.120,0],[.018,.032,.030]);
+  D.a.mouthPos=[.432,.14,0];
+  body.add(g.sphere(1,12,8),cream,[0,L.bodyC,0],null,[.217,.217,.231]);
+  oval(body,'#ffc55e',[.229,L.bodyC+.027,0],[.067,.069,.070]);
+  oval(body,snow,[-.256,L.bodyC+.045,0],[.163,.165,.16]);
+  for(let i=0;i<6;i++){
+    const a=i*TAU/6;
+    body.add(g.sphere(.082,7,5),cream,[-.284,.209+.115*Math.cos(a),.115*Math.sin(a)]);
+  }
+  // Pins belong to the existing face batch. Swapping a cached face costs
+  // no new draw call or per-frame geometry allocation when a brother takes over.
+  const trim=['#f95661','#30aaf5','#ffae2d'];
+  D.a.pins=trim.map((tint,i)=>{
+    const b=B();
+    for(const part of face.b.parts)b.addM(part.g,part.color,part.m);
+    const rot=[-.34,HP-.38,.32-i*.23];
+    b.add(g.star(.127,.60,.020),'#a06550',[.347,.666,.329],rot,null,'YXZ');
+    b.add(g.star(.114,.60,.022),tint,[.369,.676,.337],rot,null,'YXZ');
+    oval(b,'#fff7ce',[.409,.699,.347],[.028,.028,.028]);
+    const geo=b.build();geo.userData.shared=true;return geo;
+  });
+}
+function bouncePuff(rig,e){
+  const {head}=rig.n,p=rig.pupIndex,i=U.clamp(p+3-(e.trioCount??3),0,2);
+  const md=MODEL.trio;
+  const hood=head.geometry===rig.underHood;
+  rig.pupFace.geometry=hood?md.geos.face:md.a.pins[i];
+  if(hood){head.scale.setScalar(1);return;}
+  const st=rig.st,t=st.t+i*5,pulse=G.feedback?.reduced?0:.027*Math.sin(t*.162)+.087*st.eFlap.x;
+  const h=1+pulse+(i===1?.018:i===2?-.032:0);
+  head.scale.set(1,h,1-pulse*.53+(i===2?.024:0));
+}
+// Lightness is split into three steps so clothing and skin stay distinct.
 const DESIGN = {
   trio:{fur:'#fffefd',muzzle:'#fff7ef',body:'#fffaf5',sleeve:'#fffefe',pawR:.11,paw:'#fffdf8',leg:'#fffbf1',nose:'#301d29',
-    eye:.077,eyeAz:.46,eyeEl:-.055,blush:'#ff839d',blushAz:.71,blushEl:-.245,muzzleScale:[.95,.8,1.24],
-    build(D){
-      const g=G.look.geo,h=part(D,'head'),b=part(D,'body');
-      // A continuous scalloped coat keeps the silhouette round in profile.
-      // Sink the front into the face so all expression meshes stay readable.
-      const coat=new THREE.SphereGeometry(1,64,42),v=coat.attributes.position;
-      for(let j=0;j<v.count;j++){
-        const x=v.getX(j),y=v.getY(j),z=v.getZ(j),angle=Math.atan2(y,z);
-        const ring=Math.hypot(y,z),curl=.031*Math.cos(15*angle+2*x)*ring**3+
-          .012*Math.sin(18*x+5*y)*Math.sin(14*z-5*y)+.009*Math.cos(18*y+7*z)*Math.sin(14*x-8*z);
-        const front=Math.max(0,x),r=.635+curl;
-        v.setXYZ(j,-.028+x*(r-.035)-.309*front**4,
-          .151+y*(r-.037),z*(r+.045));
-      }
-      coat.computeVertexNormals();h.add(coat,'#fffefa',[0,L.headC,0]);
-      const face=part(D,'face'),lip=D.a.muzzleFront,smile=D.a.muzzle[1]-.016;
-      face.add(g.sphere(.033,12,8),'#793544',[lip-.004,smile-.01,0],null,[.52,1.06,1.08]);
-      face.add(g.sphere(.028,12,8),'#ff8295',[lip+.004,smile-.025,0],null,[.5,.91,1.05]);
-      for(const side of [-1,1]){
-        face.add(g.torus(.029,.008,6,14,Math.PI),'#492633',[lip+.003,smile+.008,side*.029],[0,HP,Math.PI]);
-        face.add(g.sphere(.052,12,8),'#ff91a3',[.296,L.headC-.09,side*.235],[0,-side*.39,0],[.34,.54,1.14]);
-      }
-      for(const side of [-1,1]){
-        h.add(g.sphere(.162,14,10),'#ffefe4',[.056,L.headC-.054,side*.518],null,[1.16,1.22,.96]);
-        // Layer the fringe around a clear oval for the eyes and muzzle.
-        for(let i=0;i<6;i++){
-          const a=.25+i*.41;
-          h.add(g.sphere(.142+.012*Math.cos(3*i),12,9),i%2?'#fffdf7':'#ffffff',
-            [.249-.062*i/5,L.headC+.095+.373*Math.cos(a),side*.49*Math.sin(a)]);
-        }
-        for(let i=0;i<5;i++){
-          const a=.32+i*.41;
-          h.add(g.sphere(.152,12,9),'#fffefa',[.071,L.headC+.15+.469*Math.cos(a),side*.551*Math.sin(a)]);
-        }
-        b.add(g.sphere(.09,10,7),'#fffcf9',[-.05,.156,side*.16]);
-      }
-      h.add(g.sphere(.16,12,10),'#fffefd',[.225,L.headC+.488,0]);
-      b.add(g.sphere(.146,12,8),'#fffcf9',[-.26,L.bodyC+.04,0]);
-      for(let i=0;i<6;i++)b.add(g.sphere(.068,8,6),'#ffffff',[-.265,.19+.108*Math.cos(i*TAU/6),.108*Math.sin(i*TAU/6)]);
-      b.add(g.sphere(.071,12,8),'#ffc348',[.212,L.bodyC+.014,0]);
-    }},
+    eye:.081,eyeAz:.477,eyeEl:-.012,muzzleScale:[.95,.8,1.24],build:bichon},
   genghis:{fur:'#d4ad80',muzzle:'#fff0d4',body:'#528d92',sleeve:'#7ab4ae',paw:'#f1d7ad',leg:'#d9b78e',foot:'#805a49',nose:'#493b38',eye:.060,blush:'#e7a293',lineCol:'#4c4446',
     build(D){const g=G.look.geo,b=part(D,'body'),h=part(D,'head'),w=part(D,'weapon');
       // Soft lamellar coat, fur-edged steppe cap and a real arrow quiver.
@@ -623,8 +680,8 @@ function build(id, opts){
   const legL = grp(sq, 0, L.hipY, -L.legZ), legR = grp(sq, 0, L.hipY, L.legZ);
   mesh('legL', legL, null, 0.02, false); mesh('legR', legR, null, 0.02, false);
   const neck = grp(hips, 0, L.neckY, 0);
-  const head = mesh('head', neck, null, 0.022, true);
-  mesh('face', neck, sh.faceMat, 0, false);
+  const head = mesh('head', neck, null, id==='trio'?.014:.022, true);
+  const faceMesh=mesh('face', neck, sh.faceMat, 0, false);
   const eyeP = grp(neck, 0, a.eyeY, 0);
   const brows=[];
   if(!T.glasses&&id!=='trio'){
@@ -701,7 +758,11 @@ function build(id, opts){
   rig._measure = [head, n_(earL), n_(earR), halo];
   // default fists: tip follows the paw; kicks move it to the foot (see updateRig)
   rig.tipHome = tip.parent; rig.footTip = grp(legR, 0.1, -0.17, 0); rig.footBase = grp(legR, 0.0, -0.06, 0);
-  if(id==='trio')G.trio?.dress(rig,opts,build);
+  if(id==='trio'){
+    rig.pupIndex=opts.pup||0;
+    rig.pupFace=faceMesh;
+    G.trio?.dress(rig,opts,build);
+  }
   // settle once so a freshly built rig already stands in its idle pose
   updateRig(rig, { anim:'idle', animT:0, animLen:0, animHit:0.35, face:1, vx:0, vy:0, vz:0, onGround:true, flashT:0, stun:0, charge:0 }, G.cfg.TICK, true);
   root.updateMatrixWorld(true);
@@ -1143,6 +1204,7 @@ function updateRig(rig, e, dt, first){
   if(rig.heroId==='kuro')G.kuroCombat?.postPose(rig,e);
   if(rig.heroId==='inu'&&G.inuGroundMotion)G.inuGroundMotion.settle(rig,e,inuDedicated);
   if(G.publishedMotion)G.publishedMotion.settle(rig,e,publishedDedicated);
+  if(rig.heroId==='trio')bouncePuff(rig,e);
   if(rig.brothers)G.trio.pose(rig,e,dt);
   if(rig.heroId==='genghis')G.horseArcher?.postPose(rig,e);
 }

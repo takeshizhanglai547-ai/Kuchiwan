@@ -302,6 +302,21 @@ function prims(){
 function makeCtx(def, seed){
   const L = def.length, x0 = -26, n = Math.ceil((L + 52) / CHUNK);
   const chunks = []; for(let i=0;i<n;i++) chunks.push({});
+  // Small details on the distant row occupy a few phone pixels each.
+  // Substitute lighter primitives BEFORE batching so outlines, fracture
+  // spans and the moving roof pieces all refer to exactly the same model.
+  let models;
+  if(G.quality.tier>0){
+    const p=prims(),q=G.sceneryCraft?.geometry?.(),g=G.look.geo,low=G.quality.tier===2;
+    models=new Map([[p.rbox2,p.box],[p.cylHi,p.cyl6],[p.cyl,p.cyl6],
+      [p.can,g.sphere(1,low?7:9,low?5:6)],[p.sph,p.lo]]);
+    if(q){
+      models.set(q.ball,low?p.dot:g.sphere(1,8,5));
+      models.set(q.farHill,g.sphere(1,low?10:14,low?5:8));
+      models.set(q.leaf,p.lo);
+      models.set(q.ring,g.torus(1,.045,4,16));
+    }
+  }
   const c = {
     L, R: mulberry(seed), chunks, x0, cur: chunks[0],
     far: G.look.builder(), farGlow: G.look.builder(),
@@ -312,15 +327,16 @@ function makeCtx(def, seed){
     add(layer, g, col, p, r, s){
       if((layer==='solid' || layer==='sway') && p && p[2] < SHADOW_Z) layer += 'B';
       const ch = this.cur,b = ch[layer] || (ch[layer] = G.look.builder());
-      if(this.site)this.site.record(b,g,col,p,r,s);
+      if(models)g=models.get(g)||g;
+      if(this.site)this.site.record(b,p);
       b.add(g, col, p, r, s);
     },
     S(g, col, p, r, s){ this.add('solid', g, col, p, r, s); },
     W(g, col, p, r, s){ this.add('sway', g, col, p, r, s); },
     GL(g, col, p, r, s){ this.add('glow', g, col, p, r, s); },
     D(g, col, p, r, s){ this.add('deco', g, col, p, r, s); },
-    F(g, col, p, r, s){ this.far.add(g, col, p, r, s); },
-    FG(g, col, p, r, s){ this.farGlow.add(g, col, p, r, s); },
+    F(g, col, p, r, s){ this.far.add(models?.get(g)||g, col, p, r, s); },
+    FG(g, col, p, r, s){ this.farGlow.add(models?.get(g)||g, col, p, r, s); },
     halo(x, y, z, col, size){ this.halos.push(x, y, z, col, size); },
     spin(kind, x, y, z, s, speed, rotY){ this.spins.push({ kind, x, y, z, s, speed, rotY: rotY||0 }); },
     h(x, z){ return groundH(def.theme, x, z); },
@@ -1616,6 +1632,33 @@ function joinGeo(list, hull){
   G.sceneryDamage?.join(g,list);
   return g;
 }
+// Cut moving fragments from the same baked triangles used on screen.
+// No normal transforms, colour conversion or individual part builders on hit.
+// Each span owns a contiguous vertex range and the indices that reference it.
+function movingGeometry(spans,x=0,y=0,z=0){
+  let nv=0,ni=0;
+  for(const r of spans){nv+=r.nv;ni+=r.count;}
+  const pos=new Float32Array(3*nv),col=new Float32Array(3*nv),nor=new Float32Array(3*nv);
+  const idx=nv>65535?new Uint32Array(ni):new Uint16Array(ni);
+  let dst=0,io=0;
+  for(const r of spans){
+    const attrs=r.geo.attributes,a=r.vo*3,b=a+r.nv*3;
+    const p=attrs.position.array,dx=(r.pivot?.x||0)-x,dy=(r.pivot?.y||0)-y,dz=(r.pivot?.z||0)-z;
+    col.set(attrs.color.array.subarray(a,b),dst*3);
+    nor.set(attrs.normal.array.subarray(a,b),dst*3);
+    let j=dst*3;
+    for(let k=a;k<b;k+=3){pos[j++]=p[k]+dx;pos[j++]=p[k+1]+dy;pos[j++]=p[k+2]+dz;}
+    const indices=r.saved||r.geo.index.array;
+    for(let k=0;k<r.count;k++)idx[io++]=indices[k]-r.vo+dst;
+    dst+=r.nv;
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  g.setIndex(new THREE.BufferAttribute(idx,1));
+  return g;
+}
 function bakeLayer(builder){
   const g=builder.build();
   G.sceneryDamage?.bake(g,builder);
@@ -1642,7 +1685,7 @@ function buildChunks(c){
       if(parts.length){
         const g = own(joinGeo(parts, false)); count(g);
         for(const it of parts) it[0].dispose();
-        const m = new THREE.Mesh(g, swayMat); m.name = 'solid' + B; m.castShadow = !B; m.receiveShadow = true;
+        const m = new THREE.Mesh(g, swayMat); m.name = 'solid' + B; m.castShadow = !B && G.quality.tier===0; m.receiveShadow = true;
         addObj(m); hull.push([g, 0, LINE]);
       }
       if(!B && ch.glow && !ch.glow.empty){
@@ -1650,7 +1693,7 @@ function buildChunks(c){
         const m = new THREE.Mesh(g, glowMat); m.castShadow = false; m.name = 'glow';
         addObj(m); hull.push([g, 0, GLOW_LINE]);
       }
-      if(hull.length) hullMesh(hull, 'hull' + B);
+      if(hull.length && G.quality.tier===0) hullMesh(hull, 'hull' + B);
     }
     if(ch.deco && !ch.deco.empty){
       const g = own(bakeLayer(ch.deco)); count(g);
@@ -1962,7 +2005,7 @@ function frameEnv(dt){
 G.stage = {
   paintGround(which='belt'){const d=G.stages[this.index]||G.stages[0];return paintTex(d.theme.ground,which,512,384,(which==='belt'?101:201)+d.no,which!=='belt');},
   info:null, index:-1, done:false,
-  env, st, THEMES, fightRange,
+  env, st, THEMES, fightRange, movingGeometry,
   init(){ bindBus(); },
   load(i){
     bindBus();

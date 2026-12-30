@@ -34,10 +34,10 @@ function squash(p){
 }
 G.bus.on('land',({ent})=>{if(active(ent))ent._landingTick=G.game.stageTime;});
 G.bus.on('pickup',fly);
-G.bus.on('hurt',({ent:p,dmg})=>{
+G.bus.on('hurt',({ent:p,dmg,switched})=>{
  if(!p?.published||p.companion||!(dmg>0))return;
  p._hurtGlow=true;p._flashAt=G.game.stageTime;
- G.fx.text(String(Math.round(dmg)),p.x,p.y+p.height+.16,p.z,'hurt');
+ if(!switched)G.fx.text(String(Math.round(dmg)),p.x,p.y+p.height+.16,p.z,'hurt');
  G.fx.burst('sparkle',p.x,p.y+p.height*.55,p.z+.3,{color:'#ff966f',count:6});
 });
 G.bus.on('hit',d=>{
