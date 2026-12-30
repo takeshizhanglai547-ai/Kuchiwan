@@ -4,7 +4,7 @@
 const G=window.G,T=window.THREE,pi=Math.PI,cos=Math.cos,sin=Math.sin;
 const live=[],last=new WeakMap(),colors=new Map(),limit=24576;
 const palettes={
- inu:[0x492054,0xf24439,0xffdd4c],wanden:[0x271039,0xd0093e,0xff6452],
+ inu:[0xab5318,0xffae27,0xffdf77],trio:[0x713041,0xff804d,0xffdc63],wanden:[0x271039,0xd0093e,0xff6452],
  kuro:[0x160f24,0x9b1747,0xff7727],shima:[0x551239,0xff610b,0xffed4a],
  guard8:[0x2e2257,0xff9f17,0xffee9c],mack:[0x36172a,0xff4012,0xffbd21],
  watch:[0x2c144f,0x9d46fb,0xffa3ee],nuko:[0x252b79,0x39bdfd,0x9ffffb],
@@ -48,14 +48,84 @@ function arc(x,y,r,ratio,start,end,width,n=22){
   ax=u;ay=v;bx=l;by=k;
  }
 }
-function add(type,p,x,y,z,s,dir,life,angle=0){
+function add(type,p,x,y,z,s,dir,life,angle=0,mode=null){
  if(!Number.isFinite(x+y+z)||G.story?.blocked||G.paused)return;
  const who=p?.team===1?'foe':p?.type||'inu';
  if(p?.companion)s*=.6;
  if(live.length>=10)live.shift();
- live.push({type,who,x,y,z,s,dir:dir||1,life,t:0,angle});
+ live.push({type,who,x,y,z,s,dir:dir||1,life,t:0,angle,mode});
+}
+// Falling pinpoints, each with a different velocity and lifetime. No
+// particles or geometries allocated per fleck, even in large encounters.
+function glint(x,y,r,rotation,f){
+ paint(0xffbc46,f*.66);
+ for(let i=0;i<4;i++)taper(x,y,rotation+i*pi/2,r*1.25,.023);
+ paint(0xfffce4,f);
+ for(let i=0;i<4;i++)taper(x,y,rotation+i*pi/2,r,.013);
+}
+function luminousHit(t,f,p,angle){
+ const burst=Math.min(1,.5+t*3),glow=.78*f*(1-t);
+ for(let i=0;i<12;i++){
+  const a=angle+i*pi/6,offset=t*t*.32,l=burst*(i%3===0?1.54:i%2?.57:.89)*(1+.28*cos(a));
+  const x=cos(a)*offset,y=sin(a)*offset;
+  paint(p[1],glow*.44);taper(x,y,a,l*1.08,.155*glow);
+  paint(p[2],glow);taper(x,y,a,l,.105*glow);
+  paint(0xfffce8,f);taper(x,y,a,l*.84,.062*glow);
+ }
+ for(let i=0;i<17;i++){
+  const a=angle+2.4*i,r=.12+(1.58+.68*sin(i*11))*Math.sqrt(t);
+  const x=cos(a)*r+t*.31,y=sin(a)*r-t*t*.51;
+  if(i%4===1)glint(x,y,.087+.084*sin(i+t*13),a*.5,f*.85);
+  else{paint(i%2?p[2]:0xfffcde,f);taper(x,y,a,.11+.37*(1-t),.018);}
+ }
+}
+// Sweep along the belt plane on low cuts. Lift the path on uppercuts and
+// tilt the entire curve down on jump attacks. The weapon itself leaves a
+// separately sampled trail from the live hand and edge transforms.
+function goldCut(e,t,f,p){
+ const air=e.mode==='air',rise=e.mode==='rise',low=e.mode==='low',rush=e.mode==='rush';
+ const sign=e.angle>0?-1:1,open=Math.min(1,.19+t*1.98);
+ const a=sign*(1.58-2.91*Math.max(0,(t-.38)*1.56)),end=sign*(1.58-3.05*open);
+ const r=1.24+.34*t,ratio=rise||air?.83:rush?.17:low?.25:.36;
+ const tilt=air?-.63:rise?.52:rush?-.08:.01;
+ // Draw a feathered outer rim, a luminous spine and staggered hairlines.
+ const c=cos(tilt),d=sin(tilt);
+ function line(rad,head,tail,width){
+  let u,v,h,k;
+  for(let i=0;i<=24;i++){
+   const q=i/24,b=tail+(head-tail)*q,w=width*sin(q*pi)*(.45+q),x=cos(b),y=sin(b)*ratio;
+   const px=x*c-y*d,py=x*d+y*c;
+   const ax=px*rad,ay=py*rad,bx=px*(rad-w),by=py*(rad-w);
+   if(i){tri(u,v,h,k,bx,by);tri(u,v,bx,by,ax,ay);}
+   u=ax;v=ay;h=bx;k=by;
+  }
+ }
+ paint(p[1],.25*f);line(r+.085,end,a,.49);
+ paint(p[2],.61*f);line(r+.035,end,a,.26);
+ paint(0xfffdd4,.97*f);line(r,end,a,.081);
+ paint(0xffd05c,.84*f);line(r+.147,end+.21*sign,a-.12*sign,.028);
+ paint(0xffecaf,.81*f);line(r-.27,end+.16*sign,a+.02*sign,.024);
+ for(let i=0;i<10;i++){
+  const b=sign*(1.4-i*.29*open),q=r+.14*sin(11*i)+.39*t;
+  const x=q*cos(b),y=q*sin(b)*ratio,px=x*c-y*d,py=x*d+y*c+.09*sin(i*9+t*4);
+  if(i%3===0)glint(px,py,.085+.05*sin(i+t*18),t*.45,f);
+  else{paint(i%2?0xffe58e:0xfffeea,f);taper(px,py,b-sign*1.5,.12,.016);}
+ }
+}
+function foeCut(e,t,f,p){
+ const edge=Math.min(1,.24+1.85*t),fade=Math.max(0,(t-.33)*1.38);
+ const reverse=e.angle,start=(1.34-2.62*fade)*reverse,end=(1.34-2.62*edge)*reverse;
+ const ratio=e.mode==='claw'?.53:.86;
+ for(let i=0;i<(e.mode==='claw'?3:1);i++){
+  const y=i*.15,r=.99+.09*t-i*.064,w=i?.074:.13;
+  paint(0x74263c,.54*f);arc(0,y,r+.02,ratio,start,end,w+.06,16);
+  paint(0xff7050,.96*f);arc(0,y,r,ratio,start,end,w,16);
+  paint(0xffebc7,.93*f);arc(0,y,r-.016,ratio,start,end,w*.38,16);
+ }
 }
 function slash(e,t,f,p){
+ if(e.who==='inu'&&e.mode)return goldCut(e,t,f,p);
+ if(e.who==='foe')return foeCut(e,t,f,p);
  const heavy=e.who==='kuro',quick=e.who==='wanden',up=e.angle>0;
  const a=(up?-1:1)*(heavy?1.96:1.48),to=a*(1-2*Math.min(1,.23+t*1.6));
  const from=a*(1-2*Math.max(0,(t-.32)*1.38));
@@ -157,6 +227,7 @@ function frame(dt){
   const e=live[i],t=e.t/e.life,p=palettes[e.who]||palettes.inu,f=Math.min(1,(1-t)*2);
   X=e.x;Y=e.y;Z=e.z+.16;face=e.dir;size=e.s;
   if(e.type==='slash')slash(e,t,f,p);
+  else if(e.type==='impact'&&e.who==='inu')luminousHit(t,f,p,e.angle);
   else if(e.type==='blast')blast(t,f,p);
   else if(e.type==='quake')shock(t,f,p);
   else if(e.type==='shot'){
@@ -175,23 +246,44 @@ function frame(dt){
  mesh.visible=count>0;mesh.geometry.setDrawRange(0,count);
  for(const a of [pos,col]){if(a.addUpdateRange){a.clearUpdateRanges();a.addUpdateRange(0,count*a.itemSize);}else if(a.updateRange)a.updateRange.count=count*a.itemSize;a.needsUpdate=true;}
 }
-G.bus.on('swing',({ent:p,def:d={}})=>{
+G.bus.on('swing',({ent:p,def:d={},kind,power})=>{
+ if(p?.team===1){
+  if(p.dead||p.intangible||p.burrowed||p._mobArrival)return;
+  const h=d.hits?.find(h=>p.atk?.t>=h.at&&p.atk.t<h.at+h.dur)||d.hits?.[0];
+  if(!h||!['slash','blunt','wind'].includes(kind))return;
+  const dir=p.face||1,size=Math.min(1.82,Math.max(.45,h.x1||p.radius||.9)),y=p.y+((h.y0||0)+(h.y1??1.35))/2;
+  if(kind==='blunt'){
+   add('shot',p,p.x+dir*size*.56,y,p.z,.34*size,dir,7,.12);
+  }else add('slash',p,p.x,y,p.z,size,dir,power>1?12:9,h.up>0?-1:1,/claw|cat|bite|fang/i.test(d.id||'')?'claw':'edge');
+  return;
+ }
  if(!p||p.team!==0||d.pshot||d.cast||d.noMelee||d.revolver||d.mkBazooka||d.mkGL)return;
  const dir=p.face||1,s=d.ultMove?1.22:d.finisher||d.special?1:.86,up=d.combo===2||d.handling?.path==='lift'||d.up;
- if(p.type==='shima'||d.fist||d.kick)add('punch',p,p.x+dir*.93,p.y+.78,p.z,.68*s,dir,10,up?.6:.04);
+ if(p.type==='inu'&&!p.refAttack?.armory&&!d.fist&&!d.kick){
+  const move=p.refAttack?.type,mode=move==='shoryu'||move==='idragon'||d.rise?'rise':p.refAttack?.air?'air':move==='slide'?'low':move==='iaidash'||d.dash?'rush':'cut';
+  add('slash',p,p.x+dir*.24,p.y+(mode==='low'?.35:mode==='rise'?.77:.63),p.z,s,dir,13,up||mode==='rise'?1:-1,mode);
+ }else if(p.type==='shima'||d.fist||d.kick)add('punch',p,p.x+dir*.93,p.y+.78,p.z,.68*s,dir,10,up?.6:.04);
  else if(p.type==='guard8')add('quake',p,p.x+dir*1.18,p.y+.36,p.z,s,dir,17);
  else if(p.type!=='mack'&&p.type!=='nuko')add('slash',p,p.x+dir*.63,p.y+.91,p.z,s*(p.type==='kuro'?1.38:1),dir,p.type==='kuro'?16:11,up?1:-1);
 });
 G.bus.on('hit',d=>{
  const p=d.src,v=d.target;if(!v||!p||d.blocked||d.prop||d.dmg<=0)return;
  const now=G.time.tick;if(now-(last.get(v)??-100)<3)return;last.set(v,now);
- const s=(p.team===1?.53:p.type==='kuro'?1.06:p.type==='guard8'?.95:.74)*(d.power>=3?1.26:1);
+ const s=(p.team===1?.53:p.type==='kuro'?1.06:p.type==='guard8'?.95:p.type==='inu'?.63:.74)*(d.power>=3?1.26:1);
  const x=d.x??v.x,y=d.y??v.y+.7,z=d.z??v.z;
  add('impact',p,x,y,z,s,d.dir||p.face,12,p.type==='wanden'?.17:p.type==='kuro'?-1.04:.53);
  if(!d.ranged&&(p.type==='kuro'||p.type==='guard8'))add('quake',p,x,v.y+.3,z,s,p.face,17);
 });
+const muzzles=new WeakMap();
 G.bus.on('shoot',d=>{
- const p=d.ent;if(!p||p.team!==0)return;
+ const p=d.ent;if(!p)return;
+ if(p.team===1){
+  if(p.intangible||p.dead||p.burrowed||p._mobArrival||G.time.tick-(muzzles.get(p)??-10)<5)return;
+  muzzles.set(p,G.time.tick);
+  add('shot',p,d.x??p.x,d.y??p.y+.7,d.z??p.z,.34,p.face,6,0);
+  return;
+ }
+ if(p.team!==0)return;
  add('shot',p,d.x??p.x,d.y??p.y+.8,d.z??p.z,p.type==='mack'?.78:.52,p.face,7,d.downward?-.67:0);
 });
 G.bus.on('weaponExplosion',d=>add('blast',d.ent,d.x,d.y??.7,d.z,Math.min(1.65,Math.max(1,d.radius||1.2))*(d.grenade?.82:1),1,24));

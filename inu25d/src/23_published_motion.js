@@ -108,7 +108,151 @@ function ultimate(e,m,Q){const t=m.t,k=ease(t/m.duration),s=Math.sin(t*.7),air=m
  case 'mack':Q.aRz=air?1.7:2.4;Q.wz=air?-1.7:-1.4;Q.aLz=air?1.7:1;Q.aLx=air?1:.4;Q.nod=air?-.2:.25;if(air)Q.spin=TAU*3*k;break;
  }
 }
+// The planted foot and chest start the action; the wrist crosses the target
+// last. Read the active move, including its equipped weapon's revised timings.
+// Nothing here advances a clock, adjusts a hitbox or changes an actor's root.
+function performance(rig,e,q,pose){
+ const m=e.publishedMotion,hero=e.type;
+ if(!m){
+  if(e.anim==='run'&&hero==='inu'&&!e.skyClimb){
+   const stride=Math.sin(rig.st.runPh),press=Math.abs(stride);
+   q.lean=.40-.09*press;q.nod=.18-.08*press;q.hy=-.11*stride;
+   q.aRz=1.05+.21*stride;q.wz=-.55-.15*stride;
+   q.aLz=.13-1.02*stride;q.aLx=.52;q.aRy=-.18;
+   q.side=.09*stride;q.tail=.75*stride;
+  }
+  return;
+ }
+ if(!m.act||e.dead||m.id==='grab'||throwAction[m.id])return;
+ const id=m.id,d=m.def||{},h=d.handling||d.signature,slot=byHero.get(hero+':'+id)?.slot;
+ const hold=m.holdMax||0,t=m.time,start=m.act[0]+hold,stop=m.act[1]+hold;
+ const span=Math.max(1,stop-start),recovery=Math.max(1,m.duration+hold-stop);
+ if(!Number.isFinite(t+start+span+recovery))return;
+ const heavy=hero==='guard8'||hero==='kuro'||h?.path==='chop';
+ const loaded=ease((t+.9)/Math.max(1,start*.67)),release=ease((t-stop)/recovery);
+ const drive=ease((t-start+Math.min(3,start*.5)+.6)/Math.min(6,span+2));
+ const force=loaded*(1-release),load=force*(1-drive),push=force*drive;
+ const contact=force*Math.exp(-.43*Math.abs(t-start-1)),arc=ease((t-start+Math.min(3,start*.7)+.25)/(Math.min(span*.7,6)+2.6));
+ const after=Math.sin(Math.PI*release),air=m.air||e.onGround===false;
+ const ult=d.isUlt||d.ultMove||id.startsWith('chord-')||['seven','gquake','mkRaid','gatling'].includes(id);
+ // Don't fight the tip lock on the ground, the other hand on a carried
+ // enemy or linked paws. The trio's parts use their own formation clock.
+ if(d.trio||d.kuroThrow||d.kuroVault||d.kuroImpale||d.mounted||d.rideUlt||d.slide)return;
+ const dash=d.stinger||id==='iaidash'||id==='gwRush'||id==='wheist'||id==='spindash';
+ const lift=d.rise||id==='idragon'||id==='shoryu'||slot==='dp'&&hero==='inu';
+ const handed=d.combo%2===0?-1:1;
+ const power=heavy?1.23:hero==='watch'?.8:1;
+ const strike=power*(push-load);
+ // Pressure shifts from the rear leg to the leading leg. Ease the upper
+ // body back over the heels without moving the simulation or stretching it.
+ q.fx+=.083*strike-.02*after;
+ q.side+=handed*(.07*strike-.10*after);
+ q.tail+=.59*load-.53*push;
+ q.tilt+=handed*(.13*load-.09*push);
+ q.mouth=Math.max(q.mouth,.84*contact);
+ if(pose){
+  if(pose.hipDrop!=null)pose.hipDrop=air?0:Math.min(.108,.012+.073*power*load+.045*contact+.029*after);
+  if(ult)pose.glow=Math.max(pose.glow||0,.18*force+.22*contact);
+ }
+ if(dash){
+  const cycle=t*(heavy?.54:.76),stride=Math.sin(cycle);
+  q.lLz=.97*stride;q.lRz=-.97*stride;
+  q.y+=.08*(1-Math.abs(stride))*force;
+  q.lean=mix(q.lean,.47+.06*Math.cos(2*cycle),force);
+  q.aLz=mix(q.aLz,-.59-.5*stride,force);q.aLx+=.38*force;
+  q.nod=mix(q.nod,.19,force);
+  if(pose)pose.planted=false;
+ }else if(air){
+  q.lLz+=.39*load+.24*contact;q.lRz-=.48*force;
+  q.lLx+=.17*force;q.lRx+=.14*force;
+ }else{
+  q.lLz+=.24*push-.14*load;q.lRz-=.23*push+.16*load;
+  q.lLx+=.11*force;q.lRx+=.09*force;
+ }
+ // Alternate equipment already has distinct hand paths. Add the stride
+ // and counterweight above, but keep its authored grip and blade travel.
+ if(h&&!['dagger','inuboshi','fists','ghammer','kuroSlayer','wand','genghisBow'].includes(h.id)){
+  q.hy-=.30*force*q.twist;q.lean+=.09*strike;
+  return;
+ }
+ const blade=hero==='inu'||hero==='wanden'||hero==='kuro';
+ if(blade&&!d.castChain&&id!=='slide'&&id!=='iswords'&&slot!=='du'&&!id.startsWith('chord-')){
+  const draw=hero==='wanden'||id==='iai'||id==='iaidash';
+  const rising=lift||id.endsWith('-up')||id==='c3';
+  const down=air&&(id.endsWith('-down')||d.dropCut||d.boltDive);
+  const wide=id==='c1'||id==='kuro1'||draw;
+  const weight=force;
+  let u=arc;
+  // Shift the hips through each cut on the native multi-hit rhythm.
+  if(ult||d.multi&&draw){
+   const interval=Math.max(4,d.multiGap||8);
+   u=.5-.5*Math.cos(Math.PI*(Math.max(0,t-start+interval*.48)/interval));
+  }
+  const pass=Math.sin(Math.PI*u);
+  let shoulder=mix(wide?1.98:2.77,wide?1.01:.71,u);
+  let pitch=mix(wide?.91:2.05,heavy?.04:-.08,u);
+  let turn=mix(wide?-.63:-.33,wide?.67:.37,u);
+  if(rising){shoulder=mix(.39,2.74,u);pitch=mix(.04,1.42,u);turn=-turn;}
+  if(down){shoulder=mix(2.52,.48,u);pitch=mix(1.74,-.88,u);}
+  if(dash){shoulder=1.53+.1*Math.sin(t*.65);pitch=.18;turn=.24;}
+  if(ult&&id!=='dimension'&&hero!=='wanden'){shoulder+=.3*pass;pitch-=.29*pass;}
+  const lean=dash?.49:rising?.31-.49*u:down?.25+.32*u:mix(heavy?-.25:-.13,heavy?.39:.28,u)+.07*pass;
+  q.twist=mix(q.twist,turn,weight);
+  q.lean=mix(q.lean,lean,weight);
+  q.aRz=mix(q.aRz,shoulder,weight);
+  q.aRy=mix(q.aRy,wide?.76-1.41*u:.36-.61*u,weight);
+  q.aRx=mix(q.aRx,.27+.22*pass,weight);
+  // Local +Y is the blade. Counter-rotate the wrist against the arm so
+  // the tip passes through the target in profile instead of pointing up.
+  q.wz=mix(q.wz,pitch-shoulder+lean,weight);
+  q.wy=mix(q.wy,wide?.38-.73*u:.08,weight);
+  q.wx=mix(q.wx,.09+.14*pass,weight);
+  if(!dash&&hero==='inu'){
+   q.aLz=mix(q.aLz,mix(1.54,-.50,u),weight);
+   q.aLx=mix(q.aLx,.49+.52*pass,weight);
+   q.aLy=mix(q.aLy,.55-.78*u,weight);
+  }
+  q.nod=mix(q.nod,rising?.24:down?-.24:.08+.09*u,weight);
+ }else if(hero==='shima'&&!dash){
+  if(d.kick||/kick/i.test(pose?.family||'')){
+   q.lean-=.19*push;q.aLz+=.78*push;q.aRz-=.45*push;
+  }else{
+   const jab=ult||d.multi?Math.cos((m.t-m.act[0])*.88):handed;
+   q.aRz=mix(q.aRz,.70+push*(.56+.64*jab),force);
+   q.aLz=mix(q.aLz,.70+push*(.56-.64*jab),force);
+   q.twist=mix(q.twist,-.4*load+.56*push*jab,force);q.lean+=.13*strike;
+  }
+ }else if(hero==='nuko'||id==='iswords'){
+  const summon=ult||slot==='du'||id==='iswords';
+  q.aLx+=.54*push;q.aRx+=.32*push;
+  q.aLz-=.67*load;q.aLy+=.45*load-.56*push;
+  q.lean+=.16*load-(summon?.21:.08)*push;
+  q.nod+=summon?.21*push:.12*contact;
+  q.wz+=.32*load-.26*push;
+ }else if(hero==='mack'||hero==='genghis'||hero==='watch'&&ult){
+  if(d.spiral||dash)return;
+  const gap=d.multiGap||(ult?7:0);
+  let beat=contact;
+  if(d.shots)for(const shot of d.shots)beat=Math.max(beat,force*Math.exp(-.48*Math.abs(m.t-shot-1)));
+  else if(gap&&t>=start&&t<=stop)beat=Math.exp(-.44*((t-start)%gap));
+  q.fx-=.14*beat;q.lean-=.19*beat;q.aRz+=.23*beat;
+  if(hero==='genghis'){
+   q.aLz+=.49*load-.67*beat;q.aLy+=.32*load-.47*beat;
+   q.twist+=.21*beat-.22*load;
+  }else{q.wz+=.15*beat;q.aLz+=.36*load;q.nod+=.12*beat;}
+ }else if(hero==='guard8'){
+  q.lean-=.19*load;q.lean+=.17*contact;
+  q.twist+=.36*strike;q.aRz+=.35*load-.28*push;
+  q.wz+=.25*load;q.nod-=.13*contact;
+ }else if(hero==='watch'){
+  q.twist+=.28*strike;q.aRz+=.37*load-.33*push;
+  q.aLz+=.38*load-.63*push;q.lean+=.14*strike;
+ }
+ // Keep the gaze tracking the threat while the ribcage winds and unwinds.
+ q.hy-=Math.min(.54,Math.max(-.54,q.twist*.62*force));
+}
 G.publishedMotion={
+ performance,
  describe(r,ref){const seen=ref.display,elapsed=seen?ref.clock-seen.at:1e6;let id=r.state,t=Number(r[stateClock[r.state]])||0,duration=50,act=[6,30],air=r.z>0;
   if(r.state==='jump'&&r.jAtk>0){id=r.jRave?'rave-'+r.kind+'-'+r.jRave:'air-'+r.kind+'-'+(r.jUp||r.jMkUp?'up':r.jDown||r.jHammer||r.jFire||r.jMkDown?'down':'forward');const row=byHero.get(r.kind+':'+id);duration=row?.duration||r.jMkUp&&38||r.jMkDown&&34||r.jUp&&22||18;t=duration-r.jAtk;if(r.jMkT)t=r.jMkT;act=[3,Math.max(4,duration-3)];}
   else if(!Object.hasOwn(stateClock,r.state)){if(seen&&elapsed<=18&&r.state==='idle'){id=seen.id;t=elapsed;duration=18;act=[2,10];}else return null;}

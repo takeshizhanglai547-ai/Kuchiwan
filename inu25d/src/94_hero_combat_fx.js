@@ -69,6 +69,12 @@ function swing(p,a){
  const x=p.x+p.face*Math.min(1.12,Math.max(.35,(d.reach||47)/85)),z=p.z;
  const y=p.y+(v.mode==='sweep'?.28:v.mode==='rise'?1.05:.72);
  const scale=v.scale*(d.finisher||d.special?1.12:.84);
+ if(p.type==='inu'&&!a.armory&&['slash','dash','sweep','rise'].includes(v.mode)){
+  // The arc is rendered by the sword and stroke batches. Keep its centre
+  // transparent so the face and the target's attack tell remain visible.
+  burst('sparkle',x,y,z,{color:'#ffe49a',dir:p.face,scale:scale*.45,count:3});
+  return;
+ }
  burst(strokeFor[v.mode],x,y,z,{color:v.tint,dir:p.face,scale,angle:v.angle,count:4});
  const secondary=elements[v.key];
  if(secondary)burst(secondary,x+p.face*.24,y+(v.mode==='rise'?.29:.07),z,{color:v.tint,dir:p.face,scale:scale*.90,angle:v.angle,count:5});

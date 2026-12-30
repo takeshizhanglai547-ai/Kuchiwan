@@ -38,7 +38,7 @@ for(const type of names){
     tip:rig.tip,base:rig.base,eyes:j.eyes,face:j.mouth,outlineCount:rig.outlines.length};
   const stats=()=>JSON.stringify([p.hp,p.maxHp,p.radius,p.height,rig.radius,rig.height,n.equipmentSnapshot()]);
   const before=stats(),stock=G.wardrobe.catalog(p);
-  assert.equal(stock.length,40);
+  assert.equal(stock.length,44);
   const shapes=new Set();
   for(const piece of stock){
     assert(G.wardrobe.purchase(p,piece.id).ok);
@@ -54,7 +54,7 @@ for(const type of names){
       j.legR.children[0].geometry===original.leg,'original face, body and shoes must be restored');
     assert.equal(rig.outlines.length,original.outlineCount,'orphan wardrobe outline');
   }
-  assert.equal(shapes.size,40,'duplicate wearable geometry');
+  assert.equal(shapes.size,44,'duplicate wearable geometry');
   for(const id of armour)assert(G.wardrobe.equip(p,id).ok);
   assert.deepEqual(ids(rig),[...armour].sort());
   const hero=signature(rig),defense=G.wardrobe.defense(p);
@@ -96,7 +96,7 @@ for(const type of names){
   assert(!next.rig.outfit&&parts(next.rig).length===0,'disposed rig retained wearable');
   assert.deepEqual(Array.from(G.errors),[]);
 }
-console.log('PASS 9 heroes × 40 distinct wardrobe shapes, 36 suit overlays, fade, animation, native attacks, stage recreation and disposal');
+console.log('PASS 9 heroes × 44 distinct wardrobe shapes, 36 suit overlays, fade, animation, native attacks, stage recreation and disposal');
 {
   const {G,p}=setup('inu'),q=G.playerCtl.create('inu',7,0);
   p.coopSlot=0;q.coopSlot=1;G.coop={enabled:true,players:[p,q]};

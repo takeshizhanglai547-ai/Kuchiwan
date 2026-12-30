@@ -344,7 +344,7 @@ function dogBP(o){
   const geo = merge(p.list, true);
   const face = faceSet('dog_'+o.id, { c:hc, r:headR, az:o.eyeAz||0.46, el:o.eyeEl||0.1, size:o.eye||0.08, tilt:o.tilt });
   const top = HC[1] + headR[1];
-  return { id:o.id, kind:'biped', BL, geo, face, faceBone:'head', height: o.height || top + 0.06, radius: 0.42,
+  return { id:o.id, kind:'biped', headCenter:hc, headR, BL, geo, face, faceBone:'head', height: o.height || top + 0.06, radius: 0.42,
     outline:0.02, lieLift:0.3, lieShift:0.5, rough:0.72, stars:{ bone:'head', pos:[hc[0], hc[1] + headR[1] + 0.12, 0] },
     tip:{ bone:'armF', pos:[0.02, -0.24, 0.03] }, base:{ bone:'armF', pos:[0,0,0] }, dog:true };
 }

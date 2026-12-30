@@ -205,6 +205,16 @@ function pose(r,e,dt){
     x=s*.63*Math.cos(a.angle);z=s*.63*k*Math.sin(a.angle)-.39*(1-k);
     y+=k*.35;yaw=-a.angle+(s<0?pi:0);roll=-.92*k;
    }else{yaw=-a.angle-pi/2;n.armL.rotation.x=-1.6;n.armR.rotation.x=1.6;}
+  }else if(id==='trioToss'&&!i){
+   // The eldest draws the paw back, releases on the actual throw frame,
+   // then reaches with the opposite paw on a second press.
+   const left=a.second&&t>=14,frame=t-(left?20:6);
+   const wind=clamp((frame+6)/5,0,1),cast=clamp((frame+2)/3,0,1);
+   const settle=1-clamp((frame-1)/7,0,1),u=wind*settle;
+   yaw=(left?-1:1)*u*(1.1*cast-.5);roll=u*(.28-.52*cast);
+   const arm=left?n.armL:n.armR,free=left?n.armR:n.armL;
+   arm.rotation.z=(2.8-1.56*cast)*u;free.rotation.z=(1.28-1.65*cast)*u;
+   n.legL.rotation.z=.45*cast*settle;n.legR.rotation.z=-.28*u;
   }else if(id==='trioToss'&&i){
    const q=a.flights?.[i-1];
    if(q){const w=clamp((33-q.age)/10,0,1);
@@ -234,7 +244,17 @@ function pose(r,e,dt){
   }else if(id==='trioPaw'||id==='trioAir'){
    const punch=Math.max(0,1-Math.abs(t-a.def.act[0])/7);
    x=x*(1-punch)+punch*(i?.35:1.08);z=i?s*.54:0;
-   n.armR.rotation.z=.45+1.28*punch;n.armL.rotation.z=1.5*punch;
+   const left=i===1,lead=left?n.armL:n.armR,guard=left?n.armR:n.armL;
+   lead.rotation.z=.25+(1.33+.23*i)*punch;guard.rotation.z=1.39-1.54*punch;
+   yaw=(left?-1:1)*(.82*punch-.37);roll=(i===2?.25:-.23)*punch;
+   n.legL.rotation.z=.51*punch;n.legR.rotation.z=-.36*punch;
+   y+=i===2?.44*punch:i===1?.15*punch:0;
+  }else if(id==='trioParade'){
+   // Three slightly offset cheers as the guests cross the arena.
+   const cheer=Math.max(0,Math.sin(t*.28-i*.85))*k;
+   y+=.25*cheer;roll=s*.15*cheer;
+   n.armL.rotation.z=n.armR.rotation.z=1.5*k+1.26*cheer;
+   n.legL.rotation.z=.6*cheer;n.legR.rotation.z=-.48*cheer;
   }
   body.position.set(f*x,y,z);body.rotation.set(0,f*yaw,f*roll,'YXZ');
  }

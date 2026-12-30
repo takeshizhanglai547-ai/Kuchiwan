@@ -56,7 +56,7 @@ const KIND = {
 // ヒーローの色（G.heroes が無い・色が無いときの予備）
 const HERO_COL = { inu:'#ff6b5a', shima:'#ff9f2e', nuko:'#b48ae0', guard8:'#5fa0ff', watch:'#e8415a', wanden:'#d0463e', mack:'#f0a02a' };
 // 軌跡の色（刃・拳の色。明るい背景でも見える彩度）
-const TRAIL_COL = { inu:'#6fd0ff', shima:'#ffb347', nuko:'#d08aff', guard8:'#ffcf5a', watch:'#ff6a8a', wanden:'#ff7a6a', mack:'#ffd23a' };
+const TRAIL_COL = { inu:'#ffc141', shima:'#ffb347', nuko:'#d08aff', guard8:'#ffcf5a', watch:'#ff6a8a', wanden:'#ff7a6a', mack:'#ffd23a' };
 function heroInfo(id){ try { return (G.heroes && G.heroes.get) ? G.heroes.get(id) : null; } catch(_){ return null; } }
 function hexOf(c){ return typeof c==='number' ? '#'+c.toString(16).padStart(6,'0') : c; }
 function heroColor(id){ const h = heroInfo(id); return hexOf(h && h.color) || HERO_COL[id] || '#ff7ab8'; }
@@ -937,6 +937,7 @@ function buildTrails(){
   for(let i=0;i<TR_MAX;i++) trails.push(newTrail());
 }
 function trailColorOf(ent){
+  if(ent.type==='inu'&&!ent.refAttack?.armory)return rgb('#ffc141');
   let c = ent.trailColor;
   if(!c) c = TRAIL_COL[ent.type];
   if(!c){ const h = heroInfo(ent.type); c = hexOf(h && h.color); }
@@ -1535,8 +1536,11 @@ function onHit(d){
   if(hitsThisFrame <= 14){
     // the contact point sits between attacker and target: centre the burst a little into the target instead
     const ix = onPlayer ? x : x + dir*0.2;
+    // Leave space for the second, directional hit layer over the victim.
+    const ink = G.impactInk && d.src?.team===0 && d.dmg>0;
+    const scale = onPlayer ? .8 : !ink ? 1 : d.src.type==='inu' ? .46 : .62;
     if(d.blocked) guard(x, y, z+zr, { scale:1 });
-    else impact(ix, y, z+zr, kind, onPlayer ? Math.min(power,2) : power, { dir, reduced, scale: onPlayer ? 0.8 : 1 });
+    else impact(ix, y, z+zr, kind, onPlayer ? Math.min(power,2) : power, { dir, reduced, scale });
   }
   if(d.dmg > 0){
     const hx = tg ? tg.x : x, hz = tg ? tg.z : z, hy = tg ? headY(tg) + 0.15 : y + 0.6, n = Math.max(1, Math.round(d.dmg));
@@ -1647,17 +1651,30 @@ function init(){
 }
 // Native-clock command silhouettes: visible even when a move misses. These are
 // read-only stage objects; collision/costs remain exclusively in the native fighter.
-const commandCues=new Map(),cueArc=new THREE.TorusGeometry(.72,.061,6,32,Math.PI*1.62),cueRing=new THREE.TorusGeometry(.7,.058,6,36),cueBeam=new THREE.BoxGeometry(1.6,.105,.055),cueFlash=new THREE.IcosahedronGeometry(.14,0),cueFlame=new THREE.ConeGeometry(.34,1.9,10);
+// Thin-edged cut with a changing thickness. The native clock turns the
+// complete blade sweep, so windup and release never draw a static hoop.
+function cutEdge(width){
+ const g=new THREE.BufferGeometry(),points=[],faces=[];
+ for(let i=0;i<=40;i++){
+  const t=i/40,a=1.64-3.22*t,r=.79+.08*t,w=width*Math.sin(Math.PI*t)*(.52+.94*t);
+  for(const edge of [r+w,r-w])points.push(edge*Math.cos(a),edge*Math.sin(a),0);
+  const j=i*2;
+  if(i)faces.push(j-2,j-1,j,j,j-1,j+1);
+ }
+ g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+ g.setIndex(faces);return g;
+}
+const commandCues=new Map(),cueArc=cutEdge(.067),cueRing=new THREE.TorusGeometry(.7,.058,6,36),cueBeam=new THREE.BoxGeometry(1.6,.105,.055),cueFlash=new THREE.IcosahedronGeometry(.14,0),cueFlame=new THREE.ConeGeometry(.34,1.9,10);
 const cuePalette={inu:'#74dcff',shima:'#ffad37',nuko:'#ef81ff',guard8:'#ffd85a',watch:'#a4ffe0',wanden:'#ff648f',mack:'#a8d7ff'};
 const cueRows=new Map();for(const r of G.publishedCatalog?.rows||[])if(!cueRows.has(r.hero+':'+r.id))cueRows.set(r.hero+':'+r.id,r);
 // Shared silhouette geometry: dark contour, hero hue and a narrow ivory core.
 // These open strokes improve small-screen contrast without filling enemy telegraphs.
-const cueInk=[new THREE.TorusGeometry(.72,.086,6,32,Math.PI*1.62),new THREE.TorusGeometry(.7,.082,6,36),new THREE.BoxGeometry(1.6,.15,.055)],cueCore=[new THREE.TorusGeometry(.72,.018,5,32,Math.PI*1.62),new THREE.TorusGeometry(.7,.017,5,36),new THREE.BoxGeometry(1.6,.032,.055)];
+const cueInk=[cutEdge(.087),new THREE.TorusGeometry(.7,.082,6,36),new THREE.BoxGeometry(1.6,.15,.055)],cueCore=[cutEdge(.023),new THREE.TorusGeometry(.7,.017,5,36),new THREE.BoxGeometry(1.6,.032,.055)];
 function disposeCue(v){v.root.parent?.remove(v.root);v.mat.dispose();v.white.dispose();v.ink.dispose();}
 function clearCommandCues(){for(const v of commandCues.values())disposeCue(v);commandCues.clear();}
 function commandCue(ent,m){
  if(!G.scene||!ent||ent.dead||!m||m.id==='grab'){const old=commandCues.get(ent);if(old){disposeCue(old);commandCues.delete(ent);}return;}
- let v=commandCues.get(ent);if(!v){const root=new THREE.Group(),mat=new THREE.MeshBasicMaterial({color:cuePalette[ent.type]||'#9fe0ff',transparent:true,opacity:.7,depthWrite:false,depthTest:false,side:THREE.DoubleSide}),white=new THREE.MeshBasicMaterial({color:'#fff7da',transparent:true,opacity:.8,depthWrite:false,depthTest:false});
+ let v=commandCues.get(ent);if(!v){const root=new THREE.Group(),mat=new THREE.MeshBasicMaterial({color:cuePalette[ent.type]||'#9fe0ff',transparent:true,opacity:.7,depthWrite:false,depthTest:false,side:THREE.DoubleSide}),white=new THREE.MeshBasicMaterial({color:'#fff7da',transparent:true,opacity:.8,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
   const add=(g,material)=>{const q=new THREE.Mesh(g,material);q.renderOrder=24;root.add(q);return q;};
   const ink=new THREE.MeshBasicMaterial({color:'#12223c',transparent:true,opacity:.8,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
   v={root,mat,white,ink,arc:add(cueArc,mat),ring:add(cueRing,mat),beam:add(cueBeam,mat),flash:add(cueFlash,white),flame:add(cueFlame,mat),ent,m:null};for(const [i,part]of [v.arc,v.ring,v.beam].entries()){const rim=new THREE.Mesh(cueInk[i],ink),core=new THREE.Mesh(cueCore[i],white);rim.position.z=-.009;core.position.z=.009;rim.renderOrder=23;core.renderOrder=26;rim.name='cue-contrast-rim';core.name='cue-light-core';part.add(rim,core);}
@@ -1678,6 +1695,8 @@ function commandCue(ent,m){
  v.flame.rotation.z=column?0:Math.PI/2;v.flame.position.set(column?1.08:1.00,column?.11:0,0);
  v.flame.scale.set(column?.52:.65,column?.93+.23*travel:1.22,column?.65:.62);
  v.mat.color.set(style?.tint||(v.profile==='flame'?'#ff8a2a':cuePalette[ent.type]||'#9fe0ff'));
+ const holy=ent.type==='inu'&&!m.armory;
+ if(holy){v.ink.color.set('#c67c23');v.mat.color.set('#ffca4d');}
  const angle=style?.angle??(tilt?-1.3:floor?.1:-.3);
  v.arc.rotation.set(floor?.38:0,0,angle+(active?.51*(travel-.5):0));
  v.arc.scale.set(size*(v.profile==='dash'?1.23:1),size*(floor?.59:1),1);
@@ -1688,7 +1707,19 @@ function commandCue(ent,m){
  v.beam.position.set(v.profile==='rail'?4.75:1.05,v.profile==='shot'?Math.sin(angle)*.43:0,0);
  v.beam.rotation.z=v.profile==='shot'?angle*.28:0;
  v.beam.scale.set(size*(v.profile==='rail'?4.8:v.profile==='dash'?1.41:1),1,1);
+ if(holy&&v.arc.visible){
+  // A low blade sweep, a steep rising cut, or a plunging aerial slash.
+  const aerial=!!m.air,reverse=tilt||m.def?.combo===2;
+  const draw=active?travel:phase==='wind'?0:1;
+  v.arc.rotation.set(.1,0,(aerial?-.64:tilt?.53:.012)+(reverse?1:-1)*(.46*draw-.23));
+  v.arc.scale.set(size*(.81+.21*draw),size*(aerial||tilt?.89:floor?.25:.40),1);
+  v.arc.position.set(.26+.12*draw,tilt?.17+.35*draw:aerial?-.19-.22*draw:floor?-.5:-.18,.02);
+  v.arc.scale.y*=active?1:phase==='wind'?.32:1+.04*age;
+  v.ink.opacity*=.52;
+  v.beam.scale.y*=.38;
+ }
  v.flash.position.set(v.profile==='shot'?1.9:.95,tilt?.65:floor?-.31:.06,.06);
+ if(holy){v.flash.visible=false;}
  v.flash.scale.setScalar(active?1+.12*Math.sin(m.t*1.1):.65);
  v.root.scale.set(ent.face||1,1,1);v.root.position.set(ent.x,ent.y+.78,ent.z+.12);
 }
@@ -1704,10 +1735,37 @@ function clear(){
   sl.on = false; for(const c of sl.cvs) c.style.visibility = 'hidden';
   if(cut.on){ cut.on = false; cut.done = null; cut.el.style.display = 'none'; cut.dimWrap.style.display = 'none'; if(cut.wd){ clearTimeout(cut.wd); cut.wd = 0; } }
 }
+// Drive a sand wake from travel along the actual support, not key-repeat.
+// A short hop, a warp or a camera movement must not leave dust in mid-air.
+const steps=new WeakMap();
+function footfall(e){
+ if(!e||e.dead||e.removed||e.companion||!Number.isFinite(e.x+e.y+e.z))return;
+ const now=G.time.tick;
+ let s=steps.get(e);
+ if(!s){steps.set(e,{x:e.x,z:e.z,ground:e.onGround,at:now,next:now});return;}
+ const gap=now-s.at;
+ if(!gap)return;
+ const dx=e.x-s.x,dz=e.z-s.z,rate=Math.hypot(dx,dz)/gap;
+ const floor=s.ground&&e.onGround;s.x=e.x;s.z=e.z;s.at=now;s.ground=e.onGround;
+ if(!floor||gap<1||gap>4||rate<.125||rate>.78||now<s.next||e.skyClimb||e.publishedState==='hurt'||e.publishedState==='down')return;
+ const dir=Math.sign(dx)||e.face||1;
+ s.next=now+(rate>.18?4:6);
+ dust(e.x-dir*.25,e.y+.018,e.z,{count:rate>.18?4:2,dir:-dir,scale:rate>.18?1:.65,color:'#f5d49d'});
+ if(rate>.18){
+  for(let i=-1;i<=1;i+=2){
+   sp(T.spark,e.x-dir*R(.17,.47),e.y+.06,e.z+i*.14);
+   S.vx=-dir*R(.035,.08);S.vy=R(.045,.069);S.grav=-.008;
+   S.s0=.092;S.curve=3;S.life=12;S.add=.4;sc_('#ffdf8d');emit();
+  }
+ }
+}
 let lastCount = 0;
 function frame(dt){
   frameCommandCues();
   if(!ready) return;
+  if(G.sceneName==='play'&&!G.fx.worldFrozen&&!G.story?.blocked&&!G.paused&&!G.feedback?.reduced){
+    if(G.coop?.enabled){for(const p of G.coop.players)footfall(p);}else footfall(G.player);
+  }
   const kReal = clamp((dt>0 ? dt : 1/60)*60, 0, 4);
   // world effects follow slow motion a little (but keep animating during hitstop)
   const kw = G.fx.worldFrozen ? 0 : kReal * Math.max(0.4, Math.min(1, G.timeScale || 1));

@@ -2,6 +2,25 @@
 // Entity positions, armour, hit boxes and native attack clocks remain untouched.
 (function(){'use strict';const G=window.G,T=window.THREE,PI=Math.PI,hits=new WeakMap(),counts=new WeakMap();
 const C=v=>G.U.clamp(v,0,1),symbolMat=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+// Recoil is layered over the normal knockdown. On inclines the combined
+// rotation can bury a dog's face uphill. Support the animated head ellipsoid
+// against the floor, moving only the skeleton inside the saved pose.
+const support=new T.Matrix4(),center=new T.Vector3();
+function supportHead(rig,actor,B){
+ const bp=rig._r?.bp;
+ if(!bp?.headCenter||!B.head||!B.root)return;
+ support.identity();
+ for(let node=B.head;node&&node!==rig.root;node=node.parent){
+  node.updateMatrix();support.premultiply(node.matrix);
+ }
+ center.fromArray(bp.headCenter).applyMatrix4(support);
+ const m=support.elements,r=bp.headR,scale=rig.root.scale;
+ const reach=Math.hypot(m[1]*r[0],m[5]*r[1],m[9]*r[2]);
+ const x=actor.x+center.x*scale.x,z=actor.z+center.z*scale.z;
+ const floor=G.platforms?.floorAt(x,z,actor.y+.05)??G.terrain?.heightAt(x,z)??0;
+ const gap=(floor-actor.y)/Math.max(.01,scale.y)+reach-center.y;
+ if(gap>0)B.root.position.y+=Math.min(gap,1.4);
+}
 function symbols(tears){const b=G.look.builder(),g=G.look.geo;
  if(tears){for(const s of [-1,1]){b.add(g.sphere(1,9,6),'#a9e4ed',[0,.04,s*.62],[s*.4,0,s*.2],[.085,.18,.085]);b.add(g.sphere(1,7,5),'#fff6e5',[.035,.09,s*.66],null,[.030,.065,.028]);}}
  else for(let i=0;i<3;i++){const a=i*PI*2/3;b.add(g.star(.15,.46,.045),'#ffe29a',[Math.cos(a)*.56,0,Math.sin(a)*.56],[.15,a,0]);}
@@ -58,6 +77,7 @@ function install(rig,e){if(!rig?.root||rig.rescued||rig._cartoonReaction)return 
   if(n.eyesX&&dizzy){if(n.eyes)n.eyes.visible=false;if(n.eyesSq)n.eyesSq.visible=false;n.eyesX.visible=true;}
   for(const set of kit.fsets||[]){const face=dizzy?(set.D||set.X||set.S):set.S;if(face){if(set.cur)set.cur.visible=false;face.visible=true;set.cur=face;}}
   if(t<26){mark.geometry=dizzy?stars:tears;mark.visible=true;mark.rotation.y=dizzy?t*.16:0;mark.position.y=top+(dizzy?.08:Math.sin(t*.23)*.04);}
+  supportHead(rig,actor,B);
   rig.cartoonReaction={age:t,braced,bend,squash,stretch:elongate,expression:dizzy?'dizzy':'squeeze',body,heads,arms,legs,mark};
  };
  rig.dispose=function(){if(disposed)return;disposed=true;mark.removeFromParent();cap?.root.removeFromParent();dispose?.();};return rig;
