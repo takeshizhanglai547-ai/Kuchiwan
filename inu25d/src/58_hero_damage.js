@@ -23,13 +23,13 @@ const tick=G.published.tick;G.published.tick=function(p){const result=tick.call(
  if(d?.trap&&!d.edgeHit&&r&&['down','hurt','jump'].includes(r.state)&&(p.x-d.edge)*d.dir>=0){r.x=d.edge*S;p.x=d.edge;r.vx=-d.dir*1.2;d.edgeHit=true;G.fx?.burst?.('sparkle',p.x,p.y+.8,p.z,{count:6,scale:1.0,color:'#ffe1a0'});}
  return result;};
 function pose(rig,p,Q,rest){const d=p.hurtPresentation,n=G.published.native(p);if(!d||!n)return null;const t=n.clock-d.at,r=n.player;if(n.clock>d.until&& !['hurt','down','getup','dead'].includes(r.state)){p.hurtPresentation=null;return null;}
- const hit=['hurt','down','getup','dead'].includes(r.state)||n.clock<=d.until;if(!hit)return null;
+ const hit=['hurt','down','getup','dead'].includes(r.state)||!d.crash&&n.clock<=d.until;if(!hit)return null;
  const falling=r.state==='down'||r.state==='dead',recover=r.state==='getup',k=recover?clamp((r.getT||0)/12,0,1):r.state==='hurt'?clamp((r.hurtTimer||0)/20,0,1):clamp((d.until-n.clock)/12,0,1),push=d.dir*p.face;
  const weight=falling?1:k;for(const key of Object.keys(Q))if(typeof Q[key]==='number')Q[key]=rest[key]||0;
  Q.aLz=rest.aLz+(2.3-rest.aLz)*weight;Q.aRz=rest.aRz+(2.0-rest.aRz)*weight;Q.aLx=.75*weight;Q.aRx=.68*weight;
  Q.lLz=.66*weight;Q.lRz=-.34*weight;Q.lean=-push*.38*weight;Q.nod=.20*weight;Q.tilt=.13*Math.sin(t*.14)*weight;
  Q.mouth=.9*weight;Q.sq=0;Q.fx=0;Q.y=0;
- if(falling){Q.roll=r.z>1?push*(.45+Math.min(t*.025,.75)):push*Math.PI/2;Q.wz=.4;}
+ if(falling){Q.roll=r.z>1?push*(.45+Math.min(t*.025,.75)):push*Math.PI/2;Q.wz=.4;G.heroCrash?.pose(p,Q,d,n);}
  else if(recover){Q.roll=push*Math.PI/2*k;Q.y=-.12*k;}
  return {id:'hero-damage',aim:.05,eyes:falling||d.heavy?'x':'sq',glow:0};
 }

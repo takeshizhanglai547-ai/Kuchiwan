@@ -41,21 +41,31 @@ function build(c,p,kit){const q=geometry(),fam=family(c.def),id=c.th.journey||c.
  function machine(x,z,s){const y=c.h(x,z);box(pal[1],x,y+.20*s,z,4.7*s,.4*s,2.4*s);box(pal[0],x,y+1.28*s,z,3.8*s,2.16*s,1.78*s);box(pal[1],x,y+2.44*s,z,4.14*s,.20*s,2.08*s);for(const d of [-1,1]){box(pal[1],x+d*1.6*s,y+1.3*s,z+.94*s,.25*s,2.1*s,.20*s);rod('#bac6ca',x+d*1.58*s,y+1.0*s,z+1.10*s,.075*s,1.4*s);for(const yy of [.55,1.45])sphere(pal[2],x+d*1.58*s,y+yy*s,z+1.19*s,.075*s);}box('#425464',x,y+1.35*s,z+.95*s,2.2*s,1.24*s,.10*s);for(let i=0;i<7;i++)box('#849ba4',x,y+(.85+i*.17)*s,z+1.03*s,1.94*s,.055*s,.06*s);for(const d of [-1,1]){box(pal[2],x+d*.95*s,y+.36*s,z+1.24*s,.45*s,.13*s,.08*s,[0,0,-.35]);rod(pal[1],x+d*.85*s,y+2.94*s,z-.2*s,.22*s,.9*s);rod(pal[0],x+d*.85*s,y+3.37*s,z-.2*s,.30*s,.14*s);}add(q.ring,pal[2],x,y+1.39*s,z+1.09*s,[.38*s,.38*s,.20*s]);paw(x,y+1.39*s,z+1.11*s,.75*s,pal[2]);}
  function shell(x,z,s){const y=c.h(x,z);sphere(pal[1],x,y+1.73*s,z,[1.8*s,1.78*s,1.1*s]);sphere(pal[0],x,y+1.73*s,z+.17*s,[1.66*s,1.64*s,1.05*s]);add(q.spiral,pal[2],x,y+1.73*s,z+1.22*s,[1.30*s,1.30*s,s]);for(const d of [-1,1]){rod(pal[0],x+d*1.98*s,y+1.17*s,z,.25*s,2.34*s);add(q.cap,pal[1],x+d*1.98*s,y+2.3*s,z,[.57*s,1.15*s,.57*s]);}arch(x,y,z+1.05*s,s*.61,pal[2]);}
  const yAt=(x,z)=>c.h(x,z);
- let i=0;for(let x=-5;x<c.L+8;x+=12.8+R()*3.2){const s=.67+R()*.20,z=-7.3-R()*2.0;
+ let i=0;for(let x=-5;x<c.L+8;x+=12.8+R()*3.2){const s=.67+R()*.20,z=-5.75-R()*1.55;
+  const plant=['wood','snow','crystal'].includes(fam)&&i%3!==0;
+  c.beginSite?.(plant?'tree':'house',x,z,s);
   if(fam==='town')house(x,z,s,i);
   else if(['wood','snow','crystal'].includes(fam)){if(i%3===0)house(x,z,s*.85,i);else flora(x,z,s*1.35);if(fam==='crystal')for(let j=0;j<3;j++)add(p.oct,j%2?pal[2]:pal[0],x+(j-1)*.62,1+j*.27,z+1,[.31,1.7+j*.4,.38],[.05,0,(j-1)*.18]);}
-  else if(fam==='bug'){mushroom(x,z,s*1.25);flora(x+3.8,z-1,s*1.4);if(id==='honey')for(let j=0;j<4;j++)add(p.cyl6,j%2?'#d8af74':'#c79562',x+(j%2)*1.2,2+Math.floor(j/2)*1.07,z+.7,[.65,.18,.65],[PI/2,0,PI/6]);}
+  else if(fam==='bug'){mushroom(x,z,s*1.25);if(id==='honey')for(let j=0;j<4;j++)add(p.cyl6,j%2?'#d8af74':'#c79562',x+(j%2)*1.2,2+Math.floor(j/2)*1.07,z+.7,[.65,.18,.65],[PI/2,0,PI/6]);}
   else if(fam==='space'){space(x,z,s);if(id==='reactor'){add(q.ring,pal[2],x,yAt(x,z)+2.6*s,z+.1,[1.9*s,1.9*s,.6*s],[0,.2,0]);}else if(id==='observatory'){rod(pal[1],x,yAt(x,z)+3.1*s,z,.35*s,2.7*s,[0,0,-.85]);rod(pal[2],x+.9*s,yAt(x,z)+4*s,z,.45*s,.15*s,[0,0,-.85]);}}
   else if(fam==='mecha')machine(x,z,s);
-  else if(fam==='war'){temple(x,z,s*.85);if(i%2===0)flora(x+3.9,z-1,s);}
+  else if(fam==='war'){temple(x,z,s*.85);}
   else if(fam==='sea'||fam==='castle'){temple(x,z,s);if(id==='reef'){for(const d of [-1,1])for(let j=0;j<3;j++){rod('#c6a4b0',x+d*(2+j*.16),.6+j*.26,z+1.1,.07,.9+j*.4,[0,0,d*(.3+j*.2)]);sphere('#edc8c4',x+d*(2.3+j*.3),1+j*.35,z+1.1,.12);}}}
-  else if(fam==='snail'){shell(x,z,s);mushroom(x+4,z+1,s*.55);}
-  else{house(x,z,s*.85,i);const px=x+3.6,py=c.h(px,z);rod('#b29b83',px,py+1.5*s,z,.16*s,3*s,[0,0,-.16]);for(let j=0;j<7;j++){const a=j*TAU/7;add(q.leaf,j%2?'#8ab69a':'#a9c6a0',px+.22*s+Math.cos(a)*.63*s,py+3*s,z+Math.sin(a)*.55*s,[1.13*s,.09*s,.30*s],[.24*Math.sin(a),a,.28*Math.cos(a)]);}for(const d of [-1,1])sphere('#a18b77',px+d*.14*s,py+2.75*s,z,.17*s);}
+  else if(fam==='snail'){shell(x,z,s);}
+  else{house(x,z,s*.85,i);const px=x+3.6,py=c.h(px,z);c.endSite?.();c.beginSite?.('tree',px,z,s);rod('#b29b83',px,py+1.5*s,z,.16*s,3*s,[0,0,-.16]);for(let j=0;j<7;j++){const a=j*TAU/7;add(q.leaf,j%2?'#8ab69a':'#a9c6a0',px+.22*s+Math.cos(a)*.63*s,py+3*s,z+Math.sin(a)*.55*s,[1.13*s,.09*s,.30*s],[.24*Math.sin(a),a,.28*Math.cos(a)]);}for(const d of [-1,1])sphere('#a18b77',px+d*.14*s,py+2.75*s,z,.17*s);}
+  c.endSite?.();
+  if(fam==='bug'||(fam==='war'&&i%2===0)){
+   c.beginSite?.('tree',x+3.8,z-1,s);flora(x+3.8,z-1,fam==='bug'?s*1.4:s);c.endSite?.();
+  }
+  if(fam==='snail'){c.beginSite?.('house',x+4,z+1,s*.55);mushroom(x+4,z+1,s*.55);c.endSite?.();}
   // Grounded clusters keep foundations connected to the landscape.
-  if(!['space','mecha'].includes(fam)){kit.tree(c,x+5.7,z-3.4,1.15,pal[3],'#aa927e');if(i%2===0)kit.tree(c,x-4.3,z-6.0,1.45,'#9eb5a1','#a18f80');}
+  if(!['space','mecha'].includes(fam)){kit.tree(c,x+5.7,z-1.5,1.15,pal[3],'#aa927e');if(i%2===0)kit.tree(c,x-4.3,z-6.0,1.45,'#9eb5a1','#a18f80');}
   kit.bush(c,x-2.1,z+1.5,.65,pal[3],pal[2]);kit.flowers(c,x+2,z+1.7,['#eddac0',accent,'#faf0dd'],5);i++;
  }
- const bx=c.def.boss.at+2; if(fam==='town'||fam==='castle'){tower(bx-2,-10,1.15);tower(bx+3.5,-11,1.25);arch(bx+.7,0,-9,1.35);}else if(fam==='space')space(bx,-10,1.3);else if(fam==='mecha'){machine(bx,-10,1.3);arch(bx,0,-8,1.5,pal[1]);}else if(fam==='snail')shell(bx,-10,1.6);else if(fam==='bug'){mushroom(bx,-10,1.8);arch(bx,0,-8.2,1.15);}else temple(bx,-10,1.2);
+ const bx=c.def.boss.at+2;
+ c.beginSite?.('house',bx,-10,1.5);
+ if(fam==='town'||fam==='castle'){tower(bx-2,-10,1.15);tower(bx+3.5,-11,1.25);arch(bx+.7,0,-9,1.35);}else if(fam==='space')space(bx,-10,1.3);else if(fam==='mecha'){machine(bx,-10,1.3);arch(bx,0,-8,1.5,pal[1]);}else if(fam==='snail')shell(bx,-10,1.6);else if(fam==='bug'){mushroom(bx,-10,1.8);arch(bx,0,-8.2,1.15);}else temple(bx,-10,1.2);
+ c.endSite?.();
  // Layered, low-contrast silhouettes leave the near silhouettes and fighters readable.
  for(let x=-40;x<c.L*.40+65;x+=13){const y=-4-R()*3,z=-37-R()*14; if(!['space','mecha'].includes(fam))c.F(q.farHill,pal[3],[x,y,z],null,[10+R()*6,8+R()*4,8]);if(fam==='space'){c.FG(q.ball,'#737baf',[x,9+R()*8,-65],null,3+R()*2);c.FG(q.ring,'#a1aac9',[x,9,-64],[.4,.2,.1],[5,1.6,2]);}else if(fam==='mecha')for(let j=0;j<3;j++){const xx=x+j*2;c.F(p.rbox2,'#536979',[xx,1+j,-34],null,[1.7,7+j,2]);c.F(p.cylHi,'#8b8f9e',[xx,5.4+j,-34],null,[.045,2.0,.045]);for(let k=0;k<4;k++)c.F(p.rbox2,k%2?'#918881':'#738992',[xx,1+k,-32.95],null,[.65,.18,.03]);}else if(fam==='war'||fam==='castle')c.F(q.roof,pal[1],[x,2,-32],null,[4,2,2.7]);}
  if(fam==='space')for(let j=0;j<94;j++){const xx=-45+R()*(c.L*.34+90);c.FG(p.dot,j%3?'#c3cde9':'#e6d7db',[xx,2+R()*28,-67-R()*20],null,.025+R()*.055);}

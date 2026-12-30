@@ -365,6 +365,7 @@ function animate(s,locked){
  }
  if(!falling||t>53)return;
  if(t===12){
+  G.bus.emit('wreck',{kind:'treasury',x:s.x-s.dir*CX,z:FZ+.3,y:s.root.position.y,dir:-s.dir});
   G.audio?.sfx?.('earthSlam',{pitch:1.17,vol:.54});
   burst('dust',s.x-s.dir*CX,1.02,FZ,{count:7,dir:-s.dir,scale:1.26});
  }

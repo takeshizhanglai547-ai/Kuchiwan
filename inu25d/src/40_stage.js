@@ -311,7 +311,9 @@ function makeCtx(def, seed){
     // behind them where nobody looks, and the shadow pass is not free
     add(layer, g, col, p, r, s){
       if((layer==='solid' || layer==='sway') && p && p[2] < SHADOW_Z) layer += 'B';
-      const ch = this.cur; (ch[layer] || (ch[layer] = G.look.builder())).add(g, col, p, r, s);
+      const ch = this.cur,b = ch[layer] || (ch[layer] = G.look.builder());
+      if(this.site)this.site.record(b,g,col,p,r,s);
+      b.add(g, col, p, r, s);
     },
     S(g, col, p, r, s){ this.add('solid', g, col, p, r, s); },
     W(g, col, p, r, s){ this.add('sway', g, col, p, r, s); },
@@ -348,12 +350,14 @@ function groundH(th, x, z){
 const KIT = {
   // lollipop tree: trunk (solid) + round canopy (sway)
   tree(c, x, z, s, leaf, trunk){
+    c.beginSite?.('tree',x,z,s);
     const y = c.h(x, z) - 0.05, p = prims(), far = z < SHADOW_Z, big = far ? p.sph : p.can, sm = far ? p.lo : p.mid;
     c.at(x);
     c.S(p.cyl6, trunk || '#a8744a', [x, y + 0.75*s, z], null, [0.13*s, 1.5*s, 0.13*s]);
     c.W(big, leaf, [x, y + 1.95*s, z], null, [0.95*s, 0.88*s, 0.95*s]);
     c.W(sm, shade(leaf, 0.06), [x - 0.5*s, y + 1.72*s, z + 0.3*s], null, 0.55*s);
     c.W(sm, shade(leaf, -0.05), [x + 0.52*s, y + 1.82*s, z + 0.12*s], null, 0.5*s);
+    c.endSite?.();
   },
   // tall forest tree: stacked round canopies
   bigTree(c, x, z, s, leaf, trunk){
@@ -1609,6 +1613,12 @@ function joinGeo(list, hull){
   if(!hull){ g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
   g.setAttribute('aSway', new THREE.BufferAttribute(sw, 1));
   g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
+  G.sceneryDamage?.join(g,list);
+  return g;
+}
+function bakeLayer(builder){
+  const g=builder.build();
+  G.sceneryDamage?.bake(g,builder);
   return g;
 }
 const LINE = 0.032, GLOW_LINE = 0.022;
@@ -1627,8 +1637,8 @@ function buildChunks(c){
   for(const ch of c.chunks){
     for(const B of ['', 'B']){
       const parts = [], hull = [];
-      if(ch['solid' + B] && !ch['solid' + B].empty) parts.push([ch['solid' + B].build(), 0]);
-      if(ch['sway' + B] && !ch['sway' + B].empty) parts.push([ch['sway' + B].build(), 1]);
+      if(ch['solid' + B] && !ch['solid' + B].empty) parts.push([bakeLayer(ch['solid' + B]), 0]);
+      if(ch['sway' + B] && !ch['sway' + B].empty) parts.push([bakeLayer(ch['sway' + B]), 1]);
       if(parts.length){
         const g = own(joinGeo(parts, false)); count(g);
         for(const it of parts) it[0].dispose();
@@ -1636,14 +1646,14 @@ function buildChunks(c){
         addObj(m); hull.push([g, 0, LINE]);
       }
       if(!B && ch.glow && !ch.glow.empty){
-        const g = own(ch.glow.build()); count(g);
+        const g = own(bakeLayer(ch.glow)); count(g);
         const m = new THREE.Mesh(g, glowMat); m.castShadow = false; m.name = 'glow';
         addObj(m); hull.push([g, 0, GLOW_LINE]);
       }
       if(hull.length) hullMesh(hull, 'hull' + B);
     }
     if(ch.deco && !ch.deco.empty){
-      const g = own(ch.deco.build()); count(g);
+      const g = own(bakeLayer(ch.deco)); count(g);
       const m = new THREE.Mesh(g, decoMat); m.castShadow = false; m.receiveShadow = true; m.name = 'deco';
       addObj(m);
     }
@@ -1715,6 +1725,7 @@ function buildEnv(i){
   buildSky(th);
   buildGround(def, th);
   const c = makeCtx(def, 1234 + def.no*97);
+  G.sceneryDamage?.prepare(c,env.root);
   if(G.sceneryCraft)G.sceneryCraft.build(c,prims(),KIT);
   else if(th.journey)G.journeyScenery.build(c,prims(),KIT);
   else{
@@ -1722,7 +1733,9 @@ function buildEnv(i){
     arenaDecor(c,def);
     if(FARS[th.far])FARS[th.far](c);
   }
+  G.sceneryDamage?.roadside(c,prims(),KIT);
   const st = buildChunks(c);
+  G.sceneryDamage?.bind(env.root);
   buildClouds(th);
   buildSpinners(c);
   buildHalos(c);
@@ -1734,6 +1747,7 @@ function buildEnv(i){
 }
 function disposeEnv(){
   if(!env.built) return;
+  G.sceneryDamage?.clear();
   if(env.root && env.root.parent) env.root.parent.remove(env.root);
   for(const x of env.own){ try { x.dispose(); } catch(err){ G.logError('stage.dispose', err); } }
   env.own = []; env.root = null; env.sky = null; env.far = null; env.clouds = null; env.cloudData = null;
@@ -1955,7 +1969,7 @@ G.stage = {
     i = U.clamp(i|0, 0, G.stages.length - 1);
     const def = G.stages[i];
     if(!(env.built && env.idx===i)){ disposeEnv(); buildEnv(i); }
-    else applyTheme(def.theme);
+    else { applyTheme(def.theme); G.sceneryDamage?.reset(); }
     this.info = def; this.index = i; st.title = false;
     resetProgress(def);
     return def;

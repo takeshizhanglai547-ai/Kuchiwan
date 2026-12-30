@@ -530,7 +530,7 @@ G.phys = function(e, bounds){
 // render-frame visual sync with interpolation between ticks
 function syncVisuals(alpha){
   for(const e of G.world.ents){
-    const x = U.lerp(e.px, e.x, alpha), y = U.lerp(e.py, e.y, alpha), z = U.lerp(e.pz, e.z, alpha);
+    const x = U.lerp(e.px, e.x, alpha), y = U.lerp(e.py, e.y, alpha), z = U.lerp(e.pz, e.z, alpha)+(G.sceneryDamage?.depth(e)||0);
     if(e.rig && e.rig.root) e.rig.root.position.set(x, y, z);
     if(e.rig?.heroId==='inu'&&G.inuGroundMotion)G.inuGroundMotion.renderFeet(e.rig,e);
     if(e.rig?.heroId&&G.publishedMotion)G.publishedMotion.renderFeet(e.rig,e);

@@ -41,7 +41,9 @@ for(const id of ids){
 }
 for(const id of ids){const f=fixture(),{G,p,n,step}=f,b=ready(f,id,3);p.inv=n.player.invuln=99999;
  p.y=2;p.onGround=false;p.refAttack={air:true};n.player.z=120;n.player.state='jump';for(let i=0;i<40;i++){G.time.tick++;G.bossDefense.prepare(b);}assert(G.bossDefense.respond(b),'mounted anti-air response');assert(b.pending.def.antiAir);G.world.remove(b);assert(!b._antiMark);
- const c=ready(f,id,3),rig=c.rig;let disposed=0;rig.kit.body.children.find(o=>o.isMesh).material.addEventListener('dispose',()=>disposed++);G.combat.damage(c,99999,{src:p,power:3});const words=[];G.fx.text=t=>words.push(t);let rescued=false;G.bus.on('poof',d=>{if(d.ent===c)rescued=!!d.rescued;});step(210);assert(rescued,'vehicle releases rescued puppy');assert(words.includes('乗り物の中から、助かったワン！'));assert.equal(disposed,1);assert(!G.world.ents.includes(c));assert.equal(G.cavalry.warnings.size,0);
+ const c=ready(f,id,3),rig=c.rig;let disposed=0;rig.kit.body.children.find(o=>o.isMesh).material.addEventListener('dispose',()=>disposed++);G.combat.damage(c,99999,{src:p,power:3});const words=[];G.fx.text=t=>words.push(t);let rescued=false;G.bus.on('poof',d=>{if(d.ent===c)rescued=!!d.rescued;});
+ // As in 30_foes.tickKO: landing, puppy swap, thank-you, offscreen run.
+ step((G.hitStop||0)+12+10+84+135+1);assert(rescued,'vehicle releases rescued puppy');assert(words.includes('乗り物の中から、助かったワン！'));assert.equal(disposed,1);assert(!G.world.ents.includes(c));assert.equal(G.cavalry.warnings.size,0);
  assert.deepEqual(Array.from(G.errors),[]);console.log('PASS '+id+' anti-air, puppy thanks/exit and one-time owned material disposal');
 }
 module.exports={fixture};

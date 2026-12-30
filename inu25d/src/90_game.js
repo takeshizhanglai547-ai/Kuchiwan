@@ -313,7 +313,11 @@ const play = G.scenes.play = {
     }
     separate(ents);
     G.structures?.tick();
+    G.heroCrash?.tick();
     G.wallImpacts?.tick(ents,bounds);
+    G.sceneryDamage?.tick();
+    G.convoy?.tick();
+    G.rubble?.tick();
     G.impactEvents?.tick();
     G.craters?.tick();
     // Body separation can push a foe across a solid ledge's footprint. Check

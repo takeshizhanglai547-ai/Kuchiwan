@@ -123,6 +123,7 @@ if(G.publishedFactory){
       G.fx?.burst?.(kind,(f.x||ctx.ref.player.x)/S,Math.max(0,(ctx.lane-(f.y||ctx.lane))/S),p.z,{count:3,color:f.color||f.col});}
   }
   function props(p,ctx,a){const r=ctx.ref.player;
+    G.sceneryDamage?.attack(p,ctx,a);
     if(a&&a.t>=a.def.act[0]&&a.t<=a.def.act[1]&&a.def.dmg>0){
       a.propHits||=new Map();const d=a.def,reach=d.castChain?G.weaponArts.range(p,a):(d.contactRange??d.reach)/S;
       for(const t of G.world.ents){if(t.team!==2||t.dead||t.removed)continue;
