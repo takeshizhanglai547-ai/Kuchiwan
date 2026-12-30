@@ -1228,8 +1228,10 @@ float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
 void main(){
   vec3 d = normalize(vDir);
   float t = clamp((d.y - uH0) / (uH1 - uH0), 0.0, 1.0);
-  vec3 col = mix(uBot, uMid, smoothstep(0.0, 0.55, t));
-  col = mix(col, uTop, smoothstep(0.5, 1.0, t));
+  // Broad bands of sky colour, with the stars and sun on top.
+  float skyBand = floor(t * 6.0 + 0.5) / 6.0;
+  vec3 col = mix(uBot, uMid, min(skyBand * 2.0, 1.0));
+  col = mix(col, uTop, max(skyBand * 2.0 - 1.0, 0.0));
   if(uStars > 0.0){
     vec2 sp = vec2(atan(d.x, -d.z) * 70.0, d.y * 140.0);
     vec2 cell = floor(sp); vec2 f = fract(sp) - 0.5;
@@ -1240,7 +1242,8 @@ void main(){
   }
   float cs = clamp(dot(d, uSunDir), -1.0, 1.0);
   float ang = acos(cs);
-  col += uGlowCol * uGlowStr * exp(-ang / max(0.001, uGlowR));
+  float halo = ang / max(0.001, uGlowR);
+  col += uGlowCol * uGlowStr * (0.38 * step(halo, 0.65) + 0.19 * step(halo, 1.25) + 0.10 * step(halo, 2.15));
   if(uSunR > 0.0){
     float disc = smoothstep(uSunR, uSunR * 0.92, ang);
     vec3 dc = uSunCol;
@@ -1596,7 +1599,7 @@ function makeSwayMats(){
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uSway; attribute float aSway;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + swayGLSL('uSway * aSway'));
   };
-  swayMat.customProgramCacheKey = ()=> 'inuSoftSway2';
+  swayMat.customProgramCacheKey = ()=> 'inuCelSway2';
   // the outline hull is pushed out at build time, so this is a plain back-face fill that only adds the wind
   hullMat = own(new THREE.MeshBasicMaterial({ color:new THREE.Color('#3b2417'), side:THREE.BackSide }));
   hullMat.onBeforeCompile = (sh)=>{

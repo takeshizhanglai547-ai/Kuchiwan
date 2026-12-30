@@ -864,47 +864,108 @@ C.routeMotion=(face)=>{const m=C.preciseMotion(face);if(!m)return null;const f=f
 
 
 // ===== 10_look.js =====
-// 10_look.js — 共有の見た目：ピクサー風のやわらか材質・輪郭線・形状キャッシュ・部品の結合・小物。
+// 10_look.js — 共有の見た目：二色のセル塗り・輪郭線・形状キャッシュ・部品の結合・小物。
 // 描画コールを抑えるため、キャラや小物は「頂点カラー＋共有材質」で部品ごとに1メッシュへ結合する。
 (function(){ 'use strict';
 const G = window.G; const THREE = window.THREE; const U = G.U;
 
+// This page owns one version of Three (r160). Install the lighting once, before
+// the renderer compiles anything. This also covers standalone stage materials,
+// costumes and instanced debris without visiting the scene or adding a pass.
+const celPars = `
+#include <shadowmask_pars_fragment>
+// Solid colour on either side. Cover only the pixel crossing the boundary,
+// so small moving faces don't shimmer as they turn through the key light.
+float celStep(float edge, float value) {
+  #if __VERSION__ < 300
+    return step(edge, value);
+  #else
+    float d = value - edge;
+    float halfPixel = min(0.095, 0.50 * fwidth(value));
+    return abs(d) < halfPixel ? 0.5 + 0.5 * d / max(halfPixel, 0.00001) : step(0.0, d);
+  #endif
+}
+`;
+const celLighting = `
+  vec3 celView = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
+  vec3 celKey = vec3(0.0, 0.8, 0.6);
+  vec3 celSun = vec3(2.4, 2.1, 1.85);
+  vec3 celSky = vec3(0.7, 0.85, 1.0);
+  #if NUM_DIR_LIGHTS > 0
+    celKey = directionalLights[0].direction;
+    celSun = directionalLights[0].color;
+  #endif
+  #if NUM_HEMI_LIGHTS > 0
+    celSky = hemisphereLights[0].skyColor;
+  #endif
+  // A warm colour in the sun, and a separate cool ink in the shadows.
+  // Sample the stage palette, not the brightness of the painted fur/texture.
+  vec3 celLit = vec3(0.137,0.125,0.165) + celSun * 0.33 + celSky * 0.145;
+  vec3 celShade = vec3(0.135,0.095,0.173) + celSky * 0.19;
+  #if NUM_DIR_LIGHTS > 1
+    celShade += directionalLights[1].color * 0.062;
+  #endif
+  #if NUM_DIR_LIGHTS > 2
+    celShade += directionalLights[2].color * 0.086;
+  #endif
+  float celDay = celStep(0.115, dot(normal, celKey));
+  #ifdef USE_SHADOWMAP
+    celDay *= celStep(0.46, getShadowMask());
+  #endif
+  reflectedLight.directDiffuse = diffuseColor.rgb * mix(celShade, celLit, celDay);
+  #ifdef STANDARD
+    // Hard enamel highlights for swords, gold and glass. Keep ink features
+    // dark on matte faces. Metal uses the painted colour for its glint.
+    float polish = max(metalnessFactor, 1.0 - smoothstep(0.28,0.62,roughnessFactor));
+    float glint = celStep(0.986 - 0.022 * metalnessFactor, dot(normal,normalize(celKey+celView)));
+    reflectedLight.directSpecular = mix(vec3(0.34),diffuseColor.rgb+0.32,metalnessFactor) * (polish * glint * celDay);
+  #endif
+`;
+// r160 routes MeshStandardMaterial through the physical template.
+for(const name of ['physical','lambert']){
+  const lib = THREE.ShaderLib[name];
+  if(lib.fragmentShader.includes(celPars)) continue;
+  // Retain the material's maps, per-instance colour, emissive, fog, alpha,
+  // tone mapping and the game's onBeforeCompile hooks (wind, tint, hit flash).
+  lib.fragmentShader = lib.fragmentShader
+    .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n'+celPars)
+    .replace(/#include <lights_fragment_begin>\s*#include <lights_fragment_maps>\s*#include <lights_fragment_end>/, stock=>'#ifdef PHYSICAL\n'+stock+'\n#else\n'+celLighting+'\n#endif');
+}
+
 // ---------------------------------------------------------------- shared uniforms (stage themes retint these)
 const uni = {
   uRimColor: { value: new THREE.Color(0xfff2dc) },
-  uRimPow:   { value: 2.4 },
   uRimStr:   { value: 0.42 },
   uWarm:     { value: new THREE.Color(0xff8a6a) },
   uWarmStr:  { value: 0.10 },
 };
 
 const matCache = new Map();
-function softify(mat, opts){
+function inkMaterial(mat, opts){
   opts = opts || {};
   mat.userData.uFlash = { value: 0 };
   mat.userData.uRimMul = { value: opts.rim==null ? 1 : opts.rim };
   mat.userData.uTint = { value: new THREE.Color(1,1,1) };
   mat.onBeforeCompile = (sh)=>{
-    sh.uniforms.uRimColor = uni.uRimColor; sh.uniforms.uRimPow = uni.uRimPow; sh.uniforms.uRimStr = uni.uRimStr;
+    sh.uniforms.uRimColor = uni.uRimColor; sh.uniforms.uRimStr = uni.uRimStr;
     sh.uniforms.uWarm = uni.uWarm; sh.uniforms.uWarmStr = uni.uWarmStr;
     sh.uniforms.uFlash = mat.userData.uFlash; sh.uniforms.uRimMul = mat.userData.uRimMul; sh.uniforms.uTint = mat.userData.uTint;
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor; uniform float uRimPow; uniform float uRimStr; uniform float uRimMul;\nuniform vec3 uWarm; uniform float uWarmStr; uniform float uFlash; uniform vec3 uTint;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor; uniform float uRimStr; uniform float uRimMul;\nuniform vec3 uWarm; uniform float uWarmStr; uniform float uFlash; uniform vec3 uTint;')
       .replace('#include <opaque_fragment>', [
         '{',
-        '  vec3 vd_ = normalize(vViewPosition);',
-        '  float ndv_ = clamp(dot(normalize(normal), vd_), 0.0, 1.0);',
-        '  float rim_ = pow(1.0 - ndv_, uRimPow);',
+        '  float ndv_ = max(0.0, dot(normal, celView));',
+        '  float rim_ = 1.0 - celStep(0.245, ndv_);',
         '  outgoingLight *= uTint;',
-        '  outgoingLight += uRimColor * rim_ * uRimStr * uRimMul;',                      // soft back/rim light
-        '  outgoingLight += diffuseColor.rgb * uWarm * uWarmStr * (1.0 - ndv_);',           // warm "subsurface" edge
+        '  vec3 edge_ = uRimColor * uRimStr + diffuseColor.rgb * uWarm * uWarmStr;',
+        '  outgoingLight += edge_ * (rim_ * uRimMul) * (0.08 + 0.66 * diffuseColor.rgb);',
         // A bright edge and a warm exposure kick preserve dark eyes and brows, even during hit stop.
         opts.classicFlash ? '  outgoingLight = mix(outgoingLight, vec3(2.4), uFlash);' :
         '  outgoingLight += uFlash * (outgoingLight * 1.14 + vec3(1.0, 0.83, 0.6) * (0.065 + rim_ * 0.76));',
         '}',
         '#include <opaque_fragment>'].join('\n'));
   };
-  mat.customProgramCacheKey = ()=> opts.classicFlash ? 'inuSoft1' : 'inuSoft2';
+  mat.customProgramCacheKey = ()=> opts.classicFlash ? 'inuCel1' : 'inuCel2';
   return mat;
 }
 function makeMat(color, opts){
@@ -921,7 +982,7 @@ function makeMat(color, opts){
   });
   if(opts.emissive!=null){ m.emissive = new THREE.Color(opts.emissive); m.emissiveIntensity = opts.emissiveIntensity==null?1:opts.emissiveIntensity; }
   if(opts.depthWrite===false) m.depthWrite = false;
-  return softify(m, opts);
+  return inkMaterial(m, opts);
 }
 
 // ---------------------------------------------------------------- outline (inverted hull, pushed along normals)
@@ -1058,7 +1119,9 @@ function getBlobTex(){
   if(blobTex) return blobTex;
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d'), gr = x.createRadialGradient(32,32,0,32,32,32);
-  gr.addColorStop(0,'rgba(40,20,40,1)'); gr.addColorStop(0.45,'rgba(40,20,40,0.75)'); gr.addColorStop(1,'rgba(40,20,40,0)');
+  // Two painted ovals, still using one cached contact-shadow texture.
+  gr.addColorStop(0.44,'rgba(49,30,59,0.87)'); gr.addColorStop(0.47,'rgba(61,40,78,0.42)');
+  gr.addColorStop(0.75,'rgba(61,40,78,0.42)'); gr.addColorStop(0.79,'rgba(61,40,78,0)');
   x.fillStyle = gr; x.fillRect(0,0,64,64);
   blobTex = new THREE.CanvasTexture(c); blobTex.colorSpace = THREE.SRGBColorSpace;
   return blobTex;
@@ -1109,7 +1172,7 @@ const PROP = {
 G.look = {
   uni,
   init(){},
-  // cached soft material by colour+opts (shared: do not mutate per instance)
+  // cached cel material by colour+opts (shared: do not mutate per instance)
   mat(color, opts){
     opts = opts || {};
     const key = String(color)+'|'+JSON.stringify(opts);
@@ -1117,9 +1180,9 @@ G.look = {
     if(!m){ m = makeMat(color, opts); m.userData.shared = true; matCache.set(key, m); }
     return m;
   },
-  // per-instance soft material (hit flash etc.); caller disposes via G.look.disposeObject or rig.dispose
+  // per-instance cel material (hit flash etc.); caller disposes via G.look.disposeObject or rig.dispose
   matInstance(color, opts){ return makeMat(color, opts); },
-  // vertex-colour soft material (shared unless opts.instance)
+  // vertex-colour cel material (shared unless opts.instance)
   vmat(opts){
     opts = Object.assign({ vertexColors:true }, opts||{});
     delete opts.outline; delete opts.outlineColor; delete opts.castShadow; delete opts.receiveShadow;
@@ -1198,7 +1261,7 @@ G.look = {
         for(const m of ms){ if(!m.userData.shared && !outlineCache.has(m.userData.key)) { if(!isOutline(m)) m.dispose(); } } }
     });
   },
-  // set hit flash / tint on every soft material under root (per-instance materials only)
+  // set hit flash / tint on every cel material under root (per-instance materials only)
   setFlash(root, v){
     root.traverse(o=>{ const m=o.material; if(m && m.userData && m.userData.uFlash && !m.userData.shared) m.userData.uFlash.value = v; });
   },
@@ -10516,8 +10579,10 @@ float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
 void main(){
   vec3 d = normalize(vDir);
   float t = clamp((d.y - uH0) / (uH1 - uH0), 0.0, 1.0);
-  vec3 col = mix(uBot, uMid, smoothstep(0.0, 0.55, t));
-  col = mix(col, uTop, smoothstep(0.5, 1.0, t));
+  // Broad bands of sky colour, with the stars and sun on top.
+  float skyBand = floor(t * 6.0 + 0.5) / 6.0;
+  vec3 col = mix(uBot, uMid, min(skyBand * 2.0, 1.0));
+  col = mix(col, uTop, max(skyBand * 2.0 - 1.0, 0.0));
   if(uStars > 0.0){
     vec2 sp = vec2(atan(d.x, -d.z) * 70.0, d.y * 140.0);
     vec2 cell = floor(sp); vec2 f = fract(sp) - 0.5;
@@ -10528,7 +10593,8 @@ void main(){
   }
   float cs = clamp(dot(d, uSunDir), -1.0, 1.0);
   float ang = acos(cs);
-  col += uGlowCol * uGlowStr * exp(-ang / max(0.001, uGlowR));
+  float halo = ang / max(0.001, uGlowR);
+  col += uGlowCol * uGlowStr * (0.38 * step(halo, 0.65) + 0.19 * step(halo, 1.25) + 0.10 * step(halo, 2.15));
   if(uSunR > 0.0){
     float disc = smoothstep(uSunR, uSunR * 0.92, ang);
     vec3 dc = uSunCol;
@@ -10884,7 +10950,7 @@ function makeSwayMats(){
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uSway; attribute float aSway;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + swayGLSL('uSway * aSway'));
   };
-  swayMat.customProgramCacheKey = ()=> 'inuSoftSway2';
+  swayMat.customProgramCacheKey = ()=> 'inuCelSway2';
   // the outline hull is pushed out at build time, so this is a plain back-face fill that only adds the wind
   hullMat = own(new THREE.MeshBasicMaterial({ color:new THREE.Color('#3b2417'), side:THREE.BackSide }));
   hullMat.onBeforeCompile = (sh)=>{
