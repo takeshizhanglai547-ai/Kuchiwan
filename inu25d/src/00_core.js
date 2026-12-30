@@ -497,7 +497,8 @@ G.foesAlive = ()=>{ let n=0; for(const e of G.world.ents) if(e.team===1 && !e.de
 G.phys = function(e, bounds){
   const prev={x:e.x,z:e.z,y:e.y};const oldFloor=G.platforms?.floorAt(e.x,e.z,e.y+.06)??G.terrain?.heightAt(e.x,e.z)??0,wasGround=e.onGround&&Math.abs(e.y-oldFloor)<.08&&e.vy<=0;
   e.x += e.vx; e.z += e.vz; e.y += e.vy;
-  G.platforms?.block(e,prev);const floor=G.platforms?.floorAt(e.x,e.z,Math.max(prev.y,e.y)+.06)??G.terrain?.heightAt(e.x,e.z)??0;if(wasGround&&floor>=oldFloor-.08)e.y=floor;
+  G.platforms?.block(e,prev);const floor=G.platforms?.floorAt(e.x,e.z,Math.max(prev.y,e.y)+.06)??G.terrain?.heightAt(e.x,e.z)??0;
+  if((wasGround&&floor>=oldFloor-.08)||(e.onGround&&e.vy<=0&&G.platforms?.craterSlope?.(prev,e.x,e.z,floor)))e.y=floor;
   if(e.y>floor || e.vy>0){ e.vy += G.cfg.GRAV*e.gravScale; e.onGround=false; }
   if(e.y<=floor){
     e.y = floor;
@@ -530,6 +531,11 @@ function syncVisuals(alpha){
     if(e.rig?.heroId&&G.publishedMotion)G.publishedMotion.renderFeet(e.rig,e);
     if(e.shadow){
       const floor=G.platforms?.floorAt(x,z,y+.05)??G.terrain?.heightAt(x,z)??0;e.shadow.position.set(x, floor+0.015, z);
+      // Tilt the contact shadow along the bowl, without tilting shadows on a deck above it.
+      if(G.craters?.offset(x,z)<0&&Math.abs(floor-G.terrain.heightAt(x,z))<.001){
+        const at=G.terrain.heightAt,dx=(at(x+.12,z)-at(x-.12,z))/.24,dz=(at(x,z+.12)-at(x,z-.12))/.24;
+        e.shadow.rotation.set(-Math.PI/2-Math.atan(dz),Math.atan2(-dx,Math.hypot(1,dz)),0);
+      }else if(e.shadow.rotation&&(e.shadow.rotation.y||e.shadow.rotation.x!==-Math.PI/2))e.shadow.rotation.set(-Math.PI/2,0,0);
       const h = Math.max(0, y-floor), s = (e.rescueAt!=null?Math.min(1,.35/e.radius):1)/(1+h*0.35);
       e.shadow.scale.set(s, s, s);
       if(e.shadow.material) e.shadow.material.opacity = (e.shadowAlpha==null?0.42:e.shadowAlpha) * s * (e.dead&&!e.happy? Math.max(0,1-(e.deadT||0)/40):1);

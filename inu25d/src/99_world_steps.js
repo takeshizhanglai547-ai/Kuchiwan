@@ -18,6 +18,13 @@ for(const r of profiles){const gaps=[...r.hills],platforms=[],features=[];r.lega
 function inside(p,x,z,pad=0){return !p.off&&Math.abs(x-p.x)<p.w/2+pad&&Math.abs(z-p.z)<p.d/2+pad;}
 function groundAt(x,z){return G.crossings?.groundAt(x,z,base.heightAt(x,z))??base.heightAt(x,z);}
 function floorAt(x,z,y=Infinity){let floor=groundAt(x,z);if(current)for(const p of current.platforms)if((!p.sky||Number.isFinite(y))&&inside(p,x,z)&&p.y<=y+.035)floor=Math.max(floor,p.y);return floor;}
+// Following a crater wall or a fresh collapse is not walking off a ledge.
+// Preserve the native move and held victim while feet follow the belt.
+function craterSlope(old,x,z,floor){
+ if(!G.craters||(G.craters.offset(x,z)>=0&&G.craters.offset(old.x,old.z)>=0))return false;
+ if(G.crossings?.pitAt(x,z)||G.crossings?.pitAt(old.x,old.z))return false;
+ return old.y<=base.baseAt(old.x,old.z)+.04&&Math.abs(floor-base.heightAt(x,z))<.001;
+}
 function block(e,old){if(!current||e.dead&&!e.rig?.rescued)return;const radius=Math.min(.28,e.radius||.28);for(const p of current.platforms){if(!p.solid||p.off||inside(p,old.x,old.z,radius))continue;
  const dx=e.x-old.x,dz=e.z-old.z;let enter=0,exit=1,axis=null;
  for(const k of ['x','z']){const delta=k==='x'?dx:dz,half=(k==='x'?p.w:p.d)/2+radius,lo=p[k]-half,hi=p[k]+half;
@@ -41,7 +48,7 @@ function native(p,ctx,old){if(!current||ctx.referenceMovement)return;const r=ctx
   if(r.atk?.def.kuroVault){r._kuroVaultLanded=true;}
   else if(touchdown&&['jump','idle','walk','land'].includes(r.state)&&!r.grabEnemy&&!r._kuroCarry&&!r._kuroThrow){r.state='land';r.landT=r.landMax=9;r.atk=null;r.djUsed=false;r.jAtk=0;r.jDown=false;r.jDrop=false;r.jHammer=false;r.tumble=false;}
   if(touchdown)G.bus.emit('land',{ent:p,floor,hard:old.y-floor>.22});}
- else if(was&&Math.abs(ctx.floor-floor)<=.12)r.z=(floor-ctx.floor)*60;
+ else if(was&&(Math.abs(ctx.floor-floor)<=.12||(!p.supportSurface&&craterSlope(old,e.x,e.z,floor))))r.z=(floor-ctx.floor)*60;
  else if(was&&ctx.floor>floor+.12){r.state='jump';r.atk=null;r.vz=0;r.djUsed=false;}
  ctx.surfaceFloor=floor;ctx.surfaceAdjusted=true;p.supportSurface=landing?.id||null;
 }
@@ -56,7 +63,9 @@ function reactionFrame(p,ctx){if(!current)return null;const saved=[];
  if(!saved.length)return null;return()=>{const bounds=G.stage.bounds();for(const {t,e,old,offset}of saved){e.z+=offset;if(t.dead||t.removed||e.dead)continue;
    const v={x:e.x/60,y:ctx.floor+e.z/60,z:p.z+(e.y-ctx.lane)/60,radius:t.radius,dead:false};block(v,old);
    if(t.entered&&!t.noClamp){const x=G.U.clamp(v.x,bounds.xmin+t.radius,bounds.xmax-t.radius);if(x!==v.x&&Math.sign(e.vx)===Math.sign(v.x-x))e.vx=-e.vx*.65;v.x=x;v.z=G.U.clamp(v.z,G.cfg.ZMIN,G.cfg.ZMAX);}
-   const floor=floorAt(v.x,v.z,Math.max(old.y,v.y)+.06);if(v.y<floor+.005&&e.vz>=0){v.y=floor;e.vz=0;if(e.state==='air'||e.state==='pounce'){e.state='down';e.downTimer=t.def?.boss?18:46;}}
+   const floor=floorAt(v.x,v.z,Math.max(old.y,v.y)+.06);
+   if(t.onGround&&e.vz===0&&v.y>floor&&craterSlope(old,v.x,v.z,floor))v.y=floor;
+   if(v.y<floor+.005&&e.vz>=0){v.y=floor;e.vz=0;if(e.state==='air'||e.state==='pounce'){e.state='down';e.downTimer=t.def?.boss?18:46;}}
    e.x=v.x*60;e.y=ctx.lane+(v.z-p.z)*60;e.z=(v.y-ctx.floor)*60;
   }};
 }
@@ -93,7 +102,9 @@ function touch(h,p,damage){let table=hurts.get(p);if(!table){table=new Map();hur
  const accepted=G.combat.damage(p,damage,{terrain:true,trapImpact:hard,unblockable:true,power:hard?3:1,kind:h.kind==='steam'?'fire':'blunt',dir});if(accepted){table.set(h.id,age+110);p.inv=Math.max(p.inv,hard?90:65);const r=G.published.native(p)?.player;if(r)r.invuln=Math.max(r.invuln,hard?90:65);if(p.hp<before&&hard){G.fx?.burst?.('shock',p.x,p.y+.6,p.z,{count:8,scale:1.3,color:'#ffe5af'});G.cam?.shake?.(4,18);G.audio?.sfx?.('earthSlam',{vol:.50});G.bus.emit('trapImpact',{ent:p,trap:h.kind,dir});}}}
 function tick(){if(!current||G.paused||G.hitStop>0||G.story?.blocked||G.game.cutinT>0||G.scenes.play?.cleared)return;age++;
  for(const p of current.platforms)if(p.lift){p.y=p.baseY+Math.sin(age*PI/150)*.40;p.visual.position.y=p.y-p.artY;}
- for(const h of traps){const t=(age+h.phase)%210,warning=t>=104&&t<146,active=t>=146&&t<172;h.warning.material.opacity=warning?.28+.22*Math.sin(t*.5):active?.15:0;h.warning.scale.setScalar(1+(warning?(t-104)/84:0));h.moving.material.opacity=0;for(const puff of h.puffs||[])puff.visible=false;
+ for(const h of traps){
+  if(G.craters?.offset(h.x,h.z)<0)h.root.position.y=h.floorY=floorAt(h.x,h.z,Infinity);
+  const t=(age+h.phase)%210,warning=t>=104&&t<146,active=t>=146&&t<172;h.warning.material.opacity=warning?.28+.22*Math.sin(t*.5):active?.15:0;h.warning.scale.setScalar(1+(warning?(t-104)/84:0));h.moving.material.opacity=0;for(const puff of h.puffs||[])puff.visible=false;
   if(h.kind==='pendulum'){const angle=Math.sin(age*.035+h.phase)*.70;h.moving.material.opacity=1;h.moving.position.set(Math.sin(angle)*3.25,4.08-Math.cos(angle)*3.25,0);const a=new T.Vector3(0,4.08,0),d=h.moving.position.clone().sub(a);h.rope.position.copy(a.addScaledVector(d,.5));h.rope.scale.y=d.length();h.rope.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());h.warning.position.x=h.moving.position.x;h.warning.scale.setScalar(1.7);h.warning.material.opacity=.20+.22*Math.abs(Math.cos(age*.035+h.phase));}
   else if(active&&h.kind!=='spring'){h.moving.material.opacity=h.kind==='gust'?.40:.92;h.moving.position.set(0,h.kind==='pebbles'?5.2-(t-146)*.20:h.kind==='piston'?.38+Math.sin((t-146)/26*PI)*1.40:.90,0);h.moving.scale.set(h.kind==='gust'?2.3:1,h.kind==='steam'?2.8:1,h.kind==='spores'?1.8:1);for(const [i,puff]of (h.puffs||[]).entries()){const k=((t-146)/26+i/3)%1;puff.visible=true;puff.position.set(Math.sin(t*.10+i)*.15,.35+k*2.3,0);puff.scale.setScalar(.70+k*2.3);}}
   for(const p of actors()){const near=Math.abs(p.x-h.x)<(h.kind==='pendulum'?3.0:.85)+p.radius*.3&&Math.abs(p.z-h.z)<.9,feet=p.y-h.floorY;if(!near)continue;
@@ -107,5 +118,5 @@ function tick(){if(!current||G.paused||G.hitStop>0||G.story?.blocked||G.game.cut
 const oldLoad=G.stage.load,oldUnload=G.stage.unload,oldTick=G.stage.tick;G.stage.load=function(...a){const out=oldLoad.apply(this,a);load();return out;};G.stage.unload=function(){clear();return oldUnload.call(this);};G.stage.tick=function(){oldTick.call(this);tick();};
 const shouldJump=base.shouldJump;base.shouldJump=function(p){return shouldJump(p)||!!current&&current.platforms.some(q=>q.solid&&q.y>p.y+.18&&(q.x-p.x)*p.face>0&&(q.x-p.x)*p.face<q.w/2+1.35&&Math.abs(q.z-p.z)<q.d/2+.2);};
 const foeTick=G.foes.tick;G.foes.tick=function(e){const out=foeTick.call(this,e);if(current&&!e.dead&&e.onGround&&!e.atk&&!e.pending&&base.shouldJump(e)){e.vy=.19;e.onGround=false;}return out;};
-G.bus.on('scene',d=>{if(d.name!=='play')clear();});G.platforms={floorAt,block,native,reactionFrame,load,clear,tick,get current(){return current;},profiles};
+G.bus.on('scene',d=>{if(d.name!=='play')clear();});G.platforms={floorAt,craterSlope,block,native,reactionFrame,load,clear,tick,get current(){return current;},profiles};
 })();

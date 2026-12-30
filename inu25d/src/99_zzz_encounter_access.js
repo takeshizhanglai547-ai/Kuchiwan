@@ -19,7 +19,7 @@ function observe(rig){if(!rig||rig._accessObserved)return rig;rig._accessObserve
 const build=G.foes.build;G.foes.build=function(...args){return observe(build.apply(this,args));};
 G.bus.on('foeSpawn',({ent})=>{born.set(ent,G.time.tick);gravity.set(ent,ent.gravScale);});
 function hidden(e){return e.intangible||e.burrowed||e._mobArrival||e._frenzyShift||e.transforming||e._phaseEventHold;}
-function solidFloor(e){let y=G.crossings?.groundAt(e.x,e.z,G.terrain?.heightAt(e.x,e.z)||0)??0;
+function solidFloor(e){const ground=G.terrain?.heightAt(e.x,e.z)??0;let y=G.crossings?.groundAt(e.x,e.z,ground)??ground;
  for(const p of G.platforms?.current?.platforms||[])if(p.solid&&!p.off&&Math.abs(e.x-p.x)<p.w/2&&Math.abs(e.z-p.z)<p.d/2)y=Math.max(y,p.y);return y;
 }
 function visible(e){const r=observe(e.rig);if(!r||hidden(e))return;const lostMaterial=r._accessMaterials.some(s=>s.opacity>=.95&&(!(s.m.opacity>=.95)||s.shown&&s.m.visible===false));
@@ -39,8 +39,8 @@ function restore(e,bounds,reason){const hp=e.hp;G.enemyArrivals?.end(e);G.publis
  e.intangible=e.burrowed=false;e.shadowAlpha=null;e.noClamp=false;e.entered=true;e.entrance='ready';e.gravScale=gravity.get(e)??1;e.vx=e.vy=e.vz=0;e.inv=18;e.cool=Math.max(24,e.cool||0);
  e.x=G.U.clamp(e.x,bounds.xmin+e.radius+.12,bounds.xmax-e.radius-.12);e.z=G.U.clamp(e.z,G.cfg.ZMIN+.15,G.cfg.ZMAX-.15);
  let floor=G.platforms?.floorAt(e.x,e.z,Infinity)??0;
- if(floor<0){const ps=(G.platforms?.current?.platforms||[]).filter(p=>!p.off&&p.x>=bounds.xmin&&p.x<=bounds.xmax).sort((a,b)=>Math.hypot(a.x-e.x,a.z-e.z)-Math.hypot(b.x-e.x,b.z-e.z));if(ps[0]){e.x=ps[0].x;e.z=ps[0].z;floor=ps[0].y;}else{e.x=G.player.x;e.z=G.player.z;floor=G.platforms?.floorAt(e.x,e.z,Infinity)??0;}}
- e.y=Math.max(0,floor);e.px=e.x;e.py=e.y;e.pz=e.z;e.onGround=true;e.hp=hp;visible(e);away.delete(e);underground.delete(e);orphanHide.delete(e);born.set(e,G.time.tick);
+ if(floor<0&&G.crossings?.pitAt(e.x,e.z)){const ps=(G.platforms?.current?.platforms||[]).filter(p=>!p.off&&p.x>=bounds.xmin&&p.x<=bounds.xmax).sort((a,b)=>Math.hypot(a.x-e.x,a.z-e.z)-Math.hypot(b.x-e.x,b.z-e.z));if(ps[0]){e.x=ps[0].x;e.z=ps[0].z;floor=ps[0].y;}else{e.x=G.player.x;e.z=G.player.z;floor=G.platforms?.floorAt(e.x,e.z,Infinity)??0;}}
+ e.y=floor;e.px=e.x;e.py=e.y;e.pz=e.z;e.onGround=true;e.hp=hp;visible(e);away.delete(e);underground.delete(e);orphanHide.delete(e);born.set(e,G.time.tick);
  G.fx?.burst?.('poof',e.x,e.y+.5,e.z,{count:5,scale:.65});G.bus.emit('foeAccessRecovered',{ent:e,reason});
 }
 function tick(ents,bounds){if(!bounds||G._arena||G.paused||G.story?.blocked)return;
@@ -57,7 +57,7 @@ function tick(ents,bounds){if(!bounds||G._arena||G.paused||G.story?.blocked)retu
   if(e.intangible&&!e._arrival&&!e._frenzyShift&&!e.transforming&&!e._phaseEventHold&&!e.waitForPair&&!e._airDelivery&&e._carrierExit==null){const n=(orphanHide.get(e)||0)+1;orphanHide.set(e,n);if(n>((e.atk||e.pending||e.state==='spawn')?300:120))restore(e,bounds,'unowned-hidden-state');continue;}else orphanHide.delete(e);
   if(hidden(e)||e.grabbedBy||e._airDelivery||e._carrierExit!=null)continue;
   visible(e);
-  const solid=solidFloor(e);if(solid<0&&e.y<-.8){restore(e,bounds,'fallen-off-route');continue;}if(e.y<solid-.08){restore(e,bounds,'inside-solid-ground');continue;}
+  const solid=solidFloor(e);if(solid<0&&e.y<-.8&&G.crossings?.pitAt(e.x,e.z)){restore(e,bounds,'fallen-off-route');continue;}if(e.y<solid-.08){restore(e,bounds,'inside-solid-ground');continue;}
   // Helpers beyond the camera (e.g. the next hill's sentry) are intentional;
   // repair their bodies/support without bringing them into another arena.
   if(e.ignoreForClear)continue;

@@ -334,7 +334,7 @@ function killProj(p, silent){
   if(!silent){
     if(p.boom){ const ar = G.combat.area(Object.assign({ owner:p.owner, team:p.team, x:p.x, y:G.terrain?.heightAt(p.x,p.z)||0, z:p.z, delay:0, dur:3, fromProjectile:true }, p.boom));
       if(p.owner && p.owner.team===0 && p.owner.atkMul) ar.dmg *= p.owner.atkMul;
-      G.bus.emit('weaponExplosion',{ent:p.owner,x:p.x,z:p.z,grenade:/grenade/i.test(p.kind),kind:p.kind,element:p.boom.kind}); }
+      G.bus.emit('weaponExplosion',{ent:p.owner,x:p.x,y:p.y,z:p.z,radius:p.boom.r,grenade:/grenade/i.test(p.kind),kind:p.kind,element:p.boom.kind}); }
     if(p.onEnd) try { p.onEnd(p); } catch(err){ G.logError('proj.onEnd', err); }
     if(G.fx && G.fx.burst) G.fx.burst(p.boom ? 'hitBig' : 'sparkle', p.x, p.y, p.z, { scale: p.boom ? 1.2 : 0.6 });
   }

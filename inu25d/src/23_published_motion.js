@@ -113,17 +113,7 @@ function ultimate(e,m,Q){const t=m.t,k=ease(t/m.duration),s=Math.sin(t*.7),air=m
 // Nothing here advances a clock, adjusts a hitbox or changes an actor's root.
 function performance(rig,e,q,pose){
  const m=e.publishedMotion,hero=e.type;
- if(!m){
-  if(e.anim==='run'&&hero==='inu'&&!e.skyClimb){
-   const stride=Math.sin(rig.st.runPh),press=Math.abs(stride);
-   q.lean=.40-.09*press;q.nod=.18-.08*press;q.hy=-.11*stride;
-   q.aRz=1.05+.21*stride;q.wz=-.55-.15*stride;
-   q.aLz=.13-1.02*stride;q.aLx=.52;q.aRy=-.18;
-   q.side=.09*stride;q.tail=.75*stride;
-  }
-  return;
- }
- if(!m.act||e.dead||m.id==='grab'||throwAction[m.id])return;
+ if(!m?.act||e.dead||m.id==='grab'||throwAction[m.id])return;
  const id=m.id,d=m.def||{},h=d.handling||d.signature,slot=byHero.get(hero+':'+id)?.slot;
  const hold=m.holdMax||0,t=m.time,start=m.act[0]+hold,stop=m.act[1]+hold;
  const span=Math.max(1,stop-start),recovery=Math.max(1,m.duration+hold-stop);

@@ -304,8 +304,8 @@ function tickKO(e){
       e.rescueAway = G.player ? U.sign(e.x-G.player.x) : e.face;
       const view=G.cam.viewRange(),margin=Math.min(1.0,(view[1]-view[0])*.18);e.x=U.clamp(e.x,view[0]+margin,view[1]-margin);
       const limit=Math.max(e.y,G.player?.y||0)+.15;let floor=G.platforms?.floorAt(e.x,e.z,limit)??G.terrain?.heightAt(e.x,e.z)??0;
-      if(floor<0){let best=null,distance=Infinity;for(const q of G.platforms?.current?.platforms||[]){if(q.off||q.x<view[0]+margin||q.x>view[1]-margin)continue;const d=Math.hypot(q.x-e.x,q.z-e.z);if(d<distance){best=q;distance=d;}}if(best){e.x=best.x;e.z=best.z;floor=best.y;}else{e.x=U.clamp(G.player?.x||e.x,view[0]+margin,view[1]-margin);e.z=G.player?.z||0;floor=G.platforms?.floorAt(e.x,e.z,limit)??0;}}
-      e.y=e.py=Math.max(0,floor);e.vx=e.vz=0;e.onGround=false;e.gravScale=1;e.bounce=0;e.publishedReactive=false;
+      if(floor<0&&G.crossings?.pitAt(e.x,e.z)){let best=null,distance=Infinity;for(const q of G.platforms?.current?.platforms||[]){if(q.off||q.x<view[0]+margin||q.x>view[1]-margin)continue;const d=Math.hypot(q.x-e.x,q.z-e.z);if(d<distance){best=q;distance=d;}}if(best){e.x=best.x;e.z=best.z;floor=best.y;}else{e.x=U.clamp(G.player?.x||e.x,view[0]+margin,view[1]-margin);e.z=G.player?.z||0;floor=G.platforms?.floorAt(e.x,e.z,limit)??0;}}
+      e.y=e.py=floor;e.vx=e.vz=0;e.onGround=false;e.gravScale=1;e.bounce=0;e.publishedReactive=false;
       e.rig.setAlpha?.(1);e.vy=.12;G.bus.emit('puppyRescued',{ent:e});
     }
     e.happy = true;

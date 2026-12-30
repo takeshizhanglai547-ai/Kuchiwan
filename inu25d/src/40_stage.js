@@ -1383,7 +1383,7 @@ function buildGround(def, th){
     const tex = own(paintTex(style, 'belt', 512, 384, 101 + def.no, false));
     const mat = own(G.look.matInstance(th.beltTint||0xffffff, { rough:0.92, rim:0, vertexColors:true }));
     mat.map = tex; mat.userData.uRimMul.value = 0; mat.needsUpdate = true;
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.position.y = 0.002; m.name = 'belt';
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.position.y = 0.002; m.name = 'belt'; m.userData.shadeAt = vc;
     addObj(m);
   }
   // surroundings
@@ -1392,14 +1392,17 @@ function buildGround(def, th){
     const x0 = -60, x1 = L + 60, z0 = air ? -7.7 : (th.brow != null ? th.brow - 9 : -34), z1 = air ? BELT_Z1 + 1.7 : 17;
     const zs = [];
     for(let z = z0; z < BELT_Z0 - 0.3; z += (z < -8 ? 2.5 : 1.2)) zs.push(z);
-    zs.push(BELT_Z0 - 0.3, BELT_Z1 + 0.3);
+    // Leave clearance under the strip for real indentations. Keep a narrow
+    // overlap on each shoulder so the outside scenery joins the road.
+    zs.push(BELT_Z0 - .3, BELT_Z0 + .025, BELT_Z0 + .19,
+            BELT_Z1 - .19, BELT_Z1 - .025, BELT_Z1 + .3);
     for(let z = BELT_Z1 + 1; z < z1; z += 1.6) zs.push(z);
     zs.push(z1);
     const nx = Math.ceil((x1 - x0)/3), nz = zs.length - 1;
     const pos = [], uv = [], col = [], idx = [];
     for(let j=0;j<=nz;j++) for(let i=0;i<=nx;i++){
       const x = x0 + (x1 - x0)*i/nx, z = zs[j], y = air ? 0 : groundH(th, x, z) - 0.03, v = vc(x, z);
-      pos.push(x, y, z); uv.push(x/4, -z/4);
+      pos.push(x, z>BELT_Z0+.1 && z<BELT_Z1-.1 ? -1.15 : y, z); uv.push(x/4, -z/4);
       const fade = y < -0.5 ? U.clamp(1 + y*0.05, 0.75, 1) : 1;
       col.push(v*fade, v*fade, v*fade);
     }

@@ -42,23 +42,30 @@ for(const [hero,command] of [
 }
 console.log('PASS mirrored blade/paw/hip travel, attack poses and hit timing for all ten heroes');
 
-// Cloth vertices are animated per player, even when both slots use Innu.
+// The original Innu silhouette and expressions must survive every non-attack pose.
 {
- const f=game('inu',{actualRig:true}),a=f.p.rig,b=f.G.playerCtl.create('inu',7,0).rig;
- const cloth=a.n.cape.cloth,other=b.n.cape.cloth;
- const positions=g=>g.getAttribute('position').array;
- f.step(2);
- const initial=positions(cloth).slice(),rest=positions(other).slice();
- assert.notEqual(cloth,other);
- f.key('KeyJ');f.step(12);f.key('KeyJ',false);
- const now=positions(cloth);
- assert(now.subarray(0,17*3).every((x,i)=>x===initial[i]),'shoulder seam stays pinned');
- assert(now.some((x,i)=>Math.abs(initial[i]-x)>.025),'cloth follows the swing');
- assert(now.every(Number.isFinite)&&cloth.getAttribute('normal').array.every(Number.isFinite));
- assert.deepEqual(positions(other),rest,'co-op cloth is independent');
- let released=0;
- other.addEventListener('dispose',()=>released++);
- b.dispose();
- assert.equal(released,1);
+ const f=game('inu',{actualRig:true}),rig=f.p.rig,{THREE:T}=f.env.c;
+ const colors=node=>{
+  const mesh=node.isMesh?node:node.children[0],c=mesh.geometry.getAttribute('color');
+  const values=new Set(),sample=new T.Color();
+  for(let i=0;i<c.count;i++)values.add(sample.fromBufferAttribute(c,i).getHexString());
+  return values;
+ };
+ for(const [name,color]of Object.entries({body:'6f9fe0',head:'fff8e6',earL:'efe0b8',cape:'e0503e',wpn:'bfe8ff'})){
+  assert(colors(rig.n[name]).has(color),'original '+name+' color');
+ }
+ assert.equal(rig.tip.position.y,.64);
+ assert(rig.n.eyes.visible&&!rig.n.mouth.visible);
+ for(const [anim,lean,pitch]of [['idle',.04,.8],['run',.24,.8],['jump',-.05,.8],['pose',-.08,-.85]]){
+  rig.update({anim,published:true,face:1,animT:3,vx:.08,vy:.11,onGround:anim!=='jump',flashT:0},1/60);
+  assert.equal(rig.st.Q.lean,lean,anim+' lean');
+  assert.equal(rig.st.Q.wz,pitch,anim+' sword');
+  rig.setAlpha(.3);rig.setAlpha(1);
+  assert(!rig.n.mouth.visible&&rig.brows.every(b=>!b.arch.visible),anim+' classic face after fade');
+ }
+ f.key('KeyJ');f.step(4);f.key('KeyJ',false);
+ assert(rig.brows.some(b=>b.arch.visible),'attack expression retained');
+ f.step(80);
+ assert(!rig.n.mouth.visible&&rig.brows.every(b=>!b.arch.visible),'classic face returns after the strike');
 }
-console.log('PASS pinned shoulders, moving hem, separate co-op cape and geometry release');
+console.log('PASS classic Innu equipment, non-combat poses, attack expression and return to idle');

@@ -222,18 +222,6 @@ function buildEyes(D, T){
   mo.add(G.look.geo.sphere(0.05, 10, 7), '#6b1e24', [0, 0, 0], [0,0,0], [0.45,0.62,0.8]);
   mo.add(G.look.geo.sphere(0.03, 10, 6), '#ff7d8f', [0.01, -0.018, 0], [0,0,0], [0.45,0.5,0.9]);
   D.mouthGeo = mo.build();
-  if(T===DESIGN.inu){
-    // Tapered smile: high corners, rounded chin and a little pink tongue.
-    const smile=B(),opening=new THREE.SphereGeometry(1,16,10),v=opening.attributes.position;
-    for(let i=0;i<v.count;i++){
-      const z=v.getZ(i);
-      v.setXYZ(i,.016*v.getX(i)-.018*z*z,.032*v.getY(i)+.033*z*z,.067*z);
-    }
-    opening.computeVertexNormals();
-    smile.add(opening,'#552026');
-    smile.add(G.look.geo.sphere(.031,12,7),'#fa8882',[.011,-.021,0],null,[.41,.56,1]);
-    D.mouthGeo=smile.build();a.mouthPos[0]+=.026;a.mouthPos[1]-=.022;
-  }
 }
 
 // ---- shared accessory makers
@@ -278,58 +266,6 @@ function capeOf(D, col, len, wide, lining){
   b.add(geo.cylinder(0.12, wide||0.27, len, 18), col, [-0.075, -len/2, 0], [0,0,0.05], [0.34,1,1]);
   if(lining) b.add(geo.cylinder(0.1, (wide||0.27)*0.9, len*0.92, 14), lining, [-0.055, -len/2, 0], [0,0,0.05], [0.26,1,1]);
   D.a.capePivot = [-0.1, 0.33, 0];
-}
-
-// Curved double-sided mantle. Only the small grid is per rig; a surge travels
-// from the fixed collar to the embroidered hem instead of rotating a stiff cone.
-function knightMantle(hips,anchor,material){
-  const cape=grp(hips,...anchor),cloth=new THREE.BufferGeometry();
-  const weft=16,rows=[0,.12,.24,.36,.48,.6,.72,.84,.92,.944,.978,1];
-  const stride=weft+1,sideSize=rows.length*stride;
-  const xyz=new THREE.BufferAttribute(new Float32Array(6*sideSize),3);
-  xyz.setUsage(THREE.DynamicDrawUsage);
-  const color=new THREE.BufferAttribute(new Float32Array(6*sideSize),3),indices=[];
-  const c=new THREE.Color(),folds=[],hems=[];
-  for(let i=0;i<=weft;i++){
-    const u=2*i/weft-1;
-    folds.push(Math.cos(u*3.5*Math.PI+.25));
-    hems.push(.545-.063*u*u+.012*folds[i]);
-  }
-  for(let side=0;side<2;side++)for(let j=0;j<rows.length;j++)for(let i=0;i<=weft;i++){
-    const k=side*sideSize+j*stride+i;
-    c.set(j===9||i===0||i===weft?'#ffb955':side?'#8f1d2c':'#e33124');
-    c.multiplyScalar(.83+.12*folds[i]+.06*rows[j]);color.setXYZ(k,c.r,c.g,c.b);
-    if(i===weft||j===rows.length-1)continue;
-    const q=k+stride;
-    if(side)indices.push(k,q,k+1,q,q+1,k+1);
-    else indices.push(k,k+1,q,q,k+1,q+1);
-  }
-  cloth.setAttribute('position',xyz);cloth.setAttribute('color',color);cloth.setIndex(indices);
-  cloth.boundingSphere=new THREE.Sphere(new THREE.Vector3(-.25,-.2,0),.94);
-  const m=new THREE.Mesh(cloth,material);m.castShadow=true;cape.add(m);
-  const sweep={x:0,v:0},lift={x:0,v:0};let lastYaw;
-  cape.cloth=cloth;
-  cape.flutter=(st,speed,dt,effort)=>{
-    const yaw=st.P.twist+st.P.spin,delta=yaw-(lastYaw??yaw);lastYaw=yaw;
-    const torque=Math.atan2(Math.sin(delta),Math.cos(delta));
-    spring(sweep,U.clamp(torque*2.8,-1,1),154,13,dt);
-    spring(lift,U.clamp(.08*Math.abs(speed)+effort*.42+Math.abs(torque)*.55,0,1),108,14,dt);
-    const belly=U.clamp(.57-st.cSwing.x*.56+lift.x*.57,.42,1.64),clock=st.t*.16;
-    for(let j=0;j<rows.length;j++){
-      const v=rows[j],wave=Math.sin(clock-v*5.6),angle=belly+v*(.16+wave*(.07+.11*lift.x));
-      const back=Math.sin(angle)*v,drop=Math.cos(angle)*v;
-      for(let i=0;i<=weft;i++){
-        const u=i*2/weft-1,fold=folds[i],l=hems[i],k=j*stride+i;
-        const x=-.07-l*back+u*u*.093+fold*(.012+.028*v);
-        const y=-drop*l+.025*v*fold+v*v*(.065*u*sweep.x+.025*Math.sin(clock+4*u));
-        const z=u*(.17+.19*v+.046*lift.x*v)+.29*v*v*sweep.x;
-        xyz.setXYZ(k,x,y,z);xyz.setXYZ(k+sideSize,x,y,z);
-      }
-    }
-    xyz.needsUpdate=true;cloth.computeVertexNormals();
-    if(cloth.boundingBox)cloth.computeBoundingBox();
-  };
-  return cape;
 }
 
 // on-head accessory helper: matrix that sits on the head surface, local +z = outward normal
@@ -440,70 +376,29 @@ const DESIGN = {
       D.a.tip=[0,1.45,0];D.a.wbase=[0,.10,0];
     }},
 
-  inu: { fur:'#ffe2ac', muzzle:'#ffebc4', body:'#fff0ce', sleeve:'#ffe0a9', paw:'#ffe7b4', leg:'#f6ce90', foot:'#ffe2ab',
-    eye:.063,eyeAz:.435,eyeEl:-.042,blush:'#fba886',blushAz:.79,blushEl:-.27,nose:'#372123',pawR:.084,
-    weaponGlow:'#1b3656', halo:true,
-    build(D){
-      const g=G.look.geo,b=part(D,'body'),h=part(D,'head'),w=part(D,'weapon');
-      const brass='#c68129',rim='#ffe19b',scarlet='#c52b23',ivory='#fff1d2';
-      // Clusters follow the crown and leave the eye sockets and muzzle clear.
-      const fleece=['#ffdea2','#ffe7b4','#ffedbf','#ffdb99'];
-      for(let j=0;j<3;j++){
-        const count=[15,12,7][j];
-        for(let i=0;i<count;i++){
-          const a=TAU*(i+.28*j)/count,el=.64+.35*j+.07*Math.sin(3*a+.8*j);
-          const q=onHead(a,el,-.025),r=.079+.009*Math.cos(5*a+j);
-          h.add(g.sphere(r,9,7),fleece[(i*3+j)%4],q,[.18,a,.26],[1,1.12,.96]);
-        }
-      }
-      h.add(g.sphere(.082,10,7),'#ffebbd',[0,L.headC+.34,0]);
-      earsOf(D,'flop','#ebbc80','#ffd99b',{pivot:onHead(1.27,.47,-.05)});
-      for(const side of [-1,1]){
-        const ear=part(D,side<0?'earL':'earR'),arm=part(D,side<0?'armL':'armR'),leg=part(D,side<0?'legL':'legR');
-        for(let j=0;j<4;j++)for(let i=-1;i<=1;i++){
-          const y=-.028-.079*j+.018*i*i;
-          ear.add(g.sphere(.074+(j===2?.013:0),9,6),fleece[(j+i+2)%4],
-            [.095*i-.025*j,y,side*(.052+.021*j-.025*i*i)],[-side*.25,0,-.38],[.9,1.3,.96]);
-        }
-        // Layered pauldrons, bracers, toes and cuffs move with their respective joints.
-        arm.add(g.sphere(.109,12,8),brass,[0,-.021,0],null,[1,.63,1.04]);
-        arm.add(g.sphere(.108,12,8),ivory,[0,0,0],null,[1,.66,1.02]);
-        arm.add(g.torus(.065,.014,6,12),brass,[0,-.108,0],[HP,0,0]);
-        for(let j=-1;j<=1;j++){
-          leg.add(g.sphere(.038,8,5),'#ffe6b0',[.108-.014*j*j,-.174,.046*j],null,[1.1,1,.9]);
-          arm.add(g.sphere(.033,8,5),'#ffedc5',[.051,-.214+.01*j*j,.04*j]);
-          leg.add(g.sphere(.044,8,5),'#ffdc9c',[.041*j,-.097,side*.042]);
-        }
-      }
-      tailOf(D,'fluff','#ffe5ae','#ffdc9c');
-      // The split skirt has individual overlapping ivory plates and a gold edge.
-      for(let i=0;i<14;i++){
-        const a=TAU*i/14;
-        b.add(g.rbox(.035,.112,.099,.012,2),i%2?ivory:'#f2dbb1',[.197*Math.cos(a),.011,.197*Math.sin(a)],[0,-a,.31],null,'YXZ');
-        b.add(g.rbox(.04,.012,.099,.005,1),brass,[.212*Math.cos(a),-.033,.212*Math.sin(a)],[0,-a,.31],null,'YXZ');
-      }
-      b.add(g.torus(.193,.027,7,28),'#633c29',[0,.069,0],[HP,0,0]);
-      b.add(g.rbox(.028,.065,.084,.014,2),brass,[.216,.07,0]);
-      b.add(g.torus(.183,.046,9,28),scarlet,[0,.315,0],[HP,0,0]);
-      b.add(g.sphere(.073,14,9),brass,[.222,.283,0],null,[.54,1,1]);
-      b.add(g.torus(.062,.009,6,20),rim,[.244,.283,0],[0,HP,0]);
-      b.add(g.sphere(.024,9,6),rim,[.262,.271,0],null,[.4,.78,1]);
-      for(let i=-1;i<=1;i++)b.add(g.sphere(.009,7,5),rim,[.26,.302-.009*i*i,i*.023]);
-      D.a.capePivot=[-.125,.324,0];
-      // Diamond-section blade with a lit ridge and contrasting bevels.
-      w.add(g.capsule(.026,.123,3,8),'#783821',[0,0,0]);
-      w.add(g.sphere(.041,10,7),GOLD,[0,-.095,0]);
-      for(const side of [-1,1]){
-        w.add(g.rbox(.127,.044,.064,.014,2),brass,[side*.063,.079,0],[0,0,side*.19]);
-        w.add(g.sphere(.026,9,6),GOLD,[side*.124,.09,0]);
-      }
-      w.add(g.sphere(.045,12,8),GOLD,[0,.082,0]);
-      w.add(g.sphere(.023,10,6),'#35c7dc',[0,.082,.034]);
-      w.add(g.cylinder(.049,.061,.44,4),'#b8d4ec',[0,.339,0],null,[1,1,.47]);
-      w.add(g.cone(.049,.106,4),'#e5f5ff',[0,.612,0],null,[1,1,.47]);
-      w.add(g.box(.009,.432,.053),'#fbffff',[0,.34,0]);
-      w.add(g.torus(.029,.008,6,12),GOLD,[0,.167,0],[0,0,.2]);
-      D.a.tip=[0,.66,0];D.a.wbase=[0,.1,0];
+  inu: { fur:'#fff8e6', muzzle:'#fffdf6', body:'#6f9fe0', sleeve:'#6f9fe0', paw:'#fff8e6', leg:'#fff8e6', foot:'#8a5a2e',
+    weaponGlow:'#2d5c8a', halo:true,
+    build(D){ const geo = G.look.geo, b = part(D,'body'), h = part(D,'head');
+      b.add(geo.torus(0.19, 0.03, 6, 21), '#7a5a2a', [0,0.055,0], [HP,0,0], [1,1.04,1]);
+      b.add(geo.rbox(0.03,0.075,0.09,0.012,2), GOLD, [0.19,0.055,0]);
+      b.add(geo.sphere(0.036, 8, 6), GOLD, [0.205,0.2,0], null, [0.45,0.95,1.05]);                 // paw emblem
+      for(const t of [-1,0,1]) b.add(geo.sphere(0.016,8,6), GOLD, [0.196, 0.25+(t?0:0.012), t*0.032], null, [0.5,1,1]);
+      b.add(geo.torus(0.12, 0.042, 6, 15), '#fff8e6', [0,0.325,0], [HP,0,0]);                       // fluffy collar
+      for(const s of [-1,1]) b.add(geo.sphere(0.028,8,6), GOLD, [0.08,0.33,s*0.1]);                  // cape clasps
+      for(const [az,el,r] of [[0,1.2,0.075],[0.9,1.02,0.07],[-0.9,1.02,0.07],[2.2,0.95,0.07],[-2.2,0.95,0.07],[Math.PI,1.1,0.075]])
+        h.add(geo.sphere(r,10,7), '#fff4dc', onHead(az, el, 0.02));                                   // poodle curls
+      earsOf(D, 'flop', '#efe0b8', '#e6d3a4');
+      tailOf(D, 'fluff', '#fff8e6', '#f3e6c4');
+      capeOf(D, '#e0503e', 0.46, 0.27, '#b83a2c');
+      const w = part(D,'weapon');
+      w.add(geo.capsule(0.026, 0.09, 3, 8), '#3a5a9a', [0,0,0]);
+      w.add(geo.sphere(0.034, 8, 6), GOLD, [0,-0.08,0]);
+      w.add(geo.rbox(0.2, 0.045, 0.06, 0.018, 2), GOLD, [0,0.075,0]);
+      w.add(geo.torus(0.036, 0.011, 6, 10, Math.PI*1.3), '#ffe27a', [0,0.1,0.034], [0,0,-0.5]);     // crescent moon
+      w.add(geo.rbox(0.095, 0.46, 0.028, 0.012, 2), '#bfe8ff', [0,0.33,0]);
+      w.add(geo.cone(0.0475, 0.1, 4), '#bfe8ff', [0,0.61,0], null, [1,1,0.3]);
+      w.add(geo.box(0.014, 0.42, 0.032), '#f2fbff', [0.018,0.33,0]);
+      D.a.tip = [0,0.64,0]; D.a.wbase = [0,0.1,0];
     } },
   shima: { fur:'#b07a44', muzzle:'#d8a878', body:'#fbfbf5', sleeve:'#fbfbf5', paw:'#ffffff', pawR:0.094, leg:'#fbfbf5', foot:'#b07a44',
     bodyScale:[1.18,1.02,0.98], muzzleScale:[1.55,0.7,0.95], muzzleFwd:0.03, glasses:true,
@@ -711,14 +606,11 @@ function build(id, opts){
   const hero = BYID[id] || BYID.inu; id = hero.id;
   const md = getModel(id), a = md.a, T = md.T, gs = md.geos, sh = shared();
   const scale = hero.scale || 1;
-  const mat = G.look.vmat({ instance:true });                       // per-rig: hit flash, charge glow, fade
+  const mat = G.look.vmat({ instance:true, classicFlash:id==='inu' });                       // per-rig: hit flash, charge glow, fade
   const mesh = (geoName, parent, material, outline, shadow)=>{
     const m = new THREE.Mesh(gs[geoName], material || mat);
     m.castShadow = !!shadow; m.receiveShadow = false;
-    if(outline){
-      if(id==='inu')G.look.outline(m,outline*(geoName==='head'||geoName.startsWith('ear')?.46:.69),'#683f28');
-      else G.look.outline(m,outline);
-    }
+    if(outline) G.look.outline(m, outline);
     parent.add(m); return m;
   };
   const root = new THREE.Group(); root.name = 'hero-'+id;
@@ -777,10 +669,9 @@ function build(id, opts){
   if(gs.tail){ const p = a.tailPivot; tail = grp(hips, p[0], p[1], p[2]); mesh('tail', tail, null, 0.016, false); }
   let cape = null;
   if(gs.cape){ const p = a.capePivot; cape = grp(hips, p[0], p[1], p[2]); mesh('cape', cape, null, 0.018, true); }
-  if(id==='inu')cape=knightMantle(hips,a.capePivot,mat);
   const n_ = (g)=> g ? g.children[0] : null;
   let halo = null;
-  if(T.halo){ halo = new THREE.Mesh(sh.haloGeo, sh.haloMat); halo.rotation.x = HP; halo.position.set(-0.02, L.headC+0.506, 0); halo.castShadow = false; neck.add(halo); }
+  if(T.halo){ halo = new THREE.Mesh(sh.haloGeo, sh.haloMat); halo.rotation.x = HP; halo.position.set(-0.02, L.headC+0.47, 0); halo.castShadow = false; neck.add(halo); }
   const stars = new THREE.Mesh(sh.starsGeo, sh.starsMat); stars.position.set(0, L.headC+0.42, 0); stars.visible = false; neck.add(stars);
 
   const rig = {
@@ -797,9 +688,8 @@ function build(id, opts){
       rig.pack?.children.forEach(m=>m.dispose());
       rig.brothers?.forEach(b=>b.dispose());
       rig.outfit?.clear();
-      rig.n.cape?.cloth?.dispose();
       if(root.parent) root.parent.remove(root);
-      mat.dispose();                                   // shared part geometry stays in the hero cache
+      mat.dispose();                                   // the only thing this rig created for itself (geometry is cached per hero)
       rig.disposed = true;
     },
   };
@@ -831,6 +721,7 @@ function setAlpha(rig, v){
   rig.hideShared = v < 0.45;
   for(const o of rig.outlines) o.visible = !fade && G.quality.tier < 2;
   for(const o of rig.sharedMeshes) o.visible = !rig.hideShared;
+  for(const brow of rig.brows) brow.arch.visible = !rig.hideShared && brow.active;
   rig.outfit?.pose();
 }
 
@@ -1119,10 +1010,6 @@ function updateRig(rig, e, dt, first){
       Q.sq += 0.018*Math.sin(t*0.075); Q.nod += 0.03*Math.sin(t*0.037);
       Q.aLz += 0.05*Math.sin(t*0.075+1); Q.aRz += 0.035*Math.sin(t*0.075+1.6);
       if(style==='fist'){ Q.y += 0.022*Math.abs(Math.sin(t*0.12)); Q.aLz += 0.08*Math.sin(t*0.24); Q.aRz += 0.08*Math.sin(t*0.24+1.5); }
-      if(rig.heroId==='inu'){
-        Q.aRz=.8+.028*Math.sin(t*.1);Q.aRx=.5;Q.aRy=-.24;
-        Q.wz=-.39+.06*Math.sin(t*.083);Q.aLx=.32;Q.hy=-.19;
-      }
       Q.tail += 0.35*Math.sin(t*0.09);
       break; }
     case 'run': {
@@ -1143,10 +1030,6 @@ function updateRig(rig, e, dt, first){
       if(anim==='jump' && vy>0){ Q.sq = 0.1 + U.clamp(vy*1.6, 0, 0.12); Q.lLz = 0.6; Q.lRz = -0.2; Q.aLz = 2.2; Q.aRz = rest.aRz + 0.9; Q.lean = -0.05; Q.nod = 0.15; }
       else { Q.sq = 0.05; Q.lLz = 0.3; Q.lRz = 0.45; Q.aLz = 2.3 + 0.2*Math.sin(st.t*0.45); Q.aRz = rest.aRz + 1.0 + 0.15*Math.sin(st.t*0.45+1); Q.nod = 0.12; Q.mouth = vy < -0.25 ? 0.6 : 0; }
       Q.lLx = 0.15; Q.lRx = 0.15; Q.aLx = 0.55; Q.aRx = 0.5;
-      if(rig.heroId==='inu'){
-        Q.aRz=vy>0?.98:1.5;Q.wz=vy>0?-.88:-1.8;Q.aRy=-.21;
-        Q.lRz=vy>0?.72:-.35;Q.lLz=vy>0?-.51:.6;Q.twist=vy>0?-.23:.21;
-      }
       break; }
     case 'land': {
       oneshot = true;
@@ -1327,11 +1210,8 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
   const striking=!!(attack||move||anim!=='run'&&AIMS[anim])&&!['ko','hurt','down','dodge','getup'].includes(anim);
   const effort=striking?U.clamp(Math.min((time+1)/Math.max(2,begin*.6),1-(time-end)/10),0,1):0;
   const release=striking?U.clamp(Math.min(1+(time-begin)/3,1-(time-end)/6),0,1):0;
-  if(n.cape){
-    if(n.cape.flutter)n.cape.flutter(st,fwd,dt,effort);
-    else n.cape.rotation.set(st.cFlare.x*.3,0,st.cSwing.x-.33*effort);
-  }
-  if(n.earL&&earType!=='up'){
+  if(n.cape)n.cape.rotation.set(st.cFlare.x*.3,0,st.cSwing.x-.33*effort);
+  if(n.earL&&earType!=='up'&&(rig.heroId!=='inu'||striking)){
     const snap=.21*release-.11*effort;
     n.earL.rotation.z+=snap+.05*st.eBack.x;
     n.earR.rotation.z+=snap-.05*st.eBack.x;
@@ -1357,21 +1237,22 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
     else { g.position.set(0,0,0); g.rotation.set(0,0,0); }
     if(mode==='open') n.eyes.visible = false;                 // behind the dark lenses
   }
-  for(const {arch,side,level} of rig.brows){
-    arch.visible=!hide&&mode!=='x'&&(rig.heroId==='inu'||effort>.08||anim==='hurt');
+  for(const brow of rig.brows){
+    const {arch,side,level}=brow;
+    brow.active=mode!=='x'&&(effort>.08||anim==='hurt'&&rig.heroId!=='inu');
+    arch.visible=!hide&&brow.active;
     arch.position.y=level-.013*effort+(happy?.018:0);
     arch.rotation.z=.1*Math.PI-side*(mode==='sq'?-.39:.55*effort);
     arch.scale.y=.49-.24*effort;
   }
   if(mode==='open')n.eyes.scale.y=Math.max(effort*.71,n.eyes.scale.y*(1-.17*effort));
-  const grin=rig.heroId==='inu'&&(happy||mode==='open'&&['idle','pose','run'].includes(anim));
-  const mo = Math.max(P.mouth,release*.89,grin?.7:0);
+  const mo = Math.max(P.mouth,release*.89);
   n.mouth.visible = mo > 0.3 && !hide;
   if(n.mouth.visible){ const k = 0.55 + 0.55*mo; n.mouth.scale.set(1, k, k); }
   n.stars.visible = stars && !hide;
   if(stars){ n.stars.rotation.y += 0.09*dt*60; n.stars.position.y = L.headC + 0.42 + 0.02*Math.sin(st.t*0.2); }
   // ---- halo / star staff idle motion
-  if(n.halo){ n.halo.position.y = L.headC + 0.506 + 0.018*Math.sin(st.t*0.06); n.halo.rotation.set(HP + 0.12*Math.sin(st.t*0.035), 0.1*Math.sin(st.t*0.05), 0); }
+  if(n.halo){ n.halo.position.y = L.headC + 0.47 + 0.018*Math.sin(st.t*0.06); n.halo.rotation.set(HP + 0.12*Math.sin(st.t*0.035), 0.1*Math.sin(st.t*0.05), 0); }
   if(n.gem){ st.gemSpin += (0.035 + (st.tpl==='cast'||st.tpl==='bigcast'||anim==='ult' ? 0.2 : 0))*dt*60; n.gem.rotation.set(0, st.gemSpin, 0); }
   // ---- hit flash + charge glow (per-rig material only)
   const ud = rig.mat.userData;
@@ -1387,8 +1268,7 @@ function posePersonality(rig, Q, rest, T, t){
   Q.sq += 0.02*Math.sin(t*0.07);
   switch(rig.heroId){
     case 'inu': {                       // sword up in a salute, paw on the hip, a smile now and then
-      Q.aRz=.76;Q.wz=-1.1;Q.aRy=-.46;Q.aRx=.6;Q.wx=-.13;
-      Q.aLz=2.18+.13*Math.sin(t*.2);Q.aLx=1.13;Q.aLy=.43;Q.hy=-.3;
+      Q.aRz = 2.1; Q.wz = -0.85; Q.wx = 0.5; Q.aRx = 0.55; Q.aLz = -0.35; Q.aLx = 0.95; Q.aLy = -0.25;
       Q.lean = -0.08; Q.nod = 0.12 + 0.03*Math.sin(t*0.05); Q.tail = 0.5*Math.sin(t*0.2);
       if((T % 200) > 140) Q._eyes = 'happy';
       break; }

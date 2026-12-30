@@ -10,7 +10,8 @@ function buildProfile(d,index){if(d.athleticRoute)return d.athleticRoute;const e
  const p={index,lap:d.lap||1,length:d.length,originalLength,events:events.map(e=>({at:e.x,width:e.width})),hills,hazards};d.athleticRoute=p;return p;
 }
 G.stages.forEach((d,i)=>profiles.push(buildProfile(d,i)));if(G.stage.env)G.stage.env.idx=-1;
-function heightAt(x,z=0){if(!current)return 0;let y=0;for(const h of current.hills){if(x<h.a||x>h.b)continue;const v=x<h.topA?(x-h.a)/(h.topA-h.a):x<=h.topB?1:(h.b-x)/(h.b-h.topB);y=Math.max(y,h.height*Math.max(0,v));}return y*G.U.clamp(1-Math.max(0,G.cfg.ZMIN-z,z-G.cfg.ZMAX)/2,0,1);}
+function heightAt(x,z=0){return baseAt(x,z)+(G.craters?.offset(x,z)||0);}
+function baseAt(x,z=0){if(!current)return 0;let y=0;for(const h of current.hills){if(x<h.a||x>h.b)continue;const v=x<h.topA?(x-h.a)/(h.topA-h.a):x<=h.topB?1:(h.b-x)/(h.b-h.topB);y=Math.max(y,h.height*Math.max(0,v));}return y*G.U.clamp(1-Math.max(0,G.cfg.ZMIN-z,z-G.cfg.ZMAX)/2,0,1);}
 function mat(color,options={}){const m=new T.MeshStandardMaterial({color,roughness:.9,...options});owned.push(m);return m;}
 function mesh(geo,m,parent=root){owned.push(geo);const o=new T.Mesh(geo,m);o.receiveShadow=true;o.castShadow=true;parent.add(o);return o;}
 function instances(geo,m,positions,parent=root){const o=new T.InstancedMesh(geo,m,positions.length),d=new T.Object3D();owned.push(o,geo);positions.forEach((p,i)=>{d.position.fromArray(p);d.updateMatrix();o.setMatrixAt(i,d.matrix);});o.instanceMatrix.needsUpdate=true;o.castShadow=o.receiveShadow=true;parent.add(o);return o;}
@@ -73,5 +74,5 @@ function tick(){if(!current||G.paused||G.story?.blocked||G.hitStop>0||G.game.cut
 }
 const oldLoad=G.stage.load,oldUnload=G.stage.unload,oldTick=G.stage.tick;G.stage.load=function(index){clear();const out=oldLoad.call(this,index);load(this.index);return out;};G.stage.unload=function(){clear();return oldUnload.call(this);};G.stage.tick=function(){oldTick.call(this);tick();};G.bus.on('scene',d=>{if(d.name!=='play')clear();});
 const propSpawn=G.props.spawn;G.props.spawn=function(kind,x,z,...args){const e=propSpawn.call(this,kind,x,z,...args);if(e){e.y=e.py=heightAt(x,z);}return e;};
-G.terrain={get active(){return !!current;},get current(){return current;},profiles,heightAt,clear,tick,load,logs,sentinels,spawnLog,shouldJump(p){if(!current)return false;return current.hazards.some(h=>{const d=(h.x-p.x)*p.face;return d>.4&&d<1.7+h.width*.5;})||logs.some(l=>Math.abs(l.x-p.x)<1.8&&Math.abs(l.z-p.z)<1);}};
+G.terrain={get active(){return !!current;},get current(){return current;},profiles,baseAt,heightAt,clear,tick,load,logs,sentinels,spawnLog,shouldJump(p){if(!current)return false;return current.hazards.some(h=>{const d=(h.x-p.x)*p.face;return d>.4&&d<1.7+h.width*.5;})||logs.some(l=>Math.abs(l.x-p.x)<1.8&&Math.abs(l.z-p.z)<1);}};
 })();

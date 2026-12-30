@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_z_prison,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,57_trio,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,62_magic_layers,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,78_play_feedback,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,83_school_japanese,83_school_math,83_school_science,83_school_society,83_school_visuals,83_travel_book,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,86_treasure,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,88_weapon_handles,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,94_impact_ink,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_zy_encounter_arts,99_zz_adventure_paths,99_zz_landmarks,99_zzz_encounter_access,99_zzzz_skyway,99_zzzzz_security -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_z_prison,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,57_trio,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,62_magic_layers,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,78_play_feedback,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,83_school_japanese,83_school_math,83_school_science,83_school_society,83_school_visuals,83_travel_book,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,86_treasure,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,88_weapon_handles,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,94_impact_ink,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_impact_events,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_z_impact_ground,99_zy_encounter_arts,99_zz_adventure_paths,99_zz_landmarks,99_zzz_encounter_access,99_zzzz_skyway,99_zzzzz_security -->
 
 
 
@@ -34,7 +34,7 @@
   @keyframes bootdot { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
   @media (prefers-reduced-motion: reduce){ #boot .dots span { animation:none; } }
 </style>
-<meta name="innu-app-build" content="f08a656204199a8626d18ee3633b942971b62f0f0ad42b2d101031c33df2df49"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
+<meta name="innu-app-build" content="ce2c9b4a365e124ca60eb3cc63ee13df687b6264172f3106099e046f095bf1af"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="icon" href="./icons/icon-192.png"></head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
@@ -556,7 +556,8 @@ G.foesAlive = ()=>{ let n=0; for(const e of G.world.ents) if(e.team===1 && !e.de
 G.phys = function(e, bounds){
   const prev={x:e.x,z:e.z,y:e.y};const oldFloor=G.platforms?.floorAt(e.x,e.z,e.y+.06)??G.terrain?.heightAt(e.x,e.z)??0,wasGround=e.onGround&&Math.abs(e.y-oldFloor)<.08&&e.vy<=0;
   e.x += e.vx; e.z += e.vz; e.y += e.vy;
-  G.platforms?.block(e,prev);const floor=G.platforms?.floorAt(e.x,e.z,Math.max(prev.y,e.y)+.06)??G.terrain?.heightAt(e.x,e.z)??0;if(wasGround&&floor>=oldFloor-.08)e.y=floor;
+  G.platforms?.block(e,prev);const floor=G.platforms?.floorAt(e.x,e.z,Math.max(prev.y,e.y)+.06)??G.terrain?.heightAt(e.x,e.z)??0;
+  if((wasGround&&floor>=oldFloor-.08)||(e.onGround&&e.vy<=0&&G.platforms?.craterSlope?.(prev,e.x,e.z,floor)))e.y=floor;
   if(e.y>floor || e.vy>0){ e.vy += G.cfg.GRAV*e.gravScale; e.onGround=false; }
   if(e.y<=floor){
     e.y = floor;
@@ -589,6 +590,11 @@ function syncVisuals(alpha){
     if(e.rig?.heroId&&G.publishedMotion)G.publishedMotion.renderFeet(e.rig,e);
     if(e.shadow){
       const floor=G.platforms?.floorAt(x,z,y+.05)??G.terrain?.heightAt(x,z)??0;e.shadow.position.set(x, floor+0.015, z);
+      // Tilt the contact shadow along the bowl, without tilting shadows on a deck above it.
+      if(G.craters?.offset(x,z)<0&&Math.abs(floor-G.terrain.heightAt(x,z))<.001){
+        const at=G.terrain.heightAt,dx=(at(x+.12,z)-at(x-.12,z))/.24,dz=(at(x,z+.12)-at(x,z-.12))/.24;
+        e.shadow.rotation.set(-Math.PI/2-Math.atan(dz),Math.atan2(-dx,Math.hypot(1,dz)),0);
+      }else if(e.shadow.rotation&&(e.shadow.rotation.y||e.shadow.rotation.x!==-Math.PI/2))e.shadow.rotation.set(-Math.PI/2,0,0);
       const h = Math.max(0, y-floor), s = (e.rescueAt!=null?Math.min(1,.35/e.radius):1)/(1+h*0.35);
       e.shadow.scale.set(s, s, s);
       if(e.shadow.material) e.shadow.material.opacity = (e.shadowAlpha==null?0.42:e.shadowAlpha) * s * (e.dead&&!e.happy? Math.max(0,1-(e.deadT||0)/40):1);
@@ -873,11 +879,12 @@ function softify(mat, opts){
         '  outgoingLight += uRimColor * rim_ * uRimStr * uRimMul;',                      // soft back/rim light
         '  outgoingLight += diffuseColor.rgb * uWarm * uWarmStr * (1.0 - ndv_);',           // warm "subsurface" edge
         // A bright edge and a warm exposure kick preserve dark eyes and brows, even during hit stop.
+        opts.classicFlash ? '  outgoingLight = mix(outgoingLight, vec3(2.4), uFlash);' :
         '  outgoingLight += uFlash * (outgoingLight * 1.14 + vec3(1.0, 0.83, 0.6) * (0.065 + rim_ * 0.76));',
         '}',
         '#include <opaque_fragment>'].join('\n'));
   };
-  mat.customProgramCacheKey = ()=> 'inuSoft2';
+  mat.customProgramCacheKey = ()=> opts.classicFlash ? 'inuSoft1' : 'inuSoft2';
   return mat;
 }
 function makeMat(color, opts){
@@ -1419,18 +1426,6 @@ function buildEyes(D, T){
   mo.add(G.look.geo.sphere(0.05, 10, 7), '#6b1e24', [0, 0, 0], [0,0,0], [0.45,0.62,0.8]);
   mo.add(G.look.geo.sphere(0.03, 10, 6), '#ff7d8f', [0.01, -0.018, 0], [0,0,0], [0.45,0.5,0.9]);
   D.mouthGeo = mo.build();
-  if(T===DESIGN.inu){
-    // Tapered smile: high corners, rounded chin and a little pink tongue.
-    const smile=B(),opening=new THREE.SphereGeometry(1,16,10),v=opening.attributes.position;
-    for(let i=0;i<v.count;i++){
-      const z=v.getZ(i);
-      v.setXYZ(i,.016*v.getX(i)-.018*z*z,.032*v.getY(i)+.033*z*z,.067*z);
-    }
-    opening.computeVertexNormals();
-    smile.add(opening,'#552026');
-    smile.add(G.look.geo.sphere(.031,12,7),'#fa8882',[.011,-.021,0],null,[.41,.56,1]);
-    D.mouthGeo=smile.build();a.mouthPos[0]+=.026;a.mouthPos[1]-=.022;
-  }
 }
 
 // ---- shared accessory makers
@@ -1475,58 +1470,6 @@ function capeOf(D, col, len, wide, lining){
   b.add(geo.cylinder(0.12, wide||0.27, len, 18), col, [-0.075, -len/2, 0], [0,0,0.05], [0.34,1,1]);
   if(lining) b.add(geo.cylinder(0.1, (wide||0.27)*0.9, len*0.92, 14), lining, [-0.055, -len/2, 0], [0,0,0.05], [0.26,1,1]);
   D.a.capePivot = [-0.1, 0.33, 0];
-}
-
-// Curved double-sided mantle. Only the small grid is per rig; a surge travels
-// from the fixed collar to the embroidered hem instead of rotating a stiff cone.
-function knightMantle(hips,anchor,material){
-  const cape=grp(hips,...anchor),cloth=new THREE.BufferGeometry();
-  const weft=16,rows=[0,.12,.24,.36,.48,.6,.72,.84,.92,.944,.978,1];
-  const stride=weft+1,sideSize=rows.length*stride;
-  const xyz=new THREE.BufferAttribute(new Float32Array(6*sideSize),3);
-  xyz.setUsage(THREE.DynamicDrawUsage);
-  const color=new THREE.BufferAttribute(new Float32Array(6*sideSize),3),indices=[];
-  const c=new THREE.Color(),folds=[],hems=[];
-  for(let i=0;i<=weft;i++){
-    const u=2*i/weft-1;
-    folds.push(Math.cos(u*3.5*Math.PI+.25));
-    hems.push(.545-.063*u*u+.012*folds[i]);
-  }
-  for(let side=0;side<2;side++)for(let j=0;j<rows.length;j++)for(let i=0;i<=weft;i++){
-    const k=side*sideSize+j*stride+i;
-    c.set(j===9||i===0||i===weft?'#ffb955':side?'#8f1d2c':'#e33124');
-    c.multiplyScalar(.83+.12*folds[i]+.06*rows[j]);color.setXYZ(k,c.r,c.g,c.b);
-    if(i===weft||j===rows.length-1)continue;
-    const q=k+stride;
-    if(side)indices.push(k,q,k+1,q,q+1,k+1);
-    else indices.push(k,k+1,q,q,k+1,q+1);
-  }
-  cloth.setAttribute('position',xyz);cloth.setAttribute('color',color);cloth.setIndex(indices);
-  cloth.boundingSphere=new THREE.Sphere(new THREE.Vector3(-.25,-.2,0),.94);
-  const m=new THREE.Mesh(cloth,material);m.castShadow=true;cape.add(m);
-  const sweep={x:0,v:0},lift={x:0,v:0};let lastYaw;
-  cape.cloth=cloth;
-  cape.flutter=(st,speed,dt,effort)=>{
-    const yaw=st.P.twist+st.P.spin,delta=yaw-(lastYaw??yaw);lastYaw=yaw;
-    const torque=Math.atan2(Math.sin(delta),Math.cos(delta));
-    spring(sweep,U.clamp(torque*2.8,-1,1),154,13,dt);
-    spring(lift,U.clamp(.08*Math.abs(speed)+effort*.42+Math.abs(torque)*.55,0,1),108,14,dt);
-    const belly=U.clamp(.57-st.cSwing.x*.56+lift.x*.57,.42,1.64),clock=st.t*.16;
-    for(let j=0;j<rows.length;j++){
-      const v=rows[j],wave=Math.sin(clock-v*5.6),angle=belly+v*(.16+wave*(.07+.11*lift.x));
-      const back=Math.sin(angle)*v,drop=Math.cos(angle)*v;
-      for(let i=0;i<=weft;i++){
-        const u=i*2/weft-1,fold=folds[i],l=hems[i],k=j*stride+i;
-        const x=-.07-l*back+u*u*.093+fold*(.012+.028*v);
-        const y=-drop*l+.025*v*fold+v*v*(.065*u*sweep.x+.025*Math.sin(clock+4*u));
-        const z=u*(.17+.19*v+.046*lift.x*v)+.29*v*v*sweep.x;
-        xyz.setXYZ(k,x,y,z);xyz.setXYZ(k+sideSize,x,y,z);
-      }
-    }
-    xyz.needsUpdate=true;cloth.computeVertexNormals();
-    if(cloth.boundingBox)cloth.computeBoundingBox();
-  };
-  return cape;
 }
 
 // on-head accessory helper: matrix that sits on the head surface, local +z = outward normal
@@ -1637,70 +1580,29 @@ const DESIGN = {
       D.a.tip=[0,1.45,0];D.a.wbase=[0,.10,0];
     }},
 
-  inu: { fur:'#ffe2ac', muzzle:'#ffebc4', body:'#fff0ce', sleeve:'#ffe0a9', paw:'#ffe7b4', leg:'#f6ce90', foot:'#ffe2ab',
-    eye:.063,eyeAz:.435,eyeEl:-.042,blush:'#fba886',blushAz:.79,blushEl:-.27,nose:'#372123',pawR:.084,
-    weaponGlow:'#1b3656', halo:true,
-    build(D){
-      const g=G.look.geo,b=part(D,'body'),h=part(D,'head'),w=part(D,'weapon');
-      const brass='#c68129',rim='#ffe19b',scarlet='#c52b23',ivory='#fff1d2';
-      // Clusters follow the crown and leave the eye sockets and muzzle clear.
-      const fleece=['#ffdea2','#ffe7b4','#ffedbf','#ffdb99'];
-      for(let j=0;j<3;j++){
-        const count=[15,12,7][j];
-        for(let i=0;i<count;i++){
-          const a=TAU*(i+.28*j)/count,el=.64+.35*j+.07*Math.sin(3*a+.8*j);
-          const q=onHead(a,el,-.025),r=.079+.009*Math.cos(5*a+j);
-          h.add(g.sphere(r,9,7),fleece[(i*3+j)%4],q,[.18,a,.26],[1,1.12,.96]);
-        }
-      }
-      h.add(g.sphere(.082,10,7),'#ffebbd',[0,L.headC+.34,0]);
-      earsOf(D,'flop','#ebbc80','#ffd99b',{pivot:onHead(1.27,.47,-.05)});
-      for(const side of [-1,1]){
-        const ear=part(D,side<0?'earL':'earR'),arm=part(D,side<0?'armL':'armR'),leg=part(D,side<0?'legL':'legR');
-        for(let j=0;j<4;j++)for(let i=-1;i<=1;i++){
-          const y=-.028-.079*j+.018*i*i;
-          ear.add(g.sphere(.074+(j===2?.013:0),9,6),fleece[(j+i+2)%4],
-            [.095*i-.025*j,y,side*(.052+.021*j-.025*i*i)],[-side*.25,0,-.38],[.9,1.3,.96]);
-        }
-        // Layered pauldrons, bracers, toes and cuffs move with their respective joints.
-        arm.add(g.sphere(.109,12,8),brass,[0,-.021,0],null,[1,.63,1.04]);
-        arm.add(g.sphere(.108,12,8),ivory,[0,0,0],null,[1,.66,1.02]);
-        arm.add(g.torus(.065,.014,6,12),brass,[0,-.108,0],[HP,0,0]);
-        for(let j=-1;j<=1;j++){
-          leg.add(g.sphere(.038,8,5),'#ffe6b0',[.108-.014*j*j,-.174,.046*j],null,[1.1,1,.9]);
-          arm.add(g.sphere(.033,8,5),'#ffedc5',[.051,-.214+.01*j*j,.04*j]);
-          leg.add(g.sphere(.044,8,5),'#ffdc9c',[.041*j,-.097,side*.042]);
-        }
-      }
-      tailOf(D,'fluff','#ffe5ae','#ffdc9c');
-      // The split skirt has individual overlapping ivory plates and a gold edge.
-      for(let i=0;i<14;i++){
-        const a=TAU*i/14;
-        b.add(g.rbox(.035,.112,.099,.012,2),i%2?ivory:'#f2dbb1',[.197*Math.cos(a),.011,.197*Math.sin(a)],[0,-a,.31],null,'YXZ');
-        b.add(g.rbox(.04,.012,.099,.005,1),brass,[.212*Math.cos(a),-.033,.212*Math.sin(a)],[0,-a,.31],null,'YXZ');
-      }
-      b.add(g.torus(.193,.027,7,28),'#633c29',[0,.069,0],[HP,0,0]);
-      b.add(g.rbox(.028,.065,.084,.014,2),brass,[.216,.07,0]);
-      b.add(g.torus(.183,.046,9,28),scarlet,[0,.315,0],[HP,0,0]);
-      b.add(g.sphere(.073,14,9),brass,[.222,.283,0],null,[.54,1,1]);
-      b.add(g.torus(.062,.009,6,20),rim,[.244,.283,0],[0,HP,0]);
-      b.add(g.sphere(.024,9,6),rim,[.262,.271,0],null,[.4,.78,1]);
-      for(let i=-1;i<=1;i++)b.add(g.sphere(.009,7,5),rim,[.26,.302-.009*i*i,i*.023]);
-      D.a.capePivot=[-.125,.324,0];
-      // Diamond-section blade with a lit ridge and contrasting bevels.
-      w.add(g.capsule(.026,.123,3,8),'#783821',[0,0,0]);
-      w.add(g.sphere(.041,10,7),GOLD,[0,-.095,0]);
-      for(const side of [-1,1]){
-        w.add(g.rbox(.127,.044,.064,.014,2),brass,[side*.063,.079,0],[0,0,side*.19]);
-        w.add(g.sphere(.026,9,6),GOLD,[side*.124,.09,0]);
-      }
-      w.add(g.sphere(.045,12,8),GOLD,[0,.082,0]);
-      w.add(g.sphere(.023,10,6),'#35c7dc',[0,.082,.034]);
-      w.add(g.cylinder(.049,.061,.44,4),'#b8d4ec',[0,.339,0],null,[1,1,.47]);
-      w.add(g.cone(.049,.106,4),'#e5f5ff',[0,.612,0],null,[1,1,.47]);
-      w.add(g.box(.009,.432,.053),'#fbffff',[0,.34,0]);
-      w.add(g.torus(.029,.008,6,12),GOLD,[0,.167,0],[0,0,.2]);
-      D.a.tip=[0,.66,0];D.a.wbase=[0,.1,0];
+  inu: { fur:'#fff8e6', muzzle:'#fffdf6', body:'#6f9fe0', sleeve:'#6f9fe0', paw:'#fff8e6', leg:'#fff8e6', foot:'#8a5a2e',
+    weaponGlow:'#2d5c8a', halo:true,
+    build(D){ const geo = G.look.geo, b = part(D,'body'), h = part(D,'head');
+      b.add(geo.torus(0.19, 0.03, 6, 21), '#7a5a2a', [0,0.055,0], [HP,0,0], [1,1.04,1]);
+      b.add(geo.rbox(0.03,0.075,0.09,0.012,2), GOLD, [0.19,0.055,0]);
+      b.add(geo.sphere(0.036, 8, 6), GOLD, [0.205,0.2,0], null, [0.45,0.95,1.05]);                 // paw emblem
+      for(const t of [-1,0,1]) b.add(geo.sphere(0.016,8,6), GOLD, [0.196, 0.25+(t?0:0.012), t*0.032], null, [0.5,1,1]);
+      b.add(geo.torus(0.12, 0.042, 6, 15), '#fff8e6', [0,0.325,0], [HP,0,0]);                       // fluffy collar
+      for(const s of [-1,1]) b.add(geo.sphere(0.028,8,6), GOLD, [0.08,0.33,s*0.1]);                  // cape clasps
+      for(const [az,el,r] of [[0,1.2,0.075],[0.9,1.02,0.07],[-0.9,1.02,0.07],[2.2,0.95,0.07],[-2.2,0.95,0.07],[Math.PI,1.1,0.075]])
+        h.add(geo.sphere(r,10,7), '#fff4dc', onHead(az, el, 0.02));                                   // poodle curls
+      earsOf(D, 'flop', '#efe0b8', '#e6d3a4');
+      tailOf(D, 'fluff', '#fff8e6', '#f3e6c4');
+      capeOf(D, '#e0503e', 0.46, 0.27, '#b83a2c');
+      const w = part(D,'weapon');
+      w.add(geo.capsule(0.026, 0.09, 3, 8), '#3a5a9a', [0,0,0]);
+      w.add(geo.sphere(0.034, 8, 6), GOLD, [0,-0.08,0]);
+      w.add(geo.rbox(0.2, 0.045, 0.06, 0.018, 2), GOLD, [0,0.075,0]);
+      w.add(geo.torus(0.036, 0.011, 6, 10, Math.PI*1.3), '#ffe27a', [0,0.1,0.034], [0,0,-0.5]);     // crescent moon
+      w.add(geo.rbox(0.095, 0.46, 0.028, 0.012, 2), '#bfe8ff', [0,0.33,0]);
+      w.add(geo.cone(0.0475, 0.1, 4), '#bfe8ff', [0,0.61,0], null, [1,1,0.3]);
+      w.add(geo.box(0.014, 0.42, 0.032), '#f2fbff', [0.018,0.33,0]);
+      D.a.tip = [0,0.64,0]; D.a.wbase = [0,0.1,0];
     } },
   shima: { fur:'#b07a44', muzzle:'#d8a878', body:'#fbfbf5', sleeve:'#fbfbf5', paw:'#ffffff', pawR:0.094, leg:'#fbfbf5', foot:'#b07a44',
     bodyScale:[1.18,1.02,0.98], muzzleScale:[1.55,0.7,0.95], muzzleFwd:0.03, glasses:true,
@@ -1908,14 +1810,11 @@ function build(id, opts){
   const hero = BYID[id] || BYID.inu; id = hero.id;
   const md = getModel(id), a = md.a, T = md.T, gs = md.geos, sh = shared();
   const scale = hero.scale || 1;
-  const mat = G.look.vmat({ instance:true });                       // per-rig: hit flash, charge glow, fade
+  const mat = G.look.vmat({ instance:true, classicFlash:id==='inu' });                       // per-rig: hit flash, charge glow, fade
   const mesh = (geoName, parent, material, outline, shadow)=>{
     const m = new THREE.Mesh(gs[geoName], material || mat);
     m.castShadow = !!shadow; m.receiveShadow = false;
-    if(outline){
-      if(id==='inu')G.look.outline(m,outline*(geoName==='head'||geoName.startsWith('ear')?.46:.69),'#683f28');
-      else G.look.outline(m,outline);
-    }
+    if(outline) G.look.outline(m, outline);
     parent.add(m); return m;
   };
   const root = new THREE.Group(); root.name = 'hero-'+id;
@@ -1974,10 +1873,9 @@ function build(id, opts){
   if(gs.tail){ const p = a.tailPivot; tail = grp(hips, p[0], p[1], p[2]); mesh('tail', tail, null, 0.016, false); }
   let cape = null;
   if(gs.cape){ const p = a.capePivot; cape = grp(hips, p[0], p[1], p[2]); mesh('cape', cape, null, 0.018, true); }
-  if(id==='inu')cape=knightMantle(hips,a.capePivot,mat);
   const n_ = (g)=> g ? g.children[0] : null;
   let halo = null;
-  if(T.halo){ halo = new THREE.Mesh(sh.haloGeo, sh.haloMat); halo.rotation.x = HP; halo.position.set(-0.02, L.headC+0.506, 0); halo.castShadow = false; neck.add(halo); }
+  if(T.halo){ halo = new THREE.Mesh(sh.haloGeo, sh.haloMat); halo.rotation.x = HP; halo.position.set(-0.02, L.headC+0.47, 0); halo.castShadow = false; neck.add(halo); }
   const stars = new THREE.Mesh(sh.starsGeo, sh.starsMat); stars.position.set(0, L.headC+0.42, 0); stars.visible = false; neck.add(stars);
 
   const rig = {
@@ -1994,9 +1892,8 @@ function build(id, opts){
       rig.pack?.children.forEach(m=>m.dispose());
       rig.brothers?.forEach(b=>b.dispose());
       rig.outfit?.clear();
-      rig.n.cape?.cloth?.dispose();
       if(root.parent) root.parent.remove(root);
-      mat.dispose();                                   // shared part geometry stays in the hero cache
+      mat.dispose();                                   // the only thing this rig created for itself (geometry is cached per hero)
       rig.disposed = true;
     },
   };
@@ -2028,6 +1925,7 @@ function setAlpha(rig, v){
   rig.hideShared = v < 0.45;
   for(const o of rig.outlines) o.visible = !fade && G.quality.tier < 2;
   for(const o of rig.sharedMeshes) o.visible = !rig.hideShared;
+  for(const brow of rig.brows) brow.arch.visible = !rig.hideShared && brow.active;
   rig.outfit?.pose();
 }
 
@@ -2316,10 +2214,6 @@ function updateRig(rig, e, dt, first){
       Q.sq += 0.018*Math.sin(t*0.075); Q.nod += 0.03*Math.sin(t*0.037);
       Q.aLz += 0.05*Math.sin(t*0.075+1); Q.aRz += 0.035*Math.sin(t*0.075+1.6);
       if(style==='fist'){ Q.y += 0.022*Math.abs(Math.sin(t*0.12)); Q.aLz += 0.08*Math.sin(t*0.24); Q.aRz += 0.08*Math.sin(t*0.24+1.5); }
-      if(rig.heroId==='inu'){
-        Q.aRz=.8+.028*Math.sin(t*.1);Q.aRx=.5;Q.aRy=-.24;
-        Q.wz=-.39+.06*Math.sin(t*.083);Q.aLx=.32;Q.hy=-.19;
-      }
       Q.tail += 0.35*Math.sin(t*0.09);
       break; }
     case 'run': {
@@ -2340,10 +2234,6 @@ function updateRig(rig, e, dt, first){
       if(anim==='jump' && vy>0){ Q.sq = 0.1 + U.clamp(vy*1.6, 0, 0.12); Q.lLz = 0.6; Q.lRz = -0.2; Q.aLz = 2.2; Q.aRz = rest.aRz + 0.9; Q.lean = -0.05; Q.nod = 0.15; }
       else { Q.sq = 0.05; Q.lLz = 0.3; Q.lRz = 0.45; Q.aLz = 2.3 + 0.2*Math.sin(st.t*0.45); Q.aRz = rest.aRz + 1.0 + 0.15*Math.sin(st.t*0.45+1); Q.nod = 0.12; Q.mouth = vy < -0.25 ? 0.6 : 0; }
       Q.lLx = 0.15; Q.lRx = 0.15; Q.aLx = 0.55; Q.aRx = 0.5;
-      if(rig.heroId==='inu'){
-        Q.aRz=vy>0?.98:1.5;Q.wz=vy>0?-.88:-1.8;Q.aRy=-.21;
-        Q.lRz=vy>0?.72:-.35;Q.lLz=vy>0?-.51:.6;Q.twist=vy>0?-.23:.21;
-      }
       break; }
     case 'land': {
       oneshot = true;
@@ -2524,11 +2414,8 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
   const striking=!!(attack||move||anim!=='run'&&AIMS[anim])&&!['ko','hurt','down','dodge','getup'].includes(anim);
   const effort=striking?U.clamp(Math.min((time+1)/Math.max(2,begin*.6),1-(time-end)/10),0,1):0;
   const release=striking?U.clamp(Math.min(1+(time-begin)/3,1-(time-end)/6),0,1):0;
-  if(n.cape){
-    if(n.cape.flutter)n.cape.flutter(st,fwd,dt,effort);
-    else n.cape.rotation.set(st.cFlare.x*.3,0,st.cSwing.x-.33*effort);
-  }
-  if(n.earL&&earType!=='up'){
+  if(n.cape)n.cape.rotation.set(st.cFlare.x*.3,0,st.cSwing.x-.33*effort);
+  if(n.earL&&earType!=='up'&&(rig.heroId!=='inu'||striking)){
     const snap=.21*release-.11*effort;
     n.earL.rotation.z+=snap+.05*st.eBack.x;
     n.earR.rotation.z+=snap-.05*st.eBack.x;
@@ -2554,21 +2441,22 @@ function applyPose(rig, e, dt, first, anim, eyes, stars, glow, T, p){
     else { g.position.set(0,0,0); g.rotation.set(0,0,0); }
     if(mode==='open') n.eyes.visible = false;                 // behind the dark lenses
   }
-  for(const {arch,side,level} of rig.brows){
-    arch.visible=!hide&&mode!=='x'&&(rig.heroId==='inu'||effort>.08||anim==='hurt');
+  for(const brow of rig.brows){
+    const {arch,side,level}=brow;
+    brow.active=mode!=='x'&&(effort>.08||anim==='hurt'&&rig.heroId!=='inu');
+    arch.visible=!hide&&brow.active;
     arch.position.y=level-.013*effort+(happy?.018:0);
     arch.rotation.z=.1*Math.PI-side*(mode==='sq'?-.39:.55*effort);
     arch.scale.y=.49-.24*effort;
   }
   if(mode==='open')n.eyes.scale.y=Math.max(effort*.71,n.eyes.scale.y*(1-.17*effort));
-  const grin=rig.heroId==='inu'&&(happy||mode==='open'&&['idle','pose','run'].includes(anim));
-  const mo = Math.max(P.mouth,release*.89,grin?.7:0);
+  const mo = Math.max(P.mouth,release*.89);
   n.mouth.visible = mo > 0.3 && !hide;
   if(n.mouth.visible){ const k = 0.55 + 0.55*mo; n.mouth.scale.set(1, k, k); }
   n.stars.visible = stars && !hide;
   if(stars){ n.stars.rotation.y += 0.09*dt*60; n.stars.position.y = L.headC + 0.42 + 0.02*Math.sin(st.t*0.2); }
   // ---- halo / star staff idle motion
-  if(n.halo){ n.halo.position.y = L.headC + 0.506 + 0.018*Math.sin(st.t*0.06); n.halo.rotation.set(HP + 0.12*Math.sin(st.t*0.035), 0.1*Math.sin(st.t*0.05), 0); }
+  if(n.halo){ n.halo.position.y = L.headC + 0.47 + 0.018*Math.sin(st.t*0.06); n.halo.rotation.set(HP + 0.12*Math.sin(st.t*0.035), 0.1*Math.sin(st.t*0.05), 0); }
   if(n.gem){ st.gemSpin += (0.035 + (st.tpl==='cast'||st.tpl==='bigcast'||anim==='ult' ? 0.2 : 0))*dt*60; n.gem.rotation.set(0, st.gemSpin, 0); }
   // ---- hit flash + charge glow (per-rig material only)
   const ud = rig.mat.userData;
@@ -2584,8 +2472,7 @@ function posePersonality(rig, Q, rest, T, t){
   Q.sq += 0.02*Math.sin(t*0.07);
   switch(rig.heroId){
     case 'inu': {                       // sword up in a salute, paw on the hip, a smile now and then
-      Q.aRz=.76;Q.wz=-1.1;Q.aRy=-.46;Q.aRx=.6;Q.wx=-.13;
-      Q.aLz=2.18+.13*Math.sin(t*.2);Q.aLx=1.13;Q.aLy=.43;Q.hy=-.3;
+      Q.aRz = 2.1; Q.wz = -0.85; Q.wx = 0.5; Q.aRx = 0.55; Q.aLz = -0.35; Q.aLx = 0.95; Q.aLy = -0.25;
       Q.lean = -0.08; Q.nod = 0.12 + 0.03*Math.sin(t*0.05); Q.tail = 0.5*Math.sin(t*0.2);
       if((T % 200) > 140) Q._eyes = 'happy';
       break; }
@@ -2937,17 +2824,7 @@ function ultimate(e,m,Q){const t=m.t,k=ease(t/m.duration),s=Math.sin(t*.7),air=m
 // Nothing here advances a clock, adjusts a hitbox or changes an actor's root.
 function performance(rig,e,q,pose){
  const m=e.publishedMotion,hero=e.type;
- if(!m){
-  if(e.anim==='run'&&hero==='inu'&&!e.skyClimb){
-   const stride=Math.sin(rig.st.runPh),press=Math.abs(stride);
-   q.lean=.40-.09*press;q.nod=.18-.08*press;q.hy=-.11*stride;
-   q.aRz=1.05+.21*stride;q.wz=-.55-.15*stride;
-   q.aLz=.13-1.02*stride;q.aLx=.52;q.aRy=-.18;
-   q.side=.09*stride;q.tail=.75*stride;
-  }
-  return;
- }
- if(!m.act||e.dead||m.id==='grab'||throwAction[m.id])return;
+ if(!m?.act||e.dead||m.id==='grab'||throwAction[m.id])return;
  const id=m.id,d=m.def||{},h=d.handling||d.signature,slot=byHero.get(hero+':'+id)?.slot;
  const hold=m.holdMax||0,t=m.time,start=m.act[0]+hold,stop=m.act[1]+hold;
  const span=Math.max(1,stop-start),recovery=Math.max(1,m.duration+hold-stop);
@@ -3500,8 +3377,8 @@ function tickKO(e){
       e.rescueAway = G.player ? U.sign(e.x-G.player.x) : e.face;
       const view=G.cam.viewRange(),margin=Math.min(1.0,(view[1]-view[0])*.18);e.x=U.clamp(e.x,view[0]+margin,view[1]-margin);
       const limit=Math.max(e.y,G.player?.y||0)+.15;let floor=G.platforms?.floorAt(e.x,e.z,limit)??G.terrain?.heightAt(e.x,e.z)??0;
-      if(floor<0){let best=null,distance=Infinity;for(const q of G.platforms?.current?.platforms||[]){if(q.off||q.x<view[0]+margin||q.x>view[1]-margin)continue;const d=Math.hypot(q.x-e.x,q.z-e.z);if(d<distance){best=q;distance=d;}}if(best){e.x=best.x;e.z=best.z;floor=best.y;}else{e.x=U.clamp(G.player?.x||e.x,view[0]+margin,view[1]-margin);e.z=G.player?.z||0;floor=G.platforms?.floorAt(e.x,e.z,limit)??0;}}
-      e.y=e.py=Math.max(0,floor);e.vx=e.vz=0;e.onGround=false;e.gravScale=1;e.bounce=0;e.publishedReactive=false;
+      if(floor<0&&G.crossings?.pitAt(e.x,e.z)){let best=null,distance=Infinity;for(const q of G.platforms?.current?.platforms||[]){if(q.off||q.x<view[0]+margin||q.x>view[1]-margin)continue;const d=Math.hypot(q.x-e.x,q.z-e.z);if(d<distance){best=q;distance=d;}}if(best){e.x=best.x;e.z=best.z;floor=best.y;}else{e.x=U.clamp(G.player?.x||e.x,view[0]+margin,view[1]-margin);e.z=G.player?.z||0;floor=G.platforms?.floorAt(e.x,e.z,limit)??0;}}
+      e.y=e.py=floor;e.vx=e.vz=0;e.onGround=false;e.gravScale=1;e.bounce=0;e.publishedReactive=false;
       e.rig.setAlpha?.(1);e.vy=.12;G.bus.emit('puppyRescued',{ent:e});
     }
     e.happy = true;
@@ -10702,7 +10579,7 @@ function buildGround(def, th){
     const tex = own(paintTex(style, 'belt', 512, 384, 101 + def.no, false));
     const mat = own(G.look.matInstance(th.beltTint||0xffffff, { rough:0.92, rim:0, vertexColors:true }));
     mat.map = tex; mat.userData.uRimMul.value = 0; mat.needsUpdate = true;
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.position.y = 0.002; m.name = 'belt';
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.position.y = 0.002; m.name = 'belt'; m.userData.shadeAt = vc;
     addObj(m);
   }
   // surroundings
@@ -10711,14 +10588,17 @@ function buildGround(def, th){
     const x0 = -60, x1 = L + 60, z0 = air ? -7.7 : (th.brow != null ? th.brow - 9 : -34), z1 = air ? BELT_Z1 + 1.7 : 17;
     const zs = [];
     for(let z = z0; z < BELT_Z0 - 0.3; z += (z < -8 ? 2.5 : 1.2)) zs.push(z);
-    zs.push(BELT_Z0 - 0.3, BELT_Z1 + 0.3);
+    // Leave clearance under the strip for real indentations. Keep a narrow
+    // overlap on each shoulder so the outside scenery joins the road.
+    zs.push(BELT_Z0 - .3, BELT_Z0 + .025, BELT_Z0 + .19,
+            BELT_Z1 - .19, BELT_Z1 - .025, BELT_Z1 + .3);
     for(let z = BELT_Z1 + 1; z < z1; z += 1.6) zs.push(z);
     zs.push(z1);
     const nx = Math.ceil((x1 - x0)/3), nz = zs.length - 1;
     const pos = [], uv = [], col = [], idx = [];
     for(let j=0;j<=nz;j++) for(let i=0;i<=nx;i++){
       const x = x0 + (x1 - x0)*i/nx, z = zs[j], y = air ? 0 : groundH(th, x, z) - 0.03, v = vc(x, z);
-      pos.push(x, y, z); uv.push(x/4, -z/4);
+      pos.push(x, z>BELT_Z0+.1 && z<BELT_Z1-.1 ? -1.15 : y, z); uv.push(x/4, -z/4);
       const fade = y < -0.5 ? U.clamp(1 + y*0.05, 0.75, 1) : 1;
       col.push(v*fade, v*fade, v*fade);
     }
@@ -16015,7 +15895,7 @@ function killProj(p, silent){
   if(!silent){
     if(p.boom){ const ar = G.combat.area(Object.assign({ owner:p.owner, team:p.team, x:p.x, y:G.terrain?.heightAt(p.x,p.z)||0, z:p.z, delay:0, dur:3, fromProjectile:true }, p.boom));
       if(p.owner && p.owner.team===0 && p.owner.atkMul) ar.dmg *= p.owner.atkMul;
-      G.bus.emit('weaponExplosion',{ent:p.owner,x:p.x,z:p.z,grenade:/grenade/i.test(p.kind),kind:p.kind,element:p.boom.kind}); }
+      G.bus.emit('weaponExplosion',{ent:p.owner,x:p.x,y:p.y,z:p.z,radius:p.boom.r,grenade:/grenade/i.test(p.kind),kind:p.kind,element:p.boom.kind}); }
     if(p.onEnd) try { p.onEnd(p); } catch(err){ G.logError('proj.onEnd', err); }
     if(G.fx && G.fx.burst) G.fx.burst(p.boom ? 'hitBig' : 'sparkle', p.x, p.y, p.z, { scale: p.boom ? 1.2 : 0.6 });
   }
@@ -48083,6 +47963,7 @@ function footfall(e){
  if(!gap)return;
  const dx=e.x-s.x,dz=e.z-s.z,rate=Math.hypot(dx,dz)/gap;
  const floor=s.ground&&e.onGround;s.x=e.x;s.z=e.z;s.at=now;s.ground=e.onGround;
+ if(e.type==='inu'&&!e.publishedMotion)return;
  if(!floor||gap<1||gap>4||rate<.125||rate>.78||now<s.next||e.skyClimb||e.publishedState==='hurt'||e.publishedState==='down')return;
  const dir=Math.sign(dx)||e.face||1;
  s.next=now+(rate>.18?4:6);
@@ -55678,6 +55559,8 @@ const play = G.scenes.play = {
       G.phys(e, (e.team===1 && !e.entered) ? null : bounds);
     }
     separate(ents);
+    G.impactEvents?.tick();
+    G.craters?.tick();
     // Body separation can push a foe across a solid ledge's footprint. Check
     // access after that final position change, before any model is drawn.
     G.encounterAccess?.tick?.(ents,bounds);
@@ -57293,6 +57176,124 @@ G.defeatDialogue={farewells,line(e){if(!e?.def?.boss)return null;const index=e._
 })();
 
 
+// ===== 99_impact_events.js =====
+// Contact effects are resolved after physics. A native hit arrives before its
+// throw victim has been copied back into the 3D world. Never move an actor,
+// change its combat clock or lower the floor in the middle of that copy.
+(function(){
+'use strict';
+const G=window.G;
+const queued=[],thrown=new Map();
+let struck=new WeakSet(),dives=new WeakMap(),blasts=new WeakMap();
+function clear(){
+ queued.length=0;thrown.clear();
+ struck=new WeakSet();dives=new WeakMap();blasts=new WeakMap();
+}
+G.bus.on('scene',clear);
+G.bus.on('stageStart',clear);
+const floorAt=(x,z,y)=>G.platforms?.floorAt(x,z,y+.06)??G.terrain?.heightAt(x,z)??0;
+function queue(x,z,strength,y,action){
+ if(!Number.isFinite(x+z+y)||action&&struck.has(action))return;
+ if(action)struck.add(action);
+ queued.push({x,z,strength,y});
+}
+function hammer(a){
+ return a&&!a.air&&(a.type==='gslamdown'||a.def?.bighammer&&a.def.to>0);
+}
+function dive(r){
+ if(r?.state==='gquake')return 2;
+ if(r?.state==='jump'&&r.jAtk>0){
+  if(r.jHammer||r.jKabuto||r.jDrop||r.jBolt)return r.jHammer?1.65:1.25;
+  if(r.jDown)return 1;
+ }
+ const d=r?.state==='attack'&&r.atk?.def;
+ if(d?.airSlam||d?.airDive&&d.ultMove)return 2;
+ if(d?.diveBoom||d?.dropCut)return 1.5;
+ return 0;
+}
+G.bus.on('kuroGroundSlam',({ent,x,z,y})=>{
+ if(!ent?.companion)queue(x,z,2,y);
+});
+G.bus.on('swing',({ent})=>{
+ if(!ent||ent.companion||ent.team!==0)return;
+ const r=ent._publishedCtx?.ref.player,a=r?.atk;
+ if(!hammer(a)||r.z>0)return;
+ // The hammer strikes the floor at its forward reach even on a miss.
+ const x=(r.x+r.facing*Math.min(90,a.def.len||70))/60;
+ queue(x,ent.z,a.def.ultMove||a.def.superFx?2:1.55,ent.y,a);
+});
+G.bus.on('hit',d=>{
+ const p=d.src,e=d.target;
+ if(!p||!e||p.companion||d.prop||d.blocked||d.ranged||!(d.dmg>0))return;
+ const ctx=p._publishedCtx,r=ctx?.ref.player,a=r?.atk||p.atk;
+ if(a?.def?.kuroVault||a?.def?.kuroThrow||hammer(a)||dive(r))return;
+ if(d.grab){
+  if(!d.launch)return; // holding, a jab or a bite
+  if(r&&(r.state==='dunk'||r.state==='screw'||r.state==='gpound')){
+   // Grab splash hits carry the grab flag too. Only strike under the
+   // captured body, using its new native position even on a lethal hit.
+   const grip=r.grabEnemy;
+   if(grip?.target===e)queue(grip.x/60,p.z+(grip.y-ctx.lane)/60,
+    r.state==='gpound'&&r.gpT<40?1.1:2,ctx.floor);
+   return;
+  }
+  if(r?.grabEnemy&&r.grabEnemy.target!==e)return;
+  thrown.set(e,90);
+  return;
+ }
+ if(!(d.power>=3)||!e.onGround||p.atk?.def?.id?.startsWith('bossGrab-'))return;
+ // A single strong swing can connect with an entire group. Do not
+ // duplicate its epicentre for each victim or each frame of hit stop.
+ queue(e.x,e.z,a?.def?.ultMove?1.85:1.2,e.y,a);
+});
+G.bus.on('bossGrabThrow',({player})=>{if(player)thrown.set(player,90);});
+G.bus.on('weaponExplosion',d=>{
+ const p=d.ent;
+ if(!p||p.companion||!Number.isFinite(d.y)||!(d.radius>=1.35||d.grenade))return;
+ const y=floorAt(d.x,d.z,d.y);
+ if(d.y-y>1||d.y<y-.15)return;
+ // Filter volleys at their source, including several blasts in one tick.
+ const now=G.time.tick;
+ if(now-(blasts.get(p)??-100)<16)return;
+ blasts.set(p,now);queue(d.x,d.z,d.grenade?1.15:1.4,y);
+});
+function trackActor(e){
+ if(e.dead||e.removed||e.companion)return;
+ if(e.team===0){
+  // Native dives usually clear the attack before emitting land. Keep only
+  // the immediately preceding airborne frame; interrupts cancel the dive.
+  const r=e._publishedCtx?.ref.player,last=dives.get(e);
+  if(e.onGround&&last&&(r?.state==='land'||r?.state==='idle'))queue(e.x,e.z,last,e.y);
+  const next=!e.onGround&&dive(r);
+  if(next)dives.set(e,next);else if(last)dives.delete(e);
+ }else if(e.def?.boss&&e.atk){
+  const a=e.atk,id=a.def?.id,s=e._signatureState;
+  if((id==='slime_slam'&&e.slamLand)||(id==='dragon_dive'&&e.diveLand)){
+   queue(e.x,e.z,2,e.y,a);
+  }else if(s?.cat==='leap'&&a.def.signature){
+   // Signature move timings are authored on the attack definition. Each
+   // impact uses the endpoint of the leap, just like the ground hurt area.
+   const index=a.def.motion?.findIndex(m=>m.at===a.t-1);
+   const point=index>=0&&s.points[index*2];
+   if(point)queue(point.x,point.z,1.5,G.terrain?.heightAt(point.x,point.z)??0);
+  }
+ }
+}
+function tick(){
+ for(const e of G.world.ents)trackActor(e);
+ for(const [e,left] of thrown){
+  if(e.removed||e.removeMe||e.grabbedBy||left<=0){thrown.delete(e);continue;}
+  if(e.onGround||e.vy<=0&&e.y<=floorAt(e.x,e.z,e.y)+.01){
+   queue(e.x,e.z,1.35,e.y);thrown.delete(e);
+  }else thrown.set(e,left-1);
+ }
+ for(const q of queued)G.craters?.strike(q.x,q.z,q.strength,q.y);
+ queued.length=0;
+}
+G.impactEvents={tick,clear};
+})();
+
+
 // ===== 99_proverbs.js =====
 // One contextual saying per destination. Meanings are short original child-
 // facing explanations; the boss speaks in character without pausing combat.
@@ -57484,7 +57485,8 @@ function buildProfile(d,index){if(d.athleticRoute)return d.athleticRoute;const e
  const p={index,lap:d.lap||1,length:d.length,originalLength,events:events.map(e=>({at:e.x,width:e.width})),hills,hazards};d.athleticRoute=p;return p;
 }
 G.stages.forEach((d,i)=>profiles.push(buildProfile(d,i)));if(G.stage.env)G.stage.env.idx=-1;
-function heightAt(x,z=0){if(!current)return 0;let y=0;for(const h of current.hills){if(x<h.a||x>h.b)continue;const v=x<h.topA?(x-h.a)/(h.topA-h.a):x<=h.topB?1:(h.b-x)/(h.b-h.topB);y=Math.max(y,h.height*Math.max(0,v));}return y*G.U.clamp(1-Math.max(0,G.cfg.ZMIN-z,z-G.cfg.ZMAX)/2,0,1);}
+function heightAt(x,z=0){return baseAt(x,z)+(G.craters?.offset(x,z)||0);}
+function baseAt(x,z=0){if(!current)return 0;let y=0;for(const h of current.hills){if(x<h.a||x>h.b)continue;const v=x<h.topA?(x-h.a)/(h.topA-h.a):x<=h.topB?1:(h.b-x)/(h.b-h.topB);y=Math.max(y,h.height*Math.max(0,v));}return y*G.U.clamp(1-Math.max(0,G.cfg.ZMIN-z,z-G.cfg.ZMAX)/2,0,1);}
 function mat(color,options={}){const m=new T.MeshStandardMaterial({color,roughness:.9,...options});owned.push(m);return m;}
 function mesh(geo,m,parent=root){owned.push(geo);const o=new T.Mesh(geo,m);o.receiveShadow=true;o.castShadow=true;parent.add(o);return o;}
 function instances(geo,m,positions,parent=root){const o=new T.InstancedMesh(geo,m,positions.length),d=new T.Object3D();owned.push(o,geo);positions.forEach((p,i)=>{d.position.fromArray(p);d.updateMatrix();o.setMatrixAt(i,d.matrix);});o.instanceMatrix.needsUpdate=true;o.castShadow=o.receiveShadow=true;parent.add(o);return o;}
@@ -57547,7 +57549,7 @@ function tick(){if(!current||G.paused||G.story?.blocked||G.hitStop>0||G.game.cut
 }
 const oldLoad=G.stage.load,oldUnload=G.stage.unload,oldTick=G.stage.tick;G.stage.load=function(index){clear();const out=oldLoad.call(this,index);load(this.index);return out;};G.stage.unload=function(){clear();return oldUnload.call(this);};G.stage.tick=function(){oldTick.call(this);tick();};G.bus.on('scene',d=>{if(d.name!=='play')clear();});
 const propSpawn=G.props.spawn;G.props.spawn=function(kind,x,z,...args){const e=propSpawn.call(this,kind,x,z,...args);if(e){e.y=e.py=heightAt(x,z);}return e;};
-G.terrain={get active(){return !!current;},get current(){return current;},profiles,heightAt,clear,tick,load,logs,sentinels,spawnLog,shouldJump(p){if(!current)return false;return current.hazards.some(h=>{const d=(h.x-p.x)*p.face;return d>.4&&d<1.7+h.width*.5;})||logs.some(l=>Math.abs(l.x-p.x)<1.8&&Math.abs(l.z-p.z)<1);}};
+G.terrain={get active(){return !!current;},get current(){return current;},profiles,baseAt,heightAt,clear,tick,load,logs,sentinels,spawnLog,shouldJump(p){if(!current)return false;return current.hazards.some(h=>{const d=(h.x-p.x)*p.face;return d>.4&&d<1.7+h.width*.5;})||logs.some(l=>Math.abs(l.x-p.x)<1.8&&Math.abs(l.z-p.z)<1);}};
 })();
 
 
@@ -57572,6 +57574,13 @@ for(const r of profiles){const gaps=[...r.hills],platforms=[],features=[];r.lega
 function inside(p,x,z,pad=0){return !p.off&&Math.abs(x-p.x)<p.w/2+pad&&Math.abs(z-p.z)<p.d/2+pad;}
 function groundAt(x,z){return G.crossings?.groundAt(x,z,base.heightAt(x,z))??base.heightAt(x,z);}
 function floorAt(x,z,y=Infinity){let floor=groundAt(x,z);if(current)for(const p of current.platforms)if((!p.sky||Number.isFinite(y))&&inside(p,x,z)&&p.y<=y+.035)floor=Math.max(floor,p.y);return floor;}
+// Following a crater wall or a fresh collapse is not walking off a ledge.
+// Preserve the native move and held victim while feet follow the belt.
+function craterSlope(old,x,z,floor){
+ if(!G.craters||(G.craters.offset(x,z)>=0&&G.craters.offset(old.x,old.z)>=0))return false;
+ if(G.crossings?.pitAt(x,z)||G.crossings?.pitAt(old.x,old.z))return false;
+ return old.y<=base.baseAt(old.x,old.z)+.04&&Math.abs(floor-base.heightAt(x,z))<.001;
+}
 function block(e,old){if(!current||e.dead&&!e.rig?.rescued)return;const radius=Math.min(.28,e.radius||.28);for(const p of current.platforms){if(!p.solid||p.off||inside(p,old.x,old.z,radius))continue;
  const dx=e.x-old.x,dz=e.z-old.z;let enter=0,exit=1,axis=null;
  for(const k of ['x','z']){const delta=k==='x'?dx:dz,half=(k==='x'?p.w:p.d)/2+radius,lo=p[k]-half,hi=p[k]+half;
@@ -57595,7 +57604,7 @@ function native(p,ctx,old){if(!current||ctx.referenceMovement)return;const r=ctx
   if(r.atk?.def.kuroVault){r._kuroVaultLanded=true;}
   else if(touchdown&&['jump','idle','walk','land'].includes(r.state)&&!r.grabEnemy&&!r._kuroCarry&&!r._kuroThrow){r.state='land';r.landT=r.landMax=9;r.atk=null;r.djUsed=false;r.jAtk=0;r.jDown=false;r.jDrop=false;r.jHammer=false;r.tumble=false;}
   if(touchdown)G.bus.emit('land',{ent:p,floor,hard:old.y-floor>.22});}
- else if(was&&Math.abs(ctx.floor-floor)<=.12)r.z=(floor-ctx.floor)*60;
+ else if(was&&(Math.abs(ctx.floor-floor)<=.12||(!p.supportSurface&&craterSlope(old,e.x,e.z,floor))))r.z=(floor-ctx.floor)*60;
  else if(was&&ctx.floor>floor+.12){r.state='jump';r.atk=null;r.vz=0;r.djUsed=false;}
  ctx.surfaceFloor=floor;ctx.surfaceAdjusted=true;p.supportSurface=landing?.id||null;
 }
@@ -57610,7 +57619,9 @@ function reactionFrame(p,ctx){if(!current)return null;const saved=[];
  if(!saved.length)return null;return()=>{const bounds=G.stage.bounds();for(const {t,e,old,offset}of saved){e.z+=offset;if(t.dead||t.removed||e.dead)continue;
    const v={x:e.x/60,y:ctx.floor+e.z/60,z:p.z+(e.y-ctx.lane)/60,radius:t.radius,dead:false};block(v,old);
    if(t.entered&&!t.noClamp){const x=G.U.clamp(v.x,bounds.xmin+t.radius,bounds.xmax-t.radius);if(x!==v.x&&Math.sign(e.vx)===Math.sign(v.x-x))e.vx=-e.vx*.65;v.x=x;v.z=G.U.clamp(v.z,G.cfg.ZMIN,G.cfg.ZMAX);}
-   const floor=floorAt(v.x,v.z,Math.max(old.y,v.y)+.06);if(v.y<floor+.005&&e.vz>=0){v.y=floor;e.vz=0;if(e.state==='air'||e.state==='pounce'){e.state='down';e.downTimer=t.def?.boss?18:46;}}
+   const floor=floorAt(v.x,v.z,Math.max(old.y,v.y)+.06);
+   if(t.onGround&&e.vz===0&&v.y>floor&&craterSlope(old,v.x,v.z,floor))v.y=floor;
+   if(v.y<floor+.005&&e.vz>=0){v.y=floor;e.vz=0;if(e.state==='air'||e.state==='pounce'){e.state='down';e.downTimer=t.def?.boss?18:46;}}
    e.x=v.x*60;e.y=ctx.lane+(v.z-p.z)*60;e.z=(v.y-ctx.floor)*60;
   }};
 }
@@ -57647,7 +57658,9 @@ function touch(h,p,damage){let table=hurts.get(p);if(!table){table=new Map();hur
  const accepted=G.combat.damage(p,damage,{terrain:true,trapImpact:hard,unblockable:true,power:hard?3:1,kind:h.kind==='steam'?'fire':'blunt',dir});if(accepted){table.set(h.id,age+110);p.inv=Math.max(p.inv,hard?90:65);const r=G.published.native(p)?.player;if(r)r.invuln=Math.max(r.invuln,hard?90:65);if(p.hp<before&&hard){G.fx?.burst?.('shock',p.x,p.y+.6,p.z,{count:8,scale:1.3,color:'#ffe5af'});G.cam?.shake?.(4,18);G.audio?.sfx?.('earthSlam',{vol:.50});G.bus.emit('trapImpact',{ent:p,trap:h.kind,dir});}}}
 function tick(){if(!current||G.paused||G.hitStop>0||G.story?.blocked||G.game.cutinT>0||G.scenes.play?.cleared)return;age++;
  for(const p of current.platforms)if(p.lift){p.y=p.baseY+Math.sin(age*PI/150)*.40;p.visual.position.y=p.y-p.artY;}
- for(const h of traps){const t=(age+h.phase)%210,warning=t>=104&&t<146,active=t>=146&&t<172;h.warning.material.opacity=warning?.28+.22*Math.sin(t*.5):active?.15:0;h.warning.scale.setScalar(1+(warning?(t-104)/84:0));h.moving.material.opacity=0;for(const puff of h.puffs||[])puff.visible=false;
+ for(const h of traps){
+  if(G.craters?.offset(h.x,h.z)<0)h.root.position.y=h.floorY=floorAt(h.x,h.z,Infinity);
+  const t=(age+h.phase)%210,warning=t>=104&&t<146,active=t>=146&&t<172;h.warning.material.opacity=warning?.28+.22*Math.sin(t*.5):active?.15:0;h.warning.scale.setScalar(1+(warning?(t-104)/84:0));h.moving.material.opacity=0;for(const puff of h.puffs||[])puff.visible=false;
   if(h.kind==='pendulum'){const angle=Math.sin(age*.035+h.phase)*.70;h.moving.material.opacity=1;h.moving.position.set(Math.sin(angle)*3.25,4.08-Math.cos(angle)*3.25,0);const a=new T.Vector3(0,4.08,0),d=h.moving.position.clone().sub(a);h.rope.position.copy(a.addScaledVector(d,.5));h.rope.scale.y=d.length();h.rope.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());h.warning.position.x=h.moving.position.x;h.warning.scale.setScalar(1.7);h.warning.material.opacity=.20+.22*Math.abs(Math.cos(age*.035+h.phase));}
   else if(active&&h.kind!=='spring'){h.moving.material.opacity=h.kind==='gust'?.40:.92;h.moving.position.set(0,h.kind==='pebbles'?5.2-(t-146)*.20:h.kind==='piston'?.38+Math.sin((t-146)/26*PI)*1.40:.90,0);h.moving.scale.set(h.kind==='gust'?2.3:1,h.kind==='steam'?2.8:1,h.kind==='spores'?1.8:1);for(const [i,puff]of (h.puffs||[]).entries()){const k=((t-146)/26+i/3)%1;puff.visible=true;puff.position.set(Math.sin(t*.10+i)*.15,.35+k*2.3,0);puff.scale.setScalar(.70+k*2.3);}}
   for(const p of actors()){const near=Math.abs(p.x-h.x)<(h.kind==='pendulum'?3.0:.85)+p.radius*.3&&Math.abs(p.z-h.z)<.9,feet=p.y-h.floorY;if(!near)continue;
@@ -57661,7 +57674,7 @@ function tick(){if(!current||G.paused||G.hitStop>0||G.story?.blocked||G.game.cut
 const oldLoad=G.stage.load,oldUnload=G.stage.unload,oldTick=G.stage.tick;G.stage.load=function(...a){const out=oldLoad.apply(this,a);load();return out;};G.stage.unload=function(){clear();return oldUnload.call(this);};G.stage.tick=function(){oldTick.call(this);tick();};
 const shouldJump=base.shouldJump;base.shouldJump=function(p){return shouldJump(p)||!!current&&current.platforms.some(q=>q.solid&&q.y>p.y+.18&&(q.x-p.x)*p.face>0&&(q.x-p.x)*p.face<q.w/2+1.35&&Math.abs(q.z-p.z)<q.d/2+.2);};
 const foeTick=G.foes.tick;G.foes.tick=function(e){const out=foeTick.call(this,e);if(current&&!e.dead&&e.onGround&&!e.atk&&!e.pending&&base.shouldJump(e)){e.vy=.19;e.onGround=false;}return out;};
-G.bus.on('scene',d=>{if(d.name!=='play')clear();});G.platforms={floorAt,block,native,reactionFrame,load,clear,tick,get current(){return current;},profiles};
+G.bus.on('scene',d=>{if(d.name!=='play')clear();});G.platforms={floorAt,craterSlope,block,native,reactionFrame,load,clear,tick,get current(){return current;},profiles};
 })();
 
 
@@ -57760,6 +57773,234 @@ const phys=G.phys;G.phys=function(e,bounds){phys.call(this,e,bounds);if(current&
 const jump=G.terrain.shouldJump;G.terrain.shouldJump=function(p){return jump(p)||!!current&&current.crossings.some(c=>{const edge=p.face>0?c.a:c.b,d=(edge-p.x)*p.face,mid=(c.a+c.b)/2;return d>0&&d<1.6||p.y>c.y-.1&&Math.abs(p.x-mid)<c.gap/2+1.0;});};
 const stageLoad=G.stage.load,unload=G.stage.unload;G.stage.load=function(...a){clear();const out=stageLoad.apply(this,a);load();return out;};G.stage.unload=function(){clear();return unload.call(this);};
 G.bus.on('scene',d=>{if(d.name!=='play')clear();});G.crossings={groundAt,pitAt,load,clear,get current(){return current;},get recovering(){return recovering;},debug:()=>({root,cuts,owned})};
+})();
+
+
+// ===== 99_z_impact_ground.js =====
+// A stage-local height field. The collider and painted road sample the same
+// two triangles per cell. Only tiles that actually take a hit need a fine mesh.
+(function(){
+'use strict';
+const G=window.G,T=window.THREE,{ZMIN,ZMAX}=G.cfg;
+const Z0=ZMIN-.6,Z1=ZMAX+.8,NZ=48,DZ=(Z1-Z0)/NZ,DX=.125,TILE=12,ROWS=NZ+1;
+const MAX_DEPTH=.78,TAU=Math.PI*2;
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const hash=(x,z)=>{const f=Math.sin(x*82.7+z*57.1)*42528.54;return f-Math.floor(f);};
+let field=null;
+function offset(x,z=0){
+ const f=field;
+ if(!f||x<0||x>=f.nx*DX||z<=Z0||z>=Z1)return 0;
+ const gx=x/DX,gz=(z-Z0)/DZ,i=Math.floor(gx),j=Math.min(NZ-1,Math.floor(gz));
+ const k=i*ROWS+j,u=gx-i,v=gz-j,h=f.depth;
+ return -(u+v<=1 ? h[k]*(1-u-v)+h[k+ROWS]*u+h[k+1]*v
+   : h[k+ROWS+1]*(u+v-1)+h[k+ROWS]*(1-v)+h[k+1]*(1-u));
+}
+function base(x,z){return G.terrain.baseAt(x,z);}
+function surface(x,z){return base(x,z)+offset(x,z);}
+function buildTile(f,tile,fine){
+ const geo=new T.BufferGeometry(),pos=[],uv=[],idx=[],col=[];
+ const {a,b}=tile,xx=[];
+ for(let x=a;x<b;x+=fine?DX:1)xx.push(x);
+ xx.push(b);
+ // Include the exact corners of every incline and the two lips of a gorge.
+ const holes=f.route.crossings||[];
+ for(const h of f.route.hills)for(const x of [h.a,h.topA,h.topB,h.b])if(x>a&&x<b)xx.push(x);
+ for(const h of holes)for(const x of [h.a,h.b])if(x>a&&x<b)xx.push(x);
+ const xs=xx.sort((a,b)=>a-b).filter((x,i)=>!i||x-xx[i-1]>1e-5);
+ const stride=fine?1:8,rows=NZ/stride+1;
+ for(let i=0;i<xs.length;i++){
+  const x=xs[i],gap=i&&holes.some(c=>(x+xs[i-1])*.5>c.a&&(x+xs[i-1])*.5<c.b);
+  for(let j=0;j<=NZ;j+=stride){
+   const z=Z0+j*DZ,dx=-offset(x,z),v=f.shade(x,z);
+   pos.push(x,base(x,z)-dx+.002,z);uv.push(x/8,1-j/NZ);
+   // The exposed inner wall has a rough, warmer broken edge and a dark bed.
+   const cover=clamp(dx*13),tone=clamp(.86-dx*.94+.17*(hash(x,z)-.5),.19,.95);
+   for(const channel of f.soil)col.push(v*(1-cover+channel*tone*cover));
+   if(i&&j&&!gap){
+    const k=pos.length/3-1;
+    idx.push(k-rows-1,k-rows,k-1,k-1,k-rows,k);
+   }
+  }
+ }
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingSphere();
+ if(tile.mesh){tile.mesh.geometry.dispose();tile.mesh.geometry=geo;}
+ else{
+  const m=tile.mesh=new T.Mesh(geo,f.belt.material);
+  m.name='fractured-road';m.receiveShadow=true;f.root.add(m);
+ }
+ tile.fine=fine;
+}
+function start(route){
+ const belt=G.stage.env?.root?.getObjectByName('belt');
+ if(!belt)return null;
+ const root=new T.Group();root.name='impact-terrain';G.scene.add(root);
+ const nx=Math.ceil((route.length+14)/DX),cold=[3,4,6,10].includes(route.lap);
+ const f=field={route,belt,root,nx,depth:new Float32Array((nx+1)*ROWS),tiles:[],hidden:[],marks:[],flying:[],recent:[],
+  shade:belt.userData.shadeAt||(()=>1),soil:cold?[.66,.76,.94]:[.89,.59,.42],
+  rock:cold?0x79849b:0x996848,edge:cold?0xb4c7df:0xeac594,
+  fissure:cold?0x282338:0x482720};
+ // Reuse the exact painted road material and align its UVs through the hills.
+ // The bridge decks, skyway and the scenery beside the path are independent.
+ function hide(o){if(o.visible){f.hidden.push(o);o.visible=false;}}
+ hide(belt);
+ G.scene.traverse(o=>{if(o.name==='continuous-painted-slope')hide(o);});
+ for(let a=-TILE*2;a<nx*DX;a+=TILE)f.tiles.push({a,b:Math.min(a+TILE,nx*DX)});
+ f.cutMaterial=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ f.rockMaterial=new T.MeshStandardMaterial({roughness:.97});
+ f.rockGeo=new T.DodecahedronGeometry(1,0);
+ const chips=f.chips=new T.InstancedMesh(f.rockGeo,f.rockMaterial,72);
+ chips.name='broken-turf';chips.frustumCulled=false;chips.count=0;root.add(chips);
+ return f;
+}
+function clear(){
+ const f=field;if(!f)return;
+ for(const obj of f.hidden)obj.visible=true;
+ for(const tile of f.tiles)tile.mesh?.geometry.dispose();
+ f.seams?.geometry.dispose();f.cutMaterial.dispose();f.chips.dispose();
+ f.rockGeo.dispose();f.rockMaterial.dispose();f.root.removeFromParent();field=null;
+}
+// Chips kick out in short arcs. Their final position is on the newly exposed
+// surface, including when a second blow knocks away part of the rim.
+const dummy=new T.Object3D(),color=new T.Color();
+function scatter(f,mark){
+ const {x,z,r,seed}=mark;
+ const count=G.feedback?.reduced?6:15;
+ for(let i=0;i<count;i++){
+  const a=i*TAU/count+seed,dist=r*(.50+.66*hash(seed,i)),dx=Math.cos(a)*dist,dz=Math.sin(a)*dist*.8;
+  if(z+dz<Z0+.2||z+dz>Z1-.2||G.crossings?.pitAt(x+dx,z+dz))continue;
+  if(f.flying.length>=72)f.flying.shift();
+  f.flying.push({x,z,dx,dz,a,age:G.feedback?.reduced?30:0,
+   loft:.4+hash(i,seed)*.87,size:(.048+hash(16+i,seed)*.095)*r*.71,
+   tint:i%4===0?f.edge:f.rock});
+ }
+}
+function chips(f,advance){
+ let moving=false,k=0;
+ for(const c of f.flying){
+  if(advance)c.age++;
+  const t=Math.min(1,c.age/24),s=c.size;
+  const x=c.x+c.dx*(.21+.79*t),z=c.z+c.dz*(.21+.79*t);
+  const y=surface(x,z)+s*.20+4*t*(1-t)*c.loft;
+  dummy.position.set(x,y,z);dummy.rotation.set((1-t)*5,c.a,(1-t)*7+c.a*.26);
+  dummy.scale.set(s*1.26,s*(.55+.25*(1-t)),s*.81);dummy.updateMatrix();
+  f.chips.setMatrixAt(k,dummy.matrix);if(!advance)f.chips.setColorAt(k,color.setHex(c.tint));k++;
+  if(t<1)moving=true;
+ }
+ f.chips.count=k;f.chips.instanceMatrix.needsUpdate=true;
+ if(!advance&&k)f.chips.instanceColor.needsUpdate=true;
+ f.moving=moving;
+}
+
+// Split fissures follow the displaced surface. Both lips are sampled in 3D.
+function cracks(f){
+ const points=[],colors=[],indices=[];
+ function segment(x,z,u,v,w,w2){
+  const dx=u-x,dz=v-z,l=Math.hypot(dx,dz)||1,n=Math.ceil(l/.075);
+  const ax=-dz/l,az=dx/l;
+  for(let i=0;i<=n;i++){
+   const s=i/n,cx=x+dx*s,cz=z+dz*s,b=w+(w2-w)*s,k=points.length/3;
+   if(cz<=Z0+.08||cz>=Z1-.08||G.crossings?.pitAt(cx,cz))break;
+   for(let j=0;j<3;j++){
+    const h=j===0?-b:j===1?b:b*1.62,px=cx+ax*h,pz=cz+az*h;
+    points.push(px,surface(px,pz)+.011,pz);
+    color.setHex(j===2?f.edge:f.fissure);colors.push(color.r,color.g,color.b);
+   }
+   if(i)for(let j=k;j<k+2;j++)indices.push(j-3,j-2,j,j,j-2,j+1);
+  }
+ }
+ for(const {x,z,r,seed} of f.marks){
+  for(let i=0;i<8;i++){
+   const a=seed+i*TAU/8+hash(i,seed)*.31;
+   let px=x,pz=z;
+   for(let j=1;j<=4;j++){
+    const d=r*(.22*j+.14*hash(i,j+seed)),q=a+.22*(hash(j,i+seed)-.5);
+    const u=x+Math.cos(q)*d,v=z+Math.sin(q)*d*.81;
+    segment(px,pz,u,v,(5-j)*.0075,(4-j)*.0075);
+    if(j===3&&i%2===0)segment(px,pz,px+.28*Math.cos(q+1),pz+.25*Math.sin(q+1),.016,0);
+    px=u;pz=v;
+   }
+  }
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ geo.setIndex(indices);
+ if(!f.seams){f.seams=new T.Mesh(geo,f.cutMaterial);f.seams.name='ground-fissures';f.root.add(f.seams);}
+ else{f.seams.geometry.dispose();f.seams.geometry=geo;}
+}
+function protection(route,x,z){
+ let distance=Math.min(z-Z0-.20,Z1-z-.2);
+ function rect(cx,cz,w,d){distance=Math.min(distance,Math.max(Math.abs(x-cx)-w,Math.abs(z-cz)-d));}
+ for(const c of route.crossings||[])distance=Math.min(distance,Math.max(c.a-x,x-c.b));
+ for(const h of route.hazards||[])rect(h.x,h.z,h.width*.5+.12,h.zr);
+ const sky=route.skyway;
+ if(sky){
+  for(const a of sky.ramps)rect(a.x,a.z,1.65,1.125);
+  for(const cx of [sky.x,sky.end])rect(cx,sky.z,.52,.45);
+ }
+ return clamp(distance/.53);
+}
+function strike(x,z,strength=1,y){
+ const route=G.terrain.current;
+ if(!route||G._arena||!Number.isFinite(x+z+strength)||x<0||x>route.length||
+    z<ZMIN-.1||z>ZMAX+.1||G.crossings?.pitAt(x,z)||protection(route,x,z)<=0)return false;
+ const floor=surface(x,z);
+ if(y!=null&&(!Number.isFinite(y)||y>base(x,z)+.49||y<floor-.35))return false;
+ const f=field||start(route);if(!f)return false;
+ const now=G.time.tick;
+ f.recent=f.recent.filter(p=>now-p.t<9);
+ if(f.recent.some(p=>(p.x-x)**2+(p.z-z)**2<.95))return false;
+ const amt=clamp(strength,1,2),r=1.32+.63*(amt-1),depth=.33+.22*(amt-1),seed=hash(x+now,z)*TAU;
+ const radius=r*1.14;
+ let changed=false;
+ for(let i=Math.max(0,Math.floor((x-radius)/DX));i<=Math.ceil((x+radius)/DX);i++){
+  const u=i*DX;
+  for(let j=0;j<=NZ;j++){
+   const v=Z0+DZ*j,dx=u-x,dz=(v-z)/.81;
+   const d2=dx*dx+dz*dz;
+   if(d2>radius*radius)continue;
+   const a=Math.atan2(dz,dx),q=Math.sqrt(d2)/(r*(1+.058*Math.cos(7*a+seed)+.044*Math.sin(4*a-seed)));
+   if(q>=1)continue;
+   const wall=clamp((q-.21)/.79),drop=depth*(1-wall*wall*(3-2*wall));
+   const k=i*ROWS+j,old=f.depth[k],mask=protection(route,u,v);
+   // Accumulate damage rather than replacing an old pit with a new one.
+   const next=Math.min(MAX_DEPTH*mask,old+drop*mask*(1-old/MAX_DEPTH));
+   if(next>old+.00001){f.depth[k]=next;changed=true;}
+  }
+ }
+ if(!changed){
+  if(!f.tiles[0].mesh)clear();
+  return false;
+ }
+ // Props bypass the physics pass. Seat existing crates and jars on the
+ // changed road just as newly spawned ones sample the current floor.
+ for(const e of G.world.ents){
+  if(e.kind==='prop'&&!e.dead&&Math.abs(e.x-x)<radius&&Math.abs(e.z-z)<radius&&
+     e.y<=base(e.x,e.z)+.04)e.y=e.py=surface(e.x,e.z);
+ }
+ f.recent.push({x,z,t:now});
+ for(const tile of f.tiles){
+  if(tile.a<=x+radius&&tile.b>=x-radius)buildTile(f,tile,true);
+  else if(!tile.mesh)buildTile(f,tile,false);
+ }
+ // Only the small decorative overlays are budgeted. The entire height
+ // field and all deformed tiles persist until the stage itself is reset.
+ const mark={x,z,r,seed};
+ f.marks=f.marks.filter(m=>(m.x-x)**2+(m.z-z)**2>.38);
+ if(f.marks.length>=14)f.marks.shift();
+ f.marks.push(mark);cracks(f);scatter(f,mark);chips(f,false);
+ if(!G.feedback?.reduced)G.fx?.burst?.('dustRing',x,floor+.06,z,{count:10,scale:r*.83});
+ return true;
+}
+function tick(){if(field?.moving&&!G.paused&&!G.story?.blocked&&G.hitStop<=0)chips(field,true);}
+const load=G.stage.load,unload=G.stage.unload;
+G.stage.load=function(...args){clear();return load.apply(this,args);};
+G.stage.unload=function(){clear();return unload.call(this);};
+G.bus.on('scene',d=>{if(d.name!=='play')clear();});
+G.craters={strike,offset,tick,clear};
 })();
 
 
@@ -58158,7 +58399,7 @@ function observe(rig){if(!rig||rig._accessObserved)return rig;rig._accessObserve
 const build=G.foes.build;G.foes.build=function(...args){return observe(build.apply(this,args));};
 G.bus.on('foeSpawn',({ent})=>{born.set(ent,G.time.tick);gravity.set(ent,ent.gravScale);});
 function hidden(e){return e.intangible||e.burrowed||e._mobArrival||e._frenzyShift||e.transforming||e._phaseEventHold;}
-function solidFloor(e){let y=G.crossings?.groundAt(e.x,e.z,G.terrain?.heightAt(e.x,e.z)||0)??0;
+function solidFloor(e){const ground=G.terrain?.heightAt(e.x,e.z)??0;let y=G.crossings?.groundAt(e.x,e.z,ground)??ground;
  for(const p of G.platforms?.current?.platforms||[])if(p.solid&&!p.off&&Math.abs(e.x-p.x)<p.w/2&&Math.abs(e.z-p.z)<p.d/2)y=Math.max(y,p.y);return y;
 }
 function visible(e){const r=observe(e.rig);if(!r||hidden(e))return;const lostMaterial=r._accessMaterials.some(s=>s.opacity>=.95&&(!(s.m.opacity>=.95)||s.shown&&s.m.visible===false));
@@ -58178,8 +58419,8 @@ function restore(e,bounds,reason){const hp=e.hp;G.enemyArrivals?.end(e);G.publis
  e.intangible=e.burrowed=false;e.shadowAlpha=null;e.noClamp=false;e.entered=true;e.entrance='ready';e.gravScale=gravity.get(e)??1;e.vx=e.vy=e.vz=0;e.inv=18;e.cool=Math.max(24,e.cool||0);
  e.x=G.U.clamp(e.x,bounds.xmin+e.radius+.12,bounds.xmax-e.radius-.12);e.z=G.U.clamp(e.z,G.cfg.ZMIN+.15,G.cfg.ZMAX-.15);
  let floor=G.platforms?.floorAt(e.x,e.z,Infinity)??0;
- if(floor<0){const ps=(G.platforms?.current?.platforms||[]).filter(p=>!p.off&&p.x>=bounds.xmin&&p.x<=bounds.xmax).sort((a,b)=>Math.hypot(a.x-e.x,a.z-e.z)-Math.hypot(b.x-e.x,b.z-e.z));if(ps[0]){e.x=ps[0].x;e.z=ps[0].z;floor=ps[0].y;}else{e.x=G.player.x;e.z=G.player.z;floor=G.platforms?.floorAt(e.x,e.z,Infinity)??0;}}
- e.y=Math.max(0,floor);e.px=e.x;e.py=e.y;e.pz=e.z;e.onGround=true;e.hp=hp;visible(e);away.delete(e);underground.delete(e);orphanHide.delete(e);born.set(e,G.time.tick);
+ if(floor<0&&G.crossings?.pitAt(e.x,e.z)){const ps=(G.platforms?.current?.platforms||[]).filter(p=>!p.off&&p.x>=bounds.xmin&&p.x<=bounds.xmax).sort((a,b)=>Math.hypot(a.x-e.x,a.z-e.z)-Math.hypot(b.x-e.x,b.z-e.z));if(ps[0]){e.x=ps[0].x;e.z=ps[0].z;floor=ps[0].y;}else{e.x=G.player.x;e.z=G.player.z;floor=G.platforms?.floorAt(e.x,e.z,Infinity)??0;}}
+ e.y=floor;e.px=e.x;e.py=e.y;e.pz=e.z;e.onGround=true;e.hp=hp;visible(e);away.delete(e);underground.delete(e);orphanHide.delete(e);born.set(e,G.time.tick);
  G.fx?.burst?.('poof',e.x,e.y+.5,e.z,{count:5,scale:.65});G.bus.emit('foeAccessRecovered',{ent:e,reason});
 }
 function tick(ents,bounds){if(!bounds||G._arena||G.paused||G.story?.blocked)return;
@@ -58196,7 +58437,7 @@ function tick(ents,bounds){if(!bounds||G._arena||G.paused||G.story?.blocked)retu
   if(e.intangible&&!e._arrival&&!e._frenzyShift&&!e.transforming&&!e._phaseEventHold&&!e.waitForPair&&!e._airDelivery&&e._carrierExit==null){const n=(orphanHide.get(e)||0)+1;orphanHide.set(e,n);if(n>((e.atk||e.pending||e.state==='spawn')?300:120))restore(e,bounds,'unowned-hidden-state');continue;}else orphanHide.delete(e);
   if(hidden(e)||e.grabbedBy||e._airDelivery||e._carrierExit!=null)continue;
   visible(e);
-  const solid=solidFloor(e);if(solid<0&&e.y<-.8){restore(e,bounds,'fallen-off-route');continue;}if(e.y<solid-.08){restore(e,bounds,'inside-solid-ground');continue;}
+  const solid=solidFloor(e);if(solid<0&&e.y<-.8&&G.crossings?.pitAt(e.x,e.z)){restore(e,bounds,'fallen-off-route');continue;}if(e.y<solid-.08){restore(e,bounds,'inside-solid-ground');continue;}
   // Helpers beyond the camera (e.g. the next hill's sentry) are intentional;
   // repair their bodies/support without bringing them into another arena.
   if(e.ignoreForClear)continue;
@@ -58458,7 +58699,7 @@ G.security={devices,step};
 
 }
 </script>
-<script>(function(){'use strict';const BUILD="f08a656204199a8626d18ee3633b942971b62f0f0ad42b2d101031c33df2df49",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
+<script>(function(){'use strict';const BUILD="ce2c9b4a365e124ca60eb3cc63ee13df687b6264172f3106099e046f095bf1af",G=window.G,base=new URL('./',location.href);let registration=null,button=null,panel=null,deferred=null,offlineReady=false,savedVersion=null,latest=null,waitingVersion=null,requested=false,reloaded=false,resume=false;
 let status='保存状態を確認しています。';const short=v=>v.slice(0,8),node=(tag,parent,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;parent?.append(e);return e;};
 function say(text){status=text;if(panel?.status)panel.status.textContent=text;sync();}
 function sync(){if(!button)return;const hide=!!G&&(G.cham?.isOpen||G.sceneName==='play'&&!G.paused&&!G.scenes.play?.over);if(button.hidden!==hide)button.hidden=hide;button.textContent=(latest&&latest!==BUILD||waitingVersion&&waitingVersion!==BUILD||savedVersion&&savedVersion!==BUILD)?'アプリ・更新あり':'アプリ';}

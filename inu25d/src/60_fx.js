@@ -1747,6 +1747,7 @@ function footfall(e){
  if(!gap)return;
  const dx=e.x-s.x,dz=e.z-s.z,rate=Math.hypot(dx,dz)/gap;
  const floor=s.ground&&e.onGround;s.x=e.x;s.z=e.z;s.at=now;s.ground=e.onGround;
+ if(e.type==='inu'&&!e.publishedMotion)return;
  if(!floor||gap<1||gap>4||rate<.125||rate>.78||now<s.next||e.skyClimb||e.publishedState==='hurt'||e.publishedState==='down')return;
  const dir=Math.sign(dx)||e.face||1;
  s.next=now+(rate>.18?4:6);

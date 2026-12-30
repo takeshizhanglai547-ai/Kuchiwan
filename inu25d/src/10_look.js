@@ -33,11 +33,12 @@ function softify(mat, opts){
         '  outgoingLight += uRimColor * rim_ * uRimStr * uRimMul;',                      // soft back/rim light
         '  outgoingLight += diffuseColor.rgb * uWarm * uWarmStr * (1.0 - ndv_);',           // warm "subsurface" edge
         // A bright edge and a warm exposure kick preserve dark eyes and brows, even during hit stop.
+        opts.classicFlash ? '  outgoingLight = mix(outgoingLight, vec3(2.4), uFlash);' :
         '  outgoingLight += uFlash * (outgoingLight * 1.14 + vec3(1.0, 0.83, 0.6) * (0.065 + rim_ * 0.76));',
         '}',
         '#include <opaque_fragment>'].join('\n'));
   };
-  mat.customProgramCacheKey = ()=> 'inuSoft2';
+  mat.customProgramCacheKey = ()=> opts.classicFlash ? 'inuSoft1' : 'inuSoft2';
   return mat;
 }
 function makeMat(color, opts){
