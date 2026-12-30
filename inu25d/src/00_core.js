@@ -252,9 +252,14 @@ G.cam = {
       sx = (Math.random()*2-1)*k*0.12; sy = (Math.random()*2-1)*k*0.09;
       this.shakeT -= kf;
     }
-    const cam = G.camera;
-    cam.position.set(this.x + sx, this.y + Math.sin(PITCH)*d + sy, this.z + Math.cos(PITCH)*d);
-    cam.lookAt(this.x + sx*0.5, this.y + sy*0.5, this.z);
+    // The shot is optical only. Stage locks, enemy AI and spawns keep the
+    // ordinary camera's x, halfW and viewRange throughout a close-up.
+    const cam = G.camera, shot=G.actionCamera?.frame(this,d,PITCH,dt,snap);
+    const cx=shot?.x??this.x,cy=shot?.y??this.y,cz=shot?.z??this.z,pitch=shot?.pitch??PITCH;
+    if(shot){d=shot.distance;sx*=shot.shake;sy*=shot.shake;}
+    cam.position.set(cx + sx, cy + Math.sin(pitch)*d + sy, cz + Math.cos(pitch)*d);
+    cam.lookAt(cx + sx*0.5, cy + sy*0.5, cz);
+    cam.updateMatrixWorld();
     // shadow camera follows the view
     const L = G.lights;
     if(L){

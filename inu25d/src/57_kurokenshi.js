@@ -49,7 +49,7 @@ function release(p,ctx,slam=false){
  ctx.damage(e,Math.round((slam?70:8)*(p.atkMul||1)),p.facing*(slam?12:2),true);
  if(!e.dead)ctx.launch(e,p.facing*(slam?11:2),slam?-14:-5,slam?2:0);
  if(slam){
-  G.bus.emit('kuroWallSlam',{player:p,x:p.x/60,face:p.facing});
+  G.bus.emit('kuroWallSlam',{player:p,enemy:e.target,x:p.x/60,face:p.facing});
   G.cam?.shake?.(7,22);
   const target=e.target;
   if(target)G.fx?.burst?.('shock',target.x,.65,target.z,{scale:2.2,color:C});

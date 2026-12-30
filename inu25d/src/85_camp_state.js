@@ -42,6 +42,11 @@ function cleanWardrobe(saved){
 }
 function clean(s){const out={v:1,coins:integer(s?.coins),weapons:{},equipped:{},tools:Object.fromEntries(['potion','fullPotion','energy','manju'].map(id=>[id,Math.min(9,integer(s?.tools?.[id]))])),companions:s?.companions||{owned:[],party:[]},receipt:{run:typeof s?.receipt?.run==='string'?s.receipt.run.slice(0,100):'',credited:integer(s?.receipt?.credited)},drawSeq:integer(s?.drawSeq),lastDraw:s?.lastDraw||null};
  out.wardrobe=cleanWardrobe(s?.wardrobe);
+ out.ruinFinds={};
+ for(const h of ids){
+  const stages=s?.ruinFinds?.[h];
+  if(Array.isArray(stages))out.ruinFinds[h]=[...new Set(stages.filter(i=>Number.isInteger(i)&&i>=0&&i<1000))];
+ }
  out.forge={};
  for(const [key,value] of Object.entries(s?.forge||{})){
   if(/^[a-z0-9]+:[a-zA-Z0-9_]{1,70}$/.test(key))out.forge[key]=Math.min(5,integer(value));
@@ -73,14 +78,30 @@ function temper(p,id,expected){
  return store(next)?{ok:true,cost,level:level+1}:{ok:false,reason:error};
 }
 // A cache unlocks a compatible weapon permanently, without changing the current combo.
-function cache(p,index){
- if(busy||p.dead||!players().includes(p)||G.sceneName!=='play'||G.scenes.play?.cleared)return;
- const rows=catalog(p).filter(r=>!r.default&&r.owner===p.type&&!r.owned);
+// A building's rare find is saved with its weapon, never when it spawns.
+// A missed pickup can therefore be recovered on the next attempt.
+function ruinAvailable(p,index){return !load().ruinFinds[p.type]?.includes(index);}
+function personal(p){return catalog(p).filter(r=>!r.default&&r.owner===p.type&&!r.owned);}
+function cache(p,index,source='skyway'){
+ const ruins=source==='building';
+ if(busy||p.dead||!players().includes(p)||G.sceneName!=='play'||!ruins&&G.scenes.play?.cleared)return;
+ if(ruins&&!ruinAvailable(p,index))return;
+ let hero=p,rows=personal(p);
+ // The Bichons fight bare-pawed. Look for a teammate with a usable weapon.
+ if(ruins&&p.type==='trio'){
+  for(const ally of [...players(),...(G.companions?.ents||[])]){
+   if(ally===p||ally.dead||ally.removed)continue;
+   const eligible=personal(ally);
+   if(eligible.length){hero=ally;rows=eligible;break;}
+  }
+ }
  const next=copy(load()),item=rows[index%rows.length];
- if(item)next.weapons[p.type].push(item.id);
+ if(item)next.weapons[hero.type].push(item.id);
  else next.coins=integer(next.coins+400);
+ if(ruins)(next.ruinFinds[p.type]??=[]).push(index);
  if(!store(next))return;
- return item?item.name+' を入手！':'武器コンプリート！ ＋400 ¢';
+ const who=hero===p?'':(hero.meta?.name||'仲間')+'の';
+ return item?who+item.name+' を入手！':'武器コンプリート！ ＋400 ¢';
 }
 // Credit quiz coins directly. The clear receipt tracks field earnings only.
 function quizReward(){
@@ -89,7 +110,7 @@ function quizReward(){
  next.coins=integer(s.coins+30);
  return store(next)?next.coins-s.coins:0;
 }
-const api=G.camp={key:KEY,quizReward,rank,temper,cache,price:level=>prices[level],players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
+const api=G.camp={key:KEY,quizReward,rank,temper,cache,ruinAvailable,price:level=>prices[level],players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
  beginRun(){runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)+'-'+(++nonce);},
  creditAtClear(){if(!G.scenes.play?.cleared)return false;if(!runId)this.beginRun();const s=load(),earned=integer(G.game?.coins),credited=s.receipt.run===runId?s.receipt.credited:0,delta=Math.max(0,earned-credited);if(!delta)return true;const next=copy(s);next.coins=integer(next.coins+delta);next.receipt={run:runId,credited:earned};return store(next);},
  apply(p){const s=load(),id=s.equipped[(p.coopSlot===1?1:0)+':'+p.type];if(id&&(s.weapons[p.type]||[]).includes(id)){const row=catalog(p).find(r=>r.id===id);if(row)G.published.native(p).equipStock(id,true);}G.equipmentVisual?.sync(p);G.wardrobeVisual?.sync(p);},

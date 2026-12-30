@@ -74,6 +74,7 @@ const walls=new Map(),wallGeometry=new T.BoxGeometry(.22,1.46,1.35);
 function removeWall(player){const w=walls.get(player);if(!w)return;w.root.removeFromParent();w.material.dispose();walls.delete(player);}
 G.bus.on('kuroWallTarget',({player,x,z})=>{
  removeWall(player);
+ if(G.structures?.active)return; // The encounter already supplies the wall.
  const root=new T.Group(),material=new T.MeshStandardMaterial({color:'#91828f',roughness:.82,transparent:true,opacity:.84});
  const slab=new T.Mesh(wallGeometry,material);slab.position.y=.73;root.add(slab);root.position.set(x,0,z);
  G.look.outline(slab,.013,'#3d3045');G.scene.add(root);walls.set(player,{root,material,age:0});

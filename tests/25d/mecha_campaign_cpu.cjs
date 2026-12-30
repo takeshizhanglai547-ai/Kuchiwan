@@ -12,7 +12,7 @@ function fixture(){
 }
 {
  const {G,p,n}=fixture();
- assert.equal(G.heroes.ids.length,9);
+ assert.equal(G.heroes.ids.length,10);
  assert.equal(G.heroes.get('kuro').name,'黒犬士');
  assert.equal(p.rig.heroId,'kuro');assert.equal(n.player.kind,'kuro');
  assert.equal(n.player.weapon,'kuroSlayer');
@@ -134,7 +134,9 @@ function fixture(){
   e._frenzyForm=1;e.hp=Math.floor(e.maxHp*.4);e.state='idle';e.onGround=true;
   G.combat.damage(e,e.maxHp*3,{src:p,power:3,dir:1});
   assert(e.dead);
-  for(let t=0;t<300&&!e.removeMe;t++){G.foes.tick(e);G.phys(e,null);e.rig.update(e);}
+  // Allow the boss to land, transform, finish the longer farewell, then run off screen.
+  const rescueLimit=18+22+180+135+1;
+  for(let t=0;t<rescueLimit&&!e.removeMe;t++){G.foes.tick(e);G.phys(e,null);e.rig.update(e);}
   assert(e.happy&&e.rescueAt>0&&e.removeMe,type+' is rescued and leaves as a puppy');
   G.world.remove(e);
  }
@@ -161,4 +163,4 @@ function fixture(){
  assert(G.camp.equip(p,'kuroSlayer').ok);assert(G.camp.equip(p,'kuroDawn').ok);
  assert.equal(G.camp.wallet(),wallet,'owned swords equip without another charge');
 }
-console.log('PASS six journeys, nine heroes, five mechanical stages, 25 boss patterns, black swordsman commands, lift/run/wall slam, interruption release and dedicated weapons');
+console.log('PASS six journeys, ten heroes, five mechanical stages, 25 boss patterns, black swordsman commands, lift/run/wall slam, interruption release and dedicated weapons');

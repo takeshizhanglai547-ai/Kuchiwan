@@ -1802,21 +1802,27 @@ function spawnQueued(item, a){
 }
 // an arena never wider than what the camera can show (phones in portrait see ~8 units, 16:9 ~14)
 function viewArenaW(){ return Math.max(6, (G.cam.usableW ? G.cam.usableW() : 2*G.cam.halfW) - 0.6); }
+// Both the scenery on approach and the real lock use this same view width.
+function fightRange(ev,px=ev.at){
+  const vw=viewArenaW(),d=st.def;
+  if(ev.kind==='wave'){
+    const w=Math.min(ev.width,vw),a=Math.max(-2,ev.at-w*.4);
+    return [a,Math.min(d.length+4,a+w)];
+  }
+  const [a,b]=arenaRange(d,ev);
+  if(b-a<=vw)return [a,b];
+  const x=U.clamp(px-1,a,b-vw);
+  return [x,x+vw];
+}
 function startEvent(ev){
-  const d = st.def, L = d.length;
-  const vw = viewArenaW();
+  const d=st.def,[a,b]=fightRange(ev,G.player?.x??ev.at);
+  lockTo(a,b);
   // areaA/areaB: the lock this fight started with; a later refitLock (view resized) stays inside it
   if(ev.kind==='wave'){
-    const w = Math.min(ev.width, vw);
-    let a = ev.at - w*0.4; a = Math.max(-2, a); const b = Math.min(L + 4, a + w);
-    lockTo(a, b);
     st.active = { kind:'wave', ev, t:0, qt:0, qi:0, q: makeQueue(ev.wave.foes, 16), then: ev.wave.then || null,
       thenAt: ev.wave.thenAt==null ? 1 : ev.wave.thenAt, spawned:0, lockA:a, lockB:b, areaA:a, areaB:b };
     G.bus.emit('wave', { index:ev.idx, total:d.waves.length, at:ev.at, lockA:a, lockB:b });
   } else {
-    let [a, b] = arenaRange(d, ev);
-    if(b - a > vw){ const px = G.player ? G.player.x : a; a = U.clamp(px - 1, a, b - vw); b = a + vw; }
-    lockTo(a, b);
     // 4 units in from the far edge (landscape: ~5.6 in front of the hero). A portrait arena is only ~6 wide and starts
     // 1 behind the hero, so that put every boss ~1.1 from him, on top of him: keep at least 3.2 of room when it fits
     const hx = G.player ? U.clamp(G.player.x, a, b) : a;
@@ -1942,7 +1948,7 @@ function frameEnv(dt){
 G.stage = {
   paintGround(which='belt'){const d=G.stages[this.index]||G.stages[0];return paintTex(d.theme.ground,which,512,384,(which==='belt'?101:201)+d.no,which!=='belt');},
   info:null, index:-1, done:false,
-  env, st, THEMES,
+  env, st, THEMES, fightRange,
   init(){ bindBus(); },
   load(i){
     bindBus();

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="もふもふイッヌ">
 <meta name="theme-color" content="#7fc8ff">
-<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_z_prison,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,57_trio,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,62_magic_layers,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,78_play_feedback,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,83_school_japanese,83_school_math,83_school_science,83_school_society,83_school_visuals,83_travel_book,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,86_treasure,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,88_weapon_handles,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,94_impact_ink,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_chapter_dialogue,99_defeat_dialogue,99_impact_events,99_proverbs,99_storybook_revision,99_terrain_routes,99_world_steps,99_z_crossings,99_z_impact_ground,99_zy_encounter_arts,99_zz_adventure_paths,99_zz_landmarks,99_zzz_encounter_access,99_zzzz_skyway,99_zzzzz_security -->
+<!-- build: 00_core,05_post,06_motion_inputs,10_look,20_heroes,21_inu_choreography,22_published_catalog,23_published_motion,24_command_guide,30_foes,31_zako,32_expansion_foes,33_regional_critters,34_enemy_arrivals,35_bosses_a,36_bosses_b,38_mystic_foes,39_scenery_craft,40_stage,41_round_animation,41_round_forms,41_round_models,41_round_moves,41_round_scenery,41_rounds,42_mecha_campaign,43_bitter_campaign,43_snail_campaign,43_snail_models,43_tales_campaign,43_tales_models,43_tales_scenery,43_z_prison,43_zy_mad_foes,44_boss_defense,44_coral621,45_boss_grapples,46_ranged_balance,47_cavalry,48_anti_air_motion,49_boss_signatures,49_enemy_choreography,49_enemy_reactions,49_ya_boss_silhouettes,49_z_boss_performance,49_zz_cartoon_reactions,50_combat,52_published_fighter,53_command_reference,54_command_moves,55_player,56_control_actions,57_kurokenshi,57_steppe_archer,57_trio,58_hero_damage,60_fx,61_published_swords,62_elemental_fx,62_magic_layers,63_champion_fx,64_steppe_fx,69_orchestra_samples,70_audio,71_action_sound,78_map_art,78_play_feedback,79_story_comic,79_storybook_art,80_ui,81_controls_feedback,82_story_events,83_boss_portraits,83_school_japanese,83_school_math,83_school_science,83_school_society,83_school_visuals,83_travel_book,85_camp_state,85_wardrobe_art,85_wardrobe_shop,86_cham_shop,86_market_style,86_treasure,87_companions,88_companion_tactics,88_equipment_visuals,88_wardrobe_visuals,88_weapon_arts,88_weapon_handles,89_kosodoro,90_game,91_same_screen_coop,92_encounter_balance,93_frenzy,94_hero_combat_fx,94_impact_ink,95_action_camera,95_ailments,96_mecha_presentation,97_painted_story,98_campaign_presentation,99_breakable_outposts,99_building_loot,99_chapter_dialogue,99_defeat_dialogue,99_impact_events,99_proverbs,99_storybook_revision,99_terrain_routes,99_wall_impacts,99_world_steps,99_z_crossings,99_z_impact_ground,99_zy_encounter_arts,99_zz_adventure_paths,99_zz_landmarks,99_zzz_encounter_access,99_zzzz_skyway,99_zzzzz_security -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap">
@@ -304,9 +304,14 @@ G.cam = {
       sx = (Math.random()*2-1)*k*0.12; sy = (Math.random()*2-1)*k*0.09;
       this.shakeT -= kf;
     }
-    const cam = G.camera;
-    cam.position.set(this.x + sx, this.y + Math.sin(PITCH)*d + sy, this.z + Math.cos(PITCH)*d);
-    cam.lookAt(this.x + sx*0.5, this.y + sy*0.5, this.z);
+    // The shot is optical only. Stage locks, enemy AI and spawns keep the
+    // ordinary camera's x, halfW and viewRange throughout a close-up.
+    const cam = G.camera, shot=G.actionCamera?.frame(this,d,PITCH,dt,snap);
+    const cx=shot?.x??this.x,cy=shot?.y??this.y,cz=shot?.z??this.z,pitch=shot?.pitch??PITCH;
+    if(shot){d=shot.distance;sx*=shot.shake;sy*=shot.shake;}
+    cam.position.set(cx + sx, cy + Math.sin(pitch)*d + sy, cz + Math.cos(pitch)*d);
+    cam.lookAt(cx + sx*0.5, cy + sy*0.5, cz);
+    cam.updateMatrixWorld();
     // shadow camera follows the view
     const L = G.lights;
     if(L){
@@ -10991,21 +10996,27 @@ function spawnQueued(item, a){
 }
 // an arena never wider than what the camera can show (phones in portrait see ~8 units, 16:9 ~14)
 function viewArenaW(){ return Math.max(6, (G.cam.usableW ? G.cam.usableW() : 2*G.cam.halfW) - 0.6); }
+// Both the scenery on approach and the real lock use this same view width.
+function fightRange(ev,px=ev.at){
+  const vw=viewArenaW(),d=st.def;
+  if(ev.kind==='wave'){
+    const w=Math.min(ev.width,vw),a=Math.max(-2,ev.at-w*.4);
+    return [a,Math.min(d.length+4,a+w)];
+  }
+  const [a,b]=arenaRange(d,ev);
+  if(b-a<=vw)return [a,b];
+  const x=U.clamp(px-1,a,b-vw);
+  return [x,x+vw];
+}
 function startEvent(ev){
-  const d = st.def, L = d.length;
-  const vw = viewArenaW();
+  const d=st.def,[a,b]=fightRange(ev,G.player?.x??ev.at);
+  lockTo(a,b);
   // areaA/areaB: the lock this fight started with; a later refitLock (view resized) stays inside it
   if(ev.kind==='wave'){
-    const w = Math.min(ev.width, vw);
-    let a = ev.at - w*0.4; a = Math.max(-2, a); const b = Math.min(L + 4, a + w);
-    lockTo(a, b);
     st.active = { kind:'wave', ev, t:0, qt:0, qi:0, q: makeQueue(ev.wave.foes, 16), then: ev.wave.then || null,
       thenAt: ev.wave.thenAt==null ? 1 : ev.wave.thenAt, spawned:0, lockA:a, lockB:b, areaA:a, areaB:b };
     G.bus.emit('wave', { index:ev.idx, total:d.waves.length, at:ev.at, lockA:a, lockB:b });
   } else {
-    let [a, b] = arenaRange(d, ev);
-    if(b - a > vw){ const px = G.player ? G.player.x : a; a = U.clamp(px - 1, a, b - vw); b = a + vw; }
-    lockTo(a, b);
     // 4 units in from the far edge (landscape: ~5.6 in front of the hero). A portrait arena is only ~6 wide and starts
     // 1 behind the hero, so that put every boss ~1.1 from him, on top of him: keep at least 3.2 of room when it fits
     const hx = G.player ? U.clamp(G.player.x, a, b) : a;
@@ -11131,7 +11142,7 @@ function frameEnv(dt){
 G.stage = {
   paintGround(which='belt'){const d=G.stages[this.index]||G.stages[0];return paintTex(d.theme.ground,which,512,384,(which==='belt'?101:201)+d.no,which!=='belt');},
   info:null, index:-1, done:false,
-  env, st, THEMES,
+  env, st, THEMES, fightRange,
   init(){ bindBus(); },
   load(i){
     bindBus();
@@ -45535,7 +45546,7 @@ function release(p,ctx,slam=false){
  ctx.damage(e,Math.round((slam?70:8)*(p.atkMul||1)),p.facing*(slam?12:2),true);
  if(!e.dead)ctx.launch(e,p.facing*(slam?11:2),slam?-14:-5,slam?2:0);
  if(slam){
-  G.bus.emit('kuroWallSlam',{player:p,x:p.x/60,face:p.facing});
+  G.bus.emit('kuroWallSlam',{player:p,enemy:e.target,x:p.x/60,face:p.facing});
   G.cam?.shake?.(7,22);
   const target=e.target;
   if(target)G.fx?.burst?.('shock',target.x,.65,target.z,{scale:2.2,color:C});
@@ -53392,6 +53403,11 @@ function cleanWardrobe(saved){
 }
 function clean(s){const out={v:1,coins:integer(s?.coins),weapons:{},equipped:{},tools:Object.fromEntries(['potion','fullPotion','energy','manju'].map(id=>[id,Math.min(9,integer(s?.tools?.[id]))])),companions:s?.companions||{owned:[],party:[]},receipt:{run:typeof s?.receipt?.run==='string'?s.receipt.run.slice(0,100):'',credited:integer(s?.receipt?.credited)},drawSeq:integer(s?.drawSeq),lastDraw:s?.lastDraw||null};
  out.wardrobe=cleanWardrobe(s?.wardrobe);
+ out.ruinFinds={};
+ for(const h of ids){
+  const stages=s?.ruinFinds?.[h];
+  if(Array.isArray(stages))out.ruinFinds[h]=[...new Set(stages.filter(i=>Number.isInteger(i)&&i>=0&&i<1000))];
+ }
  out.forge={};
  for(const [key,value] of Object.entries(s?.forge||{})){
   if(/^[a-z0-9]+:[a-zA-Z0-9_]{1,70}$/.test(key))out.forge[key]=Math.min(5,integer(value));
@@ -53423,14 +53439,30 @@ function temper(p,id,expected){
  return store(next)?{ok:true,cost,level:level+1}:{ok:false,reason:error};
 }
 // A cache unlocks a compatible weapon permanently, without changing the current combo.
-function cache(p,index){
- if(busy||p.dead||!players().includes(p)||G.sceneName!=='play'||G.scenes.play?.cleared)return;
- const rows=catalog(p).filter(r=>!r.default&&r.owner===p.type&&!r.owned);
+// A building's rare find is saved with its weapon, never when it spawns.
+// A missed pickup can therefore be recovered on the next attempt.
+function ruinAvailable(p,index){return !load().ruinFinds[p.type]?.includes(index);}
+function personal(p){return catalog(p).filter(r=>!r.default&&r.owner===p.type&&!r.owned);}
+function cache(p,index,source='skyway'){
+ const ruins=source==='building';
+ if(busy||p.dead||!players().includes(p)||G.sceneName!=='play'||!ruins&&G.scenes.play?.cleared)return;
+ if(ruins&&!ruinAvailable(p,index))return;
+ let hero=p,rows=personal(p);
+ // The Bichons fight bare-pawed. Look for a teammate with a usable weapon.
+ if(ruins&&p.type==='trio'){
+  for(const ally of [...players(),...(G.companions?.ents||[])]){
+   if(ally===p||ally.dead||ally.removed)continue;
+   const eligible=personal(ally);
+   if(eligible.length){hero=ally;rows=eligible;break;}
+  }
+ }
  const next=copy(load()),item=rows[index%rows.length];
- if(item)next.weapons[p.type].push(item.id);
+ if(item)next.weapons[hero.type].push(item.id);
  else next.coins=integer(next.coins+400);
+ if(ruins)(next.ruinFinds[p.type]??=[]).push(index);
  if(!store(next))return;
- return item?item.name+' を入手！':'武器コンプリート！ ＋400 ¢';
+ const who=hero===p?'':(hero.meta?.name||'仲間')+'の';
+ return item?who+item.name+' を入手！':'武器コンプリート！ ＋400 ¢';
 }
 // Credit quiz coins directly. The clear receipt tracks field earnings only.
 function quizReward(){
@@ -53439,7 +53471,7 @@ function quizReward(){
  next.coins=integer(s.coins+30);
  return store(next)?next.coins-s.coins:0;
 }
-const api=G.camp={key:KEY,quizReward,rank,temper,cache,price:level=>prices[level],players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
+const api=G.camp={key:KEY,quizReward,rank,temper,cache,ruinAvailable,price:level=>prices[level],players,toolCatalog,purchaseTool,useTool,wallet:()=>load().coins,profile:()=>copy(clean(load())),catalog,purchase:(p,id)=>change(p,id,true),equip:(p,id)=>change(p,id,false),get error(){return error;},
  beginRun(){runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)+'-'+(++nonce);},
  creditAtClear(){if(!G.scenes.play?.cleared)return false;if(!runId)this.beginRun();const s=load(),earned=integer(G.game?.coins),credited=s.receipt.run===runId?s.receipt.credited:0,delta=Math.max(0,earned-credited);if(!delta)return true;const next=copy(s);next.coins=integer(next.coins+delta);next.receipt={run:runId,credited:earned};return store(next);},
  apply(p){const s=load(),id=s.equipped[(p.coopSlot===1?1:0)+':'+p.type];if(id&&(s.weapons[p.type]||[]).includes(id)){const row=catalog(p).find(r=>r.id===id);if(row)G.published.native(p).equipStock(id,true);}G.equipmentVisual?.sync(p);G.wardrobeVisual?.sync(p);},
@@ -55552,6 +55584,8 @@ const play = G.scenes.play = {
       G.phys(e, (e.team===1 && !e.entered) ? null : bounds);
     }
     separate(ents);
+    G.structures?.tick();
+    G.wallImpacts?.tick(ents,bounds);
     G.impactEvents?.tick();
     G.craters?.tick();
     // Body separation can push a foe across a solid ledge's footprint. Check
@@ -56730,6 +56764,163 @@ G.impactInk={live,clear,get mesh(){return mesh;}};
 })();
 
 
+// ===== 95_action_camera.js =====
+// Compose combat shots at render time. Observing accepted actions keeps failed
+// button presses, companions and ordinary combos out of the camera controller.
+(function(){
+'use strict';
+const G=window.G,{clamp,lerp,damp,smooth}=G.U;
+const techniques=new Set();
+for(const row of G.publishedCatalog?.rows||[]){
+ if(['hadou','dp','du'].includes(row.slot))techniques.add(row.hero+':'+row.id);
+}
+const signature=new Set(['sgact','mugetsu','ichimonji','fworks']);
+const throws=new Set(['dunk','screw','wheel','gswing','gupper','gpound','wthrow','mthrow','tkick']);
+const presets={
+ // magnification, lead-in, held until, ease-out frames, change in pitch
+ ultimate:[1.76,10,19,23,-.105],
+ special:[1.47,6,11,16,-.062],
+ command:[1.25,6,10,14,-.032],
+ throw:[1.56,7,14,16,.035],
+ wall:[1.37,6,15,19,-.055]
+};
+let current=null,seen=new WeakMap(),last=null;
+const output={};
+const usable=p=>p&&!p.companion&&!p.dead&&!p.removed&&Number.isFinite(p.x+p.y+p.z);
+const players=()=>G.coop?.enabled?G.coop.players:[G.player];
+function clear(){current=last=null;seen=new WeakMap();}
+function start(kind,p,target,wall){
+ if(!usable(p)||G.sceneName!=='play'||G.feedback?.reduced||G.story?.blocked)return;
+ const prev=current;
+ if(prev){
+  // One optical track for the whole screen. A group hit or a repeated
+  // wall bounce cannot multiply the zoom or reset it to the wide shot.
+  if(prev.kind==='wall'&&prev.age<14&&kind!=='ultimate')return;
+  // A launched victim may already have reached a wall under the cut-in.
+  // The first clear frame must still reveal the hero at full magnification.
+  if(prev.kind==='ultimate'&&(kind==='special'||kind==='command'||kind==='wall'&&prev.age<13||kind==='ultimate'&&prev.age<5))return;
+  if(kind==='command'&&prev.age<16)return;
+  if(kind==='throw'&&prev.kind==='throw'&&prev.p===p&&prev.age<12)return;
+ }
+ current={kind,p,target,wall,dir:p.face||1,age:0,contact:-1,hold:presets[kind][2],
+  from:prev&&last?{...last}:null,wait:kind==='ultimate'};
+}
+G.bus.on('ult',d=>start('ultimate',d.ent));
+G.bus.on('horseMount',d=>start('special',d.ent));
+G.bus.on('wallSlam',d=>{
+ if(!Number.isFinite(d.x+d.y+d.z))return;
+ const p=d.enemy?._publishedOwner||G.player;
+ start('wall',p,d.enemy,{x:d.x,y:d.y,z:d.z,dir:d.dir||1});
+});
+G.bus.on('hit',d=>{
+ const p=d.src;
+ if(p?.team!==0||p.companion||!d.target||d.blocked||d.prop||!(d.dmg>0))return;
+ if(d.grab&&d.launch&&current?.kind!=='throw')start('throw',p,d.target);
+ const s=current;
+ if(!s||s.p!==p||s.kind==='wall'||s.contact>=0||d.ranged)return;
+ s.contact=s.age;s.target=d.target;
+});
+for(const name of ['scene','stageStart','stageClear','bossDown','heroKO'])G.bus.on(name,clear);
+
+function detect(p){
+ if(!usable(p))return;
+ const m=p.publishedMotion,prev=seen.get(p);
+ if(!m){seen.delete(p);return;}
+ const a=p.refAttack;
+ if(prev&&prev.id===m.id&&prev.attack===a&&prev.t<=m.t){
+  prev.t=m.t;return;
+ }
+ seen.set(p,{id:m.id,attack:a,t:m.t});
+ const state=p.publishedState,id=m.id,d=m.def;
+ if(throws.has(state)||d?.kuroThrow||/^(begin|grab[A-Z])/.test(id)&&id!=='grabStrike'){
+  start('throw',p,p.publishedVictim);
+ }else if(signature.has(state)||id==='trioSpin'||id==='kuroBreaker'){
+  start('special',p);
+ }else if(!d?.ultMove&&!d?.isUlt&&techniques.has(p.type+':'+id)){
+  start('command',p);
+ }
+}
+// Fit a box around the live actors in camera-local coordinates. The vertical
+// term accounts for both jumping and separation between belt lanes. On a
+// phone the near edge of the usable frame stops just short of the buttons.
+function compose(s,c,base,pitch,amount){
+ const p=s.p,co=G.coop?.enabled,wall=s.wall;
+ const tan=Math.tan(G.camera.fov*Math.PI/360),aspect=G.camera.aspect;
+ const angle=pitch+presets[s.kind][4]*amount,sin=Math.sin(angle),cos=Math.cos(angle);
+ let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity,near=-Infinity;
+ function include(x,y,z,w,h){
+  const dz=z-p.z,cy=y*cos-dz*sin;
+  l=Math.min(l,x-w);r=Math.max(r,x+w);
+  b=Math.min(b,cy-.16);t=Math.max(t,cy+h*cos+.15);
+  near=Math.max(near,(y+h)*sin+dz*cos);
+ }
+ function actor(a){include(a.x,a.y,a.z,Math.max(.57,a.radius||0),a.height||1.35);}
+ actor(p);
+ if(co)for(const a of G.coop.players)if(a!==p&&usable(a))actor(a);
+ if(usable(s.target)&&(wall||s.kind==='throw'||Math.abs(s.target.x-p.x)<3.1))actor(s.target);
+ if(wall){
+  include(wall.x+wall.dir*.2,wall.y-.8,Math.min(-2.8,wall.z),.72,3.6);
+  include(wall.x,wall.y-.8,wall.z,.65,1.7);
+ }
+ const lead=wall?0:s.dir*(s.kind==='throw'?.11:.34);
+ const bias=c.rightCover()*.34;
+ const dx=(r-l)*.5+Math.abs(lead),dy=(t-b)*.5,mid=(t+b)*.5;
+ const aimY=mid/cos,depth=near-aimY*sin;
+ const need=depth+Math.max(dx/(aspect*(.87-bias)),dy/(co?.56:.69))/tan;
+ const ideal=Math.max(base/presets[s.kind][0],need);
+ const distance=Math.min(base*1.27,ideal);
+ const x=(l+r)*.5+lead+bias*distance*tan*aspect;
+ const y=aimY-distance*tan*(co?.14:.058);
+ return {x,y,z:p.z,pitch:angle,distance};
+}
+function frame(c,d,pitch,dt,snap){
+ if(G.sceneName!=='play'||G.feedback?.reduced||G.story?.blocked||c.focusT>0||!c.followEnt||G.scenes.play?.cleared){
+  if(current)clear();return null;
+ }
+ if(G.paused)return last;
+ for(const p of players())detect(p);
+ const s=current;
+ if(!s||!usable(s.p)){current=last=null;return null;}
+ const delta=snap?0:Math.min(4,dt*60);
+ // Keep the close-up for the reveal, even if the portrait covers a long
+ // ultimate animation. Normal play and all move timers are untouched.
+ if(s.wait&&G.fx?.cutinActive)s.age=Math.min(presets.ultimate[1],s.age+delta);
+ else{s.wait=false;s.age+=delta;}
+ const [,ramp,,tail]=presets[s.kind],age=s.age;
+ if(s.kind==='throw'&&age<84&&(throws.has(s.p.publishedState)||s.p.publishedMotion?.def?.kuroThrow)){
+  s.hold=Math.max(s.hold,age+5);s.target=s.p.publishedVictim||s.target;
+ }
+ // Multi-step rushes can outrun the ordinary follow on portrait screens.
+ // Stay with the hero until the wide camera has caught up, then pull out.
+ if(s.kind==='ultimate'&&age<110&&Math.abs(s.p.x-c.x)>c.halfW*.78)s.hold=Math.max(s.hold,age+2);
+ if(age>=s.hold+tail){current=last=null;return null;}
+ const enter=smooth(age,0,ramp),exit=smooth(age,s.hold,s.hold+tail);
+ const amount=enter*(1-exit),base=(c.baseDist||16)-c.zc;
+ const wide={x:c.x,y:c.y,z:c.z,pitch,distance:d};
+ const goal=compose(s,c,base,pitch,amount);
+ // A light accent on first contact, never a per-hit zoom on a multi-hit move.
+ if(s.contact>=0&&age-s.contact<8&&goal.distance<base*.90)
+  goal.distance*=1-.045*Math.sin((age-s.contact)*Math.PI/8);
+ for(const key of ['x','y','z','pitch','distance']){
+  const start=s.from||wide;
+  const dest=lerp(lerp(start[key],goal[key],enter),wide[key],exit);
+  // Fast vertical throws need the actual frame's height at landing. Horizontal
+  // smoothing keeps changing targets from jolting the camera on a wall bounce.
+  output[key]=last&&key==='x'?damp(last[key],dest,35+exit*100,dt):dest;
+ }
+ // Keep the lead actor in view even when a teleport occurs between frames.
+ const p=s.p;
+ const front=output.distance-(p.y+(p.height||1.35)-output.y)*Math.sin(output.pitch)-(p.z-output.z)*Math.cos(output.pitch);
+ const edge=Math.max(.4,front*Math.tan(G.camera.fov*Math.PI/360)*G.camera.aspect*.87-(p.radius||.4));
+ output.x=clamp(output.x,p.x-edge,p.x+edge);
+ output.shake=1-amount*.68;
+ output.scale=base/output.distance;
+ last=output;return output;
+}
+G.actionCamera={frame,clear,get kind(){return current?.kind||null;},get scale(){return last?.scale||1;}};
+})();
+
+
 // ===== 95_ailments.js =====
 // Status timers count only active battle ticks and belong to the individual fighter.
 (function(){'use strict';
@@ -56849,6 +57040,7 @@ const walls=new Map(),wallGeometry=new T.BoxGeometry(.22,1.46,1.35);
 function removeWall(player){const w=walls.get(player);if(!w)return;w.root.removeFromParent();w.material.dispose();walls.delete(player);}
 G.bus.on('kuroWallTarget',({player,x,z})=>{
  removeWall(player);
+ if(G.structures?.active)return; // The encounter already supplies the wall.
  const root=new T.Group(),material=new T.MeshStandardMaterial({color:'#91828f',roughness:.82,transparent:true,opacity:.84});
  const slab=new T.Mesh(wallGeometry,material);slab.position.y=.73;root.add(slab);root.position.set(x,0,z);
  G.look.outline(slab,.013,'#3d3045');G.scene.add(root);walls.set(player,{root,material,age:0});
@@ -57024,6 +57216,524 @@ function sculpt(e,rig){
 G.bossPhaseVisual=(e,rig=e?.rig)=>sculpt(e,rig);
 G.bus.on('bossFrenzyReady',({boss})=>sculpt(boss,boss.rig));G.bus.on('bossForm',({boss})=>sculpt(boss,boss.rig));
 G.campaignPresentation={entrance,sculpt,levelOf,styleOf,arrivals};
+})();
+
+
+// ===== 99_breakable_outposts.js =====
+// Treasure houses sit behind the belt. Their coursed side walls rise only
+// while the fight is locked. Positive local X always points into the arena.
+(function(){
+'use strict';
+const G=window.G,T=window.THREE,PI=Math.PI,TAU=PI*2;
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=t=>1-(1-clamp(t))**3;
+const gold='#ffbe4e',cream='#fff3c7',charcoal='#382638';
+const styles=[
+ // wall, quoins, beam, roof, roof edge, door
+ ['#f6d294','#d69166','#773d35','#bd4051','#fa7751','#328898'],
+ ['#ffeaa8','#d59465','#724338','#da4755','#fff0bb','#508861'],
+ ['#b3d6e7','#6a89ad','#39385e','#6468c9','#87ffff','#28678b'],
+ ['#c2f2df','#75b8c3','#3c647f','#dd6b90','#ffd2aa','#409caa'],
+ ['#fff6dc','#d2967c','#732e35','#324766','#e4a550','#be363e'],
+ ['#a5b7c8','#69788a','#37374c','#994039','#ff9144','#446078'],
+ ['#ffe2ac','#d5945e','#99553b','#e98b39','#ffdc69','#2c998b'],
+ ['#ffded0','#d3958c','#88445c','#d6658a','#fff1af','#7f9d62'],
+ ['#fff1cf','#b3a483','#743e2e','#497d7f','#f2c15c','#c94942'],
+ ['#a8a6bd','#7c7b94','#383449','#4a5674','#fa7450','#55597b']
+];
+const CX=.78,CZ=-3.64,FZ=-2.69;
+let current=null;
+const sites=new Map();
+function masonry(s,part,fn){
+ const b=G.look.builder(),g=G.look.geo;
+ const box=(c,x,y,z,w,h,d,rz=0,ry=0,rx=0)=>b.add(g.box(),c,[x,y,z],[rx,ry,rz],[w,h,d]);
+ const ball=(c,x,y,z,w,h=w,d=w,rz=0)=>b.add(g.sphere(1,12,8),c,[x,y,z],[0,0,rz],[w,h,d]);
+ const cyl=(c,x,y,z,rt,rb,h,segments=16)=>b.add(g.cylinder(rt,rb,h,segments),c,[x,y,z]);
+ const disk=(c,x,y,z,r,h=.045)=>b.add(g.cylinder(r,r,h,20),c,[x,y,z],[PI/2,0,0]);
+ const ring=(c,x,y,z,r,t)=>b.add(g.torus(r,t,5,24),c,[x,y,z]);
+ const paw=(x,y,z,v)=>{
+  ball(gold,x,y-.025*v,z,.115*v,.087*v,.04*v);
+  for(let i=0;i<4;i++){
+   const a=(i-1.5)*.64;
+   ball(cream,x+Math.sin(a)*v*.18,y+(.02+Math.cos(a)*.145)*v,z,.041*v,.055*v,.033*v,-a*.65);
+  }
+ };
+ fn({box,ball,cyl,disk,ring,paw,b,g});
+ const geo=b.build();geo.computeBoundingBox();
+ const pivot=geo.boundingBox.getCenter(new T.Vector3());
+ geo.translate(-pivot.x,-pivot.y,-pivot.z);
+ const o=new T.Mesh(geo,s.mat);o.position.copy(pivot);o.name=part;
+ o.castShadow=o.receiveShadow=true;s.root.add(o);
+ const piece={o,pivot};s.parts.push(piece);return piece;
+}
+function house(s){
+ const [stone,brick,wood,roof,trim,door]=s.colors;
+ const lap=s.lap,x=CX,z=CZ,f=FZ;
+ const industrial=lap===3||lap===6||lap===10;
+ s.base=masonry(s,'vault-footing',({box,ball})=>{
+  box(wood,x,.07,z,2.44,.23,2.06);
+  box(brick,x,.20,z,2.33,.16,1.99);
+  for(let i=0;i<3;i++)box(i===2?stone:brick,x,.045+i*.072,f+.18-.085*i,1.15-i*.12,.10,.52-.11*i);
+  for(const side of [-1,1]){
+   for(let i=0;i<5;i++){
+    const u=x+side*(.69+i*.098);
+    ball(industrial?brick:i%2?'#478e63':'#77af63',u,.13+i%2*.064,f+.12,.16,.15,.13);
+    if(!industrial&&i%2)ball(i===1?cream:gold,u,.34,f+.17,.072);
+   }
+  }
+ });
+ for(const side of [-1,1]){
+  const panel=masonry(s,'vault-facade',({box,ball,disk,ring})=>{
+   const u=x+side*.555;
+   box(stone,u,1.17,z,1.108,1.83,1.90);
+   box(wood,u,2.05,z,1.14,.16,2.06);
+   for(let i=0;i<6;i++){
+    box(i%2?brick:stone,x+side*1.03,.39+i*.283,f+.016,.24+(i%2)*.11,.26,.14);
+    box(i%2?stone:brick,x+side*1.096,.39+i*.283,z-.77,.13,.26,.31+(i%2)*.14);
+   }
+   box(wood,x+side*.97,1.15,f+.081,.085,1.79,.076);
+   box(wood,x+side*.697,1.28,f+.058,.46,.72,.10);
+   box('#563045',x+side*.697,1.30,f+.11,.355,.56,.04);
+   for(const row of [-1,1])for(const col of [-1,1]){
+    box(row>0?'#ffec99':'#ffb448',x+side*.697+col*.088,1.30+row*.14,f+.137,.128,.23,.026);
+   }
+   box(wood,x+side*.697,.89,f+.11,.53,.076,.22);
+   if(lap===10)for(let i=-1;i<=1;i++)box(charcoal,x+side*.697+i*.096,1.3,f+.18,.032,.76,.06);
+   // Recessed double door with braces, studs and a sunlit lock.
+   box(wood,x+side*.24,.914,f+.06,.48,1.35,.17);
+   for(let i=0;i<3;i++)box(door,x+side*(.077+i*.13),.86,f+.163,.122,1.15,.048);
+   for(const y of [.43,1.31]){
+    box(wood,x+side*.226,y,f+.198,.39,.074,.061);
+    for(const dx of [.09,.33])disk(gold,x+side*dx,y,f+.24,.023);
+   }
+   disk(gold,x+side*.11,.87,f+.249,.05);ring(wood,x+side*.11,.818,f+.26,.052,.012);
+   for(let i=0;i<4;i++){
+    const a=side*(i+.5)*PI/8;
+    box(i%2?brick:wood,x+Math.sin(a)*.455,1.36+Math.cos(a)*.455,f+.13,.17,.15,.215,-a);
+   }
+   if(lap===5||lap===9||lap===4){
+    box(wood,x+side*1.14,1.90,f+.095,.08,.34,.07);
+    ball(lap===4?'#ffae95':'#f34a3e',x+side*1.14,1.63,f+.11,.135,.205,.135);
+    for(const h of [1.44,1.82])box(wood,x+side*1.14,h,f+.11,.14,.052,.13);
+   }
+  });
+  s.breakers.push({...panel,side,role:'panel'});
+ }
+ const crest=masonry(s,'vault-paw-seal',({disk,ring,paw,box})=>{
+  box(wood,x,1.94,f+.13,1.01,.24,.14);
+  disk(wood,x,1.94,f+.224,.324,.085);ring(gold,x,1.94,f+.286,.282,.036);paw(x,1.92,f+.303,1.10);
+ });
+ s.breakers.push({...crest,side:.5,role:'crest'});
+ const cap=masonry(s,'vault-crown',({box,cyl,disk,ring,ball,b,g})=>{
+  box(wood,x,2.17,z,2.52,.15,2.19);
+  box(trim,x,2.26,z,2.48,.065,2.16);
+  if(lap===2||lap===8){
+   const mush=lap===2;
+   ball(roof,x,2.38,z,1.42,.81,1.31);
+   ball(trim,x,2.32,z,1.46,.13,1.37);
+   for(let i=-2;i<=2;i++)ball(mush?cream:'#fba8ad',x+i*.45,2.60+.15*Math.cos(i*3),z+1.158-.11*i*i,.136,.128,.096);
+   if(!mush){
+    for(let k=0;k<31;k++){
+     const a=.39*k,r=.04+.013*k;
+     ball(cream,x+r*Math.sin(a),2.73+r*Math.cos(a),z+1.27,.054);
+    }
+   }
+   for(const i of [-1,1])ball(i<0?'#619556':'#83b356',x+i*.21,3.25,z,.30,.116,.15,i*.49);
+  }else if(lap===3||lap===4){
+   cyl(wood,x,2.37,z,1.19,1.31,.17,24);
+   ball(roof,x,2.42,z,1.14,.75,1.02);
+   for(let k=-3;k<=3;k++){
+    const u=x+k*.30;
+    ball(lap===4?trim:door,u,2.55,z+.93-.08*k*k,.097,.32,.12,-k*.15);
+   }
+   if(lap===3){
+    b.add(g.torus(1.20,.046,5,30),trim,[x,2.68,z],[PI*.5,.27,.06]);
+    cyl(gold,x,3.26,z,.02,.047,.37);
+    ball(trim,x,3.48,z,.114);
+   }else{
+    ball(cream,x,3.27,z,.239);ball('#ffffff',x-.07,3.35,z+.19,.054);
+   }
+  }else if(industrial){
+   box(roof,x,2.42,z,2.35,.32,1.91);
+   for(let i=-2;i<=2;i++){
+    box(brick,x+i*.48,2.64,z+.80,.35,.24,.33);
+    box(trim,x+i*.48,2.43,f+.055,.19,.095,.05);
+   }
+   for(const side of [-1,1]){
+    cyl(wood,x+side*.83,2.87,z-.51,.19,.22,.75,10);
+    cyl(brick,x+side*.83,3.2,z-.51,.24,.24,.13,10);
+   }
+   if(lap===10)ball('#ff5140',x,2.72,z,.19,.24,.19);
+   else for(let j=-2;j<=2;j++)box(gold,x+.157*j,2.61,z+.36,.09,.26,.16,-.48);
+  }else if(lap===5||lap===9){
+   for(let q=0;q<2;q++){
+    const k=1-q*.34,h=2.28+q*.52;
+    box(stone,x,h+.18,z,1.73*k,.40,1.55*k);
+    for(let i=-6;i<=6;i++){
+     const rise=.14*Math.pow(i/6,4);
+     box(roof,x+i*.212*k,h+.22+rise,z+.55*k,.216*k,.16,1.36*k,0,0,.40);
+     box(trim,x+i*.212*k,h+.013+rise,z+1.12*k,.215*k,.063,.096);
+     box(roof,x+i*.212*k,h+.22+rise,z-.55*k,.216*k,.16,1.36*k,0,0,-.40);
+    }
+    box(wood,x,h+.49,z,2.54*k,.14,.22);
+   }
+   for(const i of [-1,1])ball(gold,x+i*.80,3.38,z,.078,.17,.10,-i*.45);
+  }else if(lap===7){
+   cyl(roof,x,2.75,z,.08,1.56,1.04,12);
+   for(let i=0;i<18;i++){
+    const a=i*TAU/18;
+    ball(i%2?'#e3a347':'#ecbf5b',x+1.35*Math.cos(a),2.28,z+1.14*Math.sin(a),.24,.14,.19);
+   }
+   for(let j=-2;j<=2;j++)ball(j%2?'#479474':'#66ab67',x+j*.224,3.28,z,.31,.083,.155,-j*.4);
+  }else{
+   for(const i of [-1,1]){
+    const a=-i*.535;
+    box(wood,x+i*.67,2.63,z,1.65,.17,2.29,a);
+    for(let row=0;row<4;row++)for(let k=-3;k<=3;k++){
+     const u=.21+row*.34;
+     box(row%2?roof:trim,x+i*u,3.185-u*.574,z+.342*k,.48,.105,.34,a);
+    }
+   }
+   box(wood,x,3.09,z,.18,.18,2.48);
+   box(brick,x+.66,3.01,z-.4,.32,.75,.34);box(wood,x+.66,3.38,z-.4,.41,.14,.41);
+   for(let k=-4;k<=4;k++)box(stone,x+.195*k,2.47,f,.20,.91-.146*Math.abs(k),.14);
+   disk(wood,x,2.57,f+.089,.223);ring(gold,x,2.57,f+.129,.17,.024);
+   b.add(g.star(.119,.50,.022),cream,[x,2.57,f+.145]);
+  }
+ });
+ s.breakers.push({...cap,role:'roof',side:-1});
+ // The doors conceal a little coffer. Its open lid stays behind in the rubble.
+ s.chest=masonry(s,'open-coffer',({box,ball,disk})=>{
+  box(wood,x,.54,z+.52,1.04,.55,.59);
+  box('#9d4734',x,.56,z+.56,.95,.42,.6);
+  box(wood,x,.99,z+.24,1.01,.58,.11,0,0,-.28);
+  box('#522236',x,.99,z+.295,.88,.44,.073,0,0,-.28);
+  for(const side of [-1,1]){
+   box(gold,x+.42*side,.57,z+.57,.075,.52,.65);
+   box(gold,x+.42*side,.99,z+.24,.071,.63,.16,0,0,-.28);
+  }
+  for(const y of [.33,.79])box(gold,x,y,z+.55,1.04,.064,.68);
+  box(gold,x,.62,z+.92,.20,.22,.044);
+  disk(charcoal,x,.63,z+.955,.043);
+  for(let j=0;j<9;j++)ball(j%3?gold:cream,x+.37*Math.cos(j*3.7),.82+j%3*.045,z+.52+.17*Math.sin(j),.091,.052,.094);
+ });
+ s.chest.o.visible=false;
+}
+
+function rampart(s){
+ const [stone,brick,wood,roof,trim]=s.colors;
+ const w=masonry(s,'lock-wall',({box,ball,disk})=>{
+  // A stepped parapet keeps fighters visible in the foreground lane.
+  for(let i=0;i<8;i++){
+   const z=-2.42+i*.637,h=i<3?1.11:i<6?.91:.72;
+   box(wood,-.23,h*.5,z,.40,h,.64);
+   for(let j=0;j<4;j++)box((i+j)%3?brick:stone,-.211,(j+.5)*h/4,z,.49,h/4-.021,.619);
+   box(stone,-.22,h+.041,z,.565,.11,.638);
+  }
+  for(const k of [-2.50,-.31,2.10]){
+   const h=k>0?.96:k===-2.50?1.43:1.21;
+   box(wood,-.254,h*.5,k,.599,h,.39);
+   for(let j=0;j<4;j++)box(j%2?brick:stone,-.25,(j+.5)*h/4,k,.626,h/4-.026,.446);
+   box(wood,-.24,h,k,.69,.11,.51);
+   box(roof,-.24,h+.10,k,.62,.097,.48);
+   ball(trim,-.24,h+.21,k,.098);
+   if(k>0){
+    disk(wood,-.24,.56,k+.228,.174);
+    box(gold,-.24,.56,k+.27,.156,.156,.029,PI*.25);
+   }
+  }
+ });
+ s.wall=w;
+}
+// Forked dark seams edged with freshly exposed pale stone. Draw on the
+// inside wall at the actual Z of the hit and propagate into the vault.
+function fracture(s,hit){
+ const z=clamp(hit.z,-2.32,1.97),y=clamp(hit.y-s.root.position.y,.23,.85);
+ const build=frontOnly=>masonry(s,frontOnly?'cracked-doorway':'wall-fracture',({box})=>{
+  function line(front,u,v,a,b){
+   const l=Math.hypot(a-u,b-v),angle=Math.atan2(b-v,a-u);
+   for(let i=0;i<2;i++){
+    const col=i?'#2d1824':'#ffe0a5',w=i?.047:.072;
+    if(front)box(col,(a+u)/2,(v+b)/2,FZ+.284+i*.009,l+.022,w,.012,angle);
+    else box(col,.079+i*.01,(v+b)/2,(u+a)/2,.012,w,l+.02,0,0,-angle);
+   }
+  }
+  if(!frontOnly)for(let j=0;j<7;j++){
+   const a=j*TAU/7;
+   let u=z,v=y;
+   for(let k=1;k<=3;k++){
+    const r=k*.245,q=a+.24*(k%2?1:-1);
+    const dx=clamp(z+Math.cos(q)*r,-2.62,2.25),dy=clamp(y+Math.sin(q)*r,.06,z>1.15?.74:.95);
+    line(false,u,v,dx,dy);u=dx;v=dy;
+   }
+  }
+  if(frontOnly)for(const side of [-1,1]){
+   let u=CX+side*.43,v=1.6;
+   for(let k=0;k<5;k++){
+    const dx=u+side*(k%2?-.065:.244),dy=v-(k===2?.39:.225);
+    line(true,u,v,dx,dy);
+    if(k===2)line(true,u,v,u-side*.16,v-.18);
+    u=dx;v=dy;
+   }
+  }
+ });
+ s.seam=build(false);s.seam.o.castShadow=false;
+ s.split=build(true);s.split.o.castShadow=false;
+}
+function create(ev,dir,x){
+ const root=new T.Group();root.name=dir<0?'left-treasure-house':'right-treasure-house';
+ root.scale.x=-dir;G.scene.add(root);
+ const lap=G.stage.info.lap||1;
+ const s={dir,ev,id:G.stage.index+':'+G.stage.st.seq.indexOf(ev)+':'+(dir<0?'L':'R'),
+  root,lap,colors:styles[lap-1]||styles[0],parts:[],breakers:[],damage:0,gate:0,age:0,
+  mat:G.look.vmat({instance:true,rough:.86})};
+ house(s);rampart(s);s.wall.o.visible=false;
+ s.rockGeo=new T.DodecahedronGeometry(1,0);
+ s.rockGeo.setAttribute('color',new T.BufferAttribute(new Float32Array(s.rockGeo.attributes.position.count*3).fill(1),3));
+ const rubble=s.rubble=new T.InstancedMesh(s.rockGeo,s.mat,45);
+ rubble.name='fallen-masonry';rubble.count=0;rubble.frustumCulled=false;
+ rubble.castShadow=true;root.add(rubble);s.chips=[];
+ position(s,x);return s;
+}
+function position(s,x){
+ if(x===s.x)return;
+ s.x=x;s.root.position.set(x,G.terrain?.baseAt?.(x,0)||0,0);
+}
+function dispose(s){
+ s.root.removeFromParent();s.rubble.dispose();s.rockGeo.dispose();s.mat.dispose();
+ for(const p of s.parts)p.o.geometry.dispose();
+}
+function clear(){
+ for(const pair of sites.values())for(const s of pair)dispose(s);
+ sites.clear();current=null;
+}
+const dummy=new T.Object3D(),tint=new T.Color();
+function spawnStones(s,collapse){
+ const n=collapse?34:10;
+ for(let i=0;i<n;i++){
+  const phase=i*2.4,size=.065+.12*(.5+.5*Math.sin(i*8.17));
+  const house=collapse&&i>7;
+  const x=house?CX+Math.cos(phase)*.84:0;
+  const z=house?FZ-.75+Math.sin(phase):s.z;
+  s.chips.push({x,z,y:house?1.2+1.13*Math.abs(Math.sin(i)):s.y,
+   size:house?size*1.48:size,angle:phase,life:18+(i%7)*2,age:0,
+   endX:house?x+.68*Math.cos(i*7.3):.07+Math.abs(Math.cos(phase))*.64,
+   endZ:house?CZ+.75+Math.sin(i*7.11)*.98:z+.8*Math.sin(phase)});
+  s.rubble.setColorAt(s.chips.length-1,tint.set(s.colors[i%4]));
+ }
+ s.rubble.instanceColor.needsUpdate=true;
+ s.rubble.count=s.chips.length;
+}
+function stones(s){
+ let i=0;
+ for(const a of s.chips){
+  const t=G.feedback?.reduced?1:clamp(++a.age/a.life);
+  const x=a.x+(a.endX-a.x)*t,z=a.z+(a.endZ-a.z)*t;
+  const floor=G.terrain?.heightAt(s.x-s.dir*x,z)||0;
+  const y=(a.y+3.8*t)*(1-t)+t*(a.size*.30+floor-s.root.position.y);
+  dummy.position.set(x,y,z);dummy.rotation.set((1-t)*4+a.angle,a.angle*.35,t*6);
+  dummy.scale.set(a.size*1.4,a.size*.77,a.size);
+  dummy.updateMatrix();s.rubble.setMatrixAt(i++,dummy.matrix);
+ }
+ s.rubble.instanceMatrix.needsUpdate=true;
+}
+function burst(kind,x,y,z,options){G.fx?.burst?.(kind,x,y,z,options);}
+function release(s){
+ const x=s.x-s.dir*1.23,z=clamp(s.z*.48,-1.55,1.33);
+ const y=G.platforms?.floorAt(x,z,1.8)??G.terrain?.heightAt(x,z)??0;
+ const originX=s.x-s.dir*CX,originY=s.root.position.y+1.22,originZ=FZ+.3;
+ burst('sparkle',originX,originY,originZ,{color:'#ffe68a',count:12,scale:1.33});
+ G.buildingLoot?.drop({x,y,z,dir:s.dir,stage:G.stage.index,id:s.id,originX,originY,originZ});
+ G.bus.emit('buildingDown',{x,y,z,id:s.id,dir:s.dir});
+}
+function impact(hit){
+ if(!current||!G.stage.st.locked||current[0].ev!==G.stage.st.active?.ev)return false;
+ const s=current[hit.dir<0?0:1];
+ if(s.damage>=2||!Number.isFinite(hit.x+hit.z+hit.y)||Math.abs(hit.x-s.x)>.65)return false;
+ const power=hit.power>=2?2:1;
+ s.z=clamp(hit.z,G.cfg.ZMIN,G.cfg.ZMAX);s.y=clamp(hit.y-s.root.position.y,.38,1.21);
+ s.age=0;s.damage=Math.min(2,s.damage+power);
+ const collapse=s.damage===2;
+ if(!s.seam)fracture(s,hit);
+ spawnStones(s,collapse);
+ const x=s.x-s.dir*.08,y=s.root.position.y+s.y;
+ G.bus.emit('wallSlam',{...hit,x,y,z:s.z,power,collapse});
+ burst('dust',x,y,s.z,{count:5,dir:-s.dir,scale:.83});
+ burst('stars',x,y,s.z,{count:4,scale:.44});
+ G.audio?.sfx?.('hitBig',{pitch:.68,vol:.57});
+ if(!G.feedback?.reduced)G.cam.shake(collapse?.77:.45,11);
+ return true;
+}
+
+function animate(s,locked){
+ const reduced=G.feedback?.reduced;
+ s.age++;
+ const falling=s.damage===2,t=s.age;
+ const open=locked&&(!falling||t<10);
+ s.gate=clamp(s.gate+(open?.093:-.075));
+ const w=s.wall;
+ w.o.visible=s.gate>0;
+ w.o.position.y=w.pivot.y-(1-ease(s.gate))*1.82;
+ if(s.seam){
+  s.seam.o.visible=open;
+  s.split.o.visible=!falling||t<10;
+  s.chest.o.visible=falling&&t>=12;
+ }
+ if(!s.damage)return;
+ if(t<=33)stones(s);
+ if(t<=20){
+  s.mat.userData.uFlash.value=.44*Math.max(0,1-t/8);
+  s.root.rotation.z=reduced?0:.037*Math.sin(t*1.39)*Math.max(0,1-t/20);
+ }
+ if(!falling||t>53)return;
+ if(t===12){
+  G.audio?.sfx?.('earthSlam',{pitch:1.17,vol:.54});
+  burst('dust',s.x-s.dir*CX,1.02,FZ,{count:7,dir:-s.dir,scale:1.26});
+ }
+ if(t===16)release(s);
+ if(t===31)burst('dustRing',s.x-s.dir*CX,.19,FZ,{scale:.95,count:7});
+ for(const {o,pivot,side,role} of s.breakers){
+  const cap=role==='roof',seal=role==='crest';
+  const u=clamp((t-(cap?12:seal?5:9))/(cap?38:29));
+  o.position.copy(pivot);
+  const tilt=reduced?0:1;
+  o.position.x+=side*u*(cap?.61:.79)*tilt;
+  o.position.z+=u*(seal?1.56:cap?-.26:.08)*tilt;
+  o.position.y+=u*(1-u)*(cap?1.68:seal?4:.87)*tilt-u*u*(pivot.y+1.31);
+  o.rotation.z=-side*u*tilt*(seal?4:cap?.54:.96);
+  o.rotation.x=u*tilt*(cap?-.51:.31);
+  o.visible=u<1;
+ }
+}
+function tick(){
+ const st=G.stage.st;
+ if(G._arena||!st?.def||st.title||!G.stage.info)return;
+ const fight=st.active,ev=fight?.ev||st.seq[st.ptr];
+ if(ev&&(fight||ev.at-G.player.x<17)){
+  const bounds=fight?[fight.lockA,fight.lockB]:G.stage.fightRange(ev);
+  if(!sites.has(ev))sites.set(ev,[-1,1].map((d,j)=>create(ev,d,bounds[j])));
+  const pair=sites.get(ev);
+  if(!fight||st.locked)pair.forEach((s,j)=>position(s,bounds[j]));
+ }
+ current=st.locked&&fight?sites.get(fight.ev):null;
+ for(const pair of sites.values())for(const s of pair){
+  animate(s,current===pair);
+  s.root.visible=current===pair||Math.abs(s.x-G.cam.x)<(G.cam.halfW||9)+6;
+ }
+}
+const load=G.stage.load,unload=G.stage.unload;
+G.stage.load=function(...args){clear();return load.apply(this,args);};
+G.stage.unload=function(){clear();return unload.call(this);};
+G.bus.on('scene',d=>{if(d.name!=='play')clear();});
+G.structures={tick,impact,clear,get active(){return !!current;},get pair(){return current;}};
+})();
+
+
+// ===== 99_building_loot.js =====
+// Structure rewards use the normal pickup gate, magnet, co-op ownership and
+// clear-time wallet credit. Combat never switches weapons during a throw.
+(function(){
+'use strict';
+const G=window.G,T=window.THREE,opened=new Set();
+const WEAPON='hiddenWeapon';
+const stageIndex=()=>G.game.stageIndex??G.stage.index??0;
+function reset(){opened.clear();}
+G.bus.on('stageStart',reset);
+G.bus.on('scene',reset);
+
+function relicRig(){
+ const b=G.look.builder(),g=G.look.geo,root=new T.Group();
+ // Sun disc, sapphire blade, polished gold quillons and a ruby in the hilt.
+ b.add(g.cylinder(.35,.35,.044,20),'#815030',[0,0,-.08],[Math.PI/2,0,0]);
+ b.add(g.cylinder(.315,.315,.044,20),'#3b477f',[0,0,-.06],[Math.PI/2,0,0]);
+ b.add(g.torus(.326,.036,6,24),'#ffc457',[0,0,-.035]);
+ b.add(g.torus(.265,.009,5,22),'#ffef99',[0,0,-.029]);
+ b.add(g.cone(.119,.57,4),'#91e5ff',[0,.169,.047]);
+ b.add(g.cone(.045,.54,4),'#f7ffff',[0,.16,.121]);
+ b.add(g.cylinder(.046,.046,.22,8),'#ad3a42',[0,-.22,.06]);
+ b.add(g.rbox(.39,.059,.11,.026,2),'#faae42',[0,-.12,.09]);
+ for(const i of [-1,1]){
+  b.add(g.sphere(.049,8,6),'#ffe68f',[i*.173,-.095,.09]);
+  b.add(g.star(.062,.32,.013,4),'#fff1a0',[i*.21,.12,.023]);
+ }
+ b.add(g.sphere(.083,10,7),'#ffed92',[0,-.12,.115]);
+ b.add(g.sphere(.055,8,6),'#ff5066',[0,-.12,.163]);
+ b.add(g.sphere(.068,9,6),'#ffd96a',[0,-.34,.059]);
+ const badge=b.mesh({rough:.37,metal:.15,outline:.011,castShadow:false});
+ badge.rotation.z=-.59;root.add(badge);root.name='building-weapon';
+ return {root,height:.88,radius:.32,update(){
+  const t=G.time.tick;
+  badge.position.y=.47+.07*Math.sin(.1*t);
+  badge.rotation.y=.38*Math.sin(.067*t);badge.rotation.z=-.59+.07*Math.cos(.087*t);
+ },dispose(){badge.geometry.dispose();}};
+}
+
+// Aim at a landing point inside the current fight. A ledge or gorge immediately
+// beside the wall cannot swallow the drop. Keep the requested floor layer.
+function landing(x,y,z,dir,reach,lane){
+ const a=G.stage.bounds?.()||{xmin:0,xmax:Infinity},clamp=G.U.clamp;
+ for(const f of [1,.55,0]){
+  const u=clamp(x-dir*reach*f,a.xmin+.34,a.xmax-.34);
+  const v=clamp(z+lane*f,G.cfg.ZMIN+.14,G.cfg.ZMAX-.14);
+  const h=G.platforms?.floorAt(u,v,y+.24)??G.terrain?.heightAt(u,v)??y;
+  if(G.crossings?.pitAt(u,v)||Math.abs(h-y)>1.0)continue;
+  if(G.platforms?.current?.platforms?.some(p=>p.solid&&!p.off&&p.y>h+.1&&Math.abs(u-p.x)<p.w*.5+.26&&Math.abs(v-p.z)<p.d*.5+.26))continue;
+  return {x:u,y:h,z:v};
+ }
+ return {x,y,z};
+}
+function launch(site,kind,reach,lane,delay){
+ const {x,y,z,dir,originX=x,originY=y+.76,originZ=z}=site;
+ const dest=landing(x,y,z,dir,reach,lane),life=kind===WEAPON?3600:1200;
+ const e=kind===WEAPON?G.world.add(G.makeEnt({kind:'pickup',type:kind,team:3,...dest,
+  radius:.25,height:.8,rig:relicRig(),shadowAlpha:.32,life,delay})):
+  G.pickups.spawn(kind,dest.x,dest.z,{y:dest.y,burst:false,life,delay});
+ // Render the arc relative to its safe destination. Physics controls the
+ // landing point even if a second strike reshapes the ground mid-flight.
+ e.y=e.py=dest.y;
+ const rig=e.rig,update=rig.update,arc=new T.Group();
+ arc.add(...rig.root.children.slice());rig.root.add(arc);
+ if(e.shadow)e.shadow.visible=false;
+ rig.update=function(ent,dt){
+  update.call(rig,ent,dt);
+  const u=1-ent.delay/delay,v=1-u;
+  arc.position.set((originX-ent.x)*v,(originY-ent.y)*v+4*u*v*(kind===WEAPON?1.41:.75+reach*.18),(originZ-ent.z)*v);
+  if(!ent.delay){
+   if(e.shadow)e.shadow.visible=true;
+   rig.update=update;
+   if(kind===WEAPON)G.fx?.burst?.('sparkle',ent.x,ent.y+.46,ent.z,{count:9,color:'#ffd962'});
+  }
+ };
+ rig.update(e,0);
+ return e;
+}
+function drop(site){
+ const {id,x,y,z,dir,stage}=site;
+ if(id==null||opened.has(id)||G._arena||G.sceneName!=='play'||stage!==stageIndex()||
+    !Number.isFinite(x+y+z)||Math.abs(dir)!==1)return [];
+ const n=opened.size;
+ opened.add(id);
+ const rewards=[
+  launch(site,'coin',.43,-.24,22),
+  launch(site,'coin',1.03,.30,26)
+ ];
+ if(n%2===0)rewards.push(launch(site,'bone',1.61,-.18,28));
+ if(n===0){
+  const fresh=G.camp?.players().some(p=>G.camp.ruinAvailable(p,stage));
+  rewards.push(launch(site,fresh?WEAPON:'gem',2.22,.12,33));
+ }
+ return rewards;
+}
+G.bus.on('pickup',({kind,ent})=>{
+ if(kind!==WEAPON)return;
+ const stage=stageIndex();
+ const p=G.camp.ruinAvailable(ent,stage)?ent:G.camp.players().find(h=>!h.dead&&G.camp.ruinAvailable(h,stage));
+ const msg=p&&G.camp.cache(p,stage,'building');
+ if(msg)G.audio?.sfx?.('levelup',{vol:.65});
+ const seat=G.coop?.enabled&&p?'P'+((p.coopSlot||0)+1)+'　':'';
+ G.bus.emit('controlHint',{text:msg?seat+'隠し武器　'+msg:'宝箱を保存できなかったよ。次の挑戦でまた探してね'});
+});
+G.buildingLoot={drop};
 })();
 
 
@@ -57543,6 +58253,70 @@ function tick(){if(!current||G.paused||G.story?.blocked||G.hitStop>0||G.game.cut
 const oldLoad=G.stage.load,oldUnload=G.stage.unload,oldTick=G.stage.tick;G.stage.load=function(index){clear();const out=oldLoad.call(this,index);load(this.index);return out;};G.stage.unload=function(){clear();return oldUnload.call(this);};G.stage.tick=function(){oldTick.call(this);tick();};G.bus.on('scene',d=>{if(d.name!=='play')clear();});
 const propSpawn=G.props.spawn;G.props.spawn=function(kind,x,z,...args){const e=propSpawn.call(this,kind,x,z,...args);if(e){e.y=e.py=heightAt(x,z);}return e;};
 G.terrain={get active(){return !!current;},get current(){return current;},profiles,baseAt,heightAt,clear,tick,load,logs,sentinels,spawnLog,shouldJump(p){if(!current)return false;return current.hazards.some(h=>{const d=(h.x-p.x)*p.face;return d>.4&&d<1.7+h.width*.5;})||logs.some(l=>Math.abs(l.x-p.x)<1.8&&Math.abs(l.z-p.z)<1);}};
+})();
+
+
+// ===== 99_wall_impacts.js =====
+// Observe real wall contacts after both the published fighter and the world
+// have resolved knockback. Never use the camera zoom to choose a wall.
+(function(){
+'use strict';
+const G=window.G,flights=new Map();
+const encounter=()=>!G._arena&&G.stage?.st?.locked&&G.stage.st.active;
+function clear(){flights.clear();}
+for(const name of ['scene','stageStart','waveClear'])G.bus.on(name,clear);
+
+function watch(e,dir,power,slam=false){
+ const fight=encounter();
+ if(!fight||e?.team!==1||!e.entered||e.removed||e.noClamp||e.happy||e._mobArrival||e.intangible)return;
+ flights.set(e,{fight,dir,power,slam,x:e.x,speed:0,age:0,left:fight.lockA,right:fight.lockB});
+}
+G.bus.on('hit',d=>{
+ const e=d.target;
+ if(!encounter()||d.src?.team!==0||e?.team!==1||d.blocked||d.prop||d.armored||!(d.dmg>0))return;
+ // Each accepted blow replaces an earlier flight, including a weaker jab
+ // that interrupts it. Ignore chip ticks and ordinary short jabs.
+ flights.delete(e);
+ const native=d.src._publishedCtx?.foes.get(e);
+ if(!d.launch&&!d.grab&&!(d.power>=2)&&!(Math.abs(native?.vx)>=8))return;
+ const strong=d.grab||d.power>=3||d.src._publishedCtx?.ref.player.atk?.def?.wallCrush;
+ watch(e,Math.sign(d.dir||d.src.face),strong?2:1);
+});
+// A carried enemy can be released and KO'd at the wall in the same tick.
+G.bus.on('kuroWallSlam',({enemy,face})=>watch(enemy,face,2,true));
+
+function tick(ents,bounds){
+ const fight=encounter();
+ if(!fight||!bounds){clear();return;}
+ for(const [e,a] of flights){
+  // If the window changed size an actor can be clamped to a newly fitted
+  // edge without having travelled to it. That isn't a collision.
+  if(a.fight!==fight||a.left!==fight.lockA||a.right!==fight.lockB||
+     e.removed||e.removeMe||e.happy||e.intangible||e._frenzyShift||e.transforming||
+     e._mobArrival||e.noClamp||!e.entered||e.grabbedBy||++a.age>96){
+   flights.delete(e);continue;
+  }
+  const dx=e.x-a.x,dir=a.slam?a.dir:Math.sign(Math.abs(dx)>.001?dx:a.dir);
+  const wall=dir<0?bounds.xmin:bounds.xmax;
+  const gap=(wall-e.x)*dir;
+  // Native air rebounds can reverse vx before we see the post-physics
+  // position. They use a half-unit centre pad instead of the dog's radius.
+  const reversed=dir*e.vx<0&&dir*a.speed>=0;
+  const reach=reversed?Math.max(.5,e.radius):e.radius;
+  const speed=Math.max(Math.abs(dx),Math.abs(e.vx),Math.abs(a.speed));
+  if(dir&&gap>=-.03&&gap<=reach+.015&&(a.slam||speed>=.052)){
+   flights.delete(e);
+   G.structures?.impact({enemy:e,x:wall,z:e.z,y:e.y+e.height*.52,dir,power:speed>=.25?2:a.power});
+   continue;
+  }
+  // A recovery, landing or cancelled launch must not arm an ordinary walk
+  // into a wall several seconds later. Allow the launch frame to settle.
+  if(a.slam||a.age>2&&(!e.dead&&!e.publishedReactive&&e.state!=='down'&&e.state!=='hurt'||
+     speed<.028&&e.onGround)){flights.delete(e);continue;}
+  a.x=e.x;a.speed=e.vx;
+ }
+}
+G.wallImpacts={tick,clear};
 })();
 
 
